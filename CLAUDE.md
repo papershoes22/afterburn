@@ -1,0 +1,62 @@
+# Afterburn: the pixel jet dogfighter
+
+What to know before changing anything, for people and for their Claudes. How to play and how to set up: README.md.
+The code, models, pictures, sounds, music and words are all made for this game, most of them by the scripts in tools/.
+
+Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it also fits 16:9, 4K and ultrawide screens.
+
+## Working on it together
+- `git pull` before you start. One branch for each change, then a pull request that says what changed, what was tested and what wasn't.
+- Everything in this repository is public: no names, addresses, passwords or private notes, in files or in commit messages. Your own notes go in
+  `CLAUDE.local.md` and your computer's paths in `tools/local.sh`; git ignores both.
+- `tools/lint.sh` says "all clean" and the test pilot has flown what you touched (`tools/play.sh`) before a pull request.
+- Git can't merge two versions of `game/data/*` or of the sounds. They are made by the scripts: merge the script, then run it again. If you are about
+  to change the map, the models or the cockpits, say so first, so that two people don't do it at once.
+- How planes fly, how hard sorties are and how the controls work are matters of taste: ask the person you work for, don't decide alone.
+- `build/` is never uploaded. The finished game goes on the Releases page.
+
+## How it is put together (game/)
+- `main.gd` starts everything and stacks three pictures: the world (about 400 lines tall), the cockpit (`cabin.gd`, its own small space) and the
+  lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser if
+  the graphics chip needs over 11.5 ms for 4 s.
+- `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
+  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's five planes, all their numbers.
+- `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, bombs, crashes, landing,
+  cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps.
+- `foe.gd` = everybody else and the ground targets (the TYPES table has all their numbers). `hud.gd` = sights, markers, radio. `screens.gd` = menus.
+- `air.gdshaderinc` = haze and the bend of the world, shared by every shader. `terrain.gdshader` draws the whole world in one full-screen square: one
+  ray per pixel over the height map, a second through the clouds, then the sky up to space. `world.gd` has the times of day and the same sums
+  for the ground (`sunk`, `thin`, `roof_y` must stay equal to the shader's).
+- `cabin.gdshader`: the sun comes through the real openings of the cockpit. `data/cabins.json` tells the game where the screens are.
+- `dev/` = the test pilot and test pictures. Not in the real build.
+
+## Tools (tools/)
+- Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases), `models.sh` (Blender: machines, bases, cockpits), `faces.py`
+  (uses `cockpit.py`), `font.py`, `sfx.py`, `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
+- `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
+  `tools/run.sh import` before the game finds it.
+- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; -1 = Endless). More: `--log`, `--easy`,
+  `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`. `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
+  `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
+- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look.sh world` / `look_models.tscn --only merlin` = pictures.
+- `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
+- All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
+
+## Rules learned here
+- Files the game reads raw must not end in .png: the export swaps those for converted ones (12-24: the first real build had no maps).
+- A picture drawn with draw_texture must be kept in a variable, or it draws white.
+- Test the exported build, not just the project.
+- Never stop test runs by name (`pkill gamescope` could close a game somebody is playing).
+- Two pilots that turn towards each other circle for ever: an enemy that has turned too long flies straight for a moment.
+- A ray that runs out of steps shows sky or sea where a mountain stands. It must speed up near the end, never stop; but hurrying too early
+  makes the edges speckle, so save steps first (longer ones well above or below a cloud).
+- A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
+
+## Making a release
+`tools/build.sh`, then put `build/afterburn`, `game/art/icon.png` and the two files from `release/` in a folder called Afterburn, pack it as
+Afterburn-Linux.tar.gz (`tar` keeps the file startable) and attach it to a new release. Keep that name: the README's download link points to it.
+Unpack the finished file somewhere fresh and start it once before telling anybody.
+
+## Speed
+On a Steam Deck (five test flights, 1280 x 800): 90 frames a second throughout, graphics 4 to 7 ms a frame on average, 10.5 at worst. Drawing the world
+(`terrain.gdshader`) is nearly all of it, so measure after changing that.

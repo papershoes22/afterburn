@@ -1,0 +1,493 @@
+class_name Foe
+extends Craft
+## Everybody else in the sky, on the sea and on the ground - and Bishop, who flies like they do but for us.
+
+const TYPES := {
+	"drone": {"part": "drone", "size": 1.9, "hp": 16, "grow": 5.0, "pts": 30, "go": [80.0, 110.0, 150.0], "turn": 0.5, "kind": "drone", "boom": 9.0,
+		"tips": Vector3(5.6, 0, 0.5), "flames": [Vector3(0, -0.8, 3.6)], "wide": 0.3, "title": "DRONE"},
+	"viper": {"part": "viper", "size": 1.75, "hp": 44, "grow": 4.5, "pts": 100, "go": [95.0, 172.0, 300.0], "turn": 1.0, "gmax": 8.2, "corner": 150.0, "kind": "air", "boom": 12.0,
+		"tips": Vector3(6.5, 0.26, -1.6), "flames": [Vector3(0, 0, 7.6)], "wide": 0.55, "title": "VIPER"},
+	"hornet": {"part": "hornet", "size": 1.75, "hp": 76, "grow": 4.5, "pts": 150, "go": [95.0, 164.0, 285.0], "turn": 0.88, "gmax": 7.2, "corner": 150.0, "kind": "air", "boom": 14.0, "rockets": true,
+		"tips": Vector3(7.7, 0, 2.8), "flames": [Vector3(-2.5, 0.3, 8.9), Vector3(2.5, 0.3, 8.9)], "wide": 0.36, "title": "HORNET"},
+	"vulture": {"part": "vulture", "size": 1.85, "hp": 400, "grow": 4.0, "pts": 1200, "go": [100.0, 192.0, 372.0], "turn": 1.25, "gmax": 11.5, "corner": 160.0, "kind": "air", "boom": 18.0, "rockets": true,
+		"tips": Vector3(8.2, -0.7, 6.2), "flames": [Vector3(-0.74, 0, 8.0), Vector3(0.74, 0, 8.0)], "wide": 0.5, "title": "SABLE", "hot": Vector3(0.72, 0.36, 1.0)},
+	"bishop": {"part": "merlin", "size": 1.6, "hp": 9999, "grow": 3.0, "pts": 0, "go": [95.0, 190.0, 350.0], "turn": 1.1, "gmax": 11.0, "corner": 165.0, "kind": "air", "boom": 12.0, "tint": Vector3(0.75, 1.1, 1.9),
+		"tips": Vector3(6.7, -0.1, 5.7), "flames": [Vector3(-0.82, 0, 8.4), Vector3(0.82, 0, 8.4)], "wide": 0.5, "title": "BISHOP"},
+	"bomber": {"part": "bomber", "size": 1.5, "hp": 135, "grow": 3.0, "pts": 300, "go": [64.0, 72.0, 80.0], "turn": 0.22, "kind": "path", "boom": 26.0, "sting": 0.75, "camo": 0.5,
+		"tips": Vector3(19.0, 2.3, 3.6), "flames": [Vector3(-6.2, 1.2, 5.2), Vector3(6.2, 1.2, 5.2), Vector3(-11.6, 1.4, 6.0), Vector3(11.6, 1.4, 6.0)], "wide": 0.42, "title": "BOMBER"},
+	"ferry": {"part": "ferry", "size": 1.7, "hp": 420, "grow": 0.0, "pts": 0, "go": [80.0, 104.0, 115.0], "turn": 0.2, "kind": "path", "boom": 28.0, "camo": 0.5,
+		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "FERRY ONE"},
+	"gunboat": {"part": "gunboat", "size": 1.7, "hp": 70, "grow": 5.0, "pts": 150, "go": [9.0, 13.0, 16.0], "turn": 0.10, "kind": "sea", "boom": 18.0, "title": "GUNBOAT",
+		"guns": [Vector3(0, 2.6, -8.0)], "gun_size": 0.7},
+	"destroyer": {"part": "destroyer", "size": 1.6, "hp": 300, "grow": 4.0, "pts": 600, "go": [8.0, 11.0, 13.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
+		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
+	"cruiser": {"part": "cruiser", "size": 1.7, "hp": 760, "grow": 4.0, "pts": 1500, "go": [7.0, 9.0, 11.0], "turn": 0.03, "kind": "sea", "boom": 60.0, "title": "CRUISER",
+		"guns": [Vector3(0, 7.8, -52), Vector3(0, 7.0, -38), Vector3(0, 12.8, 32), Vector3(0, 6.0, 48)], "gun_size": 1.9},
+	"sam": {"part": "pad", "size": 1.5, "hp": 60, "grow": 5.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 24.0, "title": "LAUNCHER"},
+	"flak": {"part": "flak_pad", "size": 1.6, "hp": 55, "grow": 5.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 16.0, "title": "FLAK GUN", "sting": 0.55, "guns": [Vector3(0, 2.0, 0)], "gun_size": 1.0},
+	"tank": {"part": "fuel_tank", "size": 1.6, "hp": 90, "grow": 2.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 40.0, "title": "FUEL TANK", "chain": 260.0},
+	"works": {"part": "works", "size": 1.6, "hp": 1500, "grow": 2.0, "pts": 2500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 70.0, "title": "FOUNDRY", "armor": 0.10},
+	"bunker": {"part": "bunker", "size": 1.6, "hp": 520, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "BUNKER", "armor": 0.10},
+	"shed": {"part": "shed", "size": 1.6, "hp": 420, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 36.0, "title": "HANGAR", "armor": 0.35},
+	"parked": {"part": "bomber", "size": 1.5, "hp": 130, "grow": 2.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "PARKED BOMBER", "camo": 0.5, "chain": 90.0},
+	"mast": {"part": "mast", "size": 1.9, "hp": 120, "grow": 6.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 28.0, "title": "RADAR MAST"},
+	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
+	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
+	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
+	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},
+}
+
+var type := ""
+var t: Dictionary
+var kind := "air"
+var hp := 40.0
+var full := 40.0
+var side := 1                     # 1 theirs, 0 ours
+var skill := 0.3
+var mode := "circle"
+var mode_t := 0.0
+var hunt := false                 # allowed to go for the kill right now
+var orbit := randf() * TAU
+var jink := Vector2.ZERO
+var break_dir := Vector3.UP
+var burst := 0
+var gap := 0.0                    # until the next round
+var rest := 1.5                   # until the next burst
+var rocket_t := 9.0
+var tailed := 0.0                 # how long somebody has been behind us
+var dying := -1.0
+var gone := false
+var fled := false
+var goal := Vector3.ZERO          # where bombers and the ferry are going
+var prey: Craft                   # who we were sent after, if not the player
+var lively := false
+var guns: Array[Node3D] = []
+var spin_part: Node3D
+var hull_part: Foe                # the boss we are bolted to
+var bolt := Vector3.ZERO
+var flip := false
+var shut := false                 # can't be hurt yet
+var smoke_t := 0.0
+var box: AABB
+var twirl := 0.0
+var lead_k := 1.0                 # how well this burst is led
+var corner_v := 150.0
+var dizzy := 0.0                  # how long we have been going round in circles
+
+
+func set_up(what: String, how_good: float) -> void:
+	type = what
+	t = TYPES[what]
+	kind = t.kind
+	skill = how_good
+	hp = t.hp
+	full = hp
+	slow = t.go[0]
+	cruise = t.go[1]
+	fast = t.go[2]
+	speed = cruise
+	if t.has("gmax"):
+		set_wings({"gmax": t.gmax, "corner": t.corner, "mil": 7.5, "burn": 12.5, "ram": 0.3, "pk": 1.3, "roll": 2.4 + 1.6 * float(t.turn), "cruise": cruise, "top": fast})
+		corner_v = t.corner
+	yaw_rate = 1.05 * float(t.turn)
+	pitch_rate = 1.05 * float(t.turn)
+	var m := dress(t.part, t.size, t.get("camo", 1.0))
+	if t.has("tint"):
+		mats[0].set_shader_parameter("tint", t.tint)
+	box = m.mesh.get_aabb()
+	box = AABB(box.position * float(t.size), box.size * float(t.size)).grow(t.grow)
+	if t.has("tips"):
+		var w: Vector3 = t.tips
+		tips = [Vector3(-w.x, w.y, w.z), w]
+	light_up(t.get("flames", []), t.get("wide", 0.5), t.get("hot", Vector3(1.0, 0.45, 0.12)))
+	rocket_t = randf_range(6.0, 11.0) - skill * 3.0
+	for g: Vector3 in t.get("guns", []):
+		var n := wear("turret", g, float(t.gun_size))
+		guns.append(n)
+	if what == "sam":
+		spin_part = wear("launcher", Vector3(0, 1.2, 0), 1.5)
+		box.size.y += 20.0
+	elif what == "mast":
+		spin_part = wear("dish", Vector3(0, 17.5, 0), 1.25)
+		box.size.y += 14.0
+	elif what == "lev_gun":
+		guns.append(body)
+
+
+## The player's old jet, falling: his own model, not Bishop's.
+func redress(p: Dictionary) -> void:
+	body.queue_free()
+	mats.clear()
+	flames.clear()
+	dress(p.id, p.size)
+	light_up(p.flames, p.wide)
+
+
+func alive() -> bool:
+	return dying < 0.0 and not gone and not fled
+
+
+func big() -> bool:
+	return kind in ["path", "sea", "site", "part", "boss"]
+
+
+## Where a line from a to b touches us, or null.
+func struck(a: Vector3, b: Vector3) -> Variant:
+	var inv := body.global_transform.orthonormalized().affine_inverse()
+	var la := inv * a
+	var lb := inv * b
+	if kind == "boss":                                # a long egg, not its box
+		for i in 4:
+			var p := la.lerp(lb, i / 3.0)
+			var k := 1.0 - pow(p.z / 126.0, 2.0)
+			if k > 0.0 and Vector2(p.x / 28.0, p.y / 27.0).length_squared() < sqrt(k):
+				return a.lerp(b, i / 3.0)
+		return null
+	var hit: Variant = box.intersects_segment(la, lb)
+	if hit == null and box.has_point(la):
+		return a
+	return null if hit == null else body.global_transform.orthonormalized() * (hit as Vector3)
+
+
+func think(g: Game, dt: float) -> void:
+	match kind:
+		"air": _fighter(g, dt)
+		"drone": _drone(g, dt)
+		"path": _path(g, dt)
+		"sea": _sea(g, dt)
+		"site": _site(g, dt)
+		"boss": _boss(g, dt)
+		"part": _part(g, dt)
+	if hp < full * 0.5 and kind != "part":
+		smoke_t -= dt
+		if smoke_t <= 0.0:
+			smoke_t = 0.05 if not big() else 0.11
+			var s := 2.0 if not big() else 7.0
+			g.fx.puff(position + Vector3.UP * (12.0 if kind == "sea" else 0.0), vel * 0.2 + Fx.anywhere() * 3.0, s, s * 2.6, 1.3, Color(0.24, 0.23, 0.26), 0, 5.0, 1.2)
+
+
+func _drone(g: Game, dt: float) -> void:
+	mode_t -= dt
+	if mode_t < 0.0:
+		mode_t = randf_range(1.2, 2.6)
+		jink = Vector2(randf_range(-1, 1), randf_range(-0.3, 0.3)) if lively else Vector2(0.12, 0.0)
+	want = jink
+	var flat := ahead().y
+	want.y -= flat * 1.5
+	_mind_the_ground(g)
+	glide(dt)
+
+
+func _mind_the_ground(g: Game) -> bool:
+	var low := World.floor_y(position.x, position.z)
+	var soon := position + vel * 1.5
+	var top := low
+	for i in range(1, 6):
+		var q := position + vel * i * 0.8
+		top = maxf(top, World.floor_y(q.x, q.z))
+	var danger := top + 90.0 - minf(position.y, soon.y)
+	if danger > 0.0:
+		var f := Vector3(ahead().x, 0, ahead().z).normalized() + Vector3.UP * clampf(0.30 + danger / 130.0, 0.30, 2.0)
+		var keep := want.x
+		aim_at(f, 3.2)
+		want.x = lerpf(want.x, keep, 0.4)
+		return true
+	if position.y > g.roof:
+		want.y = minf(want.y, -0.4 - ahead().y)
+	return false
+
+
+func _fighter(g: Game, dt: float) -> void:
+	mode_t -= dt
+	rest -= dt
+	rocket_t -= dt
+	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop") else (g.player as Craft)
+	if side == 0:
+		who = g.mark_for(self)
+	if fled:
+		want = Vector2(0, clampf(0.25 - ahead().y, -0.4, 0.6))
+		push = 1.0
+		burn = 40.0
+		fly(dt)
+		return
+	if who == null or (who == g.player and not g.flying()):
+		who = null
+	var tail: Craft = g.player if side == 1 else null
+	if tail and g.flying():
+		var away := position - tail.position
+		if away.length() < 750.0 and tail.ahead().dot(away.normalized()) > 0.965:
+			tailed += dt
+		else:
+			tailed = maxf(tailed - dt * 0.7, 0.0)
+	if tailed > lerpf(2.4, 0.7, skill) and mode != "dodge":
+		mode = "dodge"
+		mode_t = randf_range(1.4, 2.6)
+		tailed = 0.0
+		jink = Vector2([-1.0, 1.0].pick_random(), randf_range(-0.7, 0.9))
+		if randf() < skill * 0.8:
+			roll_over(jink.x)
+	boost = false
+	brake = false
+	effort = lerpf(0.62, 1.0, skill)
+	match mode:
+		"dodge":
+			want = jink
+			boost = skill > 0.4
+			if mode_t < 0.0:
+				mode = "circle"
+		"rest":                                       # nobody turns for ever: straight on for a moment, and that is the chance
+			want = Vector2(0.16 * sin(mode_t * 2.0 + orbit), clampf(-ahead().y * 1.2, -0.4, 0.4))
+			effort = 0.5
+			boost = true
+			if mode_t < 0.0:
+				mode = "circle"
+		"break":
+			aim_at(break_dir, 2.0)
+			boost = true
+			if mode_t < 0.0:
+				mode = "circle"
+		_:
+			if who == null:
+				orbit += dt * 0.25
+				var c := g.middle + Vector3(cos(orbit), 0, sin(orbit)) * 1000.0
+				c.y = maxf(position.y - 40.0, 420.0)
+				effort = 0.4
+				aim_at(c - position, 1.4)
+			else:
+				_chase(g, dt, who)
+	_mind_the_ground(g)
+	if g.gap_to_friend(self) < 40.0:
+		want.y = clampf(want.y + 0.6, -1, 1)
+	push = 1.0 if boost else 0.0
+	fly(dt)
+
+
+func _chase(g: Game, dt: float, who: Craft) -> void:
+	var to := who.position - position
+	var dist := to.length()
+	if not hunt and who == g.player:                  # wait for a turn: circle wide, look dangerous
+		orbit += dt * 0.26
+		var c := who.position + who.vel * 1.4 + Vector3(cos(orbit) * 800.0, 60.0 + 90.0 * sin(orbit * 1.7), sin(orbit) * 800.0)
+		c.y -= maxf(c.y - 900.0, 0.0) * 0.25              # fights drift down, not up
+		effort = 0.42
+		aim_at(c - position, 1.8)
+		boost = position.distance_to(c) > 900.0
+		return
+	var lead := to + (who.vel - vel * 0.15) * (dist / 640.0)
+	aim_at(lead, 2.8)
+	var nose := ahead().dot(lead.normalized())
+	dizzy = dizzy + dt if nose < 0.5 else maxf(dizzy - dt * 2.0, 0.0)
+	if dizzy > 5.0 + 4.0 * skill:
+		dizzy = 0.0
+		mode = "rest"
+		mode_t = randf_range(3.2, 5.0) - 1.4 * skill
+		return
+	var closing := (vel - who.vel).dot(to / maxf(dist, 1.0))
+	boost = (dist > 1000.0 and nose > 0.6) or speed < corner_v * 0.9
+	brake = dist < 420.0 and nose > 0.7 and closing > 40.0
+	if dist < 120.0 or (dist < 430.0 and to.normalized().dot(who.ahead()) < -0.6) or dist < closing * 0.8:
+		mode = "break"
+		mode_t = randf_range(1.6, 2.6)
+		break_dir = (ahead() + frame.x * [-1.2, 1.2].pick_random() + Vector3.UP * (randf_range(0.1, 0.8) if position.y < 900.0 else randf_range(-0.8, 0.2))).normalized()
+		return
+	if burst > 0:
+		gap -= dt
+		if gap <= 0.0:
+			gap = 0.10
+			burst -= 1
+			g.foe_shoots(self, position + ahead() * 14.0, (lead.normalized() if nose > 0.97 else ahead()), 560.0 + speed * 0.4)
+	elif rest <= 0.0 and nose > 0.982 and dist < 820.0:
+		burst = 3 + int(skill * 4.0)
+		gap = 0.0
+		rest = randf_range(1.3, 2.5) - skill * 0.7
+	if t.has("rockets") and rocket_t <= 0.0 and nose > 0.88 and dist > 380.0 and dist < 1500.0:
+		if who == g.player and g.rockets_at_me() < (2 if type == "vulture" else 1):
+			rocket_t = randf_range(10.0, 15.0) - skill * 4.0
+			g.foe_rocket(self, who)
+		elif who != g.player:
+			rocket_t = 9.0
+			g.foe_rocket(self, who)
+
+
+func _path(g: Game, dt: float) -> void:
+	var to := goal - position
+	to.y = clampf(to.y, -80.0, 80.0)
+	aim_at(to, 1.2)
+	want *= 0.7
+	glide(dt)
+	if Vector2(to.x, to.z).length() < 130.0 and type == "bomber":
+		g.bombs_away(self)
+	if type == "bomber" and side == 1:
+		_gunner(g, dt, 780.0, 3, 0.16, 1.5, 480.0)
+
+
+## Everything on the ground stands on the ground, however uneven.
+func settle() -> void:
+	position.y = World.floor_y(position.x, position.z) + (3.4 if type == "parked" else 0.2)
+
+
+func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float) -> void:
+	## A crew with a gun that swings: bombers, boats, the boss's turrets.
+	rest -= dt
+	if not g.flying():
+		return
+	var from := body.global_position + Vector3.UP * (box.size.y * 0.3 if kind != "part" else 0.0)
+	var to := g.player.position - from
+	var dist := to.length()
+	var lead := to + g.player.vel * (dist / muzzle_v) * lead_k
+	for n in guns:
+		var aim := Basis.looking_at(lead.normalized(), Vector3.UP if absf(lead.normalized().y) < 0.97 else Vector3.BACK)
+		var s := n.scale.x
+		n.global_basis = Basis(n.global_basis.orthonormalized().slerp(aim, 1.0 - exp(-4.0 * dt))).scaled_local(Vector3.ONE * s * (1.0 if n == body else float(t.size)))
+	if burst > 0:
+		gap -= dt
+		if gap <= 0.0:
+			gap = every
+			burst -= 1
+			var muzzle := from
+			if not guns.is_empty():
+				var n: Node3D = guns.pick_random()
+				muzzle = n.global_position + lead.normalized() * 12.0
+			g.foe_shoots(self, muzzle, lead.normalized(), muzzle_v, true)
+	elif rest <= 0.0 and dist < reach:
+		var sees := true
+		if kind == "part":                            # the hull is in the way
+			sees = to.normalized().dot(hull_part.body.global_basis.orthonormalized() * (Vector3(bolt.x, bolt.y, 0).normalized())) > 0.2
+		if sees:
+			burst = rounds
+			lead_k = randf_range(0.50 + skill * 0.35, 1.12)
+			gap = 0.0
+			rest = pause * randf_range(0.8, 1.5) * (1.35 - skill * 0.6)
+
+
+func _sea(g: Game, dt: float) -> void:
+	var f := ahead()
+	f.y = 0.0
+	f = f.normalized()
+	var look := position + f * box.size.z * 1.2
+	var turn := 0.15 * sin(twirl * 0.2)
+	if World.land(look.x, look.z) > -12.0:
+		turn = 1.0
+	twirl += dt
+	frame = Basis(Vector3.UP, turn * float(t.turn) * 3.0 * dt) * Basis.looking_at(f, Vector3.UP)
+	vel = -frame.z * cruise
+	position += vel * dt
+	position.y = sin(twirl * 0.9) * 0.6
+	bank = sin(twirl * 0.7) * 0.025
+	att = frame * Basis(Vector3.BACK, bank)
+	var n := guns.size()
+	_gunner(g, dt, 900.0 + 180.0 * n, 2 + n, 0.13, 2.1 - n * 0.2, 430.0)
+	smoke_t -= dt * 0.5
+	if fmod(twirl, 0.22) < dt:
+		var back := position + frame.z * box.size.z * 0.46
+		back.y = 1.0
+		g.fx.puff(back, frame.x * randf_range(-3, 3), box.size.x * 0.25, box.size.x * 0.6, 1.8, Color(0.92, 0.97, 1.0), 4, 0.0, 0.8)
+
+
+func _site(g: Game, dt: float) -> void:
+	vel = Vector3.ZERO
+	twirl += dt
+	if type == "mast":
+		spin_part.rotation.y = twirl * 1.4
+		return
+	if type == "flak":
+		_gunner(g, dt, 1400.0, 5, 0.11, 2.2, 620.0)
+		return
+	if type != "sam":
+		return
+	if not g.flying():
+		return
+	var to := g.player.position - position
+	var yaw := atan2(-to.x, -to.z)
+	spin_part.rotation.y = lerp_angle(spin_part.rotation.y, yaw - body.rotation.y, 1.0 - exp(-2.5 * dt))
+	rocket_t -= dt * (1.0 if g.count("mast") > 0 else 0.45)
+	if rocket_t <= 0.0 and to.length() < 2100.0 and to.length() > 260.0 and g.rockets_at_me() < 2:
+		rocket_t = randf_range(14.0, 21.0) - skill * 3.0
+		g.foe_rocket(self, g.player, position + Vector3.UP * 20.0, (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
+
+
+func _boss(g: Game, dt: float) -> void:
+	twirl += dt
+	var engines := g.count("lev_engine")
+	cruise = 12.0 + engines * 5.0
+	var to := goal - position
+	to.y = 0.0
+	if to.length() < 1900.0:                          # circle Haven at a distance: there is always time to finish it
+		to = to.rotated(Vector3.UP, 1.45)
+	var f := ahead().slerp(to.normalized(), minf(1.0, 0.05 * dt)).normalized()
+	f.y = 0.0
+	frame = Basis.looking_at(f.normalized(), Vector3.UP)
+	speed = lerpf(speed, cruise, 0.3 * dt)
+	vel = -frame.z * speed
+	position += vel * dt
+	bank = sin(twirl * 0.25) * 0.02 + (4 - engines) * 0.012
+	att = frame * Basis(Vector3.BACK, bank)
+	if engines < 4 and fmod(twirl, 0.16) < dt:
+		var at := body.global_transform * Vector3([-47.0, 47.0].pick_random(), 0, [-36.0, 34.0].pick_random())
+		g.fx.puff(at, Vector3.UP * 6.0, 8.0, 22.0, 2.4, Color(0.2, 0.19, 0.22), 0, 9.0, 1.0)
+
+
+func _part(g: Game, dt: float) -> void:
+	var home := hull_part.body.global_transform
+	position = home * bolt
+	vel = hull_part.vel
+	if type == "lev_gun":
+		_gunner(g, dt, 760.0, 3, 0.15, 4.4, 430.0)
+	else:
+		frame = hull_part.frame * (Basis(Vector3.BACK, PI) if flip else Basis.IDENTITY)
+		bank = hull_part.bank
+		att = frame * Basis(Vector3.BACK, bank)
+
+
+func show_foe(dt: float, now: float) -> void:
+	if type == "lev_gun":
+		blink = maxf(blink - dt * 7.0, 0.0)
+		mats[0].set_shader_parameter("hurt", 0.75 if blink > 0.35 else 0.0)
+		return
+	show_body(dt, now)
+
+
+## Falling out of the sky. Returns true when there is nothing left to fall.
+func fall(g: Game, dt: float) -> bool:
+	dying -= dt
+	twirl += dt
+	smoke_t -= dt
+	if kind == "sea":
+		position.y -= dt * (2.4 + box.size.y * 0.05)
+		frame = frame * Basis(Vector3.RIGHT, 0.045 * dt)
+		if smoke_t <= 0.0:
+			smoke_t = 0.10
+			var o := frame.z * randf_range(-0.4, 0.4) * box.size.z
+			g.fx.puff(position + o + Vector3.UP * 14.0, Vector3.UP * 8.0, 6.0, 20.0, 2.6, Color(0.16, 0.15, 0.17), 0, 10.0, 0.8)
+			if randf() < 0.45:
+				g.fx.puff(position + o + Vector3.UP * 10.0, Vector3.UP * 12.0, 5.0, 14.0, 0.8, Color.WHITE, 1, 4.0, 1.0)
+		body.basis = frame.scaled_local(Vector3.ONE * float(t.size))
+		return dying <= 0.0
+	if kind == "boss":
+		position += (vel + Vector3.DOWN * (12.0 + twirl)) * dt
+		frame = frame * Basis(Vector3.RIGHT, -0.035 * dt) * Basis(Vector3.BACK, 0.03 * dt)
+		body.basis = frame
+		if smoke_t <= 0.0:
+			smoke_t = 0.17
+			var p := body.global_transform * Vector3(randf_range(-26, 26), randf_range(-22, 26), randf_range(-110, 110))
+			g.fx.boom(p, randf_range(14, 34))
+			g.bang(p, 1.0)
+		return position.y < -30.0 or dying <= 0.0
+	speed = maxf(speed, 90.0)
+	want = Vector2.ZERO
+	var dive := (Vector3(ahead().x, 0, ahead().z).normalized() * 0.8 + Vector3.DOWN * 0.8).normalized()
+	aim_at(dive, 0.7 if kind == "path" else 1.6)
+	var was := bank
+	glide(dt)
+	if kind != "path":                                # out of control: over and over
+		spin = 0.0
+		bank = was + 7.5 * dt * spin_way
+		att = frame * Basis(Vector3.BACK, bank)
+	show_body(dt, g.fx.now)
+	if smoke_t <= 0.0:
+		smoke_t = 0.022 if kind != "path" else 0.05
+		var s := 2.6 if kind != "path" else 7.0
+		g.fx.puff(position + frame.z * 6.0, vel * 0.15 + Fx.anywhere() * 3.0, s, s * 2.6, randf_range(1.0, 1.9), Color(0.17, 0.16, 0.19), 0, 4.0, 1.4)
+		if randf() < 0.55:
+			g.fx.puff(position + frame.z * 4.0, vel * 0.5 + Fx.anywhere() * 4.0, s * 0.9, s * 1.7, 0.45, Color.WHITE, 1, 0.0, 1.4)
+	return dying <= 0.0 or position.y < World.floor_y(position.x, position.z) + 3.0

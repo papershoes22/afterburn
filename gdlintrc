@@ -1,0 +1,10 @@
+# gdlint (gdtoolkit) settings: its own defaults, except
+# - definitions are grouped by feature (constants next to the vars and functions they belong to), not by kind
+# - long lines are fine where a table or a sortie's steps read better on one line
+disable:
+- class-definitions-order
+max-line-length: 420
+max-file-lines: 2000
+max-public-methods: 60
+max-returns: 20
+function-arguments-number: 10

@@ -1,0 +1,374 @@
+class_name Main
+extends Node
+## Starts the game, scales its small picture to the screen, reads the sticks and keys, and moves between screens.
+
+const KEYS := {
+	"fire": [[KEY_SPACE], [], JOY_AXIS_TRIGGER_RIGHT, "SPACE", "R2"],
+	"rocket": [[KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], -1, "E", "R1"],
+	"boost": [[KEY_SHIFT], [], JOY_AXIS_TRIGGER_LEFT, "SHIFT", "L2"],
+	"brake": [[KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], -1, "CTRL", "L1"],
+	"roll": [[KEY_Q], [JOY_BUTTON_A], -1, "Q", "A"],
+	"view": [[KEY_V], [JOY_BUTTON_Y], -1, "V", "Y"],
+	"next": [[KEY_TAB], [JOY_BUTTON_X], -1, "TAB", "X"],
+	"look": [[KEY_F], [JOY_BUTTON_B], -1, "F", "B"],
+	"swap": [[KEY_R], [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT], -1, "R", "DPAD LEFT"],
+	"gear": [[KEY_G], [JOY_BUTTON_DPAD_DOWN], -1, "G", "DPAD DOWN"],
+	"ok": [[KEY_ENTER, KEY_SPACE], [JOY_BUTTON_A], -1, "ENTER", "A"],
+	"no": [[KEY_ESCAPE, KEY_BACKSPACE], [JOY_BUTTON_B], -1, "ESC", "B"],
+	"pause": [[KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], -1, "ESC", "MENU"],
+	"up": [[KEY_UP, KEY_W], [JOY_BUTTON_DPAD_UP], -1, "UP", "UP"],
+	"down": [[KEY_DOWN, KEY_S], [JOY_BUTTON_DPAD_DOWN], -1, "DOWN", "DOWN"],
+	"left": [[KEY_LEFT, KEY_A], [JOY_BUTTON_DPAD_LEFT], -1, "LEFT", "LEFT"],
+	"right": [[KEY_RIGHT, KEY_D], [JOY_BUTTON_DPAD_RIGHT], -1, "RIGHT", "RIGHT"],
+}
+const SAVE := "user://save.json"
+## Steering keys of their own: in the air the d-pad works the wheels and the weapons.
+const HANDS := {"fly_up": [KEY_UP, KEY_W], "fly_down": [KEY_DOWN, KEY_S], "fly_left": [KEY_LEFT, KEY_A], "fly_right": [KEY_RIGHT, KEY_D],
+	"head_up": [KEY_I], "head_down": [KEY_K], "head_left": [KEY_J], "head_right": [KEY_L]}
+
+static var by_pad := false
+static var args := PackedStringArray()
+
+var sv: SubViewport               # the world, about 400 lines tall
+var shown: TextureRect
+var shown_c: TextureRect          # the cockpit, between the two (cabin.gd)
+var cabin: Cabin
+var sv2: SubViewport              # everything flat on top of it, about 267 lines, so the lettering stays easy to read
+var shown2: TextureRect
+var game: Game
+var hud: Hud
+var screens: Screens
+var bot: RefCounted
+var fade := 1.0
+var fade_to := 0.0
+var fade_then := Callable()
+var curtain: ColorRect
+var save := {"done": {}, "best": 0, "best_wave": 0, "opt": {}, "seen_end": false, "plane": "merlin"}
+var stick_was := Vector2.ZERO
+var stick_rep := 0.0
+var paused := false
+var coarse := 0                   # one step coarser if this machine cannot keep up (_keep_up)
+var slow_t := 0.0
+var think_ms := 0.0               # how long the last moment of the game took to work out
+var mouse := Vector2.ZERO          # where the mouse has turned the head
+var mouse_t := 0.0
+
+
+static func key(what: String) -> String:
+	if what == "head":
+		return "RIGHT STICK" if by_pad else "MOUSE"
+	if what in ["climb", "dive"]:
+		var up: bool = (what == "climb") != bool(Snd.opt.invert)
+		return ("STICK UP" if up else "STICK DOWN") if by_pad else ("UP" if up else "DOWN")
+	if what == "steer":
+		return "LEFT STICK" if by_pad else "ARROWS"
+	return KEYS[what][4] if by_pad else KEYS[what][3]
+
+
+func _ready() -> void:
+	args = OS.get_cmdline_user_args()
+	randomize()
+	by_pad = not Input.get_connected_joypads().is_empty() or OS.get_environment("SteamDeck") == "1"
+	for a: String in KEYS:
+		InputMap.add_action(a, 0.35)
+		for k: Key in KEYS[a][0]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(a, e)
+		for b: JoyButton in KEYS[a][1]:
+			var e := InputEventJoypadButton.new()
+			e.button_index = b
+			e.device = -1
+			InputMap.action_add_event(a, e)
+		if KEYS[a][2] >= 0:
+			var e := InputEventJoypadMotion.new()
+			e.axis = KEYS[a][2]
+			e.axis_value = 1.0
+			e.device = -1
+			InputMap.action_add_event(a, e)
+	for a: String in HANDS:
+		InputMap.add_action(a)
+		for k: Key in HANDS[a]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(a, e)
+	_load()
+	Snd.deaf = args.has("--quiet")
+	add_child(Snd.new())
+	sv = SubViewport.new()
+	sv.own_world_3d = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	sv.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	sv.snap_2d_transforms_to_pixel = true
+	add_child(sv)
+	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), true)
+	shown = TextureRect.new()
+	shown.texture = sv.get_texture()
+	shown.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shown.stretch_mode = TextureRect.STRETCH_SCALE
+	add_child(shown)
+	shown_c = TextureRect.new()
+	shown_c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shown_c.stretch_mode = TextureRect.STRETCH_SCALE
+	add_child(shown_c)
+	sv2 = SubViewport.new()
+	sv2.transparent_bg = true
+	sv2.disable_3d = true
+	sv2.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	sv2.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	sv2.snap_2d_transforms_to_pixel = true
+	add_child(sv2)
+	shown2 = TextureRect.new()
+	shown2.texture = sv2.get_texture()
+	shown2.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shown2.stretch_mode = TextureRect.STRETCH_SCALE
+	add_child(shown2)
+	_fit()
+	get_window().size_changed.connect(_fit)
+	screens = Screens.new(self)
+	fresh()
+	game.demo()
+	screens.show_title()
+	Snd.music("title")
+	if args.has("--keys"):
+		bot = load("res://dev/keys.gd").new(self)
+	elif args.has("--bot"):
+		bot = load("res://dev/bot.gd").new(self)
+
+
+## Both pictures are drawn small and blown up by a whole number, so every pixel is square.
+func _fit() -> void:
+	var win := Vector2(get_window().size)
+	var n := maxi(1, roundi(win.y / 268.0))
+	var fine := maxi(1, roundi(win.y / 420.0)) + coarse
+	for q: Array in [[sv, shown, fine], [sv2, shown2, n]]:
+		var s := Vector2i(ceili(win.x / q[2]), ceili(win.y / q[2]))
+		(q[0] as SubViewport).size = s
+		q[1].size = Vector2(s * int(q[2]))
+		q[1].position = ((win - q[1].size) * 0.5).floor()
+	shown_c.size = shown.size
+	shown_c.position = shown.position
+	if game:
+		game.tall_px = sv.size.y
+		cabin.sv.size = sv.size
+
+
+## If this machine needs too long for the world's picture, it is drawn one step coarser from then on.
+func _keep_up(dt: float) -> void:
+	if coarse > 0:
+		return
+	var ms := RenderingServer.viewport_get_measured_render_time_gpu(sv.get_viewport_rid())
+	slow_t = maxf(slow_t + (dt if ms > 11.5 else -dt * 1.5), 0.0)
+	if slow_t > 4.0:
+		coarse = 1
+		print("The picture took %.1f ms: one step coarser from here on." % ms)
+		_fit()
+
+
+## From a place in the world's picture to the same place in the lettering's.
+func across(p: Vector2) -> Vector2:
+	return (p * (shown.size.y / sv.size.y) + shown.position - shown2.position) * (sv2.size.y / shown2.size.y)
+
+
+## A new, empty sky.
+func fresh() -> void:
+	if game:
+		hud.glass.get_parent().queue_free()
+		cabin.queue_free()
+		hud.get_parent().queue_free()
+		game.queue_free()
+		Snd.hush()
+	game = Game.new()
+	game.tall_px = sv.size.y
+	game.plane = Planes.find(save.get("plane", "merlin"))
+	sv.add_child(game)
+	game.over.connect(_done)
+	var layer := CanvasLayer.new()
+	sv2.add_child(layer)
+	hud = Hud.new(game)
+	hud.across = across
+	layer.add_child(hud)
+	var pane := CanvasLayer.new()                     # rain, cloud and scratches lie on the world's picture, behind the cockpit
+	sv.add_child(pane)
+	pane.add_child(hud.glass)
+	cabin = Cabin.new(game, hud)
+	add_child(cabin)
+	cabin.sv.size = sv.size
+	shown_c.texture = cabin.sv.get_texture()
+	if screens.get_parent():
+		screens.get_parent().remove_child(screens)
+	layer.add_child(screens)
+	if curtain:
+		curtain.queue_free()
+	curtain = ColorRect.new()
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	curtain.color = Color(0.03, 0.03, 0.07)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(curtain)
+
+
+func go(then: Callable) -> void:
+	if fade_then.is_valid():
+		return
+	fade_to = 1.0
+	fade_then = then
+
+
+func fly(which: int) -> void:
+	go(func() -> void:
+		fresh()
+		game.begin(which)
+		screens.off()
+		paused = false
+		Snd.music(Sorties.LIST[which].music if which >= 0 else "chase"))
+
+
+func title(then := Callable()) -> void:
+	go(func() -> void:
+		fresh()
+		game.demo()
+		paused = false
+		if then.is_valid():
+			then.call()
+		else:
+			screens.show_title()
+		Snd.music("title"))
+
+
+func _done(r: Dictionary) -> void:
+	if r.sortie >= 0 and r.won:
+		var k: String = Sorties.LIST[r.sortie].id
+		var was: Dictionary = save.done.get(k, {"grade": "-", "score": 0})
+		var order := "-CBAS"
+		save.done[k] = {"grade": r.grade if order.find(r.grade) > order.find(was.grade) else was.grade, "score": maxi(int(was.score), int(r.score))}
+	elif r.sortie < 0:
+		r["record"] = int(r.score) > int(save.best)
+		save.best = maxi(int(save.best), int(r.score))
+		save.best_wave = maxi(int(save.best_wave), int(r.wave))
+	store()
+	screens.show_debrief(r)
+
+
+func _load() -> void:
+	if FileAccess.file_exists(SAVE):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		if d is Dictionary:
+			save.merge(d, true)
+	for i in 10:                                      # saves from before the bombing sorties counted by number
+		if save.done.has(str(i)):
+			save.done[["first", "patrol", "bombers", "gunboats", "shepherd", "sable", "thunder", "night", "fleet", "leviathan"][i]] = save.done[str(i)]
+			save.done.erase(str(i))
+	for o: String in Snd.opt:
+		if save.opt.has(o):
+			Snd.opt[o] = save.opt[o]
+
+
+func store() -> void:
+	save.opt = Snd.opt
+	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(save, "\t"))
+	f.close()
+	DirAccess.rename_absolute(SAVE + ".new", SAVE)
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and not paused and not screens.up:
+		mouse = (mouse + Vector2(e.relative.x, -e.relative.y) * 0.0016).limit_length(1.0)
+		mouse_t = 1.3
+	if e is InputEventKey:
+		by_pad = false
+	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.4):
+		by_pad = true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and game and game.state in ["fly", "eject", "chute", "pickup", "crash"] and not paused and not screens.up and bot == null:
+		pause(true)
+
+
+func pause(on: bool) -> void:
+	paused = on
+	if on:
+		Snd.hush()
+		screens.show_pause()
+	else:
+		screens.off()
+
+
+func _stick() -> Vector2:
+	var s := Vector2.ZERO
+	for j in Input.get_connected_joypads():
+		var v := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), -Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
+		if v.length() > s.length():
+			s = v
+	var l := s.length()
+	s = s.normalized() * pow(clampf((l - 0.13) / 0.82, 0.0, 1.0), 1.25) if l > 0.13 else Vector2.ZERO
+	var d := Vector2(Input.get_axis("left", "right"), Input.get_axis("down", "up")) if screens.up else Vector2(Input.get_axis("fly_left", "fly_right"), Input.get_axis("fly_down", "fly_up"))
+	return s if s.length() > d.length() else d.limit_length(1.0)
+
+
+## Looking around: the right stick, the mouse, or I J K L.
+func _head(dt: float) -> Vector2:
+	var s := Vector2(Input.get_axis("head_left", "head_right"), Input.get_axis("head_down", "head_up"))
+	for j in Input.get_connected_joypads():
+		var v := Vector2(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
+		if v.length() > 0.16 and v.length() > s.length():
+			s = v * ((v.length() - 0.16) / 0.84 / v.length())
+	mouse_t -= dt
+	if mouse_t <= 0.0:
+		mouse = mouse.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * dt))
+	return (s + mouse).limit_length(1.0)
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	if bot:
+		dt = bot.pace(dt)
+	fade = move_toward(fade, fade_to, dt * 2.6)
+	if fade >= 1.0 and fade_then.is_valid():
+		var f := fade_then
+		fade_then = Callable()
+		f.call()
+		fade_to = 0.0
+	curtain.color.a = fade
+	curtain.visible = fade > 0.0
+	var s := _stick()
+	stick_rep -= dt
+	var step := Vector2i.ZERO                          # the stick as menu arrows
+	if s.length() > 0.55:
+		if stick_was.length() <= 0.55 or stick_rep <= 0.0:
+			step = Vector2i(0, -int(signf(s.y))) if absf(s.y) > absf(s.x) else Vector2i(int(signf(s.x)), 0)
+			stick_rep = 0.34 if stick_was.length() <= 0.55 else 0.13
+	stick_was = s
+	if screens.up:
+		screens.tick(dt, step, Input.is_action_just_pressed("ok"), Input.is_action_just_pressed("no") or (paused and Input.is_action_just_pressed("pause")))
+	elif Input.is_action_just_pressed("pause") and game.state != "demo" and fade < 0.5:
+		pause(true)
+	if not paused:
+		var p := game.pad
+		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" else s
+		var live := not screens.up
+		for a: String in ["fire", "boost", "brake", "look"]:
+			p[a] = live and Input.is_action_pressed(a)
+		p.push = Input.get_action_strength("boost") if live else 0.0
+		for a: String in ["rocket", "roll", "view", "next", "swap", "gear"]:
+			p[a] = live and Input.is_action_just_pressed(a)
+		p.release = live and Input.is_action_pressed("rocket")
+		p.head = _head(dt) if live else Vector2.ZERO
+		if bot:
+			bot.play(game, dt)
+		var from := Time.get_ticks_usec()
+		for n in (bot.times() if bot else 1):
+			game.tick(dt)
+		think_ms = (Time.get_ticks_usec() - from) / 1000.0
+	hud.visible = game.state != "demo" and not (screens.up and not paused)
+	var then := Time.get_ticks_usec()
+	hud.tick(dt)
+	cabin.tick(dt, game.seated())
+	shown_c.visible = game.seated() > 0.0
+	think_ms += (Time.get_ticks_usec() - then) / 1000.0
+	_keep_up(dt)
+	if bot:
+		bot.after(dt)

@@ -1,0 +1,1639 @@
+class_name Game
+extends Stage
+## One sortie: the player's jet, everyone else, what they fire, the cameras, and the story's steps. (What it is made of: stage.gd.)
+
+
+## Three legs with wheels. They swing out of the belly as the gear comes down (show_legs).
+# ---------------------------------------------------------------- starting
+
+func begin(which: int) -> void:
+	sortie = which
+	jets = 3
+	if which >= 0:
+		data = Sorties.LIST[which]
+		steps = data.steps
+		skill = data.skill
+	else:
+		data = {"name": "ENDLESS", "day": "noon", "start": "air", "near": "field", "par": 0, "wing": false}
+		steps = []
+		skill = 0.15
+	world.set_day(data.day)
+	middle = place_of(data.near)
+	if data.start == "runway":
+		state = "fly"
+		player.ground = field.y + 0.8
+		player.position = field + Vector3(0, 0.8 + player.leg, 430)
+		player.speed = 0.0
+		player.face(Vector3.FORWARD)
+		player.wheels = true
+		player.gear_out = true
+		player.gear = 1.0
+	else:
+		state = "fly"
+		var from := middle + Vector3(0, 0, 2300).rotated(Vector3.UP, randf() * TAU)
+		from.y = maxf(World.floor_y(from.x, from.z) + 260.0, 520.0)
+		player.position = from
+		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized())
+	a_lag = player.frame
+	b_lag = player.frame
+	if data.wing:
+		wing = spawn("bishop", player.position + player.frame.x * 55.0 + Vector3(0, 6, 22), player.ahead())
+		wing.side = 0
+		if player.wheels:
+			wing.position = field + Vector3(-160, 240, 1500)
+	banner = data.name
+	banner_t = 3.2
+
+
+## The hangar shows this plane. (Only behind the menus.)
+func show_plane(id: String) -> void:
+	var p := Planes.find(id)
+	showing = true
+	if is_instance_valid(wing):
+		drop(wing)
+		wing = null
+	if p.id == plane.id and state == "demo" and shown_id == id:
+		return
+	shown_id = id
+	plane = p
+	var old := player
+	player = _new_jet()
+	player.position = old.position
+	player.speed = player.cruise
+	player.face(old.ahead())
+	old.queue_free()
+	shade.mesh = Models.mesh(plane.id)
+	player.gear_out = false
+	player.gear = 0.0
+
+
+## A quiet flight behind the title.
+func demo() -> void:
+	state = "demo"
+	world.set_day(["dawn", "noon", "afternoon", "sunset"].pick_random())
+	player.position = field + Vector3(-900, 420, 2600)
+	player.face(Vector3(0.3, 0, -1).normalized())
+	a_lag = player.frame
+	b_lag = player.frame
+	wing = spawn("bishop", player.position + player.frame.x * 42.0 + Vector3(0, 5, 26), player.ahead())
+	wing.side = 0
+
+
+# ---------------------------------------------------------------- questions others ask
+
+# ---------------------------------------------------------------- every frame
+
+func tick(dt: float) -> void:
+	if slowmo > 0.0:
+		slowmo -= dt
+		dt *= 0.35
+	state_t += dt
+	if world.tick(dt):
+		Snd.play("thunder%d" % randi_range(1, 2), -4.0, randf_range(0.85, 1.1), randf_range(0.2, 1.4))
+	fx.now = world.clock
+	if state != "won" and state != "lost" and state != "demo":
+		clock += dt
+	_run_steps(dt)
+	match state:
+		"fly": _fly(dt)
+		"eject": _eject(dt)
+		"chute": _chute(dt)
+		"pickup": _pickup(dt)
+		"crash": _crashed(dt)
+		"lost": _drift(dt)
+		"won", "demo": _cruise(dt)
+	if player.visible:
+		player.show_body(dt, fx.now)
+		_show_legs()
+	_foes(dt)
+	_pieces(dt)
+	_shots(dt)
+	_rockets(dt)
+	_drops(dt)
+	_talk(dt)
+	_camera(dt)
+	_shadow()
+	_sounds(dt)
+	var flyers: Array = [player] if player.visible else []
+	for f in foes:
+		if f.kind in ["air", "drone", "path"] and f.position.distance_squared_to(cam.position) < 2.2e6:
+			flyers.append(f)
+	fx.draw_trails(flyers)
+	fx.draw_tracers(shots)
+	for e: Array in feed:
+		e[2] += dt
+	while not feed.is_empty() and feed[0][2] > 3.0:
+		feed.pop_front()
+	hurt = maxf(hurt - dt * 1.6, 0.0)
+	shake = maxf(shake - dt * 1.9, 0.0)
+	banner_t -= dt
+	hint_t -= dt
+	chain_t -= dt
+	cut = maxf(cut - dt * 1.8, 0.0)
+	if chain_t <= 0.0:
+		chain = 0
+
+
+func _fly(dt: float) -> void:
+	safe = maxf(safe - dt, 0.0)
+	_view_keys()
+	var s: Vector2 = pad.steer
+	if s.length() > 0.5:
+		used["steer"] = true
+	player.auto = true
+	if view == "top" and not player.wheels:
+		player.want = _top_stick(s)
+	elif Snd.opt.easy:
+		player.want = s.limit_length(1.0)
+	else:
+		player.auto = false
+		player.stick = s
+	player.push = pad.push
+	player.brake = pad.brake and pad.push <= 0.0
+	if player.boost:
+		used["boost"] = true
+		shake = maxf(shake, 0.08)
+	flare_t -= dt
+	if pad.roll and plane.has("tail_gun"):
+		_flares()
+	elif pad.roll and player.spin <= 0.0:
+		used["roll"] = true
+		var way := signf(s.x) if absf(s.x) > 0.1 else (1.0 if randf() > 0.5 else -1.0)
+		player.roll_over(way)
+		Snd.play("roll", -5.0, randf_range(0.95, 1.05))
+		for m in rockets:
+			if not m.mine and m.target == player and m.position.distance_to(player.position) < 330.0:
+				m.lost = true
+				say_feed("MISSILE DODGED", Pix.BLUE)
+	_gear_key()
+	player.fly(dt)
+	_look_ahead()
+	_mach(dt)
+	_guns(dt)
+	_locks(dt)
+	_bombing(dt)
+	_touch(dt)
+	_ground_crew(dt)
+	if state != "fly":
+		return
+	if player.stalled and player.position.y < 12000.0:
+		shake = maxf(shake, 0.22)
+	elif absf(player.gee) > player.gmax * 0.8:
+		shake = maxf(shake, 0.13)
+	if hull < plane.hull * 0.45:
+		smoke_t -= dt
+		if smoke_t <= 0.0:
+			smoke_t = 0.045
+			fx.puff(player.position + player.frame.z * 9.0, player.vel * 0.15 + Fx.anywhere() * 2.0, 1.4, 4.2, 1.1, Color(0.20, 0.19, 0.22), 0, 3.0, 1.4)
+
+
+func _view_keys() -> void:
+	if pad.view:
+		pad.view = false
+		used["view"] = true
+		set_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()])
+
+
+func set_view(v: String) -> void:
+	if v == view:
+		return
+	view_was = view
+	view = v
+	view_t = 0.0
+	Snd.play("whoosh", -14.0, 1.3)
+
+
+func _top_stick(s: Vector2) -> Vector2:
+	## Seen from above the stick points where to go; the height looks after itself.
+	var out := Vector2.ZERO
+	var f := Vector2(player.ahead().x, player.ahead().z).normalized()
+	if s.length() > 0.25:
+		out.x = clampf(f.angle_to(Vector2(s.x, -s.y)) * 2.3, -1.0, 1.0)
+	var low := World.floor_y(player.position.x + player.vel.x * 1.5, player.position.z + player.vel.z * 1.5)
+	var high := 520.0
+	if mark and is_instance_valid(mark) and mark.alive():
+		high = mark.position.y if mark.kind in ["air", "drone", "path", "part"] else mark.position.y + 170.0
+	high = maxf(high, low + 120.0)
+	out.y = clampf((high - player.position.y) / 90.0 - player.ahead().y * 2.2, -0.9, 0.9)
+	return out
+
+
+## How long until we hit something if nobody pulls: for the warning.
+func _look_ahead() -> void:
+	impact = 99.0
+	var p := player.position
+	var sink := player.vel
+	if p.y - 700.0 > 900.0 and sink.y > -200.0:
+		pull_up = false
+		return
+	for i in range(1, 15):
+		var t := i * 0.3
+		var q := p + sink * t
+		if q.y < World.solid_y(q.x, q.z) + 4.0:
+			impact = t
+			break
+	# what the jet needs to get out of it
+	var turn := minf(player.gmax * Craft.G, 0.6125 * Craft.air(p.y) * player.speed * player.speed * player.grip)
+	var down := asin(clampf(-player.vel.y / maxf(player.speed, 1.0), 0.0, 1.0))
+	pull_up = impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0)
+
+
+## Crossing the speed of sound, and what the air does near it.
+func _mach(dt: float) -> void:
+	mach_t -= dt
+	var m := player.mach
+	if m >= 1.0 and mach_was < 1.0 and mach_t <= 0.0:
+		mach_t = 5.0
+		shake = 1.0
+		fx.shock(player.position, player.vel, player.att)
+		Snd.play("sonic", 2.0)
+		Snd.rumble(1.0, 1.0, 0.45)
+		say_feed("SOUND BARRIER BROKEN", Pix.GOLD)
+		if not used.has("mach1") and data.get("id", "") != "sable":
+			used["mach1"] = true
+			say("mach1")
+	elif m > 0.955 and m < 1.0:
+		shake = maxf(shake, 0.20 + (m - 0.955) * 5.0)
+	mach_was = m
+	var h := player.position.y
+	var damp := 1.0 - smoothstep(4500.0, 9000.0, h)
+	var k := exp(-pow((m - 0.995) / 0.034, 2.0)) * damp
+	vapor.visible = k > 0.03
+	(vapor.material_override as ShaderMaterial).set_shader_parameter("k", k)
+	trail_c -= dt
+	var b := player.pose() * float(plane.size)
+	if h > 7500.0 and h < 19000.0 and player.thrust > 0.15 and trail_c <= 0.0:       # the engines' breath freezes
+		trail_c = 0.022
+		for f: Vector3 in plane.flames:
+			fx.puff(player.position + b * (f + Vector3(0, 0, 6)), player.vel * 0.02, 3.2, 11.0, randf_range(7.0, 10.0), Color(0.98, 0.99, 1.0), 0, 0.0, 0.6)
+	elif damp > 0.2 and player.gee > maxf(player.gmax * 0.66, 5.0) and trail_c <= 0.0:       # and the air over the wings
+		trail_c = 0.022
+		var w: Vector3 = plane.tips
+		for side: float in [-1.0, 1.0]:
+			fx.puff(player.position + b * Vector3(w.x * side * randf_range(0.25, 0.75), 0.7, w.z * 0.45 + randf_range(-1.5, 1.0)), player.vel * 0.93 + player.att.y * 3.0, 1.5, 3.2, randf_range(0.10, 0.20), Color(1, 1, 1), 0, 0.0, 0.4)
+	var hard := smoothstep(player.gmax * 0.80, player.gmax, player.gee)
+	dim = move_toward(dim, hard, dt * (0.14 if hard > dim else 0.6))
+	for s: Array in [["high1", 10000.0], ["high2", 20000.0]]:
+		if h > s[1] and not used.has(s[0]):
+			used[s[0]] = true
+			say(s[0])
+			say_feed("%d,000 METERS" % int(s[1] / 1000.0), Pix.BLUE)
+
+
+# ---------------------------------------------------------------- touching things
+
+## The points of the jet that can hit something.
+func _touch(dt: float) -> void:
+	scrape_t -= dt
+	var p := player.position
+	if player.wheels:
+		_on_the_ground()
+		return
+	if player.gear > 0.9 and _wheels_meet():
+		return
+	if p.y < 720.0 and not (player.gear > 0.2 and player.air_t < 2.5):        # (just off the runway the tail hangs low)
+		var back := player.vel * dt * 0.5
+		for c in _corners():
+			for k in 2:                               # and where it was half a moment ago: a thin ridge at Mach 1
+				var q := c - back * k
+				if _in_a_building(q):
+					_smash(q, false)
+					return
+				var y := World.roof_y(q.x, q.z)
+				if q.y < y:
+					_meet_ground(q, y)
+					if state != "fly":
+						return
+	for f in foes:
+		if not f.alive():
+			continue
+		var d := f.position.distance_to(p)
+		if not f.big():
+			if d < 8.5 and f.side == 1:               # (Bishop always gets out of the way)
+				harm(f, 9999.0, f.position)
+				_smash(p, false, f.type)
+				return
+		elif d < 260.0 and (f.struck(p, p + player.vel * 0.03) != null or f.struck(p + player.frame.x * 8.0, p - player.frame.x * 8.0) != null):
+			harm(f, 90.0, p)
+			_smash(p, f.kind == "sea", f.type)
+			return
+
+
+## Hangars, the terminal, the tower and the tanks at Haven (tools/models.py: airfield).
+## Rolling: over the strip, the grass, or off the edge of the world.
+func _on_the_ground() -> void:
+	var p := player.position
+	var y := World.floor_y(p.x, p.z) + (0.8 if on_strip(p) else 0.0)
+	var on := p + player.vel.normalized() * 9.0
+	if World.land(p.x, p.z) < -0.5 and not on_strip(p):
+		player.wheels = false
+		_smash(p, true)
+		return
+	for c in _corners():
+		if _in_a_building(c):
+			player.wheels = false
+			_smash(c, false)
+			return
+	if player.speed > 22.0 and World.solid_y(on.x, on.z) - y > 4.5:
+		player.wheels = false
+		_smash(on, false)
+		return
+	if y < player.ground - 0.7 and player.speed > 40.0:      # the ground drops away: we are flying
+		player.wheels = false
+		return
+	player.ground = lerpf(player.ground, y, 0.35)
+	if not on_strip(p):
+		shake = maxf(shake, clampf(player.speed / 130.0, 0.0, 0.4))
+	elif player.speed > 20.0:
+		shake = maxf(shake, player.speed * 0.0011)
+
+
+## The wheels are down: do they touch, and how hard? True = something came of it.
+func _wheels_meet() -> bool:
+	var p := player.position
+	var y := World.floor_y(p.x, p.z) + (0.8 if on_strip(p) else 0.0)
+	if p.y - player.leg > y or player.air_t < 0.8:
+		return false
+	var wet := y <= 0.05
+	var up := Vector3(World.floor_y(p.x - 12, p.z) - World.floor_y(p.x + 12, p.z), 24.0, World.floor_y(p.x, p.z - 12) - World.floor_y(p.x, p.z + 12)).normalized()
+	var into := -player.vel.dot(up)
+	var tilt := absf(atan2(player.att.x.y, player.att.y.y))
+	if wet or up.y < 0.975 or into > 13.0 or tilt > 0.42 or player.ahead().y < -0.20 or World.solid_y(p.x, p.z) > y + 3.0:
+		_smash(p + Vector3.DOWN * player.leg, wet)
+		return true
+	touch_v = maxf(into, 0.0)
+	player.ground = y
+	player.position.y = y + player.leg
+	player.speed = Vector3(player.vel.x, 0, player.vel.z).length()
+	player.wheels = true
+	Snd.play("touch", 0.0, randf_range(0.95, 1.05))
+	Snd.rumble(0.6, 0.8, 0.2)
+	shake = maxf(shake, 0.25 + into * 0.05)
+	for side: float in [-1.0, 1.0]:
+		for i in 5:
+			fx.puff(p + player.frame.x * side * 4.0 + Vector3.DOWN * (player.leg - 0.6), player.vel * 0.25 + Fx.anywhere() * 3.0 + Vector3.UP * 2.0, 1.2, 6.0, randf_range(0.7, 1.3), Color(0.86, 0.86, 0.88), 0, 1.5, 1.8)
+	if into > 7.5:
+		hit_me(plane.hull * 0.05 * (into - 6.0), p + Vector3.DOWN * 10.0, true, "hard landing")
+		say_feed("HARD LANDING", Pix.RED)
+	elif on_strip(p):
+		say_feed("PERFECT LANDING" if into < 2.6 else "GOOD LANDING", Pix.GREEN)
+	return true
+
+
+## A bomber does not roll. It throws out burning flares, and the missiles go for those.
+func _flares() -> void:
+	if flare_t > 0.0 or player.wheels:
+		return
+	flare_t = 3.5
+	used["roll"] = true
+	Snd.play("missile", -10.0, 1.5)
+	for i in 14:
+		var side := -1.0 if i % 2 else 1.0
+		var v := player.vel * 0.45 + player.att.x * side * randf_range(18, 46) + player.att.y * randf_range(-30, 6)
+		var at := player.position + player.att.x * side * 5.0 + player.att.z * randf_range(0, 14)
+		fx.puff(at, v, 2.6, 1.6, randf_range(1.4, 2.6), Color(1.0, 0.90, 0.65), 3, -14.0, 0.9)
+		fx.puff(at, v * 0.8, 1.5, 7.0, randf_range(1.2, 2.4), Color(0.95, 0.95, 0.97), 0, 1.0, 1.0)
+	for m in rockets:
+		if not m.mine and m.target == player and m.position.distance_to(player.position) < 1100.0:
+			m.lost = true
+			say_feed("MISSILE FOOLED", Pix.BLUE)
+
+
+func _gear_key() -> void:
+	if player.wheels:
+		return
+	if pad.gear:
+		pad.gear = false
+		if not player.gear_out and player.speed > 165.0:
+			say_feed("TOO FAST FOR THE WHEELS", Pix.RED)
+			Snd.play("empty", -6.0)
+		else:
+			_gear(not player.gear_out)
+			used["gear"] = true
+	elif player.gear_out and player.speed > 150.0:    # nobody has to remember to pull them up
+		_gear(false)
+
+
+func _gear(out: bool) -> void:
+	player.gear_out = out
+	Snd.play("gear", -3.0, 1.0 if out else 1.12)
+	say_feed("WHEELS DOWN" if out else "WHEELS UP", Pix.PAPER)
+
+
+## Standing still at Haven: repaired, reloaded, and off again.
+func _ground_crew(dt: float) -> void:
+	var p := player.position
+	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
+	var needs := hull < float(plane.hull) or bombs < int(plane.bombs) or landing
+	if not home or clock < 1.0 or player.push > 0.0 or (service == 0.0 and not needs):
+		service = 0.0 if not home else service
+		return
+	if service < 0.0:
+		return
+	service += dt / 3.2
+	if service >= 1.0:
+		service = -1.0
+		_like_new()
+		Snd.play("clunk", 0.0)
+		say_feed("REPAIRED AND RELOADED", Pix.GREEN)
+		if landing:
+			landed_ok = true
+			score += 1500 if touch_v < 2.6 else 1000
+			say_feed("LANDING BONUS  +%d" % (1500 if touch_v < 2.6 else 1000), Pix.GOLD)
+
+
+# ---------------------------------------------------------------- bombs
+
+func _bombing(dt: float) -> void:
+	bomb_t -= dt
+	drop_at = []
+	if plane.has("tail_gun"):
+		_tail_gunner(dt)
+	if arm != "bomb" or player.wheels:
+		return
+	drop_at = Bomb.aim(player.position + Vector3.DOWN * 2.0, player.vel)
+	if pad.release and bomb_t <= 0.0:
+		if bombs <= 0:
+			if pad.rocket:
+				Snd.play("empty", -8.0)
+				say_feed("NO BOMBS. LAND AT HAVEN FOR MORE", Pix.RED)
+				if not used.has("nobombs"):
+					used["nobombs"] = true
+					say("nobombs")
+			return
+		bomb_t = 0.20 if plane.bombs > 6 else 0.45
+		bombs -= 1
+		bombs_out += 1
+		used["bomb"] = true
+		var b := Bomb.new()
+		b.blast = plane.blast
+		b.vel = player.vel + Fx.anywhere() * 1.2
+		add_child(b)
+		b.position = player.position + player.att.y * -2.6 + player.att.x * (1.5 if bombs % 2 else -1.5)
+		b.basis = player.att
+		drops.append(b)
+		Snd.play("release", -2.0, randf_range(0.95, 1.05))
+
+
+func _drops(dt: float) -> void:
+	for b: Bomb in drops.duplicate():
+		if not b.step(dt):
+			continue
+		drops.erase(b)
+		var at := b.position
+		at.y = World.floor_y(at.x, at.z)
+		if at.y <= 0.05:
+			fx.splash(Vector3(at.x, 1, at.z), 26.0)
+			Snd.at("splash", at, cam, 2.0)
+		else:
+			fx.crater(at, 26.0)
+		bang(at, 1.3)
+		if _blast(at, b.blast, 66.0):
+			bombs_in += 1
+		b.queue_free()
+
+
+## Everything of theirs near an explosion gets its share. True = it hurt somebody.
+func _blast(at: Vector3, dmg: float, wide: float) -> bool:
+	var any := false
+	for f in foes.duplicate():
+		if f.side == 0 or not f.alive() or f.shut or f.kind in ["boss", "air", "drone"]:
+			continue
+		var d := maxf(f.position.distance_to(at) - Vector2(f.box.size.x, f.box.size.z).length() * 0.30, 0.0)
+		if d < wide:
+			any = true
+			harm(f, dmg * (1.0 - 0.75 * d / wide), at)
+	var me := player.position.distance_to(at)
+	if me < wide * 1.1 and state == "fly":
+		hit_me(38.0 * (1.0 - me / (wide * 1.1)) + 6.0, at, false, "own bomb")
+	return any
+
+
+func _tail_gunner(dt: float) -> void:
+	tail_t -= dt
+	if tail_t > 0.0:
+		return
+	tail_t = 0.11
+	var best: Foe = null
+	var far := 760.0
+	for f in foes:
+		if f.kind == "air" and f.side == 1 and f.alive():
+			var to := f.position - player.position
+			if to.length() < far and player.ahead().dot(to.normalized()) < 0.1:
+				far = to.length()
+				best = f
+	if best == null or fmod(clock, 1.9) > 1.1:
+		return
+	var from := player.position + player.att.z * float(plane.tail) * 1.5 + player.att.y * 2.0
+	var lead := best.position - from + (best.vel - player.vel) * (far / 800.0)
+	var s := Shot.new()
+	s.pos = from
+	s.vel = (lead.normalized() + Fx.anywhere() * 0.016).normalized() * 800.0 + player.vel
+	s.life = 1.1
+	s.dmg = 3.0
+	s.counts = false
+	s.col = Color(1.0, 0.82, 0.45)
+	shots.append(s)
+	Snd.play("gun", -17.0, 0.86)
+
+
+func _meet_ground(at: Vector3, y: float) -> void:
+	var up := Vector3(World.solid_y(at.x - 8, at.z) - World.solid_y(at.x + 8, at.z), 16.0, World.solid_y(at.x, at.z - 8) - World.solid_y(at.x, at.z + 8)).normalized()
+	var into := -player.vel.dot(up)
+	var wet := y <= 0.05
+	var tilt := absf(atan2(player.att.x.y, player.att.y.y))
+	if into > (9.0 if not wet else 7.0) or tilt > 0.6 or at.y < y - 9.0 or y > World.floor_y(at.x, at.z) + 3.0:
+		_smash(at, wet)
+		return
+	# a touch, not a crash: it scrapes along and jumps back up
+	player.position.y += y - at.y + 0.4
+	player.vel += up * (maxf(into, 0.0) * 1.25 + 3.0)
+	player.vel *= 0.97
+	if wet:
+		fx.splash(Vector3(at.x, 0.5, at.z), 5.0)
+	else:
+		fx.sparks(at, 9, 45.0, player.vel * 0.7)
+		fx.puff(at, player.vel * 0.3 + Vector3.UP * 6.0, 3.0, 12.0, 1.2, Color(0.62, 0.55, 0.44), 0, 3.0, 1.6)
+	if scrape_t <= 0.0:
+		scrape_t = 0.35
+		Snd.play("crash", -4.0, randf_range(0.9, 1.2))
+		var on_strip := absf(at.x - field.x) < 24.0 and absf(at.z - field.z) < 470.0
+		hit_me(plane.hull * (0.07 if on_strip else 0.18), at, true, "ground")
+
+
+## The jet is gone, all at once.
+func _smash(at: Vector3, wet: bool, into := "ground") -> void:
+	if state != "fly":
+		return
+	hurt_by["crash: " + into] = float(hurt_by.get("crash: " + into, 0.0)) + 1.0
+	hull = 0.0
+	jets -= 1
+	lost_jets += 1
+	chain = 0
+	mark = null
+	lock = 0.0
+	state = "crash"
+	state_t = 0.0
+	in_pieces = true
+	wreck = at
+	if at.y < 60.0 or at.y < World.floor_y(at.x, at.z) + 20.0:
+		wreck.y = World.floor_y(at.x, at.z)
+	wreck_way = Vector3(player.vel.x, 0, player.vel.z)
+	wreck_way = wreck_way.normalized() if wreck_way.length() > 10.0 else Vector3.FORWARD
+	pick_dir = wreck_way
+	player.visible = false
+	for a: Array in player.trail_a:
+		a.clear()
+	for m in rockets:
+		if m.target == player:
+			m.lost = true
+	radio.clear()
+	slowmo = 1.1
+	shake = 1.0
+	hurt = 0.0
+	Snd.rumble(1.0, 1.0, 0.9)
+	Snd.play("crash", 2.0, 0.8)
+	Snd.play("boom3", 2.0, 0.9)
+	if wet:
+		Snd.play("splash", 2.0, 0.7)
+	fx.crash(wreck, player.vel, wet)
+	_scatter(at, player.vel, 13)
+	if jets > 0:
+		say(["crash1", "crash2"].pick_random())
+
+
+## Pieces of a jet, tumbling and smoking.
+func _crashed(dt: float) -> void:
+	smoke_t -= dt
+	if smoke_t <= 0.0 and wreck.y > 0.05 and wreck.y < World.floor_y(wreck.x, wreck.z) + 1.0:
+		smoke_t = 0.07
+		var o := Vector3(randf_range(-7, 7), 1.0, randf_range(-7, 7))
+		fx.puff(wreck + o, Vector3.UP * 7.0, 3.5, 6.5, 0.7, Color.WHITE, 1, 7.0, 1.0)
+		fx.puff(wreck + o + Vector3.UP * 7.0, Vector3.UP * 11.0 + Vector3(2, 0, 1), 6.0, 24.0, 3.6, Color(0.13, 0.12, 0.14), 0, 11.0, 0.5)
+	var quick: bool = pad.fire or pad.rocket or pad.roll
+	if state == "crash" and state_t > (4.2 if not quick else 1.5):
+		if jets <= 0:
+			lose("lost")
+		else:
+			_fresh_jet()
+
+
+## After a crash there is nobody to pick up: the next jet comes in from the side, high enough to be safe.
+func _fresh_jet() -> void:
+	var to := middle - wreck
+	to.y = 0.0
+	if mark == null and to.length() < 900.0:
+		to = wreck_way
+	to = to.normalized()
+	var from := wreck - to * 1300.0
+	var top := 0.0
+	for i in 26:
+		var q := from + to * i * 110.0
+		top = maxf(top, World.floor_y(q.x, q.z))
+	from.y = maxf(top + 330.0, 520.0)
+	state = "fly"
+	state_t = 10.0
+	in_pieces = false
+	cut = 1.0
+	player.visible = true
+	player.position = from
+	player.speed = player.cruise
+	player.face(to)
+	player.spin = 0.0
+	player.steer = Vector2.ZERO
+	player.thrust = 0.5
+	player.wheels = false
+	player.gear_out = false
+	player.gear = 0.0
+	_like_new()
+	safe = 3.0
+	a_lag = player.frame
+	b_lag = player.frame
+	view_t = 1.0
+	say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
+
+
+func _guns(dt: float) -> void:
+	gun_t -= dt
+	rack = minf(rack + dt / float(plane.reload), float(plane.rack))
+	heat = maxf(heat - dt * (0.42 if not pad.fire or jammed else 0.0), 0.0)
+	if jammed and heat < 0.35:
+		jammed = false
+	if pad.fire and not jammed and not player.wheels:
+		used["gun"] = true
+		if gun_t <= 0.0:
+			gun_t = plane.gun.gap
+			heat += float(plane.gun.heat)
+			if heat >= 1.0:
+				heat = 1.0
+				jammed = true
+				Snd.play("jam", -4.0)
+			fired += 1
+			var s := Shot.new()
+			var side := -1.0 if fired % 2 else 1.0
+			var rb := player.body.global_basis.orthonormalized()
+			s.pos = player.position + rb * Vector3(2.1 * side, -0.3, -9.0)
+			var dir := _assist()
+			dir = (dir + Fx.anywhere() * 0.0045).normalized()
+			s.vel = dir * GUN_FAST + player.vel
+			s.life = 1.05
+			s.dmg = plane.gun.dmg
+			s.fat = 0.5 + 0.05 * (s.dmg - 4.0)
+			shots.append(s)
+			fx.puff(s.pos + player.vel * dt, player.vel, 1.6, 2.4, 0.05, Color(1.0, 0.86, 0.4), 5, 0.0, 0.01)
+			Snd.play("gun", -9.0, randf_range(0.94, 1.06) * (0.72 if s.dmg > 8.0 else 1.0))
+			shake = maxf(shake, 0.13)
+	if pad.swap:
+		pad.swap = false
+		arm = "bomb" if arm == "missile" else "missile"
+		used["swap"] = true
+		Snd.play("tick", -6.0)
+		say_feed("BOMBS" if arm == "bomb" else "MISSILES", Pix.PAPER)
+	if pad.rocket and arm == "missile" and not player.wheels:
+		if rack >= 1.0:
+			used["missile"] = true
+			rack -= 1.0
+			var m := Missile.new()
+			m.position = player.position + player.body.global_basis.orthonormalized() * Vector3(4.0 * (1 if int(rack) % 2 else -1), -1.4, 0)
+			m.vel = player.ahead() * player.speed
+			m.speed = player.speed + 40.0
+			m.turn = 2.7
+			if lock >= 1.0 and is_instance_valid(mark):
+				m.target = mark
+			add_child(m)
+			rockets.append(m)
+			Snd.play("missile", -3.0)
+		else:
+			Snd.play("empty", -8.0)
+
+
+## Where bullets really go: straight ahead, bent a little towards a target that is nearly in the sights.
+func _assist() -> Vector3:
+	var nose := player.ahead()
+	var best := nose
+	var close := deg_to_rad(4.6 if view != "top" else 11.0)
+	for f in foes:
+		if f.side == 0 or not f.alive() or f.shut or f.kind == "boss":
+			continue
+		var lead := lead_to(f)
+		if lead.length() > 1050.0:
+			continue
+		var d := lead.normalized()
+		var a := nose.angle_to(d)
+		if view == "top":
+			a = absf(Vector2(nose.x, nose.z).angle_to(Vector2(d.x, d.z)))
+		if a < close:
+			close = a
+			best = d
+	return best
+
+
+func lead_to(f: Foe) -> Vector3:
+	var to := f.position - player.position
+	if f.kind == "sea":
+		to.y += f.box.size.y * 0.3
+	elif f.kind == "site":
+		to.y += f.box.size.y * 0.4
+	var t := to.length() / GUN_FAST
+	return to + (f.vel - player.vel) * t
+
+
+func _locks(dt: float) -> void:
+	var nose := player.ahead()
+	var wide := 0.955 if view != "top" else 0.80
+	var ok := func(f: Foe) -> bool:
+		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss":
+			return false
+		var to := f.position - player.position
+		return to.length() < 1900.0 and nose.dot(to.normalized()) > wide
+	var choose := pad.next as bool
+	if choose or not ok.call(mark):
+		var best: Foe = null
+		var far := 1e9
+		for f in foes:
+			if ok.call(f) and not (choose and f == mark):
+				var to := f.position - player.position
+				var d := (1.0 - nose.dot(to.normalized())) * 9000.0 + to.length() * 0.4
+				if d < far:
+					far = d
+					best = f
+		if best or not choose:
+			if best != mark:
+				lock = 0.0
+			mark = best
+			if choose and best:
+				Snd.play("tick", -8.0)
+	if mark:
+		var was := lock
+		lock = minf(lock + dt / 0.7, 1.0)
+		if was < 1.0 and lock >= 1.0:
+			Snd.play("locked", -9.0)
+	else:
+		lock = 0.0
+
+
+func _foes(dt: float) -> void:
+	tokens_t -= dt
+	if tokens_t <= 0.0:                               # who may go for the kill
+		tokens_t = 0.9
+		var near: Array[Foe] = []
+		for f in foes:
+			if f.kind == "air" and f.side == 1 and f.alive():
+				near.append(f)
+		near.sort_custom(func(a: Foe, b: Foe) -> bool: return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
+		var n := 1 + int(skill * 1.9)
+		for f in near:
+			f.hunt = n > 0 or f.type == "vulture"
+			n -= 1
+	for f in foes.duplicate():
+		if f.dying >= 0.0:
+			continue
+		f.think(self, dt)
+		if f.kind == "air" and not f.fled and f.position.y < World.floor_y(f.position.x, f.position.z) + 1.5:
+			harm(f, 9999.0, f.position, f.tailed > 0.4 or f == mark)      # they can crash too
+			continue
+		f.show_foe(dt, fx.now)
+		if f.fled and f.position.distance_to(player.position) > 3500.0:
+			drop(f)
+			continue
+		if f.kind == "air" and f.side == 1 and f.position.distance_to(player.position) < 60.0 and whoosh_t <= 0.0:
+			whoosh_t = 1.5
+			Snd.play("whoosh", -5.0, randf_range(0.9, 1.2))
+	whoosh_t -= dt
+	for f in falling.duplicate():
+		if f.fall(self, dt):
+			falling.erase(f)
+			var at: Vector3 = f.position
+			if f.kind == "sea":
+				fx.splash(Vector3(at.x, 2, at.z), 30.0)
+			elif f.kind == "boss":
+				for i in 7:
+					fx.boom(at + Vector3(randf_range(-30, 30), randf_range(0, 40), randf_range(-100, 100)), 40.0)
+				fx.splash(Vector3(at.x, 2, at.z), 70.0)
+				shake = 1.0
+				world.flash = 1.0
+				Snd.play("boom3", 3.0, 0.7)
+			elif at.y < 8.0 and World.land(at.x, at.z) < 0.0:
+				fx.splash(Vector3(at.x, 1, at.z), 14.0)
+				Snd.at("splash", at, cam, 0.0)
+			else:
+				fx.boom(at, f.t.boom, f.vel * 0.3)
+				bang(at, 0.8)
+			drop(f)
+
+
+func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false) -> void:
+	var s := Shot.new()
+	s.pos = from
+	s.mine = f.side == 0
+	s.credit = false
+	s.by = f.type
+	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) if f.side == 1 else 0.02
+	s.vel = (dir + Fx.anywhere() * loose).normalized() * fast
+	s.life = 1.9 if heavy else 1.4
+	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else 2.0
+	s.col = Color(1.0, 0.42, 0.24) if f.side == 1 else Color(0.6, 0.9, 1.0)
+	s.fat = 0.9 if heavy else 0.55
+	s.tall = 7.0 if heavy else 11.0
+	shots.append(s)
+	Snd.at("gun2" if not heavy else "flak", from, cam, -5.0)
+
+
+func foe_rocket(f: Foe, who: Craft, from := Vector3.INF, dir := Vector3.ZERO) -> void:
+	var m := Missile.new()
+	m.mine = f.side == 0
+	m.by = f.type
+	m.target = who
+	m.position = f.position + f.ahead() * 12.0 if from == Vector3.INF else from
+	m.vel = (f.ahead() if dir == Vector3.ZERO else dir) * 150.0
+	m.turn = 0.95 + skill * 0.30
+	m.life = 8.0
+	add_child(m)
+	rockets.append(m)
+	Snd.at("missile", m.position, cam, 0.0)
+
+
+func _shots(dt: float) -> void:
+	var keep: Array[Shot] = []
+	for s in shots:
+		s.life -= dt
+		if s.life <= 0.0:
+			continue
+		var a := s.pos
+		var b := a + s.vel * dt
+		s.pos = b
+		var spent := false
+		if s.mine:
+			for f in foes:
+				if f.side == 0 or f.dying >= 0.0 or f.position.distance_squared_to(b) > 40000.0:
+					continue
+				var hit: Variant = f.struck(a, b)
+				if hit != null:
+					spent = true
+					var at: Vector3 = hit
+					fx.sparks(at, 3, 40.0, f.vel)
+					if f.kind == "boss" or f.shut:
+						Snd.at("tink", at, cam, -8.0)
+					else:
+						if s.credit and s.counts:
+							landed += 1
+						harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and f.kind in ["sea", "part"] else 1.0), at, s.credit)
+					break
+		else:
+			if state == "fly" and a.distance_squared_to(player.position) < 30000.0:
+				var p := Geometry3D.get_closest_point_to_segment(player.position, a, b)
+				var d := p.distance_to(player.position)
+				if d < 7.0:
+					spent = true
+					if player.spin > 0.0 and randf() < 0.85:
+						fx.sparks(p, 2, 50.0)
+						Snd.play("tink", -8.0)
+					else:
+						hit_me(s.dmg, a - s.vel * 0.3, false, s.by)
+				elif d < 26.0 and randf() < 0.5:
+					Snd.play("zip", -12.0, randf_range(0.8, 1.3))
+			if is_instance_valid(ferry) and ferry.alive() and not spent and ferry.position.distance_squared_to(b) < 10000.0:
+				var hit: Variant = ferry.struck(a, b)
+				if hit != null:
+					spent = true
+					fx.sparks(hit, 3, 40.0, ferry.vel)
+					harm(ferry, s.dmg * 0.75, hit, false)
+		if not spent and b.y < 700.0:
+			var low := World.land(b.x, b.z)
+			if b.y < maxf(low, 0.0):
+				spent = true
+				if low <= 0.0:
+					fx.puff(Vector3(b.x, 1, b.z), Vector3.UP * 14.0, 1.0, 4.5, 0.5, Color(0.95, 0.98, 1.0), 4, -8.0, 1.0)
+				else:
+					fx.puff(b, Vector3.UP * 5.0, 1.0, 4.0, 0.6, Color(0.62, 0.55, 0.44), 0, 2.0, 1.0)
+		if not spent:
+			keep.append(s)
+	shots = keep
+
+
+func _rockets(dt: float) -> void:
+	for m: Missile in rockets.duplicate():
+		var was := m.position
+		var done := m.step(dt, fx)
+		var at := m.position
+		if m.mine:
+			for f in foes:
+				if f == boss and is_instance_valid(m.target) and m.target is Foe and (m.target as Foe).hull_part == f:
+					continue                          # it finds its way round the hull
+				if f.side == 1 and f.dying < 0.0 and f.position.distance_squared_to(at) < 40000.0:
+					var hit: Variant = f.struck(was, at + m.vel.normalized() * 6.0)
+					if hit == null and not f.big() and at.distance_to(f.position) < 16.0:
+						hit = at
+					if hit != null:
+						done = true
+						at = hit
+						if not f.shut and f.kind != "boss":
+							harm(f, 62.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at)
+						break
+		elif is_instance_valid(m.target) and not m.lost and at.distance_to(m.target.position) < (13.0 if m.target == player else 26.0):
+			done = true
+			if m.target == player:
+				if state == "fly":
+					hit_me(24.0, was, false, m.by + " rocket")
+			elif m.target is Foe:
+				harm(m.target as Foe, 34.0, at, false)
+		if at.y < World.floor_y(at.x, at.z):
+			done = true
+		if done:
+			fx.boom(at, 7.0, m.vel * 0.1)
+			bang(at, 0.6)
+			rockets.erase(m)
+			m.queue_free()
+
+
+# ---------------------------------------------------------------- hurting
+
+func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
+	if not f.alive() or f.type == "bishop":
+		return
+	f.hp -= dmg
+	f.blink = 1.0
+	f.soot(clampf(1.0 - f.hp / f.full, 0.0, 1.0) * 0.8)
+	Snd.at("hit", at, cam, -7.0)
+	if f.type == "vulture":
+		f.hp = maxf(f.hp, f.full * 0.10 if data.get("id", "") == "sable" else 0.0)
+		if randf() < 0.05 and f.mode != "dodge":
+			f.roll_over([-1.0, 1.0].pick_random())
+	if f.kind == "drone":
+		f.lively = true
+	if f.hp > 0.0:
+		return
+	f.dying = 0.0
+	foes.erase(f)
+	if f == mark:
+		mark = null
+	if f.side == 0:
+		fx.boom(f.position, f.t.boom)
+		bang(f.position, 1.0)
+		f.dying = 6.0
+		falling.append(f)
+		if f == ferry:
+			lose("lostf")
+		return
+	if credit:
+		kills += 1
+		chain = chain + 1 if chain_t > 0.0 else 1
+		chain_t = 9.0
+		var worth: int = int(f.t.pts) * mini(chain, 5)
+		score += worth
+		say_feed("%s  +%d" % [f.t.title, worth] + ("  x%d" % mini(chain, 5) if chain > 1 else ""), Pix.GOLD)
+	else:
+		say_feed("%s DOWN" % f.t.title, Pix.BLUE)
+	fx.boom(f.position, float(f.t.boom) * (0.6 if f.kind in ["air", "path"] else 1.0), f.vel * 0.5)
+	bang(f.position, 1.0)
+	if randf() < 0.45 and quiet_t <= 0.0 and f.kind in ["air", "path"] and f.type != "vulture":
+		say(["kill1", "kill2", "kill3"].pick_random() if data.wing else "kill2")
+	match f.kind:
+		"air", "drone":
+			f.dying = randf_range(0.4, 2.6) if randf() < 0.75 else 0.02
+			f.spin_way = [-1.0, 1.0].pick_random()
+			if f.type == "vulture":
+				f.dying = 4.0
+		"path": f.dying = 7.0
+		"sea": f.dying = 9.0 if f.type != "gunboat" else 4.0
+		"boss": f.dying = 12.0
+		_: f.dying = 0.0
+	if f.t.has("chain"):                              # fuel: it takes its neighbours along
+		var here := f.position
+		var hot: float = f.t.chain
+		var tw := create_tween()
+		tw.tween_interval(randf_range(0.18, 0.5))
+		tw.tween_callback(func() -> void: _blast(here, hot, 80.0))
+	if f.kind in ["site", "part"]:
+		_wreck(f)
+	else:
+		falling.append(f)
+	if f.type == "lev_core":
+		_break_boss()
+	elif f.type == "lev_engine":
+		f.hull_part.speed *= 0.8
+		slowmo = 0.5
+		if count("lev_engine") == 0:
+			for c in foes:
+				if c.type == "lev_core":
+					c.shut = false
+	elif hostiles() == 0 and f.kind != "drone":
+		slowmo = 0.8
+
+
+func _wreck(f: Foe) -> void:
+	for i in 5:
+		fx.boom(f.position + Fx.anywhere() * f.box.size.length() * 0.2, float(f.t.boom) * 0.5)
+	if f.kind == "part":
+		drop(f)
+		return
+	f.soot(1.0)                                       # the pad stays, black and smoking
+	if f.spin_part:
+		f.spin_part.queue_free()
+	f.set_process(false)
+	var here := f.position
+	var tw := create_tween().set_loops(60)
+	tw.tween_callback(func() -> void: fx.puff(here + Vector3.UP * 6.0, Vector3.UP * 9.0 + Fx.anywhere() * 2.0, 5.0, 17.0, 4.0, Color(0.15, 0.14, 0.17), 0, 9.0, 0.6)).set_delay(0.3)
+
+
+func _break_boss() -> void:
+	for p in foes.duplicate():
+		if p.kind == "part":
+			fx.boom(p.position, 18.0)
+			drop(p)
+	boss.dying = 11.0
+	foes.erase(boss)
+	falling.append(boss)
+	slowmo = 1.2
+	world.flash = 1.0
+
+
+func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
+	if state != "fly" or safe > 0.0:
+		return
+	hurt_by[by] = float(hurt_by.get(by, 0.0)) + dmg
+	hull -= dmg
+	player.blink = 1.0
+	player.soot(clampf(1.0 - hull / float(plane.hull), 0.0, 1.0) * 0.8)
+	hurt = minf(hurt + 0.12 + dmg / 45.0, 1.0)
+	hurt_from = from
+	shake = maxf(shake, 0.35 + dmg / 60.0)
+	Snd.play("hurt" if not crash else "crash", -2.0, randf_range(0.9, 1.1))
+	Snd.rumble(0.5, 1.0, 0.18 + dmg * 0.006)
+	fx.sparks(player.position, 5, 50.0, player.vel)
+	if hull <= 0.0:
+		_go_down()
+	elif hull < plane.hull * 0.35 and not used.has("low") and data.get("wing", false):
+		used["low"] = true
+		say("low")
+
+
+# ---------------------------------------------------------------- down, and up again
+
+func _go_down() -> void:
+	hull = 0.0
+	jets -= 1
+	lost_jets += 1
+	state = "eject"
+	state_t = 0.0
+	chain = 0
+	mark = null
+	lock = 0.0
+	radio.clear()
+	fx.boom(player.position, 13.0, player.vel * 0.4)
+	Snd.play("boom2", 0.0)
+	Snd.play("eject", 0.0)
+	Snd.rumble(1.0, 1.0, 0.7)
+	shake = 1.0
+	# the old jet falls away as wreckage
+	var old := Foe.new()
+	add_child(old)
+	old.set_up("bishop", 0.0)
+	old.redress(plane)
+	old.soot(1.0)
+	old.side = 0
+	old.position = player.position
+	old.frame = player.frame
+	old.att = player.att
+	old.speed = player.speed
+	old.vel = player.vel
+	old.dying = 3.0
+	falling.append(old)
+	player.visible = false
+	for a: Array in player.trail_a:
+		a.clear()
+	seat = Node3D.new()
+	add_child(seat)
+	seat.add_child(Models.make("seat", 1.5))
+	var man := Models.make("pilot", 1.5)
+	man.name = "man"
+	seat.add_child(man)
+	chute = Models.make("chute", 1.5)
+	chute.visible = false
+	seat.add_child(chute)
+	seat.position = player.position + Vector3.UP * 5.0
+	pick_dir = Vector3(player.ahead().x, 0, player.ahead().z).normalized()
+	if pick_dir.length() < 0.5:
+		pick_dir = Vector3.FORWARD
+	seat_vel = pick_dir * 55.0 + Vector3.UP * 95.0
+	for m in rockets:
+		if m.target == player:
+			m.lost = true
+	if jets > 0:
+		say("eject3" if jets == 1 else ("eject2" if data.wing and randf() < 0.5 else "eject1"))
+
+
+func _eject(dt: float) -> void:
+	seat_vel = seat_vel.lerp(Vector3(pick_dir.x * 14.0, 6.0, pick_dir.z * 14.0), 1.0 - exp(-1.1 * dt))
+	seat.position += seat_vel * dt
+	seat.basis = Basis.looking_at(pick_dir, Vector3.UP) * Basis(Vector3.RIGHT, state_t * 1.6)
+	if state_t < 1.0:
+		for i in 2:
+			fx.puff(seat.position - seat_vel * dt * i * 0.5 + Vector3.DOWN * 2.0, seat_vel * 0.05, 1.3, 4.2, 1.6, Color(0.96, 0.96, 0.98), 0, 0.5, 1.0)
+		fx.puff(seat.position + Vector3.DOWN * 3.0, seat_vel * 0.8, 2.0, 1.0, 0.09, Color.WHITE, 1)
+	if state_t > 1.75:
+		state = "chute"
+		state_t = 0.0
+		seat.basis = Basis.looking_at(pick_dir, Vector3.UP)
+		chute.visible = true
+		chute.scale = Vector3(0.2, 1.2, 0.2) * 1.5
+		seat.get_child(0).visible = false
+		Snd.play("chute", 0.0)
+		# somewhere the new jet can fly in level
+		var low := World.floor_y(seat.position.x, seat.position.z)
+		if seat.position.y < low + 170.0:
+			seat_vel = Vector3.UP * minf((low + 170.0 - seat.position.y) * 0.35, 40.0)
+		else:
+			seat_vel = Vector3.ZERO
+		var best := -1e9
+		for i in 12:
+			var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0)
+			var room := 1e9
+			for k in range(-6, 10):
+				var q := seat.position + d * k * 90.0
+				room = minf(room, seat.position.y - World.floor_y(q.x, q.z))
+			room += d.dot(pick_dir) * 30.0
+			if room > best:
+				best = room
+				pick_dir = d
+
+
+func _chute(dt: float) -> void:
+	chute.scale = chute.scale.lerp(Vector3.ONE * 1.5, 1.0 - exp(-7.0 * dt))
+	seat_vel = seat_vel.lerp(Vector3(2.0, -7.0, 1.0), 1.0 - exp(-0.8 * dt))
+	seat.position += seat_vel * dt
+	seat.rotation.z = sin(state_t * 1.7) * 0.13
+	var quick: bool = pad.fire or pad.rocket or pad.roll
+	if state_t > (3.4 if not quick else 1.0):
+		if jets <= 0:
+			lose("lost")
+			return
+		state = "pickup"
+		state_t = 0.0
+		player.visible = true
+		player.speed = 165.0
+		player.face(pick_dir)
+		player.spin = 0.0
+		player.steer = Vector2.ZERO
+		player.gear_out = false
+		player.gear = 0.0
+		_like_new()
+
+
+func _pickup(dt: float) -> void:
+	const T := 2.3
+	player.push = 1.0
+	var k := state_t / T
+	var drop_k := clampf((state_t - (T - 0.75)) / 0.75, 0.0, 1.0)
+	seat.position += Vector3(2.0, -7.0, 1.0) * dt * (1.0 - drop_k)
+	var meet := seat.position + Vector3.DOWN * 11.0
+	player.position = meet - pick_dir * 165.0 * (T - state_t) + Vector3.DOWN * 34.0 * pow(1.0 - minf(k, 1.0), 2.0)
+	player.vel = pick_dir * 165.0
+	player.boost = k < 0.7
+	if drop_k > 0.0:                                  # out of the straps and into the seat
+		var man := seat.get_node("man") as Node3D
+		man.position.y = -9.0 * drop_k * drop_k
+		chute.position.y += 9.0 * dt
+		chute.scale = chute.scale.lerp(Vector3(0.7, 1.7, 0.7), 1.0 - exp(-3.0 * dt))
+	if state_t >= T:
+		player.speed = 165.0
+		player.face(pick_dir)
+		state = "fly"
+		state_t = 10.0
+		safe = 3.2
+		a_lag = player.frame
+		b_lag = player.frame
+		view_was = "pickup"
+		view_t = 0.0
+		Snd.play("clunk", 2.0)
+		Snd.rumble(0.7, 0.3, 0.25)
+		say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
+		var man := seat.get_node("man") as Node3D
+		man.visible = false
+		var s := seat
+		var tw := create_tween()
+		tw.tween_property(s, "position:y", s.position.y - 60.0, 4.0)
+		tw.tween_callback(s.queue_free)
+		seat = null
+
+
+func _drift(dt: float) -> void:
+	if in_pieces:
+		_crashed(dt)
+	elif is_instance_valid(seat):
+		seat_vel = seat_vel.lerp(Vector3(2.0, -7.0, 1.0), 1.0 - exp(-0.8 * dt))
+		seat.position += seat_vel * dt
+		seat.position.y = maxf(seat.position.y, World.floor_y(seat.position.x, seat.position.z) + 6.0)
+	else:
+		_cruise(dt)
+	if state_t > 6.0 and state_t - dt <= 6.0:
+		over.emit(result(false))
+
+
+func _cruise(dt: float) -> void:
+	if player.wheels:                                 # we won standing on the runway
+		player.auto = true
+		player.want = Vector2.ZERO
+		player.push = 0.0
+		player.brake = true
+		player.fly(dt)
+		if state == "won" and state_t > 4.0 and state_t - dt <= 4.0:
+			over.emit(result(true))
+		return
+	var up := -player.ahead().y * 1.4
+	var low := World.floor_y(player.position.x + player.vel.x * 3.0, player.position.z + player.vel.z * 3.0)
+	if player.position.y < low + 190.0:
+		up += 0.5
+	elif player.position.y > 760.0:
+		up -= 0.25
+	player.auto = true
+	player.want = Vector2(sin(state_t * 0.31) * (0.16 if not showing else 0.012), clampf(up, -0.3, 0.5))
+	player.push = 1.0 if state == "won" and state_t < 2.5 else 0.0
+	player.brake = false
+	player.fly(dt)
+	if state == "won" and state_t > 5.0 and state_t - dt <= 5.0:
+		over.emit(result(true))
+
+
+func win() -> void:
+	if state == "won" or state == "lost":
+		return
+	state = "won"
+	state_t = 0.0
+	banner = "SORTIE COMPLETE"
+	banner_t = 5.0
+	Snd.sting("win")
+
+
+func lose(why: String) -> void:
+	if state == "won" or state == "lost":
+		return
+	state = "lost"
+	state_t = 0.0
+	radio.clear()
+	say(why)
+	banner = "SORTIE FAILED" if sortie >= 0 else "SHOT DOWN"
+	banner_t = 6.0
+	Snd.sting("lose")
+
+
+func result(won: bool) -> Dictionary:
+	var acc := float(landed) / maxf(fired, 1.0)
+	var par: float = data.get("par", 0)
+	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
+	if landed_ok:
+		g += 5.0
+	return {"won": won, "bombs_out": bombs_out, "bombs_in": bombs_in, "sortie": sortie, "kills": kills, "score": score, "time": clock, "accuracy": acc, "jets_lost": lost_jets, "wave": wave, "grade": Sorties.grade(g) if won else "-"}
+
+
+func bombs_away(f: Foe) -> void:
+	if sortie < 0:                                    # nothing to defend in Endless: they circle for another pass
+		f.goal = player.position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 2200.0
+		f.goal.y = 520.0
+		return
+	f.fled = true
+	base_hits += 1
+	for i in 6:
+		var at := field + Vector3(randf_range(-40, 130), 3, randf_range(-300, 300))
+		var tw := create_tween()
+		tw.tween_interval(0.25 * i + 1.0)
+		tw.tween_callback(func() -> void:
+			fx.boom(at, 26.0)
+			bang(at, 1.0))
+	say_feed("RUNWAY HIT  %d OF 3" % base_hits, Pix.RED)
+	if base_hits >= 3:
+		lose("lostb")
+	elif base_hits == 1:
+		say("3d")
+
+
+# ---------------------------------------------------------------- the story
+
+func _run_steps(dt: float) -> void:
+	if state in ["demo", "won", "lost"]:
+		return
+	step_t += dt
+	step_dt = dt
+	if sortie < 0:
+		_endless()
+		return
+	for guard in 12:
+		if step_i >= steps.size() or not _step(steps[step_i]):
+			return
+		step_i += 1
+		step_t = 0.0
+
+
+## Does one step. True = go on to the next.
+func _step(s: Dictionary) -> bool:
+	if s.has("foes"):
+		spawn_group(s)
+	elif s.has("goal"):
+		goal_text = s.goal
+		goal_of = ""
+	elif s.has("say"):
+		say(s.say)
+	elif s.has("hint"):
+		if used.has(s.hint) and s.hint != "view":
+			return true
+		hint = s.hint
+		hint_t = 9.0
+	elif s.has("heal"):
+		heal(s.heal)
+	elif s.has("ferry"):
+		var d := Vector3(player.ahead().x, 0, player.ahead().z).normalized()
+		ferry = spawn("ferry", player.position + d * 420.0 + Vector3(0, 30, 0), d)
+		ferry.side = 0
+		ferry.goal = player.position + d * 60000.0 + Vector3(0, 60, 0)
+		ferry.position.y = maxf(ferry.position.y, 640.0)
+		ferry.goal.y = ferry.position.y
+	elif s.has("boss"):
+		raise_boss()
+	elif s.has("targets"):
+		var c := place_of(s.at)
+		if s.has("strip"):
+			var strip := Models.make(s.strip, 1.0, 0.0, false)
+			strip.position = c + Vector3(0, 0.3, 0)
+			add_child(strip)
+		for q: Array in s.targets:
+			var turn: float = q[3] if q.size() > 3 else 0.0
+			var f := spawn(q[0], c + Vector3(q[1], 0, q[2]), Vector3.FORWARD.rotated(Vector3.UP, turn))
+			f.settle()
+			f.show_body(0.0, fx.now)
+	elif s.has("land"):
+		if not landing:
+			landing = true
+			landed_ok = false
+			goal_text = "LAND AT HAVEN"
+			goal_of = "home"
+			hint = "gear"
+			hint_t = 12.0
+			service = 0.0
+		if state != "fly":
+			return false
+		var d := Vector2(player.position.x - field.x, player.position.z - field.z).length()
+		if d < 4200.0 and not used.has("land1") and not player.wheels:
+			used["land1"] = true
+			say("land1")
+		skip_t = skip_t + step_dt if pad.look else 0.0
+		if landed_ok:
+			say("land2")
+		if landed_ok or skip_t > 1.1:
+			landing = false
+			goal_of = ""
+			return true
+		return false
+	elif s.has("flee"):
+		for f in foes:
+			if f.type == s.flee:
+				f.fled = true
+	elif s.has("wait"):
+		return step_t > s.wait
+	elif s.has("air"):
+		if player.wheels:
+			hint = "boost" if player.speed < 52.0 else "pull"
+			hint_t = 1.0
+		return state == "fly" and not player.wheels and player.air_t > 2.6
+	elif s.has("near"):
+		for f in foes:
+			if f.side == 1 and f.alive() and f.position.distance_to(player.position) < s.near:
+				return true
+		return false
+	elif s.has("half"):
+		goal_of = s.half
+		for f in foes:
+			if f.type == s.half and f.alive():
+				return f.hp <= f.full * float(s.at)
+		return true
+	elif s.has("clear"):
+		goal_of = s.get("of", "")
+		if s.has("near"):                             # ... or simply getting there
+			for f in foes:
+				if f.type == goal_of and f.position.distance_to(player.position) < float(s.near):
+					return true
+		return (count(goal_of) if goal_of != "" else hostiles()) <= int(s.clear) and state == "fly"
+	elif s.has("win"):
+		if state != "fly" or not radio.is_empty() or not saying.is_empty():
+			return false
+		win()
+	return true
+
+
+func _endless() -> void:
+	if hostiles() > 0 or state != "fly":
+		step_t = 0.0
+		return
+	if step_t < (2.6 if wave > 0 else 1.0):
+		return
+	step_t = 0.0
+	wave += 1
+	if wave > 1:
+		heal(25.0)
+		if wave % 4 == 1 and jets < 3:
+			jets += 1
+			say_feed("SPARE JET", Pix.GREEN)
+	if wave % 3 == 1 and wave > 1:                    # the day moves on
+		var days := ["dawn", "noon", "afternoon", "sunset", "night", "storm"]
+		days.erase(world.day)
+		world.set_day(days.pick_random())
+		world.flash = 0.5
+	skill = clampf(0.12 + wave * 0.055, 0.0, 0.95)
+	banner = "WAVE %d" % wave
+	banner_t = 2.6
+	goal_text = "SURVIVE"
+	var budget := 2.0 + wave * 0.9
+	var pick := {}
+	var price := {"viper": 1.0, "hornet": 1.7, "bomber": 1.8, "vulture": 5.0}
+	if wave % 5 == 0:
+		pick["vulture"] = 1
+		budget -= 4.0
+	while budget >= 1.0:
+		var can: Array[String] = ["viper", "viper"]
+		if wave > 2 and budget >= 1.7:
+			can.append("hornet")
+		if wave > 3 and budget >= 1.8 and pick.get("bomber", 0) < 2:
+			can.append("bomber")
+		var c: String = can.pick_random()
+		pick[c] = pick.get(c, 0) + 1
+		budget -= price[c]
+	for type: String in pick:
+		spawn_group({"foes": {type: pick[type]}, "side": ["front", "around", "front", "behind"].pick_random(), "far": randf_range(1900, 2500), "to": "field"} if type == "bomber"
+			else {"foes": {type: pick[type]}, "side": ["front", "around"].pick_random(), "far": randf_range(1900, 2400)})
+	if wave > 1:
+		say(["end1", "end2", "end3"].pick_random())
+
+
+# ---------------------------------------------------------------- the cameras
+
+func rig(which: String) -> Array:
+	## Where a camera would be right now: [place, basis, field of view].
+	var p := player.position
+	match which:
+		"cockpit":
+			var b := player.pose()
+			return [p + b * (plane.eye as Vector3) * float(plane.size), b * head_turn(), 66.0 + clampf((player.speed - 200.0) * 0.02, 0.0, 6.0)]
+		"top":
+			var lead_off := Vector3(player.vel.x, 0, player.vel.z) * 0.42
+			return [p + Vector3(0, 380, 0) + lead_off, Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), 50.0]
+		"pickup", "chute":
+			var c: Vector3 = seat.position if is_instance_valid(seat) else p
+			var side := pick_dir.rotated(Vector3.UP, 0.62 + orbit)
+			var q := c + side * 42.0 + Vector3.UP * 13.0
+			return [q, Basis.looking_at(c + Vector3.UP * 2.0 - q, Vector3.UP), 60.0]
+		"eject":
+			var q := seat.position - pick_dir * 62.0 + Vector3.UP * (9.0 - state_t * 6.0)
+			return [q, Basis.looking_at(seat.position - q + Vector3.DOWN * 9.0, Vector3.UP), 64.0]
+		"hangar":
+			var a := orbit * 0.30 + 0.9
+			var far: float = maxf(plane.nose + plane.tail, (plane.tips as Vector3).x * 1.6) * 2.35
+			var q := p + Vector3(cos(a) * far, far * 0.30 + 3.0 * sin(orbit * 0.4), sin(a) * far)
+			return [q, Basis.looking_at(p + Vector3.DOWN * far * 0.125 - q, Vector3.UP), 44.0]
+		"title":
+			var a := orbit * 0.11 + 0.5
+			var q := p + Vector3(cos(a) * 46.0, 9.0 + 7.0 * sin(orbit * 0.17), sin(a) * 46.0)
+			return [q, Basis.looking_at(p + player.ahead() * 4.0 + Vector3.UP * 3.0 - q, Vector3.UP), 58.0]
+		"won":
+			var q := p - player.ahead() * 38.0 + Vector3(cos(orbit * 0.3), 0.32, sin(orbit * 0.3)) * 34.0
+			return [q, Basis.looking_at(p - q, Vector3.UP), 60.0]
+		"crash":
+			var a := orbit * 0.16
+			var q := wreck + (wreck_way.rotated(Vector3.UP, 2.5 + a) * (74.0 + minf(state_t, 6.0) * 7.0)) + Vector3.UP * (24.0 + minf(state_t, 6.0) * 5.0)
+			q.y = maxf(q.y, World.solid_y(q.x, q.z) + 9.0)
+			return [q, Basis.looking_at(wreck + Vector3.UP * 12.0 - q, Vector3.UP), 60.0]
+	var back := 41.0 + 10.0 * player.thrust + 6.0 * smoothstep(0.9, 1.1, player.mach)
+	var far_k: float = float(plane.nose) / 9.6
+	var turn := Basis(Vector3.UP, -head.x * 1.15) * Basis(Vector3.RIGHT, clampf(head.y, -0.9, 0.9))      # look around the jet
+	var over := over_k                                # with the bomb sight on, look over the plane at the ground
+	var at := p + a_lag * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
+	turn = turn * Basis(Vector3.RIGHT, -0.20 * over)
+	if pad.look and is_instance_valid(mark):          # keep both of us in the picture
+		var to := (mark.position - p).normalized()
+		var from := p - to * 46.0 + Vector3.UP * 14.0
+		return [from, Basis.looking_at(mark.position - from, Vector3.UP if absf(to.y) < 0.95 else Vector3.BACK), 62.0]
+	return [at, b_lag * turn, 60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)]
+
+
+func head_turn() -> Basis:
+	return Basis(Vector3.UP, -head.x) * Basis(Vector3.RIGHT, head.y)
+
+
+## The pilot turns his head: with the right stick, or to the target while the look button is held.
+func _look_around(dt: float) -> void:
+	var s: Vector2 = pad.head
+	var to := Vector2(s.x * 2.35, s.y * (1.25 if s.y > 0.0 else 0.75))
+	if pad.look and is_instance_valid(mark) and view == "cockpit":
+		var l := player.pose().inverse() * (mark.position - cam.position).normalized()
+		to = Vector2(clampf(atan2(l.x, -l.z), -2.6, 2.6), clampf(asin(clampf(l.y, -1, 1)), -0.6, 1.3))
+	head = head.lerp(to, 1.0 - exp(-9.0 * dt))
+	over_k = move_toward(over_k, 1.0 if arm == "bomb" and not player.wheels and state == "fly" else 0.0, dt * 1.6)
+	sun_here = lerpf(sun_here, world.sun_at(player.position), 1.0 - exp(-8.0 * dt))
+
+
+func _camera(dt: float) -> void:
+	orbit += dt
+	_look_around(dt)
+	var body := player.frame if player.auto else player.att       # flown by hand, the camera banks along
+	a_lag = a_lag.slerp(body, 1.0 - exp(-4.6 * dt)).orthonormalized()
+	b_lag = b_lag.slerp(body, 1.0 - exp(-6.5 * dt)).orthonormalized()
+	var which := view
+	match state:
+		"eject": which = "eject"
+		"chute", "pickup": which = "chute"
+		"crash": which = "crash"
+		"lost": which = "crash" if in_pieces else ("chute" if is_instance_valid(seat) else "won")
+		"won": which = "won"
+		"demo": which = "hangar" if showing else "title"
+		"fly": which = "chase" if view == "top" and player.wheels else view
+	var r := rig(which)
+	view_t = minf(view_t + dt / 0.85, 1.0)
+	var k := view_t
+	if k < 1.0 and state == "fly":
+		var was := rig(view_was)
+		k = k * k * (3.0 - 2.0 * k)
+		r = [(was[0] as Vector3).lerp(r[0], k), (was[1] as Basis).orthonormalized().slerp((r[1] as Basis).orthonormalized(), k), lerpf(was[2], r[2], k)]
+	if state == "won" and state_t < 1.6:
+		var was := rig(view)
+		var e := smoothstep(0.0, 1.6, state_t)
+		r = [(was[0] as Vector3).lerp(r[0], e), (was[1] as Basis).orthonormalized().slerp((r[1] as Basis).orthonormalized(), e), lerpf(was[2], r[2], e)]
+	var at: Vector3 = r[0]
+	at.y = maxf(at.y, World.floor_y(at.x, at.z) + 4.0)
+	var jolt := shake * shake
+	var b: Basis = r[1]
+	b = b * Basis(Vector3.RIGHT, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.UP, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.BACK, randf_range(-1, 1) * 0.03 * jolt)
+	cam.transform = Transform3D(b.orthonormalized(), at + Fx.anywhere() * jolt * 0.5)
+	cam.fov = lerpf(cam.fov, r[2], 1.0 - exp(-6.0 * dt))
+	world.view(cam.fov, tall_px)
+	_see_from_inside(inside())
+	mist = lerpf(mist, 1.0 if world.in_cloud(at + b * Vector3(0, 0, -6)) else 0.0, 1.0 - exp(-9.0 * dt))
+
+
+## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
+func _see_from_inside(on: bool) -> void:
+	player.body.visible = true
+	var e: Vector3 = plane.eye
+	for m in player.mats:
+		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
+		m.set_shader_parameter("cut_size", plane.get("cut", Vector3(0.62, 1.25, 0.95)))
+		m.set_shader_parameter("shade", sun_here)
+		if m.next_pass:
+			(m.next_pass as ShaderMaterial).set_shader_parameter("cut", Vector4(0, 0, 0, 1.0 if on else 0.0))
+
+
+## How far the cockpit has come up around us: 0 outside, 1 seated.
+func seated() -> float:
+	if state != "fly":
+		return 0.0
+	var k := smoothstep(0.55, 1.0, view_t)
+	if view == "cockpit":
+		return k
+	return 1.0 - smoothstep(0.0, 0.35, view_t) if view_was == "cockpit" else 0.0
+
+
+func inside() -> bool:
+	return state == "fly" and cam.position.distance_to(player.position) < 13.0 * float(plane.size) / 1.6
+
+
+func _shadow() -> void:
+	shade.visible = player.visible and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0
+	if not shade.visible:
+		return
+	var s := world.sun()
+	var p := player.position
+	var y := World.floor_y(p.x, p.z)
+	for i in 3:
+		var at := p - s * (p.y - y) / maxf(s.y, 0.55)
+		y = World.floor_y(at.x, at.z)
+	shade.global_transform = player.body.global_transform
+	var wet := y <= 0.05
+	(shade.material_override as ShaderMaterial).set_shader_parameter("ground", y + (0.8 if wet else 3.0))
+	var dark := Vector3(0.04, 0.16, 0.42) if wet else Vector3(0.10, 0.24, 0.10)
+	(shade.material_override as ShaderMaterial).set_shader_parameter("ink", dark * (0.45 if world.day == "night" else 1.0))
+
+
+func _sounds(dt: float) -> void:
+	var near: bool = player.visible and state != "demo"
+	var push := clampf((player.speed - 60.0) / 260.0, 0.0, 1.0)
+	if player.mach > 1.0 and view != "cockpit":       # faster than our own noise: it stays behind
+		near = false
+	Snd.loop("engine", (-13.0 if near else (-24.0 if state in ["demo", "fly"] else -60.0)) + push * 3.0, 0.75 + push * 0.55 + absf(player.steer.x) * 0.05)
+	Snd.loop("burner", -9.0 if near and player.boost else -60.0, 0.9 + push * 0.2)
+	var rush := clampf(0.6125 * Craft.air(player.position.y) * player.speed * player.speed / 60000.0, 0.0, 1.0)
+	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
+	Snd.loop("rain", -14.0 if world.day == "storm" else -60.0, 1.0)
+	Snd.loop("warn", -13.0 if rockets_at_me() > 0 and state == "fly" else -60.0, 1.0)
+	Snd.loop("pull", -13.0 if pull_up and state == "fly" and not player.wheels else -60.0, 1.0)
+	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, player.gee) if state == "fly" and player.gee > 5.0 else -60.0, 1.0)
+	Snd.loop("tyres", -30.0 + 18.0 * clampf(player.speed / 80.0, 0.0, 1.0) if player.wheels and player.speed > 2.0 else -60.0, 0.6 + player.speed / 130.0)
+	Snd.loop("alarm", -19.0 if state == "fly" and hull < plane.hull * 0.25 else -60.0, 1.0)
+	Snd.loop("seek", -26.0 if state == "fly" and mark != null and lock < 1.0 else -60.0, 1.0)
+	# spray when we skim the sea
+	spray_t -= dt
+	var p := player.position
+	if player.visible and p.y < 34.0 and spray_t <= 0.0 and World.land(p.x, p.z) < 0.0:
+		spray_t = 0.03
+		for side: float in [-1.0, 1.0]:
+			fx.puff(Vector3(p.x, 0.5, p.z) + player.frame.x * side * 5.0 + player.frame.z * 12.0, player.frame.x * side * 9.0 + Vector3.UP * randf_range(5, 12), 1.4, 6.0, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -6.0, 1.2)
+	if (player.boost or shake > 0.5) and state == "fly":
+		Snd.rumble(0.12, 0.05, 0.08)
+	if pad.fire and not jammed and state == "fly":
+		Snd.rumble(0.0, 0.28, 0.06)

@@ -1,0 +1,91 @@
+AFTERBURN
+=========
+A pixel jet game: dogfights, bombing raids, takeoffs and landings.
+Five planes, thirteen missions (the game calls them sorties) and an
+Endless mode.
+
+
+STARTING IT (Linux PC)
+----------------------
+1. Unpack the downloaded file (right click, Extract).
+2. Open the Afterburn folder and double-click the file "afterburn".
+   If nothing happens, right click it and choose "Run as a Program", or
+   open a terminal and type:
+
+      cd ~/Downloads/Afterburn
+      ./afterburn
+
+   (Change ~/Downloads if you unpacked it somewhere else.)
+
+There is nothing to install, and it needs no internet. It wants a normal
+64-bit Intel or AMD PC with a graphics chip that supports Vulkan (most
+from the last eight years do). It fills the whole screen. QUIT is on the
+title screen; in flight, press Esc and choose LEAVE first.
+
+
+CONTROLS
+--------
+                          Keyboard             Gamepad (Xbox layout)
+Roll left / right         Left Right or A D    Left stick
+Climb / dive              Up Down or W S       Left stick
+Look around               Mouse or I J K L     Right stick
+Throttle, afterburner     Shift                Left trigger
+Brake (air and wheels)    Ctrl                 Left bumper
+Gun                       Space                Right trigger
+Missile, or drop a bomb   E                    Right bumper
+Switch missiles / bombs   R                    D-pad left or right
+Wheels up / down          G                    D-pad down
+Dodge missiles            Q                    A
+Change the view           V                    Y
+Next target               Tab                  X
+Look at the target        F (hold)             B (hold)
+Pause                     Esc or P             Menu / Start
+
+The game shows the same list under CONTROLS.
+
+
+YOUR FIRST FLIGHT
+-----------------
+1. Choose CAMPAIGN, then FIRST LIGHT, then a plane. MERLIN is the
+   easiest one to learn.
+2. Taking off: hold Shift until the game tells you to pull up, then hold
+   Up. Press G to put the wheels away.
+3. Turning: this is a real plane, so roll to one side first, then hold
+   Up to pull through the turn. The plane stays tilted when you let go:
+   roll back the other way to fly straight again.
+4. Shooting: hold Space and aim at the gold ring in front of the enemy.
+   Let the gun cool now and then, or it jams.
+5. Missiles: keep the enemy in front of you until it locks, then press E.
+6. When an enemy missile comes at you, press Q.
+7. Landing: wheels down (G), slow down with Ctrl, fly through the green
+   gates down to the runway, then brake. If you'd rather not, hold F to
+   skip the landing.
+
+Finishing a mission opens the next one. ENDLESS is open from the start.
+You have three jets in every mission. Hitting the ground, the sea or
+another aircraft costs you one.
+
+Too hard to steer? OPTIONS, then STEERING: EASY. Then the plane banks and
+turns by itself wherever you point.
+Up and down feel the wrong way round? OPTIONS, then STICK UP.
+
+
+THE PLANES
+----------
+MERLIN      Good at everything. Start with this one.
+SWIFT       Small and quick to turn, but can't take many hits.
+PEREGRINE   The fastest and the highest: more than twice the speed of
+            sound, and up to the edge of space.
+CONDOR      Heavy and armored, with a big cannon and 8 bombs.
+ALBATROSS   The bomber: 20 bombs, a tail gunner, and flares against
+            missiles. It's the only one that can't pass the speed of
+            sound in level flight.
+
+Things to try: hold Shift in level flight until you break the sound
+barrier. Or take PEREGRINE up to 12,000 meters, go flat out, and pull up.
+
+
+YOUR PROGRESS
+-------------
+Saved in the folder .local/share/afterburn in your home folder. To remove
+the game, delete that folder and the Afterburn folder.

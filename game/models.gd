@@ -1,0 +1,46 @@
+class_name Models
+## The machines' meshes, read once from data/models.bin (tools/models.py makes it).
+
+static var meshes := {}
+
+
+static func _load() -> void:
+	var b := FileAccess.get_file_as_bytes("res://data/models.bin")
+	var hl := b.decode_u32(0)
+	var head: Dictionary = JSON.parse_string(b.slice(4, 4 + hl).get_string_from_utf8())
+	for part: String in head:
+		var at: int = 4 + hl + int(head[part][0])
+		var n: int = head[part][1]
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = b.slice(at, at + n * 12).to_vector3_array()
+		arr[Mesh.ARRAY_NORMAL] = b.slice(at + n * 12, at + n * 24).to_vector3_array()
+		arr[Mesh.ARRAY_COLOR] = b.slice(at + n * 24, at + n * 40).to_color_array()
+		arr[Mesh.ARRAY_TANGENT] = b.slice(at + n * 40, at + n * 56).to_float32_array()
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, 0)
+		meshes[part] = m
+
+
+static func mesh(part: String) -> ArrayMesh:
+	if meshes.is_empty():
+		_load()
+	return meshes[part]
+
+
+## A part ready to put in the scene. Its material is its own, so it can blink and burn alone.
+static func make(part: String, size := 1.0, camo := 1.0, edge := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh(part)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://toon.gdshader")
+	m.set_shader_parameter("camo", camo)
+	if edge:
+		var o := ShaderMaterial.new()
+		o.shader = preload("res://outline.gdshader")
+		o.set_shader_parameter("reach", maxf(mi.mesh.get_aabb().get_longest_axis_size() / 17.0, 0.6))
+		m.next_pass = o
+	mi.material_override = m
+	mi.scale = Vector3.ONE * size
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi

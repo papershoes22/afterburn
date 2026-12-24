@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Every sound effect, made from nothing but arithmetic: game/snd/*.wav (22,050 Hz, 16 bit, one channel)."""
+import os
+import wave
+
+import numpy as np
+from scipy import signal as sg
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'snd')
+R = 22050
+rng = np.random.default_rng(77)
+
+
+def t(s):
+    return np.arange(int(s * R)) / R
+
+
+def noise(s):
+    return rng.uniform(-1, 1, int(s * R))
+
+
+def low(x, f, o=2):
+    return sg.sosfilt(sg.butter(o, min(f, R * .49), 'low', fs=R, output='sos'), x)
+
+
+def high(x, f, o=2):
+    return sg.sosfilt(sg.butter(o, f, 'high', fs=R, output='sos'), x)
+
+
+def band(x, a, b, o=2):
+    return sg.sosfilt(sg.butter(o, (a, min(b, R * .49)), 'band', fs=R, output='sos'), x)
+
+
+def env(n, attack, decay, curve=1.0):
+    e = np.exp(-np.arange(n) / R / decay) ** curve
+    a = max(int(attack * R), 1)
+    e[:a] *= np.linspace(0, 1, a)
+    return e
+
+
+def sweep(s, f0, f1, shape='sine', k=1.0):
+    q = np.linspace(0, 1, int(s * R)) ** k
+    ph = 2 * np.pi * np.cumsum(f0 * (f1 / f0) ** q) / R
+    return np.sin(ph) if shape == 'sine' else (sg.square(ph) if shape == 'square' else sg.sawtooth(ph))
+
+
+def moving(x, f0, f1, q=1.0, blocks=48, kind='low'):
+    """A filter whose corner slides from f0 to f1."""
+    out = np.zeros(len(x))
+    edges = np.linspace(0, len(x), blocks + 1).astype(int)
+    zi = None
+    for i in range(blocks):
+        f = f0 * (f1 / f0) ** ((i / (blocks - 1)) ** q)
+        sos = sg.butter(2, min(f, R * .48), kind, fs=R, output='sos')
+        if zi is None:
+            zi = np.zeros((sos.shape[0], 2))
+        out[edges[i]:edges[i + 1]], zi = sg.sosfilt(sos, x[edges[i]:edges[i + 1]], zi=zi)
+    return out
+
+
+def echo(x, secs, wet, tail=.6):
+    n = int(tail * R)
+    ir = rng.normal(0, 1, n) * np.exp(-np.arange(n) / R / secs)
+    ir = low(ir, 3200)
+    y = sg.fftconvolve(np.concatenate([x, np.zeros(n)]), ir)[:len(x) + n]
+    y /= max(np.abs(y).max(), 1e-9)
+    return np.concatenate([x, np.zeros(n)]) + y * wet * np.abs(x).max()
+
+
+def ring(x, cross=.25):
+    """Makes a sound meet its own start, so it can loop."""
+    n = int(cross * R)
+    f = np.sqrt(np.linspace(0, 1, n))
+    body = x[n:].copy()
+    body[-n:] = body[-n:] * f[::-1] + x[:n] * f
+    return body
+
+
+def save(name, x, peak=.9):
+    x = np.asarray(x, float)
+    x = x - x.mean()
+    x = np.tanh(x / max(np.abs(x).max(), 1e-9) * 1.3) / np.tanh(1.3) * peak
+    with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(R)
+        w.writeframes((x * 32767).astype('<i2').tobytes())
+    print('%-10s %5.2f s' % (name, len(x) / R), end='  ')
+
+
+# ---- loops
+s = 3.25
+n = noise(s)
+e = low(n, 420, 3) * 1.5 + band(n, 700, 1500) * .5 + band(noise(s), 2600, 3400, 1) * .16
+wh = sum(np.sin(2 * np.pi * f * t(s) + np.sin(2 * np.pi * 5.1 * t(s)) * .7) * a for f, a in ((1480, .06), (2217, .035), (740, .05)))
+e = e / np.abs(e).max() + wh + np.sin(2 * np.pi * 74 * t(s)) * .22 + np.sin(2 * np.pi * 111 * t(s)) * .12
+save('engine', ring(e), .8)
+b = low(noise(s), 240, 3) * 2.6 + band(noise(s), 300, 900) * .7
+crackle = low((rng.random(int(s * R)) > .9965) * rng.uniform(-1, 1, int(s * R)) * 14, 1800)
+save('burner', ring(b / np.abs(b).max() + crackle * .22), .9)
+wi = band(noise(4.25), 300, 1100, 1) * (1 + .4 * np.sin(2 * np.pi * .75 * t(4.25)))
+save('wind', ring(wi), .7)
+ra = high(noise(3.25), 1800) * .5
+ra += band((rng.random(int(3.25 * R)) > .997) * rng.uniform(-1, 1, int(3.25 * R)) * 9, 900, 4200)
+save('rain', ring(ra), .6)
+q = t(.24)
+save('warn', np.concatenate([np.sign(np.sin(2 * np.pi * 1175 * q[:len(q) // 2])) * .5, np.sign(np.sin(2 * np.pi * 880 * q[:len(q) // 2])) * .5]), .5)
+q = t(.9)
+save('alarm', low(sg.sawtooth(2 * np.pi * 440 * q) * (q < .42), 2400), .5)
+q = t(.32)
+save('seek', np.sin(2 * np.pi * 760 * q) * (q < .10), .5)
+
+# ---- guns and bangs
+def shot(s_, body, bright, crack):
+    n_ = int(s_ * R)
+    x = low(noise(s_), bright) * env(n_, .0006, .022) + sweep(s_, body * 2.6, body * .7) * env(n_, .0005, .034) * 1.1
+    return x + high(noise(s_), 2500) * env(n_, .0004, .006) * crack
+
+
+save('gun', shot(.16, 130, 3600, .8), .8)
+save('gun2', echo(shot(.16, 190, 2600, .5), .10, .5, .25), .7)
+save('flak', echo(shot(.26, 74, 1500, .4), .16, .7, .4), .85)
+for i, (len_, f, big) in enumerate(((1.7, 58, 1.0), (2.2, 46, 1.2), (2.9, 36, 1.5))):
+    n_ = int(len_ * R)
+    x = moving(noise(len_), 5200, 90, .45) * env(n_, .002, .34 * big) * 1.6
+    x += sweep(len_, f * 3.4, f * .55, k=.4) * env(n_, .002, .40 * big) * 1.2
+    x += low((rng.random(n_) > .9990) * rng.uniform(-1, 1, n_) * 16, 1400) * env(n_, .06, .55 * big)
+    save('boom%d' % (i + 1), echo(np.tanh(x * 1.5), .5 * big, .35, .9))
+for i in (1, 2):
+    len_ = 3.4
+    n_ = int(len_ * R)
+    x = moving(noise(len_), 2600 if i == 1 else 900, 60, .5) * (env(n_, .004, .5) + .6 * np.roll(env(n_, .1, .7), int(.4 * R)))
+    save('thunder%d' % i, echo(x, 1.1, .8, 1.6))
+n_ = int(1.5 * R)
+x = moving(noise(1.5), 700, 3600, .3, kind='low') * env(n_, .015, .42) + band(noise(1.5), 900, 2600) * env(n_, .01, .30) * .8
+save('missile', echo(x, .3, .3))
+x = sweep(.5, 92, 40) * env(int(.5 * R), .001, .10) * 1.2 + low(noise(.5), 2400) * env(int(.5 * R), .001, .05)
+save('hurt', x + band(noise(.5), 1500, 3400) * env(int(.5 * R), .001, .09) * .5)
+x = low(noise(1.1), 1500) * env(int(1.1 * R), .002, .22) + sum(np.sin(2 * np.pi * f * t(1.1)) * env(int(1.1 * R), .001, d) * .35 for f, d in ((214, .3), (341, .2), (587, .12)))
+save('crash', echo(x, .3, .3))
+x = band(noise(.12), 700, 3400) * env(int(.12 * R), .0005, .014)
+save('hit', x + sweep(.12, 520, 190) * env(int(.12 * R), .0005, .02) * .7, .8)
+save('tink', sum(np.sin(2 * np.pi * f * t(.3)) * env(int(.3 * R), .0004, d) for f, d in ((2890, .05), (4310, .03), (6120, .02))), .5)
+x = moving(noise(.22), 6500, 900, 1.0, kind='low') * np.sin(np.linspace(0, np.pi, int(.22 * R))) ** 2
+save('zip', high(x, 900), .7)
+x = moving(noise(1.1), 500, 3800, 1.0, 40) * np.sin(np.linspace(0, np.pi, int(1.1 * R))) ** 2.4
+save('whoosh', x, .8)
+x = moving(noise(.72), 420, 2600, .8, 30) * np.sin(np.linspace(0, np.pi, int(.72 * R))) ** 1.6 * (1 + .6 * np.sin(2 * np.pi * 7 * t(.72)))
+save('roll', x, .8)
+x = low(noise(1.3), 1300) * env(int(1.3 * R), .02, .3) * (1 + .3 * np.sin(2 * np.pi * 9 * t(1.3)))
+save('splash', x + high(noise(1.3), 2200) * env(int(1.3 * R), .05, .28) * .5, .85)
+x = np.concatenate([shot(.12, 90, 3000, 1.0) * 1.2, moving(noise(1.3), 5000, 700, .7) * env(int(1.3 * R), .01, .5)])
+save('eject', echo(x, .3, .25))
+x = low(noise(.9), 900) * env(int(.9 * R), .004, .09) * 1.5 + band(noise(.9), 200, 900) * env(int(.9 * R), .1, .3) * (1 + .8 * np.sin(2 * np.pi * 13 * t(.9)))
+save('chute', x)
+x = sum(np.sin(2 * np.pi * f * t(.5)) * env(int(.5 * R), .0006, d) for f, d in ((180, .09), (420, .05), (910, .03)))
+save('clunk', x + low(noise(.5), 1800) * env(int(.5 * R), .0005, .02) + np.roll(x, int(.09 * R)) * .6)
+
+# ---- small ones
+beep = lambda f, s_, d, sh='sine': (np.sin(2 * np.pi * f * t(s_)) if sh == 'sine' else np.sign(np.sin(2 * np.pi * f * t(s_))) * .5) * env(int(s_ * R), .002, d)
+save('locked', np.concatenate([beep(1320, .07, .2, 'sq'), beep(1760, .20, .10, 'sq')]), .5)
+save('tick', beep(980, .06, .02, 'sq'), .5)
+save('move', beep(540, .06, .02) + beep(1080, .06, .01) * .4, .6)
+save('accept', np.concatenate([beep(520, .06, .06), beep(784, .18, .07)]), .6)
+save('empty', beep(150, .12, .03, 'sq') + low(noise(.12), 900) * env(int(.12 * R), .001, .015), .6)
+save('jam', np.concatenate([low(noise(.05), 2000) * .8, np.zeros(400), low(noise(.09), 1200) * env(int(.09 * R), .001, .02)]) + 0, .7)
+x = band(noise(.11), 900, 3000) * env(int(.11 * R), .001, .03)
+save('click', x + beep(1900, .11, .012) * .4, .5)
+
+# ---- the second round: Mach 1, wheels, bombs
+len_ = 3.2
+n_ = int(len_ * R)
+one = moving(noise(len_), 5200, 60, .35) * env(n_, .0008, .13) * 1.7 + sweep(len_, 120, 24, k=.35) * env(n_, .001, .30) * 1.7
+x = one + np.roll(one, int(.13 * R)) * .85 + low(noise(len_), 160) * env(n_, .05, .8) * 1.6
+x[:int(.13 * R)] = one[:int(.13 * R)]
+save('sonic', echo(np.tanh(x * 1.6), .9, .45, 1.3), .98)
+n_ = int(.95 * R)
+q = t(.95)
+squeal = sum(np.sin(2 * np.pi * f * q * (1 - .10 * q)) for f in (1180, 1735, 2390)) * env(n_, .004, .11) * .30
+save('touch', low(noise(.95), 420) * env(n_, .002, .10) * 2.2 + squeal + band(noise(.95), 900, 3000) * env(n_, .01, .16) * .7 + np.roll(low(noise(.95), 300) * env(n_, .002, .07) * 1.2, int(.16 * R)), .85)
+q = t(1.7)
+n_ = len(q)
+whine = np.sin(2 * np.pi * np.cumsum(260 + 130 * np.minimum(q / .5, 1)) / R) * .28 + sg.sawtooth(2 * np.pi * np.cumsum(130 + 65 * np.minimum(q / .5, 1)) / R) * .13
+x = (whine + band(noise(1.7), 300, 1500) * .45) * np.minimum(q / .08, 1) * (q < 1.36)
+thud = low(noise(.34), 700) * env(int(.34 * R), .001, .06) * 1.8 + sweep(.34, 150, 60) * env(int(.34 * R), .001, .07)
+x[int(1.34 * R):int(1.34 * R) + len(thud)] += thud
+save('gear', low(x, 3000), .8)
+x = sum(np.sin(2 * np.pi * f * t(.55)) * env(int(.55 * R), .0006, d) for f, d in ((140, .07), (330, .04), (1240, .015))) + low(noise(.55), 1400) * env(int(.55 * R), .001, .03)
+save('release', x + moving(noise(.55), 2600, 500, .8, 24) * env(int(.55 * R), .05, .14) * .6, .8)
+q = t(.56)
+save('pull', np.sin(2 * np.pi * np.cumsum(520 + 640 * (q / .40)) / R) * (q < .40) * np.minimum(q / .01, 1), .55)
+s = 2.6
+q = t(s)
+breath = band(noise(s), 500, 2300) * (np.clip(np.sin(2 * np.pi * q / 1.3), 0, 1) ** 1.6 + .55 * np.clip(-np.sin(2 * np.pi * q / 1.3), 0, 1) ** 2.2)
+save('breath', breath, .6)
+s = 2.25
+x = low(noise(s), 210, 3) * 2.2 + band(noise(s), 500, 1100) * .22 + low((rng.random(int(s * R)) > .9985) * rng.uniform(-1, 1, int(s * R)) * 30, 260)
+save('tyres', ring(x), .8)
+print()

@@ -1,0 +1,7 @@
+build/
+game/.godot/
+__pycache__/
+# this computer's own notes, paths and install script
+CLAUDE.local.md
+tools/local.sh
+tools/install_rig.sh

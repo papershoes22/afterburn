@@ -1,0 +1,89 @@
+// Smoke, fire, sparks and spray. Each puff is written once when it is born and moves by itself after that:
+// the instance's matrix carries its start (origin), speed (x axis), sizes and life (y axis), rise, drag, kind (z axis).
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+
+#include "res://air.gdshaderinc"
+
+
+varying vec4 col;
+varying flat vec4 info;              // age 0..1, seed, kind, fog
+varying vec2 uvv;
+
+float h2(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float n2(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y);
+}
+
+void vertex() {
+	vec3 start = MODEL_MATRIX[3].xyz;
+	vec3 vel = MODEL_MATRIX[0].xyz;
+	vec3 size = MODEL_MATRIX[1].xyz;
+	vec3 more = MODEL_MATRIX[2].xyz;
+	float age = now_s - INSTANCE_CUSTOM.x;
+	if (age < -1800.0) age += 3600.0;
+	float k = age / max(size.z, 0.001);
+	uvv = VERTEX.xy * 2.0;
+	col = COLOR;
+	if (k < 0.0 || k > 1.0 || size.z <= 0.0) {
+		POSITION = vec4(0.0, 0.0, -2.0, 1.0);
+		info = vec4(2.0);
+	} else {
+		float drag = max(more.y, 0.01);
+		vec3 at = start + vel * (1.0 - exp(-drag * age)) / drag + vec3(0.0, more.x * age, 0.0);
+		vec4 v = VIEW_MATRIX * vec4(at, 1.0);
+		float s = mix(size.x, size.y, 1.0 - (1.0 - k) * (1.0 - k));
+		float px = 1.0 / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) * 0.5) * abs(v.z);
+		s = max(s, px * (more.z > 2.5 && more.z < 3.5 ? 1.0 : 1.4));
+		v.xy += VERTEX.xy * s;
+		POSITION = PROJECTION_MATRIX * v;
+		info = vec4(k, INSTANCE_CUSTOM.y, more.z, haze(CAMERA_POSITION_WORLD, at, length(v.xyz)));
+	}
+}
+
+void fragment() {
+	float k = info.x;
+	if (k > 1.0) discard;
+	float r = length(uvv);
+	float n = n2(uvv * 2.6 + info.y * 40.0 + k * 1.2);
+	vec3 c = col.rgb;
+	int kind = int(info.z + 0.5);
+	ivec2 bp = ivec2(FRAGCOORD.xy) & ivec2(3);
+	int bm[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	float dith = (float(bm[bp.y * 4 + bp.x]) + 0.5) / 16.0;
+	if (kind == 0 || kind == 4) {                 // smoke; spray: a ball with a rough skin, lit by the sun
+		float n1 = n2(uvv * 4.3 + info.y * 17.0 + k * 0.8);
+		float edge = 1.0 - (1.0 - n) * 0.40;
+		float a = smoothstep(edge, edge - 0.30, r) * (1.0 - smoothstep(0.30, 1.0, k + (n1 - 0.5) * 0.55)) * 1.35;
+		if (a < dith) discard;
+		vec3 nn = normalize(vec3(uvv + (vec2(n, n1) - 0.5) * 0.9, sqrt(max(1.0 - min(r * r, 1.0), 0.0)) + 0.15));
+		vec3 sv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
+		vec3 uv3 = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		float l = clamp(dot(nn, sv) * 0.62 + 0.38, 0.0, 1.0);
+		l = floor(l * 6.0 + dith) / 6.0;
+		float u = dot(nn, uv3) * 0.5 + 0.5;
+		float back = pow(max(-sv.z, 0.0), 3.0) * (1.0 - a * 0.6);
+		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) + flash * 0.5);
+		c = mix(c, sky_hor, info.w);
+	} else if (kind == 1) {                       // fire
+		float edge = 1.0 - (1.0 - n) * 0.5;
+		if (r > edge) discard;
+		float heat = 1.0 - k * 1.15 - r * 0.42 + (n - 0.5) * 0.5;
+		if (heat < -0.32) discard;
+		c = heat > 0.66 ? vec3(1.0, 0.98, 0.84) : (heat > 0.44 ? vec3(1.0, 0.82, 0.30) : (heat > 0.24 ? vec3(0.98, 0.50, 0.12)
+			: (heat > 0.06 ? vec3(0.74, 0.20, 0.09) : vec3(0.17, 0.14, 0.17) * (amb_col + sun_col * 0.6 + 0.25))));
+	} else if (kind == 2) {                       // a ring running outwards
+		float w = 0.10 * (1.0 - k) + 0.015;
+		if (abs(r - 0.92 + w) > w || (1.0 - k) * (0.45 + 0.6 * n) < dith) discard;
+	} else if (kind == 5) {                       // a flash
+		float a = atan(uvv.y, uvv.x);
+		if (r > 0.45 + 0.5 * abs(cos(a * 2.0 + info.y * 6.0)) * (1.0 - k)) discard;
+		c = r < 0.4 ? vec3(1.0) : c;
+	}
+	ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? 1.9 : (kind == 3 || kind == 5 ? 2.2 : 1.0));
+}

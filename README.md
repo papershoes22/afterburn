@@ -85,7 +85,60 @@ out, and pull up.
 It's saved in the folder `.local/share/afterburn` in your home folder. To remove the game, delete that folder and the
 `Afterburn` folder.
 
+## Working on the game
+
+Everything the game is made of is in this repository. If you work with Claude Code, open it in this folder: it reads
+[`CLAUDE.md`](CLAUDE.md), which explains how the game is put together, how to test it and how we work together.
+
+### Getting started
+
+You need [Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/) (the standard one, not .NET), started as
+`godot` from a terminal.
+
+```
+git clone https://github.com/papershoes22/afterburn.git
+cd afterburn
+godot --headless --path game --import
+godot --path game
+```
+
+The third line lets Godot read all the files and is only needed the first time. The last one starts the game. To open it
+in Godot's editor, add `--editor`.
+
+### Sending a change back
+
+1. Make a branch: `git switch -c my-change`
+2. Commit your work and push it: `git push -u origin my-change`
+3. Open a pull request on this page.
+
+If you aren't a collaborator here yet, press **Fork** at the top of this page first and clone your own copy instead.
+
+### What's here
+
+| Folder | What it is |
+|---|---|
+| `game/` | The Godot project: code, shaders, map, models, sounds, voices |
+| `game/dev/` | The test pilot that flies the missions by itself, and test pictures. Not in the finished game |
+| `tools/` | Scripts that build and test the game and make its map, models, pictures, sounds and music |
+| `release/` | The two text files that go out with the finished game |
+
+### The tools
+
+You only need these for the scripts in `tools/`; playing and changing the code needs just Godot.
+
+| To do this | You need |
+|---|---|
+| Check the code: `tools/lint.sh` | `gdlint` (Python package `gdtoolkit`), `ruff`, `shellcheck` |
+| Let the test pilot fly: `tools/play.sh 100 1280 800 --sortie 0 --shots 4` | `gamescope` (without it you get a normal window) and ImageMagick |
+| Make the finished game: `tools/build.sh` | the linters above, and Godot's export templates (in the editor: Editor → Manage Export Templates) |
+| Make the map, pictures, sounds and music again | Python with `numpy`, `scipy` and `pillow`; `ffmpeg` for the music |
+| Make the planes and cockpits again: `tools/models.sh` | Blender 5.2 |
+| Make the radio voices again: `tools/voice.py` | Python package `kokoro-onnx` and its two model files |
+
+If a program isn't on your PATH, add its folder in a file `tools/local.sh`, for example `PATH=$HOME/blender:$PATH`. Git
+ignores that file.
+
 ---
 
 Made with the free [Godot Engine](https://godotengine.org). Its license, and those of the parts inside it, are in
-`LICENSES.txt` in the download.
+`release/LICENSES.txt` here and in the download.

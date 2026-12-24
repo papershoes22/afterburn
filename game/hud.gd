@@ -1,0 +1,700 @@
+class_name Hud
+extends Control
+## Everything flat: the cockpit with its live instruments, the sights, the markers, the radio.
+
+const GLASSY := Color(0.50, 1.0, 0.62, 1.0)
+
+var g: Game
+var glass: Control                # drawn on the world's own picture: rain, cloud, scratches
+var map: ColorRect
+var front: Control
+var k := 0.0
+var typed := 0.0
+var jet_icon: PackedVector2Array
+var cracks: Array = []
+var drops: Array = []
+var seen := 0.0
+var across := Callable()          # from the world's picture to ours (main.gd)
+var faces := {}                    # kept here: a picture only draws while somebody holds on to it
+
+
+func _init(game: Game) -> void:
+	g = game
+	glass = Control.new()
+	glass.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	glass.mouse_filter = MOUSE_FILTER_IGNORE
+	glass.draw.connect(_glass)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	map = ColorRect.new()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://radar.gdshader")
+	m.set_shader_parameter("world_map", World.world_tex)
+	map.material = m
+	add_child(map)
+	front = _layer()
+	front.draw.connect(_front)
+	for i in 9:
+		var a := randf() * TAU
+		var p := Vector2(randf_range(-0.55, 0.55), randf_range(-0.40, 0.10))
+		var pts := [p]
+		for j in randi_range(3, 7):
+			a += randf_range(-0.6, 0.6)
+			p += Vector2.from_angle(a) * randf_range(0.03, 0.09)
+			pts.append(p)
+		cracks.append(pts)
+
+
+func _layer() -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(c)
+	return c
+
+
+func tick(dt: float) -> void:
+	seen += dt
+	k = g.seated()
+	var h := size.y
+	map.visible = g.state == "fly" and k <= 0.0
+	map.size = Vector2(66, 44)
+	map.position = Vector2(7, h - 51)
+	var m := map.material as ShaderMaterial
+	m.set_shader_parameter("size", map.size)
+	m.set_shader_parameter("at", Vector2(g.player.position.x, g.player.position.z))
+	var r := g.player.frame.x if g.player.frame.y.y > 0.0 else -g.player.frame.x
+	if g.view == "top":
+		r = Vector3.RIGHT
+	m.set_shader_parameter("right", Vector2(r.x, r.z).normalized())
+	m.set_shader_parameter("reach", 1700.0)
+	if not g.saying.is_empty():
+		typed = minf(g.said_t / maxf(g.saying.long * 0.85, 0.1), 1.0)
+	glass.queue_redraw()
+	front.queue_redraw()
+
+
+## Where something is on the screen. z < 0 = behind us.
+func _see(p: Vector3) -> Vector3:
+	var behind := g.cam.is_position_behind(p)
+	var q: Vector2 = across.call(g.cam.unproject_position(p))
+	return Vector3(q.x, q.y, -1.0 if behind else 1.0)
+
+
+# ---------------------------------------------------------------- on the world's picture: the air and the glass
+
+func _glass() -> void:
+	var c := glass
+	var w := glass.size.x
+	var h := glass.size.y
+	if g.mist > 0.02:                                 # wisps of cloud rushing by
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(seen * 30.0)
+		for i in 22:
+			var a := rng.randf() * TAU
+			var r := rng.randf_range(0.12, 0.8) * w * 0.6
+			var p := Vector2(w * 0.5, h * 0.45) + Vector2.from_angle(a) * r
+			Pix.line(c, p, p + Vector2.from_angle(a) * r * 0.30, Color(1, 1, 1, 0.20 * g.mist))
+	if g.world.day == "storm" and g.state in ["fly", "eject", "chute", "pickup", "crash"] and g.player.position.y < 3000.0:
+		_rain(c, w, h)
+	if g.player.boost and g.state == "fly" and g.view != "top" and not g.player.wheels:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(seen * 24.0)
+		var strong := 0.16 + 0.22 * smoothstep(0.7, 1.4, g.player.mach)
+		for i in 14:
+			var a := rng.randf() * TAU
+			var p := Vector2(w * 0.5, h * 0.45) + Vector2(cos(a) * w * 0.62, sin(a) * h * 0.62) * rng.randf_range(0.72, 1.0)
+			Pix.line(c, p, p + (p - Vector2(w * 0.5, h * 0.45)) * rng.randf_range(0.06, 0.2), Color(1, 1, 1, strong))
+	_flare(c, w, h)
+	if k > 0.5:
+		_canopy(c, w, h)
+
+
+## The sun in the lens, when nothing stands before it.
+func _flare(c: Control, w: float, h: float) -> void:
+	if g.world.day in ["storm", "night"] or g.state == "demo":
+		return
+	var s := g.world.sun()
+	var far := g.cam.position + s * 9000.0
+	if g.cam.is_position_behind(far):
+		return
+	var p := g.cam.unproject_position(far)
+	var on := g.world.sun_at(g.cam.position)
+	var off := maxf(absf(p.x - w * 0.5) / (w * 0.5), absf(p.y - h * 0.5) / (h * 0.5))
+	var a := on * (1.0 - smoothstep(0.85, 1.15, off)) * 0.6
+	if a <= 0.01:
+		return
+	var mid := Vector2(w, h) * 0.5
+	var col: Color = World.DAYS[g.world.day].sun_col
+	for q: Array in [[0.55, 9.0, 0.10], [0.30, 5.0, 0.13], [-0.28, 14.0, 0.07], [-0.55, 7.0, 0.12], [-0.95, 24.0, 0.05]]:
+		c.draw_circle(mid + (p - mid) * float(q[0]), float(q[1]) * h / 400.0, Color(col, a * float(q[2])))
+
+
+func _rain(c: Control, w: float, h: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(seen * 40.0)
+	var lean := clampf(-g.player.steer.x * 7.0, -7.0, 7.0)
+	for i in 70:
+		var p := Vector2(rng.randf() * w, rng.randf() * h)
+		var away := (p - Vector2(w * 0.5, h * 0.40)) * 0.07
+		Pix.line(c, p, p + away + Vector2(lean, 7.0), Color(0.80, 0.88, 1.0, 0.24))
+	if k > 0.5:                                       # beads run up the canopy
+		while drops.size() < 70:
+			drops.append([Vector2(randf() * w, randf() * h), randf_range(12, 60)])
+		for d: Array in drops:
+			d[0] += Vector2((d[0].x - w * 0.5) * 0.012, -d[1] * 0.016)
+			if d[0].y < 0.0 or d[0].x < 0.0 or d[0].x > w:
+				d[0] = Vector2(randf() * w, h * randf_range(0.3, 0.9))
+			c.draw_rect(Rect2((d[0] as Vector2).round(), Vector2(1 + int(d[1] > 44.0), 2 + int(d[1] > 30.0))), Color(0.86, 0.93, 1.0, 0.55))
+
+
+func _canopy(c: Control, w: float, h: float) -> void:
+	# light sliding over the glass as we turn or look about
+	var turn := g.player.roll_now() * 60.0 + g.player.frame.get_euler().y * 90.0 + g.head.x * w * 0.6
+	var a := 0.045 * (1.0 if g.world.day != "night" else 0.4) * (0.4 + 0.6 * g.sun_here)
+	for i in 3:
+		var x := fposmod(turn + i * 0.35 * w, w * 1.4) - w * 0.2
+		var t := w * (0.03 + i * 0.025)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + t, 0), Vector2(x + t - w * 0.16, h * 0.9), Vector2(x - w * 0.16, h * 0.9)]), Color(1, 1, 1, a))
+	var per := h * 0.5 / tan(deg_to_rad(g.cam.fov * 0.5))
+	var o := Vector2(w * 0.5 - tan(clampf(g.head.x, -1.3, 1.3)) * per, h * 0.5 + tan(clampf(g.head.y, -1.2, 1.2)) * per)
+	var broken := int(clampf((0.6 - g.hull / float(g.plane.hull)) * 15.0, 0.0, 9.0))
+	for i in broken:
+		var pts: Array = cracks[i]
+		for j in pts.size() - 1:
+			Pix.line(c, o + (pts[j] as Vector2) * per, o + (pts[j + 1] as Vector2) * per, Color(1, 1, 1, 0.55))
+
+
+# ---------------------------------------------------------------- the green light on the glass before the pilot
+
+func _sights(c: Control) -> void:
+	var p := g.player
+	var eye := g.cam.position
+	var b := p.pose()
+	var n := _see(eye + b * Vector3(0, 0, -3000))
+	if n.z < 0.0 or n.x < -60.0 or n.x > size.x + 60.0 or n.y < -60.0 or n.y > size.y + 60.0:
+		return
+	var m := Vector2(n.x, n.y).round()
+	var col := Color(GLASSY, GLASSY.a * clampf((k - 0.5) * 2.0, 0.0, 1.0))
+	var dim := Color(col, col.a * 0.8)
+	# speed at the left, height at the right
+	var x0 := m.x - 40.0
+	var x1 := m.x + 40.0
+	Pix.text(c, Vector2(x0, m.y - 4), str(int(p.speed * 3.6)), col, 1, 2)
+	Pix.text(c, Vector2(x1, m.y - 4), str(int(p.position.y)), col, 1, 0)
+	for s: Array in [[x0 + 3.0, p.speed * 3.6, 50.0, -1.0], [x1 - 3.0, p.position.y, 50.0, 1.0]]:
+		for i in range(-3, 4):
+			var v := (floorf(s[1] / s[2]) + i) * float(s[2])
+			var y: float = m.y + (s[1] - v) / float(s[2]) * 8.0
+			if absf(y - m.y) <= 24.0:
+				Pix.line(c, Vector2(s[0], y), Vector2(s[0] + float(s[3]) * -3.0, y), dim)
+	Pix.text(c, Vector2(x0, m.y + 22), "M%.2f" % p.mach, Pix.GOLD if p.mach >= 1.0 else col, 1, 2)
+	Pix.text(c, Vector2(x1, m.y + 22), "%.1fG" % p.gee, col, 1, 0)
+	# which way
+	var yaw := rad_to_deg(atan2(p.ahead().x, -p.ahead().z))
+	for i in range(-4, 5):
+		var v := (roundf(yaw / 10.0) + i) * 10.0
+		var x := m.x + (v - yaw) * 1.3
+		if absf(x - m.x) < 34.0:
+			var deg := posmod(int(v), 360)
+			Pix.line(c, Vector2(x, m.y - 40), Vector2(x, m.y - (38 if deg % 30 else 36)), dim)
+			if deg % 90 == 0:
+				Pix.text(c, Vector2(x + 1, m.y - 50), ["N", "E", "S", "W"][deg / 90], col, 1, 1)
+	# the ladder: true to the world outside
+	var flat := Vector3(p.ahead().x, 0, p.ahead().z)
+	if flat.length() > 0.05:
+		flat = flat.normalized()
+		for i in range(-8, 9):
+			var a := deg_to_rad(i * 10.0)
+			var q := _see(eye + (flat * cos(a) + Vector3.UP * sin(a)) * 3000.0)
+			if q.z < 0.0 or absf(q.y - m.y) > 34.0 or absf(q.x - m.x) > 34.0:
+				continue
+			var e := _see(eye + (flat * cos(a) + Vector3.UP * sin(a)) * 3000.0 + flat.cross(Vector3.UP) * 200.0)
+			var ax := (Vector2(e.x, e.y) - Vector2(q.x, q.y)).normalized()
+			var mid := Vector2(q.x, q.y)
+			for s: float in [-1.0, 1.0]:
+				Pix.line(c, mid + ax * s * 9.0, mid + ax * s * (27.0 if i == 0 else 18.0), col if i == 0 else dim)
+	_cross(c, m, col)
+	_path_mark(c, col, m)
+
+
+## Where we are really going: a small ring with wings.
+func _path_mark(c: Control, col: Color, m: Vector2) -> void:
+	if g.player.speed < 30.0 or g.player.wheels:
+		return
+	var q := _see(g.cam.position + g.player.vel.normalized() * 3000.0)
+	if q.z < 0.0:
+		return
+	var v := Vector2(clampf(q.x, m.x - 46.0, m.x + 46.0), clampf(q.y, m.y - 44.0, m.y + 38.0)).round()
+	if v.distance_to(Vector2(q.x, q.y)) > 2.0 and fmod(seen, 0.4) < 0.16:
+		return
+	for e: Vector2 in [Vector2(-1, -2), Vector2(0, -2), Vector2(1, -2), Vector2(-1, 2), Vector2(0, 2), Vector2(1, 2), Vector2(-2, -1), Vector2(-2, 0), Vector2(-2, 1), Vector2(2, -1), Vector2(2, 0), Vector2(2, 1)]:
+		c.draw_rect(Rect2(v + e, Vector2.ONE), col)
+	Pix.line(c, v + Vector2(-6, 0), v + Vector2(-3, 0), col)
+	Pix.line(c, v + Vector2(3, 0), v + Vector2(6, 0), col)
+	Pix.line(c, v + Vector2(0, -5), v + Vector2(0, -3), col)
+
+
+func _cross(c: Control, m: Vector2, col: Color) -> void:
+	for s: float in [-1.0, 1.0]:
+		Pix.line(c, m + Vector2(s * 4, 0), m + Vector2(s * 8, 0), col)
+		Pix.line(c, m + Vector2(0, s * 4), m + Vector2(0, s * 7), col)
+	c.draw_rect(Rect2(m, Vector2.ONE), col)
+
+
+# ---------------------------------------------------------------- in front
+
+func _front() -> void:
+	var c := front
+	var w := size.x
+	var h := size.y
+	if g.state == "demo":
+		return
+	if g.state == "fly":
+		if k > 0.5:
+			_sights(c)
+		_marks(c)
+		_way(c, w, h)
+		_bomb_sight(c)
+		_glide(c, h)
+		if k < 0.35:
+			_plain(c, w, h)
+	_edges(c, w, h)
+	_corner(c, w)
+	_radio(c, w)
+	if g.banner_t > 0.0:
+		var a := clampf(g.banner_t * 1.6, 0.0, 1.0)
+		var y := roundf(h * (0.40 if k < 0.5 else 0.34))
+		c.draw_rect(Rect2(0, y - 7, w, 32), Color(0.03, 0.04, 0.09, 0.55 * a))
+		c.draw_rect(Rect2(0, y - 7, w, 1), Color(Pix.FIRE, a))
+		c.draw_rect(Rect2(0, y + 24, w, 1), Color(Pix.FIRE, a))
+		Pix.text(c, Vector2(w * 0.5, y), g.banner, Color(Pix.PAPER, a), 2, 1)
+	if g.hint_t > 0.0 and g.state == "fly" and not (g.used.has(g.hint) and g.hint_t < 7.5):
+		_hint(c, w, h)
+	if g.state == "chute" and g.state_t > 0.6:
+		Pix.text(c, Vector2(w * 0.5, h - 22), "%s: CALL THE JET NOW" % Main.key("fire") if g.jets > 0 else "NO JETS LEFT", Color(Pix.PAPER, 0.85), 1, 1)
+	if g.landing and g.state == "fly":
+		if g.service > 0.0:
+			Pix.text(c, Vector2(w * 0.5, h * 0.36), "REPAIRING AND RELOADING", Pix.GREEN, 1, 1)
+			Pix.bar(c, Vector2(w * 0.5 - 50, h * 0.36 + 13), 20, g.service, Pix.GREEN)
+		elif g.skip_t > 0.05:
+			Pix.bar(c, Vector2(w * 0.5 - 50, h * 0.36 + 13), 20, g.skip_t / 1.1, Pix.GOLD)
+			Pix.text(c, Vector2(w * 0.5, h * 0.36), "SKIPPING THE LANDING", Pix.GOLD, 1, 1)
+		elif k < 0.5 or g.player.wheels:
+			Pix.text(c, Vector2(w * 0.5, h - 14), "HOLD %s TO SKIP THE LANDING" % Main.key("look"), Color(Pix.DIM, 0.9), 1, 1)
+	elif g.service > 0.0:
+		Pix.text(c, Vector2(w * 0.5, h * 0.36), "REPAIRING AND RELOADING", Pix.GREEN, 1, 1)
+		Pix.bar(c, Vector2(w * 0.5 - 50, h * 0.36 + 13), 20, g.service, Pix.GREEN)
+	if g.dim > 0.35 and g.state == "fly":             # a long hard turn: the edges go dark
+		var a := (g.dim - 0.35) * 0.55
+		for i in 9:
+			var q := i * minf(w, h) * 0.028
+			var col := Color(0.01, 0.01, 0.03, a * pow(1.0 - i / 9.0, 1.4))
+			var z := minf(w, h) * 0.028
+			c.draw_rect(Rect2(q, q, w - q * 2, z), col)
+			c.draw_rect(Rect2(q, h - q - z, w - q * 2, z), col)
+			c.draw_rect(Rect2(q, q + z, z, h - q * 2 - z * 2), col)
+			c.draw_rect(Rect2(w - q - z, q + z, z, h - q * 2 - z * 2), col)
+	if g.cut > 0.0:
+		c.draw_rect(Rect2(0, 0, w, h), Color(0.02, 0.02, 0.05, minf(g.cut * 1.6, 1.0)))
+	if g.hurt > 0.01:
+		var a := g.hurt * 0.50
+		for i in 4:
+			var q := i * 5.0
+			var col := Color(0.92, 0.10, 0.08, a * (1.0 - i / 4.0))
+			c.draw_rect(Rect2(q, q, w - q * 2, 5), col)
+			c.draw_rect(Rect2(q, h - q - 5, w - q * 2, 5), col)
+			c.draw_rect(Rect2(q, q + 5, 5, h - q * 2 - 10), col)
+			c.draw_rect(Rect2(w - q - 5, q + 5, 5, h - q * 2 - 10), col)
+
+
+func _corner(c: Control, w: float) -> void:
+	if k < 0.5:                                       # in the cockpit the right-hand screen says all this
+		Pix.panel(c, Rect2(4, 4, 92, 24), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+		Pix.text(c, Vector2(8, 7), "HULL", Pix.DIM)
+		var low: bool = g.hull < g.plane.hull * 0.35
+		Pix.bar(c, Vector2(36, 8), 11, g.hull / float(g.plane.hull), Pix.RED if low and fmod(seen, 0.4) < 0.25 else (Pix.FIRE if low else Pix.PAPER))
+		Pix.text(c, Vector2(8, 17), "JETS", Pix.DIM)
+		for i in 3:
+			_mini_jet(c, Vector2(39 + i * 11, 20), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
+		Pix.text(c, Vector2(93, 17), "K%d" % g.kills, Pix.PAPER, 1, 2)
+	var t := g.goal_text
+	var right := w - 5
+	Pix.text(c, Vector2(right, 5), "%06d" % g.score, Pix.GOLD, 1, 2)
+	if t != "":
+		Pix.text(c, Vector2(right, 15), t, Pix.PAPER, 1, 2)
+		var n := g.count(g.goal_of) if g.goal_of != "" else g.hostiles()
+		if n > 0:
+			Pix.text(c, Vector2(right, 25), "%d LEFT" % n, Pix.DIM, 1, 2)
+	var y := 38.0
+	if is_instance_valid(g.ferry) and g.ferry.alive():
+		Pix.text(c, Vector2(8, y), "FERRY", Pix.BLUE)
+		Pix.bar(c, Vector2(42, y + 1), 10, g.ferry.hp / g.ferry.full, Pix.BLUE)
+		y += 11
+	for f in g.foes:
+		if f.type in ["vulture", "cruiser", "lev_core"] and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
+			Pix.text(c, Vector2(w * 0.5, 6), f.t.title, Pix.RED if f.type != "vulture" else Color(0.80, 0.52, 1.0), 1, 1)
+			c.draw_rect(Rect2(w * 0.5 - 61, 16, 122, 5), Pix.INK)
+			c.draw_rect(Rect2(w * 0.5 - 60, 17, 120.0 * clampf(f.hp / f.full, 0, 1), 3), Pix.RED if f.type != "vulture" else Color(0.72, 0.40, 1.0))
+			break
+	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
+		y = maxf(y, 86.0)
+	for e: Array in g.feed:
+		var a := clampf((3.0 - e[2]) * 1.5, 0.0, 1.0)
+		Pix.text(c, Vector2(8, y), e[0], Color(e[1] as Color, a))
+		y += 10
+
+
+func _mini_jet(c: Control, p: Vector2, col: Color) -> void:
+	c.draw_rect(Rect2(p.x, p.y - 3, 1, 7), col)
+	c.draw_rect(Rect2(p.x - 1, p.y - 1, 3, 4), col)
+	c.draw_rect(Rect2(p.x - 3, p.y + 1, 7, 1), col)
+	c.draw_rect(Rect2(p.x - 4, p.y + 2, 9, 1), col)
+
+
+func _plain(c: Control, w: float, h: float) -> void:
+	## Outside the cockpit: a small map, speed, height, what is loaded.
+	if map.visible:
+		Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
+		blips(c, map.position + map.size * 0.5, map.size)
+	var x := w - 78.0
+	var y := h - 46.0
+	y -= 11.0
+	Pix.panel(c, Rect2(x - 5, y - 4, 79, 55), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.text(c, Vector2(x, y), "SPD", Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y), str(int(g.player.speed * 3.6)), Pix.PAPER, 1, 2)
+	if g.player.mach > 0.8:
+		Pix.text(c, Vector2(x + 69, y - 14), "MACH %.2f" % g.player.mach, Pix.GOLD if g.player.mach >= 1.0 else Pix.PAPER, 1, 2)
+	Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y + 9), str(int(g.player.position.y)), Pix.PAPER, 1, 2)
+	Pix.text(c, Vector2(x, y + 18), "GUN", Pix.DIM)
+	Pix.bar(c, Vector2(x + 24, y + 19), 9, g.heat, Pix.RED if g.jammed else Pix.GOLD)
+	Pix.text(c, Vector2(x, y + 27), "ENG", Pix.DIM)
+	Pix.bar(c, Vector2(x + 24, y + 28), 9, g.player.thrust, Pix.FIRE if g.player.boost else Pix.GREEN)
+	for i in int(g.plane.rack):
+		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 37 + (i / 4) * 4), clampf(g.rack - i, 0.0, 1.0))
+	Pix.text(c, Vector2(x, y + 35), "MSL", Pix.PAPER if g.arm == "missile" else Pix.DIM)
+	Pix.text(c, Vector2(x, y + 44), "BMB", Pix.PAPER if g.arm == "bomb" else Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y + 44), str(g.bombs), Pix.PAPER if g.bombs > 0 else Pix.RED, 1, 2)
+	c.draw_rect(Rect2(x - 4, y + (36 if g.arm == "missile" else 45), 2, 6), Pix.FIRE)
+	var n := _see(g.player.position + g.player.ahead() * 900.0)
+	if n.z > 0.0 and g.view != "top":
+		_cross(c, Vector2(roundf(n.x), roundf(n.y)), Color(1, 1, 1, 0.85))
+	elif g.view == "top":
+		var p := _see(g.player.position)
+		var f := Vector2(g.player.ahead().x, g.player.ahead().z).normalized()
+		for i in range(2, 9):
+			var q := Vector2(p.x, p.y) + f * (16.0 + i * 9.0)
+			c.draw_rect(Rect2(q.round(), Vector2(2, 2)), Color(1, 1, 1, 0.75 - i * 0.07))
+
+
+func _mini_rocket(c: Control, p: Vector2, full: float) -> void:
+	var col := Pix.PAPER if full >= 1.0 else Color(0.28, 0.30, 0.38)
+	c.draw_rect(Rect2(p.x, p.y, 8, 2), col)
+	c.draw_rect(Rect2(p.x + 8, p.y, 1, 1), Pix.FIRE if full >= 1.0 else col)
+	c.draw_rect(Rect2(p.x, p.y - 1, 2, 4), col)
+	if full < 1.0:
+		c.draw_rect(Rect2(p.x, p.y, roundf(8 * full), 2), Pix.DIM)
+
+
+func blips(c: Control, o: Vector2, s: Vector2, reach := 1700.0) -> void:
+	var r := g.player.frame.x if g.player.frame.y.y > 0.0 else -g.player.frame.x
+	if g.view == "top" and k < 0.5:
+		r = Vector3.RIGHT
+	var right := Vector2(r.x, r.z).normalized()
+	var aft := Vector2(-right.y, right.x)
+	var per := s.y * 0.5 / reach
+	for f in g.foes:
+		if not f.alive() or f.kind == "part" and f.type != "lev_engine" and f.type != "lev_core":
+			continue
+		var d := Vector2(f.position.x - g.player.position.x, f.position.z - g.player.position.z)
+		var q := Vector2(d.dot(right), d.dot(aft)) * per
+		var out := absf(q.x) > s.x * 0.5 - 3.0 or absf(q.y) > s.y * 0.5 - 3.0
+		q = Vector2(clampf(q.x, -s.x * 0.5 + 2, s.x * 0.5 - 4), clampf(q.y, -s.y * 0.5 + 2, s.y * 0.5 - 4))
+		var col := Pix.BLUE if f.side == 0 else (Pix.GOLD if f.type == g.goal_of else Pix.RED)
+		if out and fmod(seen, 0.5) < 0.2:
+			continue
+		var z := 3.0 if f.big() and not out else 2.0
+		c.draw_rect(Rect2((o + q).round(), Vector2(z, z)), col)
+	for m in g.rockets:
+		if not m.mine and not m.lost:
+			var d := Vector2(m.position.x - g.player.position.x, m.position.z - g.player.position.z)
+			var q := Vector2(d.dot(right), d.dot(aft)) * per
+			if absf(q.x) < s.x * 0.5 - 2 and absf(q.y) < s.y * 0.5 - 2:
+				c.draw_rect(Rect2((o + q).round(), Vector2.ONE), Color.WHITE)
+	if g.view == "top" and k < 0.5:
+		var f := Vector2(g.player.ahead().x, g.player.ahead().z).normalized()
+		Pix.line(c, o, o + f * 5.0, Color.WHITE)
+	else:
+		Pix.line(c, o + Vector2(0, -3), o + Vector2(0, 2), Color.WHITE)
+		Pix.line(c, o + Vector2(-2, 0), o + Vector2(2, 0), Color.WHITE)
+
+
+func _marks(c: Control) -> void:
+	var w := size.x
+	var base_y := size.y * (0.80 if k > 0.5 else 1.0)
+	for f in g.foes:
+		if not f.alive() or f.shut or f.kind == "boss":
+			continue
+		var centre := f.position + (Vector3.UP * f.box.size.y * 0.35 if f.kind in ["sea", "site"] else Vector3.ZERO)
+		var p := _see(centre)
+		var d := centre.distance_to(g.player.position)
+		var col := Pix.BLUE if f.side == 0 else (Pix.GOLD if f.type == g.goal_of or (g.goal_of == "" and f.type == "vulture") else Pix.RED)
+		var is_gun := f.type == "lev_gun"
+		if p.z > 0.0 and p.x > 5 and p.x < w - 5 and p.y > 5 and p.y < base_y - 5:
+			if is_gun and d > 900.0:
+				continue
+			var from_cam := g.cam.position.distance_to(centre)
+			var r := clampf(f.box.get_longest_axis_size() * 0.5 / maxf(from_cam * tan(deg_to_rad(g.cam.fov * 0.5)), 1.0) * size.y * 0.5, 4.0, 46.0) + 2.0
+			var q := Vector2(roundf(p.x), roundf(p.y))
+			if f == g.mark:
+				_bracket(c, q, r + 2.0, Color.WHITE if g.lock < 1.0 else Pix.RED, 4.0)
+				if g.lock >= 1.0:
+					var z := r + 6.0 + absf(sin(seen * 9.0)) * 2.0
+					for a in 4:
+						var e := Vector2.from_angle(a * PI * 0.5) * z
+						c.draw_rect(Rect2((q + e).round() - Vector2(1, 1), Vector2(3, 3)), Pix.RED)
+				Pix.text(c, q + Vector2(r + 6, -4), "%d" % int(d), Color.WHITE if g.lock < 1.0 else Pix.RED)
+				if f.hp < f.full:
+					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20, 2), Pix.INK)
+					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20.0 * f.hp / f.full, 2), Pix.RED)
+				if d < 1050.0 and g.view != "top":
+					var l := _see(g.player.position + g.lead_to(f))
+					if l.z > 0.0:
+						_ring(c, Vector2(l.x, l.y), 4.0, Pix.GOLD)
+			elif f.side == 1:
+				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
+			elif d > 60.0:
+				Pix.text(c, q + Vector2(0, -r - 9), f.t.title, Color(col, 0.8), 1, 1)
+		elif not is_gun and (f.side == 1 or f.type == "ferry"):
+			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.type == g.goal_of else 4.0)
+	for m in g.rockets:
+		if not m.mine and not m.lost and m.target == g.player and fmod(seen, 0.2) < 0.13:
+			var p := _see(m.position)
+			if p.z > 0.0 and p.x > 5 and p.x < w - 5 and p.y > 5 and p.y < base_y - 5:
+				_ring(c, Vector2(p.x, p.y), 5.0, Pix.RED)
+				Pix.text(c, Vector2(p.x + 8, p.y - 4), "%d" % int(m.position.distance_to(g.player.position)), Pix.RED)
+			else:
+				_edge(c, p, Color.WHITE, w, base_y, 7.0)
+
+
+## A pointer to where the sortie wants us, when that is far away.
+func _way(c: Control, w: float, h: float) -> void:
+	var to := Vector3.INF
+	var what := ""
+	if g.goal_of == "home":
+		to = g.field + Vector3.UP * 20.0
+		what = "HAVEN"
+	elif g.goal_of != "":
+		var far := 2500.0
+		for f in g.foes:
+			if f.type == g.goal_of and f.alive():
+				var d := f.position.distance_to(g.player.position)
+				if to == Vector3.INF or d < far:
+					far = d
+					to = f.position
+		if far < 2500.0:
+			return
+		what = "TARGET"
+	if to == Vector3.INF or g.player.wheels:
+		return
+	var d := to.distance_to(g.player.position)
+	if g.goal_of == "home" and d < 900.0:
+		return
+	var p := _see(to + Vector3.UP * d * 0.02)
+	var edge := h * (0.78 if k > 0.5 else 0.94)
+	var q := Vector2(p.x, p.y)
+	if p.z < 0.0 or p.x < 14.0 or p.x > w - 14.0 or p.y < 34.0 or p.y > edge:
+		var mid := Vector2(w * 0.5, h * 0.46)
+		var out := (q - mid) * (1.0 if p.z > 0.0 else -1.0)
+		if out.length() < 0.01:
+			out = Vector2.DOWN
+		q = mid + out * minf((w * 0.5 - 30.0) / maxf(absf(out.x), 0.01), (h * 0.30) / maxf(absf(out.y), 0.01))
+	q = q.round()
+	for i in 5:
+		c.draw_rect(Rect2(q.x - i, q.y - 5 + i, i * 2 + 1, 1), Pix.GOLD)
+		c.draw_rect(Rect2(q.x - i, q.y + 4 - i, i * 2 + 1, 1), Pix.GOLD)
+	Pix.text(c, q + Vector2(0, -17), "%s %.1f KM" % [what, d / 1000.0], Pix.GOLD, 1, 1)
+
+
+## Where a bomb would land if we let go now.
+func _bomb_sight(c: Control) -> void:
+	if g.arm != "bomb" or g.drop_at.is_empty() or g.player.wheels:
+		return
+	var at: Vector3 = g.drop_at[0]
+	var secs: float = g.drop_at[1]
+	if secs > 90.0:
+		return
+	var p := _see(at)
+	var col := Pix.GOLD if g.bombs > 0 else Pix.DIM
+	for f in g.foes:                                  # red: that would hit
+		if f.side == 1 and f.alive() and f.kind in ["site", "sea"] and Vector2(f.position.x - at.x, f.position.z - at.z).length() < 34.0 + maxf(f.box.size.x, f.box.size.z) * 0.4:
+			col = Pix.RED
+	if p.z < 0.0:
+		return
+	var q := Vector2(p.x, p.y)
+	var low := size.y * (0.76 if k > 0.5 else 0.97)
+	if q.y > low:                                     # under our own nose: an arrow says so
+		Pix.text(c, Vector2(clampf(q.x, 40.0, size.x - 40.0), low - 12.0), "V  %.0f S" % secs, col, 1, 1)
+		return
+	var per := absf(_see(at + g.cam.global_basis.x * 40.0).x - q.x)
+	var r := clampf(per, 8.0, 40.0)
+	var squash := clampf(absf(g.cam.global_basis.z.y) + 0.25, 0.3, 1.0)
+	for i in 28:
+		var e := Vector2.from_angle(i * TAU / 28.0 + seen * 0.4) * r
+		c.draw_rect(Rect2((q + Vector2(e.x, e.y * squash)).round(), Vector2.ONE), col)
+	_cross(c, q.round(), col)
+	Pix.text(c, q + Vector2(r + 5, -4), "%.0f S" % secs, col)
+	var n := _see(g.player.position + g.player.vel.normalized() * 1500.0)
+	if n.z > 0.0 and g.view != "top":
+		var from := Vector2(n.x, n.y)
+		var way := q - from
+		for i in 12:
+			if i % 2 == 0:
+				Pix.line(c, from + way * (0.10 + i * 0.065), from + way * (0.10 + (i + 1) * 0.065), Color(col, 0.55))
+
+
+## The way down: gates in the air to the runway's near end, and two lamps that say high or low.
+func _glide(c: Control, h: float) -> void:
+	var p := g.player
+	if p.wheels or not (p.gear_out or g.landing):
+		return
+	var dz := p.position.z - g.field.z
+	var side := signf(dz)
+	var out := absf(dz) - 470.0
+	if out < -200.0 or out > 9000.0 or absf(p.position.x - g.field.x) > 4000.0:
+		return
+	var up := g.field.y + 5.0
+	if g.view != "top":
+		for i in 9:
+			var d := 200.0 + i * 420.0
+			if d > out - 60.0:
+				break
+			var mid := Vector3(g.field.x, up + d * 0.0612, g.field.z + side * (470.0 + d))
+			var pts := []
+			for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var q := _see(mid + Vector3(e.x * 26.0, e.y * 15.0, 0))
+				if q.z < 0.0:
+					break
+				pts.append(Vector2(q.x, q.y))
+			if pts.size() == 4 and (pts[0] as Vector2).distance_to(pts[1]) > 3.0:
+				for j in 4:
+					Pix.line(c, pts[j], (pts[j] as Vector2).lerp(pts[(j + 1) % 4], 0.28), Color(0.45, 1.0, 0.65, 0.85 - i * 0.07))
+					Pix.line(c, pts[j], (pts[j] as Vector2).lerp(pts[(j + 3) % 4], 0.28), Color(0.45, 1.0, 0.65, 0.85 - i * 0.07))
+	if out < 5000.0 and p.ahead().z * side < -0.5:
+		var off := rad_to_deg(atan2(p.position.y - p.leg - up, maxf(out + 150.0, 60.0))) - 3.5
+		var say := "ON THE PATH"
+		var col := Pix.GREEN
+		if off > 1.0:
+			say = "TOO HIGH"
+			col = Pix.GOLD
+		elif off < -0.9 and out > 0.0:
+			say = "TOO LOW"
+			col = Pix.RED
+		if not p.gear_out:
+			say = "WHEELS UP!  %s" % Main.key("gear")
+			col = Pix.RED if fmod(seen, 0.5) < 0.3 else Pix.GOLD
+		elif p.speed > 105.0:
+			say = "TOO FAST"
+			col = Pix.GOLD
+		Pix.text(c, Vector2(size.x * 0.5, h * 0.30), say, col, 1, 1)
+
+
+func _bracket(c: Control, q: Vector2, r: float, col: Color, leg: float) -> void:
+	r = roundf(r)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			var e := q + Vector2(sx * r, sy * r)
+			Pix.line(c, e, e - Vector2(sx * leg, 0), col)
+			Pix.line(c, e, e - Vector2(0, sy * leg), col)
+
+
+func _ring(c: Control, q: Vector2, r: float, col: Color) -> void:
+	for i in 16:
+		c.draw_rect(Rect2((q + Vector2.from_angle(i * TAU / 16.0) * r).round(), Vector2.ONE), col)
+
+
+func _edge(c: Control, p: Vector3, col: Color, w: float, h: float, z: float) -> void:
+	var mid := Vector2(w * 0.5, h * 0.5)
+	var d := Vector2(p.x, p.y) - mid
+	if p.z < 0.0:
+		d = -d
+	if d.length() < 0.01:
+		d = Vector2.DOWN
+	var s := minf((mid.x - 6.0) / maxf(absf(d.x), 0.01), (mid.y - 6.0) / maxf(absf(d.y), 0.01))
+	var q := (mid + d * s).round()
+	c.draw_rect(Rect2(q - Vector2(z, z) * 0.5 - Vector2.ONE, Vector2(z + 2, z + 2)), Pix.INK)
+	c.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), col)
+
+
+func _edges(c: Control, w: float, h: float) -> void:
+	if g.state != "fly":
+		return
+	var y := h * 0.36
+	if g.rockets_at_me() > 0 and fmod(seen, 0.32) < 0.2:
+		c.draw_rect(Rect2(w * 0.5 - 38, y - 15, 76, 12), Color(0.75, 0.08, 0.06, 0.88))
+		Pix.text(c, Vector2(w * 0.5, y - 13), "MISSILE", Color.WHITE, 1, 1, false)
+		Pix.text(c, Vector2(w * 0.5, y - 1), "%s: %s" % [Main.key("roll"), "FLARES" if g.plane.has("tail_gun") else "ROLL"], Pix.PAPER, 1, 1)
+	elif g.pull_up and fmod(seen, 0.32) < 0.2:
+		c.draw_rect(Rect2(w * 0.5 - 38, y - 15, 76, 12), Color(0.75, 0.08, 0.06, 0.88))
+		Pix.text(c, Vector2(w * 0.5, y - 13), "PULL UP", Color.WHITE, 1, 1, false)
+	elif g.player.stalled and not g.player.wheels and g.player.position.y < 14000.0 and fmod(seen, 0.4) < 0.26:
+		c.draw_rect(Rect2(w * 0.5 - 38, y - 15, 76, 12), Color(0.75, 0.08, 0.06, 0.88))
+		Pix.text(c, Vector2(w * 0.5, y - 13), "STALL", Color.WHITE, 1, 1, false)
+	elif g.jammed and k < 0.5:
+		Pix.text(c, Vector2(w * 0.5, y - 13), "GUN TOO HOT", Color(Pix.FIRE, 0.9), 1, 1)
+
+
+func _radio(c: Control, w: float) -> void:
+	if g.saying.is_empty():
+		return
+	var full: String = g.saying.text
+	var face := "res://art/face_%s.png" % (g.saying.who as String).to_lower()
+	var lines := Pix.wrap(full, 36)
+	var wide := 262.0
+	var tall := maxf(17.0 + lines.size() * 9.0, 34.0)
+	var x := roundf(w * 0.5 - wide * 0.5)
+	var y := 37.0
+	var pop := clampf(g.said_t * 7.0, 0.0, 1.0)
+	Pix.panel(c, Rect2(x, y + (1.0 - pop) * 5.0, wide, tall), Color(0.04, 0.06, 0.11, 0.84 * pop), Color(0.34, 0.42, 0.54, pop))
+	var who: String = g.saying.who
+	var col: Color = {"HAVEN": Pix.GOLD, "BISHOP": Pix.BLUE, "SABLE": Color(0.80, 0.52, 1.0), "FERRY": Color(0.6, 1.0, 0.8)}[who]
+	var tx := x + 7.0
+	if not faces.has(who):
+		faces[who] = load(face) if ResourceLoader.exists(face) else null
+	if faces[who]:
+		c.draw_texture_rect(faces[who], Rect2(x + 4, y + 4, 26, 26), false, Color(1, 1, 1, pop))
+		tx = x + 35.0
+	Pix.text(c, Vector2(tx, y + 4), who, Color(col, pop))
+	for i in 14:                                      # the voice, moving
+		var t := absf(sin(g.said_t * (9.0 + i * 1.7) + i * 2.1)) * (1.0 if g.said_t < g.saying.long else 0.0)
+		var b := 1.0 + roundf(t * 5.0)
+		c.draw_rect(Rect2(x + wide - 36 + i * 2, y + 8 - floorf(b * 0.5), 1, b), Color(col, 0.8 * pop))
+	var left := int(full.length() * typed) + 1
+	for i in lines.size():
+		Pix.text(c, Vector2(tx, y + 14 + i * 9), lines[i].left(maxi(left, 0)), Color(Pix.PAPER, pop))
+		left -= lines[i].length() + 1
+
+
+func _hint(c: Control, w: float, h: float) -> void:
+	var t: String = {
+		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
+		"pull": "%s: PULL UP AND FLY" % Main.key("climb"),
+		"steer": ("%s: STEER" % Main.key("steer")) if Snd.opt.easy else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),
+		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else "%s DROPS A BOMB WHERE THE RING IS" % Main.key("rocket"),
+		"gear": "%s: WHEELS DOWN.  FOLLOW THE GREEN GATES" % Main.key("gear"),
+		"gun": "HOLD %s: GUN.  AIM AT THE GOLD RING" % Main.key("fire"),
+		"missile": "WAIT FOR THE LOCK, THEN %s: MISSILE" % Main.key("rocket"),
+		"view": "%s: COCKPIT, OVERHEAD OR CHASE VIEW" % Main.key("view"),
+		"roll": ("%s: BARREL ROLL.  THROWS OFF GUNS AND MISSILES" if not g.plane.has("tail_gun") else "%s: FLARES.  THEY FOOL MISSILES") % Main.key("roll"),
+	}.get(g.hint, "")
+	if t == "":
+		return
+	var x := Pix.wide(t) + 14.0
+	var y := h - 62.0 if k < 0.35 else h - 150.0
+	c.draw_rect(Rect2(roundf(w * 0.5 - x * 0.5), y, x, 15), Color(0.95, 0.46, 0.10, 0.92))
+	c.draw_rect(Rect2(roundf(w * 0.5 - x * 0.5), y + 14, x, 1), Color(0.55, 0.20, 0.05))
+	Pix.text(c, Vector2(w * 0.5, y + 4), t, Color.WHITE, 1, 1)
