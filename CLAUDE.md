@@ -21,24 +21,34 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   the graphics chip needs over 11.5 ms for 4 s.
 - `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
   really lies, `frame` = the same nose without the bank. `planes.gd` = the player's five planes, all their numbers.
-- `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, bombs, crashes, landing,
-  cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps.
-- `foe.gd` = everybody else and the ground targets (the TYPES table has all their numbers). `hud.gd` = sights, markers, radio. `screens.gd` = menus.
+- `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
+  cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
+  `STRIKES` on they are the bombing missions (their own list on the title, all open from the start).
+- `strike.gd` (`game.strike`) = bombs: letting go, the fall, each kind's blast, buildings coming down into their ruins, fires, craters, the bomb
+  camera, the bomb sight; also what a base does while it can (fighters taking off, a countdown, its electricity). `bomb.gd` = the kinds and
+  their numbers, `planes.gd` = who carries how many of each (`load`), `bases.gd` = what stands where on the nine enemy bases.
+- `foe.gd` = everybody else and the ground targets (the TYPES table has all their numbers). `hud.gd` = sights, markers, radio, the bomb camera's
+  and the bomb sight's picture (`scope.gdshader` = its eyepiece). `screens.gd` = menus.
 - `air.gdshaderinc` = haze and the bend of the world, shared by every shader. `terrain.gdshader` draws the whole world in one full-screen square: one
   ray per pixel over the height map, a second through the clouds, then the sky up to space. `world.gd` has the times of day and the same sums
   for the ground (`sunk`, `thin`, `roof_y` must stay equal to the shader's).
 - `cabin.gdshader`: the sun comes through the real openings of the cockpit. `data/cabins.json` tells the game where the screens are.
+- A base = levelled ground on the map (`world_gen.py`, which also marks it .32 "rocky": no houses there) + its yard, one model with the roads and
+  fences (`yard_...` in `buildings.py`) + the buildings (`bases.gd`, in the same metres east and south) + for each building a `ruin_...` model.
 - `dev/` = the test pilot and test pictures. Not in the real build.
 
 ## Tools (tools/)
-- Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases), `models.sh` (Blender: machines, bases, cockpits), `faces.py`
+- Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases), `models.sh` (Blender: `models.py` = machines and cockpits,
+  `buildings.py` = buildings, ruins, yards, craters, bombs, `shapes.py` = what both use), `faces.py`
   (uses `cockpit.py`), `font.py`, `sfx.py`, `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
-- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; -1 = Endless). More: `--log`, `--easy`,
-  `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`. `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
+- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 18 = the bombing missions;
+  -1 = Endless). More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  (holds the bomb camera after each drop), `--camonly` (pictures only then). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
-- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look.sh world` / `look_models.tscn --only merlin` = pictures.
+- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look.sh world` / `look_models.tscn --only merlin` = pictures;
+  `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
 
@@ -50,6 +60,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Two pilots that turn towards each other circle for ever: an enemy that has turned too long flies straight for a moment.
 - A ray that runs out of steps shows sky or sea where a mountain stands. It must speed up near the end, never stop; but hurrying too early
   makes the edges speckle, so save steps first (longer ones well above or below a cloud).
+- Smoke, fire and dust share one ring of particles (`Fx.PUFFS`): too many at once and the newest wipe out the first. A big blast that sets off
+  twenty buildings lost its own cloud that way.
+- The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
 
 ## Making a release

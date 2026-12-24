@@ -17,7 +17,6 @@ uniform vec2 cloud_off = vec2(0.0);
 uniform float px_ang = 0.004;            // how wide one pixel is, in radians
 uniform float swell = 1.0;               // how rough the sea is
 uniform vec2 home = vec2(0.0);           // Haven: around it the land is as the map says
-uniform vec4 bases[4];                   // the airfields and works: x, z, half as wide, half as long. No houses or fields there
 
 const float W = 16384.0;
 const float TREE_T = 1500.0;
@@ -93,16 +92,9 @@ vec3 house(vec2 p) {
 	return vec3(4.4 + 3.4 * (1.0 - abs(z)), r, z);
 }
 
-bool on_base(vec2 p) {
-	for (int i = 0; i < 4; i++) {
-		vec2 q = abs(p - bases[i].xy) - bases[i].zw;
-		if (q.x < 0.0 && q.y < 0.0) return true;
-	}
-	return false;
-}
-
+// (the bases are a little rocky on the map, .32: no houses and no fields there)
 bool village(vec4 m, vec2 p) {
-	return m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.3 && textureLod(noise_map, p / 2048.0, 0.0).g > 0.60 && !on_base(p);
+	return m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.3 && textureLod(noise_map, p / 2048.0, 0.0).g > 0.60;
 }
 
 // ---- the sky, from the beach to the edge of space
@@ -442,7 +434,7 @@ void fragment() {
 				col = mix(vec3(0.20, 0.43, 0.13), vec3(0.50, 0.71, 0.22), mix1);
 				col = mix(col, vec3(0.62, 0.66, 0.27), smoothstep(0.55, 0.80, n3.a) * 0.55);       // dry grass
 				if (w < 2.6) col *= 0.90 + 0.22 * hash(floor(p.xz / 1.7));
-				bool there = m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && n3.g > 0.50 && !on_base(p.xz);
+				bool there = m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.31 && n3.g > 0.50;
 				if (there && slope < 0.30) {                                                    // fields around the villages
 					vec2 q = mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88)) * p.xz;
 					vec2 cell = floor(q / vec2(96.0, 62.0));

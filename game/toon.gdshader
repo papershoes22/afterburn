@@ -80,7 +80,12 @@ void fragment() {
 			if (min(0.575 - g.x, 0.725 - g.y) < wide && an.z < 0.75) c *= mix(0.72, 1.0, smoothstep(0.05, 0.13, px));
 			c *= 0.94 + 0.12 * blotch(vec3(s.x * 3.0, s.y * 0.6, 4.0));
 		}
-		if (burn > 0.0) c = mix(c, vec3(0.05, 0.045, 0.05), step(blotch(at * 0.9 + 9.0), burn * 0.8) * 0.85);
+		if (burn > 0.0 && a > 0.9) {
+			c = mix(c, vec3(0.05, 0.045, 0.05), step(blotch(at * 0.9 + 9.0), burn * 0.8) * 0.85);
+		} else if (burn > 0.0) {                                 // bare walls: soot in streaks, not spots
+			float s = blotch(at * vec3(0.42, 0.10, 0.42) + 9.0) * 0.72 + blotch(at * vec3(1.3, 0.35, 1.3)) * 0.28;
+			c = mix(c, vec3(0.05, 0.045, 0.05), smoothstep(burn * 0.75 + 0.20, burn * 0.75 - 0.12, s) * 0.82);
+		}
 		float nl = dot(n, sun_dir);
 		float k = smoothstep(-0.10, 0.95, nl);
 		k = floor(k * 7.0 + 0.5 + dith * 0.7) / 7.0;

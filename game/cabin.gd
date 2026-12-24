@@ -200,7 +200,7 @@ func _map(c: Control) -> void:
 
 
 func _state(c: Control) -> void:
-	_back(c, "BOMBS" if g.arm == "bomb" else "MISSILES")
+	_back(c, Bomb.KINDS[g.kind].one if g.arm == "bomb" else "MISSILES")
 	var share: float = g.hull / float(g.plane.hull)
 	var col := Color(0.18, 0.78, 0.42) if share > 0.6 else (Pix.GOLD if share > 0.3 else Pix.RED)
 	# our own shape from above
@@ -224,7 +224,8 @@ func _state(c: Control) -> void:
 		var q := Vector2(x + i * 6, 12)
 		c.draw_rect(Rect2(q, Vector2(4, 16)), Color(0.05, 0.20, 0.14))
 		c.draw_rect(Rect2(q + Vector2(0, roundf(16.0 * (1.0 - full))), Vector2(4, roundf(16.0 * full))), LED if full >= 1.0 else Color(0.2, 0.55, 0.32))
-	Pix.text(c, Vector2(x, 31), "B %d" % g.bombs, LED if g.bombs > 0 else Pix.RED, 1, 0, false)
+	var left: int = g.load_now.get(g.kind, 0) if g.arm == "bomb" else g.bombs
+	Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
 	Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)
 	c.draw_rect(Rect2(x, 52, 32, 4), Color(0.05, 0.20, 0.14))
 	c.draw_rect(Rect2(x, 52, roundf(32.0 * g.heat), 4), Pix.RED if g.jammed else Pix.FIRE)
@@ -269,9 +270,14 @@ func _engines(c: Control) -> void:
 
 func _bombs(c: Control) -> void:
 	_back(c, "BOMB BAY")
-	for i in int(g.plane.bombs):
-		var q := Vector2(4 + (i % 10) * 8, 15 + (i / 10) * 24)
-		c.draw_rect(Rect2(q, Vector2(5, 18)), LED if i < g.bombs else Color(0.05, 0.20, 0.14))
+	var i := 0
+	for k: String in g.plane.load:                    # each kind in its own colour, the one in hand framed
+		for n in int(g.plane.load[k]):
+			var q := Vector2(4 + (i % 12) * 6.6, 14 + (i / 12) * 25).round()
+			if k == g.kind and g.arm == "bomb":
+				c.draw_rect(Rect2(q + Vector2(0, 19), Vector2(4, 1)), Color.WHITE)
+			c.draw_rect(Rect2(q, Vector2(4, 17)), (Bomb.KINDS[k].col as Color) if n < int(g.load_now[k]) else Color(0.05, 0.20, 0.14))
+			i += 1
 	Pix.text(c, Vector2(42, 66), "OPEN" if g.arm == "bomb" else "SHUT", Pix.GOLD if g.arm == "bomb" else LED, 1, 1, false)
 
 

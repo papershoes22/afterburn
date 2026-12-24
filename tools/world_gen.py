@@ -4,7 +4,7 @@
 Writes game/data/world.bin.gz   2048 x 2048 half floats x 4: height (m), forest, rock, distance to the coast (m)
        game/data/clouds.pix     4096 x 4096: R = how tall the cloud is here, G = how far the nearest cloud is
        game/data/shade_DAY.pix  1024 x 1024: up to what height (2 m steps) each spot lies in the shadow of the mountains
-       game/data/sites.json     the airfield, the enemy's three bases, places on land and at sea for the sorties
+       game/data/sites.json     the airfield, the enemy's bases, places on land and at sea for the sorties
 """
 import gzip
 import json
@@ -109,41 +109,44 @@ def airfield(h):
 
 
 def approach(h, field):
-    """Cuts a clear valley under the way down to both ends of the runway (a mountain stood 250 m from the south end)."""
+    """Cuts a clear valley under the way down to both ends of the runway (a mountain stood 250 m from the south end). Far out only what
+    would reach into the landing path comes off: a hilltop 4.4 km to the south did."""
     x, z, lvl = field
     yy, xx = np.mgrid[0:N, 0:N] * 8.0
     dx = (xx - x + W / 2) % W - W / 2
     dz = np.abs((yy - z + W / 2) % W - W / 2) - 470
-    top = lvl + np.maximum(dz - 100, 0) * .030 - 6 * smooth(dz, 0, 300)
+    top = lvl + np.where(dz < 3600, np.maximum(dz - 100, 0) * .030, dz * .0612 - 50) - 6 * smooth(dz, 0, 300)
     side = np.abs(dx) - (110 + np.maximum(dz, 0) * .05)
     t = smooth(side, 0, 420)
-    on = (dz > -40) & (dz < 5200) & (side < 420)
-    fade = smooth(dz, 3600, 5200)
+    on = (dz > -40) & (dz < 6200) & (side < 420)
+    fade = smooth(dz, 5000, 6200)
     lim = top + (t + fade * (1 - t)) * 900
     return np.where(on & (h > 0), np.minimum(h, np.maximum(lim, 5)), h)
 
 
-def shelf(h, x, z, half_x, half_z, edge):
+def shelf(h, x, z, half_x, half_z, edge, high=None):
     """Levels a spot for a base. Returns the new land, its height and where it stayed as it was."""
     yy, xx = np.mgrid[0:N, 0:N] * 8.0
     dx = np.abs((xx - x + W / 2) % W - W / 2)
     dz = np.abs((yy - z + W / 2) % W - W / 2)
     inside = (dx < half_x) & (dz < half_z)
-    lvl = float(np.clip(np.median(h[inside]), 12, 60))
+    lvl = high or float(np.clip(np.median(h[inside]), 12, 60))
     d = np.hypot(np.maximum(dx - half_x, 0), np.maximum(dz - half_z, 0))
     t = smooth(d, 0, edge)
     return h * t + lvl * (1 - t), lvl, t
 
 
 def bases(h, field, land):
-    """Three spots for the enemy: far from Haven and from each other, needing the least digging."""
+    """Spots for the enemy: far from Haven and from each other, needing the least digging."""
     out = {}
-    for name, hx, hz in (('airbase', 150, 460), ('depot', 210, 210), ('works', 230, 230)):
+    for name, hx, hz, home, apart in (('airbase', 150, 460, 5000, 4200), ('depot', 210, 210, 5000, 4200), ('works', 230, 230, 5000, 4200),
+                                      ('airstrip', 150, 460, 4200, 2600), ('power', 230, 230, 4200, 2600), ('command', 230, 230, 4200, 2600),
+                                      ('rockets', 230, 230, 4200, 2600), ('arsenal', 230, 230, 4200, 2600)):
         best = None
         for p in land:
             x, z = p[0], p[1]
             away = [np.hypot((x - q[0] + W / 2) % W - W / 2, (z - q[1] + W / 2) % W - W / 2) for q in [field, *out.values()]]
-            if away[0] < 5000 or min(away[1:], default=9e9) < 4200:
+            if away[0] < home or min(away[1:], default=9e9) < apart:
                 continue
             i, j = np.arange(int((z - hz) / 8), int((z + hz) / 8)) % N, np.arange(int((x - hx) / 8), int((x + hx) / 8)) % N
             a = h[np.ix_(i, j)]
@@ -153,6 +156,27 @@ def bases(h, field, land):
         out[name] = (best[1], best[2], hx, hz)
         print(name, best)
     return out
+
+
+def harbour(h, field, taken):
+    """A coast with the sea to the east: levels the quay, digs out the basin. Returns the new land, the place, and where nothing changed."""
+    def mean(a, x0, x1, z0, z1):                          # of a box around every spot, metres from it
+        box = np.zeros((N, N))
+        i, j = np.arange(int(z0 / 8), int(z1 / 8)) % N, np.arange(int(x0 / 8), int(x1 / 8)) % N
+        box[np.ix_(i, j)] = 1 / (len(i) * len(j))
+        return np.fft.irfft2(np.fft.rfft2(a) * np.conj(np.fft.rfft2(box)), (N, N))
+    cost = mean(np.abs(np.clip(h, -60, 200) - 8), -230, 30, -230, 230) + 1.5 * mean(np.maximum(h + 18, 0), 40, 520, -260, 260)
+    yy, xx = np.mgrid[0:N, 0:N] * 8.0
+    for k, q in enumerate([field, *taken]):
+        cost += np.where(np.hypot((xx - q[0] + W / 2) % W - W / 2, (yy - q[1] + W / 2) % W - W / 2) < (4200 if k == 0 else 2600), 1e6, 0)
+    iz, ix = np.unravel_index(np.argmin(cost), cost.shape)
+    x, z = ix * 8.0, iz * 8.0
+    print('harbor', (cost[iz, ix], x, z))
+    h, lvl, t = shelf(h, x - 100, z, 130, 230, 190, 8.0)
+    dx, dz = (xx - x + W / 2) % W - W / 2, np.abs((yy - z + W / 2) % W - W / 2)
+    k = 1 - smooth(np.hypot(np.maximum(dx - 420, 0), np.maximum(dz - 260, 0)), 0, 200)
+    h = np.where(dx >= 32, h * (1 - k) + np.minimum(h, -24) * k, h)
+    return h, (x, z, lvl), np.where(dx >= 32, 1 - k, t)
 
 
 DAYS = {'dawn': (95, 13), 'noon': (150, 56), 'afternoon': (235, 33), 'sunset': (265, 9), 'storm': (200, 48), 'night': (130, 38)}      # world.gd
@@ -263,11 +287,16 @@ def main():
     land_at = pick(flat & (first > 10) & (first < 150) & (away > 1300), 40, 900)
     sea_at = pick((coast0 < -420) & (away > 1200), 40, 1100)
     spots = bases(h, field, land_at)
-    made = {}
+    made, flat_at = {}, [[field[0], field[1], 210, 640]]
     for name, (x, z, hx, hz) in spots.items():
         h, lvl, t = shelf(h, x, z, hx, hz, 190)
         clear = np.minimum(clear, t)
         made[name] = [x, z, lvl]
+        flat_at.append([x, z, hx + 60, hz + 60])
+    h, at, t = harbour(h, field, [q[:2] for q in spots.values()])
+    clear = np.minimum(clear, t)
+    made['harbor'] = list(at)
+    flat_at.append([at[0] - 100, at[1], 190, 290])
     h = approach(h, field)
     is_land = h > 0
     coast = np.where(is_land, wrap_dist(~is_land), -wrap_dist(is_land)) * 8.0
@@ -278,6 +307,10 @@ def main():
     forest *= clear * (1 - smooth(wide, .55, .85))
     rock = smooth(h + 60 * fbm(N, 50, 3, 707), 185, 245) + smooth(wide, .62, .95) * smooth(h, 20, 50)
     rock = np.clip(rock, 0, 1)
+    yy, xx = np.mgrid[0:N, 0:N] * 8.0
+    for x, z, hx, hz in flat_at:                      # .32: not yet rock to look at, but no place for houses and fields either
+        on = (np.abs((xx - x + W / 2) % W - W / 2) < hx) & (np.abs((yy - z + W / 2) % W - W / 2) < hz)
+        rock = np.where(on, np.maximum(rock, .32), rock)
     data = np.stack([h, forest, rock, np.clip(coast, -2000, 2000)], -1).astype('<f2')
     with gzip.open(os.path.join(OUT, 'world.bin.gz'), 'wb', 6) as f:
         f.write(data.tobytes())
@@ -290,6 +323,7 @@ def main():
     print({k: len(v) for k, v in sites.items()})
     clouds()
     # a map to look at
+    os.makedirs(os.path.join(HERE, '..', 'build'), exist_ok=True)
     r = np.zeros((N, N, 3))
     r[:] = (34, 92, 170)
     r[(~is_land) & (coast > -90)] = (60, 150, 205)

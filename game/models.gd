@@ -1,11 +1,11 @@
 class_name Models
-## The machines' meshes, read once from data/models.bin (tools/models.py makes it).
+## The machines' meshes, read once from data/models.bin.gz (tools/models.py makes it).
 
 static var meshes := {}
 
 
 static func _load() -> void:
-	var b := FileAccess.get_file_as_bytes("res://data/models.bin")
+	var b := FileAccess.get_file_as_bytes("res://data/models.bin.gz").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var hl := b.decode_u32(0)
 	var head: Dictionary = JSON.parse_string(b.slice(4, 4 + hl).get_string_from_utf8())
 	for part: String in head:

@@ -88,16 +88,37 @@ const LINES := {
 	"b3b": ["BISHOP", "Bombers in a row, wing to wing. Somebody is about to have a very bad day."],
 	"b3c": ["HAVEN", "Fighters in the air! Some of them got away from you, Kestrel."],
 	"b3d": ["BISHOP", "Nothing left down there that flies. Let's go home."],
+	"s1a": ["HAVEN", "Kestrel, that airstrip sends up a new fighter every half a minute. Cut the runway in three places and nothing gets off the ground."],
+	"s1b": ["BISHOP", "Fly straight down the runway and let them go one after another. Then watch your bombs go in."],
+	"s1c": ["HAVEN", "The runway is cut! Now the control tower. Take away their eyes."],
+	"s1d": ["BISHOP", "Nobody takes off from there this year. Nice flying, kid."],
+	"s2a": ["HAVEN", "Their submarines sleep under that concrete, and every gun in the harbor is awake. Good luck, Kestrel."],
+	"s2b": ["BISHOP", "That roof is as thick as a house. Bunker busters, if you have them. Anything else just scratches the paint."],
+	"s2c": ["HAVEN", "The pens are gone! Two destroyers are still tied to the quay. Don't let them leave."],
+	"s2d": ["HAVEN", "Nothing floats in that harbor anymore. Come home, Kestrel."],
+	"s3a": ["HAVEN", "One power station feeds every radar and every launcher on that coast. Turn it off, Kestrel."],
+	"s3b": ["BISHOP", "Look at that, the whole coast just went dark! Now the cooling towers, while they can't see you."],
+	"s3c": ["HAVEN", "They'll be burning candles over there until spring. Good work, Kestrel."],
+	"s4a": ["BISHOP", "Twelve bunkers full of shells, parked side by side. Somebody over there never read the safety manual."],
+	"s4b": ["BISHOP", "Look at them go! One sets off the next! Stay high, kid, stay high!"],
+	"s4c": ["HAVEN", "We felt that one all the way over here. The arsenal is gone, Kestrel."],
+	"s5a": ["HAVEN", "Three rockets, all of them pointed at Haven, and they are fueling them right now. You have five minutes, Kestrel."],
+	"s5b": ["HAVEN", "One minute to launch! Whatever you have left, use it now!"],
+	"s5c": ["BISHOP", "That's the last one! They're not going anywhere today."],
+	"s6a": ["HAVEN", "This is where they give the orders. One big building, two radar domes, and more guns than the whole fleet had."],
+	"s6b": ["BISHOP", "Their radar is blind! Now the big one in the middle. It's going to take everything you've got."],
+	"s6c": ["HAVEN", "They're calling for help on every channel. Fighters on the way!"],
+	"s6d": ["BISHOP", "No more orders from that place. That was the big one, kid."],
+	"lostr": ["HAVEN", "It's away. The rocket is away. All stations, take cover."],
 }
 
 ## best: the jet the hangar suggests; targets: what stands on an enemy base; land: come home (or hold the look button to skip it).
 ## start: "runway" or "air"; par: seconds for a good time; near: where it happens ("field", ["sea", n], ["land", n])
-## What stands on the enemy's three bases: [what, east, south, turned by].
-const DEPOT := [["tank", -150, -90], ["tank", -88, -96], ["tank", 88, -84], ["tank", 150, -90], ["tank", -150, 66], ["tank", -88, 60], ["tank", 92, 72], ["tank", 154, 66],
-	["flak", -190, -180], ["flak", 190, -176], ["flak", 0, 184], ["shed", 0, -10, 1.57]]
-const WORKS := [["works", 0, 0], ["bunker", -150, 120, 0.4], ["bunker", 158, 110, -0.5], ["bunker", 10, -168], ["flak", -200, -90], ["flak", 200, -96], ["flak", -90, 200], ["flak", 104, 204], ["sam", -196, 20], ["sam", 200, 14]]
-const AIRBASE := [["parked", 78, -300, 1.57], ["parked", 78, -225, 1.57], ["parked", 78, -150, 1.57], ["parked", 78, -40, 1.57], ["parked", 78, 35, 1.57], ["parked", 78, 110, 1.57], ["parked", 78, 215, 1.57],
-	["shed", -92, -190, -1.57], ["shed", -92, -20, -1.57], ["shed", -92, 150, -1.57], ["flak", 130, -380], ["flak", -120, -360], ["flak", 134, 330], ["flak", -124, 350]]
+## targets: what stands on an enemy base (bases.gd), at: where, yard: the ground under it. out: how far off we start. clouds: how high they
+## hang (over a base they must not lie at the height bombs are dropped from).
+## scramble / most / every / spare: fighters take off from it until no more than so many pieces of the runway are left. timer: seconds.
+## The first STRIKES of the list are the campaign, one after another; the rest are the bombing missions, open from the start.
+const STRIKES := 13
 
 const LIST := [
 	{
@@ -141,10 +162,10 @@ const LIST := [
 		],
 	},
 	{
-		"id": "depot", "music": "chase", "name": "FIRE ON THE WATER", "day": "sunset", "start": "runway", "par": 290, "near": "depot", "skill": 0.40, "wing": true, "best": "albatross",
+		"id": "depot", "music": "chase", "name": "FIRE ON THE WATER", "day": "sunset", "start": "runway", "clouds": 860.0, "par": 290, "near": "depot", "skill": 0.40, "wing": true, "best": "albatross",
 		"brief": "The destroyer was feeding a fuel depot on the west island. Eight tanks. Bomb them, then bring your aircraft home and land it.",
 		"steps": [
-			{"goal": "TAKE OFF"}, {"targets": DEPOT, "at": "depot"}, {"say": "b1a"}, {"air": true}, {"goal": "BOMB THE FUEL TANKS"}, {"clear": 8, "of": "tank", "near": 3200}, {"hint": "bomb"}, {"say": "b1b"}, {"clear": 4, "of": "tank"},
+			{"goal": "TAKE OFF"}, {"targets": Bases.DEPOT, "at": "depot", "yard": "depot"}, {"say": "b1a"}, {"air": true}, {"goal": "BOMB THE FUEL TANKS"}, {"clear": 8, "of": "tank", "near": 3200}, {"hint": "bomb"}, {"say": "b1b"}, {"clear": 4, "of": "tank"},
 			{"say": "b1c"}, {"foes": {"viper": 3}, "side": "around", "far": 2600}, {"clear": 0, "of": "tank"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
 			{"wait": 1.0}, {"say": "b1d"}, {"land": true}, {"win": true},
 		],
@@ -189,10 +210,10 @@ const LIST := [
 		],
 	},
 	{
-		"id": "foundry", "music": "boss", "name": "THE FOUNDRY", "day": "dawn", "start": "runway", "par": 330, "near": "works", "skill": 0.66, "wing": true, "best": "albatross",
+		"id": "foundry", "music": "boss", "name": "THE FOUNDRY", "day": "dawn", "start": "runway", "clouds": 860.0, "par": 330, "near": "works", "skill": 0.66, "wing": true, "best": "albatross",
 		"brief": "One factory builds every missile they fire at you. It has thick walls, four flak guns and launchers of its own. Put your bombs through the roof.",
 		"steps": [
-			{"goal": "TAKE OFF"}, {"targets": WORKS, "at": "works"}, {"say": "b2a"}, {"air": true}, {"goal": "BOMB THE FOUNDRY"}, {"clear": 1, "of": "works", "near": 3000}, {"say": "b2b"}, {"half": "works", "at": 0.55},
+			{"goal": "TAKE OFF"}, {"targets": Bases.WORKS, "at": "works", "yard": "works"}, {"say": "b2a"}, {"air": true}, {"goal": "BOMB THE FOUNDRY"}, {"clear": 1, "of": "works", "near": 3000}, {"say": "b2b"}, {"half": "works", "at": 0.55},
 			{"say": "b2c"}, {"heal": 30}, {"foes": {"hornet": 1, "viper": 2}, "side": "around", "far": 2500}, {"clear": 0, "of": "works"}, {"goal": "DESTROY THE BUNKERS"}, {"clear": 0, "of": "bunker"},
 			{"wait": 1.0}, {"say": "b2d"}, {"land": true}, {"win": true},
 		],
@@ -207,10 +228,10 @@ const LIST := [
 		],
 	},
 	{
-		"id": "airbase", "music": "chase", "name": "SILENT RUNWAY", "day": "noon", "start": "runway", "par": 330, "near": "airbase", "skill": 0.72, "wing": true, "best": "albatross",
+		"id": "airbase", "music": "chase", "name": "SILENT RUNWAY", "day": "noon", "start": "runway", "clouds": 860.0, "par": 330, "near": "airbase", "skill": 0.72, "wing": true, "best": "albatross",
 		"brief": "Their last airfield, with every bomber they have left parked beside the runway. Catch them on the ground.",
 		"steps": [
-			{"goal": "TAKE OFF"}, {"targets": AIRBASE, "at": "airbase", "strip": "enemy_strip"}, {"say": "b3a"}, {"air": true}, {"goal": "BOMB THE PARKED BOMBERS"}, {"clear": 7, "of": "parked", "near": 3000}, {"say": "b3b"}, {"clear": 3, "of": "parked"},
+			{"goal": "TAKE OFF"}, {"targets": Bases.AIRBASE, "at": "airbase", "yard": "strip"}, {"say": "b3a"}, {"air": true}, {"goal": "BOMB THE PARKED BOMBERS"}, {"clear": 7, "of": "parked", "near": 3000}, {"say": "b3b"}, {"clear": 3, "of": "parked"},
 			{"say": "b3c"}, {"heal": 30}, {"foes": {"viper": 3, "hornet": 1}, "side": "around", "far": 2500}, {"clear": 0, "of": "parked"}, {"goal": "BOMB THE HANGARS"}, {"clear": 0, "of": "shed"},
 			{"wait": 1.0}, {"say": "b3d"}, {"land": true}, {"win": true},
 		],
@@ -224,6 +245,61 @@ const LIST := [
 			{"say": "10e"}, {"heal": 45}, {"clear": 1, "of": "lev_engine"}, {"heal": 25}, {"clear": 0, "of": "lev_engine"},
 			{"goal": "DESTROY THE REACTOR"}, {"say": "10f"}, {"heal": 30}, {"foes": {"hornet": 1}, "side": "around", "far": 2100}, {"clear": 0, "of": "lev_core"},
 			{"say": "10g"}, {"wait": 7.5}, {"say": "10h"}, {"land": true}, {"win": true},
+		],
+	},
+	{
+		"id": "runway", "music": "chase", "name": "CUT THE RUNWAY", "day": "noon", "start": "air", "out": 4600.0, "clouds": 860.0, "par": 210, "near": "airstrip", "skill": 0.34, "wing": true, "best": "albatross",
+		"brief": "An enemy airstrip in the south, with a fighter taking off every half a minute. Put bombs on the runway itself, in three places.",
+		"steps": [
+			{"goal": "BOMB THE RUNWAY"}, {"targets": Bases.AIRSTRIP, "at": "airstrip", "yard": "strip"}, {"say": "s1a"}, {"scramble": "viper", "at": "airstrip", "most": 3, "every": 27.0, "spare": 2},
+			{"clear": 5, "of": "runway", "spare": 2, "near": 3000}, {"hint": "bomb"}, {"say": "s1b"}, {"clear": 0, "of": "runway", "spare": 2},
+			{"heal": 30}, {"say": "s1c"}, {"goal": "DESTROY THE CONTROL TOWER"}, {"clear": 0, "of": "tower"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
+			{"wait": 1.0}, {"say": "s1d"}, {"win": true},
+		],
+	},
+	{
+		"id": "power", "music": "night", "name": "LIGHTS OUT", "day": "night", "start": "air", "out": 4600.0, "clouds": 860.0, "par": 190, "near": "power", "skill": 0.42, "wing": true, "best": "albatross",
+		"brief": "A power station feeds every launcher on the coast. Bomb the turbine hall or the transformers and their missiles go dead. Then the cooling towers.",
+		"steps": [
+			{"goal": "BOMB THE TURBINE HALL"}, {"targets": Bases.POWER, "at": "power", "yard": "power"}, {"say": "s3a"}, {"clear": 0, "of": "turbines", "near": 3000}, {"hint": "bomb"}, {"clear": 0, "of": "turbines"},
+			{"heal": 30}, {"say": "s3b"}, {"goal": "BOMB THE COOLING TOWERS"}, {"foes": {"viper": 2}, "side": "around", "far": 2800}, {"clear": 0, "of": "cooler"},
+			{"wait": 1.0}, {"say": "s3c"}, {"win": true},
+		],
+	},
+	{
+		"id": "arsenal", "music": "chase", "name": "POWDER KEG", "day": "afternoon", "start": "air", "out": 4600.0, "clouds": 860.0, "par": 150, "near": "arsenal", "skill": 0.46, "wing": true, "best": "albatross",
+		"brief": "Twelve munitions bunkers in three rows. Every one that goes up shakes the ones beside it. Start in the middle and stay high.",
+		"steps": [
+			{"goal": "BLOW UP THE MUNITIONS"}, {"targets": Bases.ARSENAL, "at": "arsenal", "yard": "arsenal"}, {"say": "s4a"}, {"clear": 0, "of": "ammo", "near": 3000}, {"hint": "bomb"}, {"clear": 9, "of": "ammo"},
+			{"say": "s4b"}, {"heal": 30}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"clear": 0, "of": "ammo"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
+			{"wait": 1.0}, {"say": "s4c"}, {"win": true},
+		],
+	},
+	{
+		"id": "harbor", "music": "boss", "name": "DEEP WATER", "day": "sunset", "start": "runway", "clouds": 860.0, "par": 360, "near": "harbor", "skill": 0.50, "wing": true, "best": "albatross",
+		"brief": "A harbor on the east side. Submarines under a concrete roof, two destroyers at the quay. Take bunker busters, and come home and land.",
+		"steps": [
+			{"goal": "TAKE OFF"}, {"targets": Bases.HARBOR, "at": "harbor", "yard": "harbor"}, {"say": "s2a"}, {"air": true}, {"goal": "BOMB THE SUBMARINE PENS"}, {"clear": 0, "of": "pens", "near": 3000}, {"say": "s2b"}, {"clear": 0, "of": "pens"},
+			{"say": "s2c"}, {"heal": 30}, {"goal": "SINK THE DESTROYERS"}, {"foes": {"hornet": 1, "viper": 1}, "side": "around", "far": 2800}, {"clear": 0, "of": "dock"},
+			{"wait": 1.0}, {"say": "s2d"}, {"land": true}, {"win": true},
+		],
+	},
+	{
+		"id": "rockets", "music": "boss", "name": "COUNTDOWN", "day": "dawn", "start": "air", "out": 5200.0, "clouds": 860.0, "par": 150, "near": "rockets", "skill": 0.54, "wing": true, "best": "albatross",
+		"brief": "Three rockets stand on their pads, aimed at Haven. They launch in five minutes. If one gets away, it is over.",
+		"steps": [
+			{"goal": "DESTROY THE ROCKETS"}, {"targets": Bases.ROCKETS, "at": "rockets", "yard": "rockets"}, {"timer": 300.0, "of": "rocket"}, {"say": "s5a"}, {"clear": 0, "of": "rocket", "near": 3000}, {"hint": "bomb"}, {"clear": 2, "of": "rocket"},
+			{"heal": 30}, {"foes": {"viper": 3}, "side": "around", "far": 2800}, {"clear": 0, "of": "rocket"}, {"say": "s5c"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
+			{"wait": 1.0}, {"win": true},
+		],
+	},
+	{
+		"id": "command", "music": "boss", "name": "HEADQUARTERS", "day": "storm", "start": "runway", "clouds": 860.0, "par": 360, "near": "command", "skill": 0.60, "wing": true, "best": "albatross",
+		"brief": "The place all their orders come from, under a storm. Blind it first: two radar domes. Then bring the building down, and land at Haven.",
+		"steps": [
+			{"goal": "TAKE OFF"}, {"targets": Bases.COMMAND, "at": "command", "yard": "command"}, {"say": "s6a"}, {"air": true}, {"goal": "DESTROY THE RADAR DOMES"}, {"clear": 0, "of": "radome", "near": 3000}, {"hint": "bomb"}, {"clear": 0, "of": "radome"},
+			{"say": "s6b"}, {"heal": 30}, {"goal": "BOMB THE HEADQUARTERS"}, {"half": "hq", "at": 0.55}, {"say": "s6c"}, {"foes": {"hornet": 1, "viper": 2}, "side": "around", "far": 2800}, {"clear": 0, "of": "hq"},
+			{"wait": 1.0}, {"say": "s6d"}, {"land": true}, {"win": true},
 		],
 	},
 ]

@@ -1,116 +1,26 @@
-"""Every machine in the game, modelled in Blender (run by tools/models.sh) and written to game/data/models.bin.
+"""Every machine in the game, modelled in Blender (run by tools/models.sh) and written to game/data/models.bin.gz.
 
 Blender axes: x right, y forward, z up, metres. The game's: x right, y up, -z forward.
 A face's colour is stored in its corners; alpha says what it is: 1 painted (gets camouflage patches),
 0.75 plain, 0.5 glass, 0.0 glowing.
 """
+import gzip
 import json
 import math
 import os
 import struct
+import sys
 
 import bmesh
-import bpy
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin')
-PARTS = {}
+sys.path.insert(0, HERE)
+import buildings
+from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
+                    Part, bar, merge)
 
-COAL, SLATE, STEEL, SMOKE = (.17, .18, .22), (.31, .33, .38), (.50, .53, .58), (.10, .10, .13)
-ORANGE, AMBER = (.95, .36, .09), (1.0, .72, .20)
-GLASS = (.16, .55, .62)
-CRIMSON, RUST, SAND, OCHRE = (.66, .11, .14), (.42, .07, .11), (.88, .74, .46), (.80, .52, .14)
-OLIVE, MOSS = (.36, .38, .20), (.24, .27, .16)
-VIOLET, NIGHT = (.55, .22, .86), (.11, .09, .16)
-WHITE, SKYB, NAVY = (.90, .92, .95), (.32, .60, .86), (.13, .24, .44)
-SHIP, DECK, HULLRED = (.44, .47, .52), (.55, .42, .30), (.46, .12, .12)
-GLOW = (1.0, .62, .18)
-
-
-class Part:
-    def __init__(self, name):
-        self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.float_color.new('c')
-        PARTS[name] = self
-
-    def face(self, vs, col, a=1.0):
-        try:
-            f = self.bm.faces.new(vs)
-        except ValueError:
-            return None
-        for lp in f.loops:
-            lp[self.col] = (*col, a)
-        return f
-
-    def solid(self, pts, faces, col, a=1.0):
-        vs = [self.bm.verts.new(p) for p in pts]
-        fs = [self.face([vs[i] for i in f], col, a) for f in faces]
-        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in fs if f])
-        return vs
-
-    def loft(self, secs, col, a=1.0, n=10, sq=2.0, cap=True, cols=None):
-        """secs: (y, half width, up, down, x, z). Rounded rings joined along y. sq > 2 = squarer."""
-        rings = []
-        for s in secs:
-            y, w, u, d = s[:4]
-            cx, cz = (s[4] if len(s) > 4 else 0), (s[5] if len(s) > 5 else 0)
-            ring = []
-            for i in range(n):
-                t = 2 * math.pi * (i + .5) / n
-                c, si = math.cos(t), math.sin(t)
-                px = math.copysign(abs(c) ** (2 / sq), c) * w
-                pz = math.copysign(abs(si) ** (2 / sq), si) * (u if si > 0 else d)
-                ring.append(self.bm.verts.new((cx + px, y, cz + pz)))
-            rings.append(ring)
-        fs = []
-        for k in range(len(rings) - 1):
-            cc = cols[k] if cols else col
-            for i in range(n):
-                j = (i + 1) % n
-                fs.append(self.face([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]], cc, a))
-        if cap:
-            fs.append(self.face(rings[0], cols[0] if cols else col, a))
-            fs.append(self.face(rings[-1], cols[-1] if cols else col, a))
-        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in fs if f])
-
-    def slab(self, pts, col, a=1.0, up=(0, 0, 1)):
-        """A thin plate with a bevelled edge: pts = (x, y, z, thickness)."""
-        u = Vector(up)
-        c = sum((Vector(p[:3]) for p in pts), Vector()) / len(pts)
-        n = len(pts)
-        top = [Vector(p[:3]).lerp(c, .10) + u * p[3] / 2 for p in pts]
-        bot = [Vector(p[:3]).lerp(c, .10) - u * p[3] / 2 for p in pts]
-        mid = [Vector(p[:3]) for p in pts]
-        v = top + mid + bot
-        f = [list(range(n)), list(range(2 * n, 3 * n))]
-        for i in range(n):
-            j = (i + 1) % n
-            f += [[i, j, n + j, n + i], [n + i, n + j, 2 * n + j, 2 * n + i]]
-        self.solid(v, f, col, a)
-
-    def pair(self, pts, col, a=1.0, up=(0, 0, 1)):
-        self.slab(pts, col, a, up)
-        self.slab([(-x, y, z, t) for x, y, z, t in pts][::-1], col, a, (-up[0], up[1], up[2]))
-
-    def box(self, x, y, z, w, ln, h, col, a=.75, top=1.0):
-        w, ln, h = w / 2, ln / 2, h / 2
-        p = [(x + sx * w * (top if sz > 0 else 1), y + sy * ln * (top if sz > 0 else 1), z + sz * h)
-             for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
-        self.solid(p, [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]], col, a)
-
-    def tube(self, x, z, y0, y1, r0, r1, col, a=.75, n=10, end=None):
-        self.loft([(y0, r0, r0, r0, x, z), (y1, r1, r1, r1, x, z)], col, a, n)
-        if end:                                       # a glowing disc in the back
-            self.loft([(y0 - .02, r0 * .8, r0 * .8, r0 * .8, x, z), (y0 + .05, r0 * .8, r0 * .8, r0 * .8, x, z)], end, 0.0, n)
-
-    def post(self, x, y, z0, z1, r0, r1, col, a=.75, n=8):
-        ring = lambda z, r: [(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n), z) for i in range(n)]
-        p = ring(z0, r0) + ring(z1, r1)
-        self.solid(p, [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], col, a)
-
-    def turn(self, m):
-        self.bm.transform(m)
+OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
 
 
 def stores(p, spots, col=WHITE, tip=ORANGE):
@@ -399,13 +309,6 @@ def missile():
     p.tube(0, 0, -1.75, -1.5, .15, .16, SMOKE, .75, 8, GLOW)
 
 
-def merge(p, q):
-    me = bpy.data.meshes.new('t')
-    q.bm.to_mesh(me)
-    p.bm.from_mesh(me)
-    PARTS.pop('_', None)
-
-
 def boats():
     p = Part('gunboat')
     p.loft([(14, .1, .2, 1.0, 0, 1.9), (9, 2.2, .1, 2.2, 0, 1.6), (-4, 3.0, .1, 2.2, 0, 1.3), (-13, 2.7, .1, 2.0, 0, 1.3)], SHIP, .75, 8, 3.0)
@@ -590,13 +493,6 @@ def bits():
     p.box(0, -.6, -.2, 1.0, 2.2, .5, COAL, 1.0, .7)
     p = Part('bit_nose')
     p.loft([(3.4, .05, .05, .05), (1.8, .5, .45, .4), (0, .8, .7, .6), (-.8, .6, .9, .3)], COAL, 1.0, 10, cols=[ORANGE, SLATE, SMOKE])
-    p = Part('bomb')
-    p.loft([(1.9, .02, .02, .02), (1.6, .18, .18, .18), (1.0, .34, .34, .34), (-.3, .36, .36, .36), (-1.4, .16, .16, .16), (-1.8, .12, .12, .12)], (.36, .40, .30), .75, 12, cols=[AMBER, AMBER, (.36, .40, .30), (.36, .40, .30), (.30, .33, .25)])
-    for a in range(4):
-        q = Part('_')
-        q.slab([(.10, -1.0, 0, .05), (.46, -1.5, 0, .04), (.46, -2.0, 0, .04), (.10, -1.9, 0, .05)], (.30, .33, .25), .75)
-        q.turn(Matrix.Rotation(a * math.pi / 2 + .78, 4, 'Y'))
-        merge(p, q)
     for name, wide in (('leg_nose', 1), ('leg_main', 2)):       # two units tall, hanging from the hinge; the game stretches them
         p = Part(name)
         p.post(0, 0, -1.7, 0, .09, .13, STEEL, .75, 8)
@@ -610,72 +506,6 @@ def bits():
                 pts = ring(x - w / 2, r0) + ring(x + w / 2, r0)
                 p.solid(pts, [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], c, .75)
         p.box(.12, .02, -.55, .06, .7, .9, SLATE)
-
-
-def bases():
-    """What stands on the enemy's ground. Everything reaches 6 m into the earth, so it can stand on a slope."""
-    CONC, DARK, TIN = (.54, .52, .48), (.30, .29, .29), (.58, .60, .60)
-    p = Part('fuel_tank')
-    p.post(0, 0, -6, .5, 9.4, 9.4, CONC, .75, 18)
-    p.post(0, 0, .5, 8.2, 7.0, 7.0, (.82, .82, .80), .75, 20)
-    p.post(0, 0, 8.2, 9.2, 7.0, 2.0, (.70, .70, .70), .75, 20)
-    p.post(0, 0, 4.4, 5.4, 7.06, 7.06, CRIMSON, .75, 20)
-    p.post(0, 0, 9.2, 9.8, .7, .5, STEEL, .75, 8)
-    p.box(7.1, 0, 4.4, .3, .9, 8.4, STEEL)
-    p.box(9.4, 3.0, .9, 4.6, .4, .4, OCHRE)
-    p.box(9.4, 3.8, .9, 4.6, .4, .4, OCHRE)
-    p = Part('works')
-    p.box(0, 0, -2, 62, 84, 6, CONC, .75, .98)
-    p.box(-9, 0, 7, 40, 72, 14, (.50, .40, .36))
-    for k in range(6):                                  # a saw-tooth roof with lit windows
-        y = -30 + k * 12
-        p.solid([(-29, y - 6, 14), (11, y - 6, 14), (11, y + 6, 14), (-29, y + 6, 14), (-29, y - 6, 20), (11, y - 6, 20)], [[0, 1, 2, 3], [4, 5, 2, 3], [0, 1, 5, 4], [0, 3, 4], [1, 2, 5]], DARK, .75)
-        p.box(-9, y - 6.1, 17, 36, .3, 3.6, (1.3, .75, .25), 0.0)
-    p.box(20, 14, 5.5, 18, 40, 11, (.44, .36, .33))
-    p.box(20, 14, 11.4, 19, 41, .9, DARK)
-    for x, y in ((17, -26), (24, -26), (17, -34)):
-        p.post(x, y, 0, 34, 3.0, 2.0, (.62, .42, .36), .75, 12)
-        p.post(x, y, 28, 31, 2.36, 2.24, WHITE, .75, 12)
-        p.post(x, y, 34, 34.4, 1.7, 1.7, (1.6, .5, .12), 0.0, 12)
-    for y in (-28, -14, 0, 14, 28):
-        p.box(-29.2, y, 5, .5, 7, 5, (1.2, .7, .25), 0.0)
-        p.box(-29.6, y + 7, 7, 1.0, 1.4, 14, DARK)
-    for y in (4, 14, 24):
-        p.post(20, y, 11, 15, 2.6, 2.6, TIN, .75, 10)
-    p.box(4, -40, 3, 30, 5, 6, DARK)
-    p = Part('bunker')
-    p.box(0, 0, -1, 26, 22, 10, CONC, .75, .86)
-    p.box(0, 0, 5.2, 18, 15, 3.4, (.48, .47, .43), .75, .8)
-    p.box(0, 11.0, 1.6, 14, .8, 1.3, SMOKE)
-    for x in (-6, 0, 6):
-        p.box(x, 0, 7.4, 2.4, 2.4, 1.4, DARK, .75, .7)
-    p.post(8, -7, 4, 13, .3, .12, STEEL, .75, 6)
-    p = Part('shed')
-    n = 12
-    ring = [(17 * math.cos(math.pi * k / (n - 1)), 13 * math.sin(math.pi * k / (n - 1))) for k in range(n)]
-    pts = [(x, -22, z) for x, z in ring] + [(x, 22, z) for x, z in ring]
-    p.solid(pts, [[k, k + 1, n + k + 1, n + k] for k in range(n - 1)] + [list(range(n)), list(range(n, 2 * n))], (.42, .44, .36), 1.0)
-    p.box(0, 22.2, 5.0, 25, .6, 10, SMOKE)
-    p.box(0, 22.5, 10.6, 26, .6, 1.2, CRIMSON)
-    p.box(0, 0, -3, 36, 46, 6, CONC)
-    for y in (-16, -5, 6, 17):
-        p.box(0, y, 13.1, 5, 1.6, .8, DARK)
-    p = Part('flak_pad')
-    p.post(0, 0, -6, .8, 6.6, 6.2, CONC, .75, 10)
-    for k in range(9):
-        a = 2 * math.pi * k / 9
-        p.box(5.2 * math.cos(a), 5.2 * math.sin(a), 1.3, 2.8, 2.8, 1.5, SAND, .75, .8)
-    p.post(0, 0, .8, 1.8, 1.8, 1.5, STEEL, .75, 8)
-    p = Part('enemy_strip')
-    p.box(0, 0, 0, 40, 860, 1.0, (.33, .32, .31))
-    p.box(56, 0, 0, 58, 720, .9, (.40, .38, .35))
-    p.box(-60, -20, 0, 42, 420, .9, (.38, .36, .33))
-    for y in range(-12, 13):
-        p.box(0, y * 34, .56, 1.6, 16, .1, WHITE)
-    for s in (-1, 1):
-        p.box(s * 19, 0, .56, .7, 850, .1, CRIMSON)
-        for y in range(-420, 421, 60):
-            p.box(s * 21.4, y, .9, 1.4, 1.4, 1.0, (1.6, .5, .3), 0.0)
 
 
 CABINS = {}
@@ -699,16 +529,6 @@ def arch(p, y, wide, top, sill, thick, deep, col, sq=2.4, lean=0.0, n=22):
         a, b = i * 4, (i + 1) * 4
         fs += [[a, a + 1, b + 1, b], [a + 2, b + 2, b + 3, a + 3], [a, b, b + 2, a + 2], [a + 1, a + 3, b + 3, b + 1]]
     p.solid(pts, fs, col, .75)
-
-
-def bar(p, a, b, r, col, al=.75):
-    """A straight rod between two places."""
-    a, b = Vector(a), Vector(b)
-    q = Part('_')
-    n = (b - a).length
-    q.loft([(0, r, r, r), (n, r, r, r)], col, al, 8)
-    q.turn(Matrix.Translation(a) @ Vector((0, 1, 0)).rotation_difference(b - a).to_matrix().to_4x4())
-    merge(p, q)
 
 
 def cabin(name, wide=.46, bow=.62, top=.40, sill=-.235, thick=.030, deep=.055, inside=(.40, .43, .45), trim=(.52, .55, .57), dash=-.185,
@@ -984,17 +804,17 @@ def write():
         head[name] = [len(blob), len(tri)]            # four blocks: places, normals, colours, outline directions
         for a, b in ((0, 3), (3, 6), (6, 10)):
             for r in tri:
-                blob += struct.pack('<%df' % (b - a), *r[a:b])
+                blob += struct.pack('<%df' % (b - a), *[round(q, 3) for q in r[a:b]])          # (to the millimetre: packs smaller)
         for r in tri:
-            blob += struct.pack('<4f', *r[10:13], 1.0)
+            blob += struct.pack('<4f', *[round(q, 2) for q in r[10:13]], 1.0)
         print(name, len(tri) // 3, 'triangles')
     h = json.dumps(head).encode()
     with open(OUT, 'wb') as f:
-        f.write(struct.pack('<I', len(h)) + h + bytes(blob))
+        f.write(gzip.compress(struct.pack('<I', len(h)) + h + bytes(blob), 9, mtime=0))
     json.dump(CABINS, open(os.path.join(os.path.dirname(OUT), 'cabins.json'), 'w'))
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, bits, bases, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
+for make in (merlin, swift, peregrine, condor, albatross, bits, buildings.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
     make()
 write()

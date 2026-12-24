@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-9, -1 endless)  --view chase|cockpit|top|cycle  --shots DIR,EVERY_S  --fast N  --secs S  --lose  --god  --bench
+##   --sortie N (0-12 campaign, 13-18 bombing missions, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S  --fast N  --secs S  --lose  --god  --bench
 
 var m: Main
 var started := false
@@ -25,6 +25,8 @@ var away := 0.0
 var home := false
 var lane := 0.0
 var final := false
+var watch := 0.0
+var swap_t := 0.0
 
 
 func _init(main: Main) -> void:
@@ -70,6 +72,9 @@ func play(g: Game, dt: float) -> void:
 	if g.state != state:
 		state = g.state
 		print("AB %6.1f state %s" % [g.clock, state])
+		if state == "crash":
+			var at := g.wreck
+			print("AB        at %d east, %d south of the runway, %d m up, the ground there %d, %d m/s, sinking %.1f, wheels %.1f" % [int(at.x - g.field.x), int(at.z - g.field.z), int(g.player.position.y - g.field.y), int(World.solid_y(at.x, at.z) - g.field.y), int(g.player.speed), -g.player.vel.y, g.player.gear])
 	if o.has("god"):
 		g.hull = 100.0
 	var p := g.pad
@@ -84,7 +89,7 @@ func play(g: Game, dt: float) -> void:
 		if view_t > 9.0:
 			view_t = 0.0
 			p.view = true
-	elif g.view != want_view and g.state == "fly" and g.view_t >= 1.0:
+	elif g.view != want_view and g.state == "fly" and g.view_t >= 1.0 and not (want_view == "sight" and (g.landing or home or not "sight" in g.views())):
 		p.view = true
 	if g.state == "fly" and g.player.wheels and not g.landing and not home:
 		p.push = 1.0 if g.state_t > 1.0 else 0.0
@@ -92,7 +97,7 @@ func play(g: Game, dt: float) -> void:
 		return
 	if o.has("land") and g.player.air_t > 5.0 and not g.player.wheels and lane == 0.0 and not home:
 		home = true
-	if home and not o.has("land") and not g.player.wheels and g.bombs >= int(g.plane.bombs):      # a new jet came with new bombs
+	if home and not o.has("land") and not g.player.wheels and g.bombs >= Planes.bombs(g.plane):      # a new jet came with new bombs
 		home = false
 	if g.state == "fly" and (g.landing or home):
 		_land(g, dt * fast)
@@ -125,7 +130,7 @@ func play(g: Game, dt: float) -> void:
 				d *= 0.7
 			if g.plane.has("tail_gun") and f.kind == "air":
 				d += 6000.0
-			if f.type == "flak" and g.plane.bombs > 0:
+			if f.kind in ["site", "sea"] and f.type != g.goal_of and g.goal_of != "":
 				d += 1500.0
 			if f.type == "lev_gun":
 				d *= 1.3
@@ -133,7 +138,15 @@ func play(g: Game, dt: float) -> void:
 				far = d
 				who = f
 	var me := g.player
-	if who and who.kind == "site" and g.plane.bombs > 0 and not o.has("nobombs") and who.type != "mast":
+	if o.has("bombcam") and not g.strike.drops.is_empty() and g.strike.drops.back().kind != "bomblet" and g.strike.drops.back().age > 1.2 and not g.strike.watching:
+		watch = 14.0
+	if watch > 0.0:                                   # look at what it does, hands off
+		watch -= dt * fast
+		p.look = g.strike.drops.size() > 0 or g.strike.hit_age < 5.0
+		if not p.look:
+			watch = 0.0
+		return
+	if who and (who.kind == "site" or who.type == "dock") and not o.has("nobombs") and who.type != "mast":
 		if g.bombs <= 0 and who.t.has("armor"):
 			home = true
 			print("AB %6.1f out of bombs, going home" % g.clock)
@@ -160,7 +173,7 @@ func play(g: Game, dt: float) -> void:
 	out -= dt * fast
 	var flat := who.kind in ["sea", "site", "part"]
 	if me.ahead().angle_to(lead) > (0.9 if flat else 1.3) and dist < (1200.0 if flat else 240.0) and out < (-5.0 if flat else -4.0):
-		out = 5.5 if flat else 3.2                                     # too close to turn on: fly out and come back
+		out = (8.5 if who.type in ["mast", "destroyer"] else 5.5) if flat else 3.2                                     # too close to turn on: fly out and come back
 	if out > 0.0:
 		me.aim_at(Vector3(me.ahead().x, 0.10 if me.position.y < 420.0 else 0.0, me.ahead().z), 1.5)
 	elif dodge > 0.0:
@@ -187,8 +200,11 @@ func play(g: Game, dt: float) -> void:
 func _bomb(g: Game, who: Foe, dt: float) -> void:
 	var me := g.player
 	var p := g.pad
-	if g.arm != "bomb":
+	var kind := _kind_for(g, who)
+	if (g.arm != "bomb" or g.kind != kind) and swap_t <= 0.0:
 		p.swap = true
+		swap_t = 0.2
+	swap_t -= dt
 	var to := who.position - me.position
 	var flat := Vector3(to.x, 0, to.z)
 	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
@@ -208,15 +224,38 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 	var high := 460.0 + World.floor_y(me.position.x + f.x * 900.0, me.position.z + f.z * 900.0)
 	me.aim_at((dir * 900.0 + Vector3.UP * clampf(high - me.position.y, -260.0, 330.0)).normalized(), 3.0)
 	_hands(g)
+	if g.view == "sight":                             # through the sight the stick only nudges
+		p.steer = Vector2(clampf(-f.signed_angle_to(dir, Vector3.UP) * 9.0, -1.0, 1.0), clampf((high - g.strike.hold) / 80.0, -1.0, 1.0))
 	p.push = 1.0 if me.speed < 150.0 else 0.0
-	if not g.drop_at.is_empty():
+	if not g.drop_at.is_empty() and g.arm == "bomb" and g.kind == kind:
 		var hit: Vector3 = g.drop_at[0]
-		var miss := 9999.0
+		var on := false
 		for f2 in g.foes:                             # whichever of them the sight is on
-			if f2.side == 1 and f2.alive() and f2.kind == "site" and (f2.type == g.goal_of or f2 == who):
-				miss = minf(miss, Vector2(hit.x - f2.position.x, hit.z - f2.position.z).length())
-		p.release = miss < 45.0
-		p.rocket = p.release
+			if f2.side == 1 and f2.alive() and f2.kind in ["site", "sea"] and (f2.type == g.goal_of or f2 == who):
+				var room := 1.0 if f2.t.has("flat") or kind == "deep" else (90.0 if kind == "smart" else 14.0)
+				on = on or f2.gap_to(hit) < room
+		for b in g.strike.drops:                      # one is on its way there already: see what it does first
+			if b.kind in ["deep", "giant", "smart", "cluster", "fire"] and (Bomb.aim(b.position, b.vel)[0] as Vector3).distance_to(hit) < 60.0:
+				on = false
+		p.release = on
+		p.rocket = on
+
+
+## Which bomb for which target.
+func _kind_for(g: Game, who: Foe) -> String:
+	if o.has("kind") and int(g.load_now.get(o.kind, 0)) > 0:
+		return o.kind
+	var order := ["iron", "smart", "fire", "cluster", "deep", "giant"]
+	if who.type in ["jet", "parked", "flak", "sam", "barracks"]:
+		order = ["cluster", "fire", "iron", "smart", "deep", "giant"]
+	elif who.t.has("flat"):
+		order = ["iron", "smart", "deep", "giant"]
+	elif float(who.t.get("armor", 1.0)) <= 0.2:
+		order = ["deep", "giant", "iron", "smart"] if who.hp > 500.0 else ["iron", "smart", "deep"]
+	for k: String in order:
+		if int(g.load_now.get(k, 0)) > 0:
+			return k
+	return g.kind
 
 
 ## Comes round to the end of the runway, down the glide path, and stops.
@@ -226,7 +265,7 @@ func _land(g: Game, dt: float) -> void:
 	if me.wheels:
 		p.brake = true
 		p.steer = Vector2(clampf((g.field.x - me.position.x) * 0.05 * -signf(me.ahead().z) - me.ahead().x * -signf(me.ahead().z) * 2.0, -0.5, 0.5), 0)
-		if home and (g.service < 0.0 or me.speed < 1.0 and g.bombs >= int(g.plane.bombs) and g.hull >= float(g.plane.hull)):
+		if home and (g.service < 0.0 or me.speed < 1.0 and g.bombs >= Planes.bombs(g.plane) and g.hull >= float(g.plane.hull)):
 			home = false
 			lane = 0.0
 			print("AB %6.1f loaded up again, bombs %d" % [g.clock, g.bombs])
@@ -243,9 +282,10 @@ func _land(g: Game, dt: float) -> void:
 		var to := start - me.position
 		to.y = clampf(to.y, -350.0, 350.0)
 		me.aim_at(to, 2.5)
-		p.brake = to.length() < 2500.0
+		p.brake = to.length() < 2500.0 and me.position.y > start.y - 70.0
+		p.push = 0.8 if me.position.y < start.y - 70.0 else 0.0
 		_hands(g)
-		if Vector2(to.x, to.z).length() < 700.0:
+		if Vector2(to.x, to.z).length() < 700.0 and me.position.y > start.y - 70.0:        # (there is a hill under the way in from the south)
 			final = true
 		return
 	if not me.gear_out and me.speed < 160.0:
@@ -318,7 +358,7 @@ func after(dt: float) -> void:
 		var s: PackedStringArray = (o.shots as String).split(",")
 		var every := float(s[1]) if s.size() > 1 else 2.0
 		var c := clock if m.game.state != "demo" else float(frames) * dt
-		if o.has("from") and c < float(o.from):
+		if (o.has("from") and c < float(o.from)) or (o.has("camonly") and not (m.game.strike and m.game.strike.watching)):
 			c = last_shot
 		if c - last_shot >= every:
 			last_shot = c

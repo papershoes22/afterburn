@@ -7,6 +7,7 @@ const GLASSY := Color(0.50, 1.0, 0.62, 1.0)
 var g: Game
 var glass: Control                # drawn on the world's own picture: rain, cloud, scratches
 var map: ColorRect
+var scope: ColorRect              # the bomb sight's eyepiece
 var front: Control
 var k := 0.0
 var typed := 0.0
@@ -34,6 +35,13 @@ func _ready() -> void:
 	m.shader = preload("res://radar.gdshader")
 	m.set_shader_parameter("world_map", World.world_tex)
 	map.material = m
+	scope = ColorRect.new()
+	scope.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	scope.mouse_filter = MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://scope.gdshader")
+	scope.material = sm
+	add_child(scope)
 	add_child(map)
 	front = _layer()
 	front.draw.connect(_front)
@@ -60,7 +68,11 @@ func tick(dt: float) -> void:
 	seen += dt
 	k = g.seated()
 	var h := size.y
-	map.visible = g.state == "fly" and k <= 0.0
+	map.visible = g.state == "fly" and k <= 0.0 and not g.strike.watching
+	var open := g.scoped()
+	scope.visible = open > 0.0
+	(scope.material as ShaderMaterial).set_shader_parameter("on", open)
+	(scope.material as ShaderMaterial).set_shader_parameter("size", size)
 	map.size = Vector2(66, 44)
 	map.position = Vector2(7, h - 51)
 	var m := map.material as ShaderMaterial
@@ -253,7 +265,11 @@ func _front() -> void:
 	var h := size.y
 	if g.state == "demo":
 		return
-	if g.state == "fly":
+	if g.strike.watching:
+		_bomb_camera(c, w, h)
+	elif g.scoped() > 0.0:
+		_eyepiece(c, w, h)
+	elif g.state == "fly":
 		if k > 0.5:
 			_sights(c)
 		_marks(c)
@@ -272,11 +288,11 @@ func _front() -> void:
 		c.draw_rect(Rect2(0, y - 7, w, 1), Color(Pix.FIRE, a))
 		c.draw_rect(Rect2(0, y + 24, w, 1), Color(Pix.FIRE, a))
 		Pix.text(c, Vector2(w * 0.5, y), g.banner, Color(Pix.PAPER, a), 2, 1)
-	if g.hint_t > 0.0 and g.state == "fly" and not (g.used.has(g.hint) and g.hint_t < 7.5):
+	if g.hint_t > 0.0 and g.state == "fly" and not g.strike.watching and not (g.used.has(g.hint) and g.hint_t < 7.5):
 		_hint(c, w, h)
 	if g.state == "chute" and g.state_t > 0.6:
 		Pix.text(c, Vector2(w * 0.5, h - 22), "%s: CALL THE JET NOW" % Main.key("fire") if g.jets > 0 else "NO JETS LEFT", Color(Pix.PAPER, 0.85), 1, 1)
-	if g.landing and g.state == "fly":
+	if g.landing and g.state == "fly" and not g.strike.watching:
 		if g.service > 0.0:
 			Pix.text(c, Vector2(w * 0.5, h * 0.36), "REPAIRING AND RELOADING", Pix.GREEN, 1, 1)
 			Pix.bar(c, Vector2(w * 0.5 - 50, h * 0.36 + 13), 20, g.service, Pix.GREEN)
@@ -326,19 +342,28 @@ func _corner(c: Control, w: float) -> void:
 	Pix.text(c, Vector2(right, 5), "%06d" % g.score, Pix.GOLD, 1, 2)
 	if t != "":
 		Pix.text(c, Vector2(right, 15), t, Pix.PAPER, 1, 2)
-		var n := g.count(g.goal_of) if g.goal_of != "" else g.hostiles()
+		var n := g.count(g.goal_of) - g.goal_spare
+		if g.goal_of == "":                           # everybody who flies or sails (a base's buildings are not meant)
+			for f in g.foes:
+				if f.side == 1 and f.alive() and not f.kind in ["part", "boss", "site"] and f.type != "dock":
+					n += 1
 		if n > 0:
-			Pix.text(c, Vector2(right, 25), "%d LEFT" % n, Pix.DIM, 1, 2)
+			Pix.text(c, Vector2(right, 25), "%d %s" % [n, "LEFT" if g.goal_spare == 0 else ("MORE HITS" if n > 1 else "MORE HIT")], Pix.DIM, 1, 2)
+	if g.strike.clock_left >= 0.0:
+		var secs := int(ceilf(g.strike.clock_left))
+		var late := secs <= 60
+		Pix.text(c, Vector2(right, 36), "LAUNCH IN %d:%02d" % [secs / 60, secs % 60], Pix.RED if late and fmod(seen, 0.6) < 0.35 else (Pix.FIRE if late else Pix.GOLD), 1, 2)
 	var y := 38.0
 	if is_instance_valid(g.ferry) and g.ferry.alive():
 		Pix.text(c, Vector2(8, y), "FERRY", Pix.BLUE)
 		Pix.bar(c, Vector2(42, y + 1), 10, g.ferry.hp / g.ferry.full, Pix.BLUE)
 		y += 11
 	for f in g.foes:
-		if f.type in ["vulture", "cruiser", "lev_core"] and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
-			Pix.text(c, Vector2(w * 0.5, 6), f.t.title, Pix.RED if f.type != "vulture" else Color(0.80, 0.52, 1.0), 1, 1)
-			c.draw_rect(Rect2(w * 0.5 - 61, 16, 122, 5), Pix.INK)
-			c.draw_rect(Rect2(w * 0.5 - 60, 17, 120.0 * clampf(f.hp / f.full, 0, 1), 3), Pix.RED if f.type != "vulture" else Color(0.72, 0.40, 1.0))
+		if (f.type in ["vulture", "cruiser", "lev_core"] or (f.type in ["hq", "pens"] and f.type == g.goal_of)) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
+			var top := 0.0 if g.scoped() <= 0.0 else 12.0
+			Pix.text(c, Vector2(w * 0.5, 6 + top), f.t.title, Pix.RED if f.type != "vulture" else Color(0.80, 0.52, 1.0), 1, 1)
+			c.draw_rect(Rect2(w * 0.5 - 61, 16 + top, 122, 5), Pix.INK)
+			c.draw_rect(Rect2(w * 0.5 - 60, 17 + top, 120.0 * clampf(f.hp / f.full, 0, 1), 3), Pix.RED if f.type != "vulture" else Color(0.72, 0.40, 1.0))
 			break
 	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
 		y = maxf(y, 86.0)
@@ -377,8 +402,13 @@ func _plain(c: Control, w: float, h: float) -> void:
 	for i in int(g.plane.rack):
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 37 + (i / 4) * 4), clampf(g.rack - i, 0.0, 1.0))
 	Pix.text(c, Vector2(x, y + 35), "MSL", Pix.PAPER if g.arm == "missile" else Pix.DIM)
-	Pix.text(c, Vector2(x, y + 44), "BMB", Pix.PAPER if g.arm == "bomb" else Pix.DIM)
-	Pix.text(c, Vector2(x + 69, y + 44), str(g.bombs), Pix.PAPER if g.bombs > 0 else Pix.RED, 1, 2)
+	if g.arm == "bomb":                               # which kind, and how many of those
+		var left: int = g.load_now.get(g.kind, 0)
+		Pix.text(c, Vector2(x, y + 44), Bomb.KINDS[g.kind].one, Bomb.KINDS[g.kind].col)
+		Pix.text(c, Vector2(x + 69, y + 44), str(left), Pix.PAPER if left > 0 else Pix.RED, 1, 2)
+	else:
+		Pix.text(c, Vector2(x, y + 44), "BMB", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 44), str(g.bombs), Pix.PAPER if g.bombs > 0 else Pix.RED, 1, 2)
 	c.draw_rect(Rect2(x - 4, y + (36 if g.arm == "missile" else 45), 2, 6), Pix.FIRE)
 	var n := _see(g.player.position + g.player.ahead() * 900.0)
 	if n.z > 0.0 and g.view != "top":
@@ -436,6 +466,10 @@ func blips(c: Control, o: Vector2, s: Vector2, reach := 1700.0) -> void:
 func _marks(c: Control) -> void:
 	var w := size.x
 	var base_y := size.y * (0.80 if k > 0.5 else 1.0)
+	var next: Foe = null                              # of all the targets on a base only the nearest gets a mark at the edge
+	for f in g.foes:
+		if f.kind == "site" and f.alive() and f.type == g.goal_of and (next == null or f.position.distance_squared_to(g.player.position) < next.position.distance_squared_to(g.player.position)):
+			next = f
 	for f in g.foes:
 		if not f.alive() or f.shut or f.kind == "boss":
 			continue
@@ -444,6 +478,9 @@ func _marks(c: Control) -> void:
 		var d := centre.distance_to(g.player.position)
 		var col := Pix.BLUE if f.side == 0 else (Pix.GOLD if f.type == g.goal_of or (g.goal_of == "" and f.type == "vulture") else Pix.RED)
 		var is_gun := f.type == "lev_gun"
+		var aim_here: bool = f.type == g.goal_of or f == g.mark or f == g.strike.pick
+		if f.kind == "site" and not aim_here and (d > 1500.0 or f.type in ["runway", "barracks", "store", "crane"]):      # a base has too many to frame them all
+			continue
 		if p.z > 0.0 and p.x > 5 and p.x < w - 5 and p.y > 5 and p.y < base_y - 5:
 			if is_gun and d > 900.0:
 				continue
@@ -461,7 +498,7 @@ func _marks(c: Control) -> void:
 				if f.hp < f.full:
 					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20, 2), Pix.INK)
 					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20.0 * f.hp / f.full, 2), Pix.RED)
-				if d < 1050.0 and g.view != "top":
+				if d < 1050.0 and g.view != "top" and g.arm != "bomb":
 					var l := _see(g.player.position + g.lead_to(f))
 					if l.z > 0.0:
 						_ring(c, Vector2(l.x, l.y), 4.0, Pix.GOLD)
@@ -469,7 +506,7 @@ func _marks(c: Control) -> void:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
 			elif d > 60.0:
 				Pix.text(c, q + Vector2(0, -r - 9), f.t.title, Color(col, 0.8), 1, 1)
-		elif not is_gun and (f.side == 1 or f.type == "ferry"):
+		elif not is_gun and (f.side == 1 or f.type == "ferry") and (f.kind != "site" or f == next):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.type == g.goal_of else 4.0)
 	for m in g.rockets:
 		if not m.mine and not m.lost and m.target == g.player and fmod(seen, 0.2) < 0.13:
@@ -529,10 +566,19 @@ func _bomb_sight(c: Control) -> void:
 	if secs > 90.0:
 		return
 	var p := _see(at)
-	var col := Pix.GOLD if g.bombs > 0 else Pix.DIM
-	for f in g.foes:                                  # red: that would hit
-		if f.side == 1 and f.alive() and f.kind in ["site", "sea"] and Vector2(f.position.x - at.x, f.position.z - at.z).length() < 34.0 + maxf(f.box.size.x, f.box.size.z) * 0.4:
-			col = Pix.RED
+	var kind: Dictionary = Bomb.KINDS[g.kind]
+	var col := Pix.GOLD if g.load_now.get(g.kind, 0) > 0 else Pix.DIM
+	if g.strike.on_target() > 0:                      # red: that would hit
+		col = Pix.RED
+	if g.strike.pick:                                 # a guided one finds its own way to this
+		var a := _see(g.strike.pick.position + Vector3.UP * 8.0)
+		if a.z > 0.0:
+			var o := Vector2(a.x, a.y).round()
+			var z := 9.0 + absf(sin(seen * 6.0)) * 2.0
+			for i in 4:
+				var e := Vector2.from_angle(PI * 0.25 + i * PI * 0.5) * z
+				Pix.line(c, o + e, o + e * 0.5, kind.col)
+			Pix.text(c, o + Vector2(0, z + 1), "GUIDED TO %s" % g.strike.pick.t.title, kind.col, 1, 1)
 	if p.z < 0.0:
 		return
 	var q := Vector2(p.x, p.y)
@@ -540,11 +586,12 @@ func _bomb_sight(c: Control) -> void:
 	if q.y > low:                                     # under our own nose: an arrow says so
 		Pix.text(c, Vector2(clampf(q.x, 40.0, size.x - 40.0), low - 12.0), "V  %.0f S" % secs, col, 1, 1)
 		return
-	var per := absf(_see(at + g.cam.global_basis.x * 40.0).x - q.x)
-	var r := clampf(per, 8.0, 40.0)
+	var per := absf(_see(at + g.cam.global_basis.x * float(kind.ring)).x - q.x)
+	var r := clampf(per, 6.0, 90.0)
 	var squash := clampf(absf(g.cam.global_basis.z.y) + 0.25, 0.3, 1.0)
-	for i in 28:
-		var e := Vector2.from_angle(i * TAU / 28.0 + seen * 0.4) * r
+	var dots := 28 if r < 45.0 else 52
+	for i in dots:
+		var e := Vector2.from_angle(i * TAU / dots + seen * 0.4) * r
 		c.draw_rect(Rect2((q + Vector2(e.x, e.y * squash)).round(), Vector2.ONE), col)
 	_cross(c, q.round(), col)
 	Pix.text(c, q + Vector2(r + 5, -4), "%.0f S" % secs, col)
@@ -555,6 +602,128 @@ func _bomb_sight(c: Control) -> void:
 		for i in 12:
 			if i % 2 == 0:
 				Pix.line(c, from + way * (0.10 + i * 0.065), from + way * (0.10 + (i + 1) * 0.065), Color(col, 0.55))
+
+
+## Through the bomb sight: the cross lies where a bomb let go now would land. Beside the eyepiece: what the bombardier needs to know.
+func _eyepiece(c: Control, w: float, h: float) -> void:
+	var s := g.strike
+	var mid := Vector2(w, h) * 0.5
+	var big := h * 0.485 * lerpf(0.15, 1.0, g.scoped())
+	var ink := Color(0.05, 0.05, 0.05, 0.9) if g.world.day != "night" else Color(1.0, 0.45, 0.25, 0.9)
+	var on := s.on_target()
+	var hit := on > 0
+	var blink := fmod(seen, 0.3) < 0.18
+	if not g.drop_at.is_empty():
+		var q := _see(g.drop_at[0])
+		var o := Vector2(clampf(q.x, mid.x - big, mid.x + big), clampf(q.y, mid.y - big, mid.y + big)).round()
+		var col := Pix.RED if hit else ink
+		for f in g.foes:                              # the targets, in small brackets
+			if f.side == 1 and f.alive() and f.kind in ["site", "sea"] and (f.type == g.goal_of or f == s.pick):
+				var t := _see(f.position + Vector3.UP * f.foot.size.y * 0.3)
+				if t.z > 0.0 and Vector2(t.x, t.y).distance_to(mid) < big - 8.0:
+					_bracket(c, Vector2(t.x, t.y).round(), 7.0, Pix.GOLD if f != s.pick else Bomb.KINDS.smart.col, 3.0)
+		_chord(c, mid, big, o, true, 7.0, col)
+		_chord(c, mid, big, o, false, 7.0, col)
+		for i in range(1, 9):                         # marks along the line of flight: a second of flight each
+			var ahead := _see((g.drop_at[0] as Vector3) + Vector3(g.player.vel.x, 0, g.player.vel.z) * i)
+			if ahead.z > 0.0 and Vector2(ahead.x, ahead.y).distance_to(mid) < big - 3.0:
+				var z := 5.0 if i % 5 else 9.0
+				Pix.line(c, Vector2(ahead.x - z, ahead.y).round(), Vector2(ahead.x + z, ahead.y).round(), col)
+		var r := absf(_see((g.drop_at[0] as Vector3) + g.cam.global_basis.x * float(Bomb.KINDS[g.kind].ring)).x - q.x)
+		for i in 60:                                  # how far it reaches
+			var e := o + Vector2.from_angle(i * TAU / 60.0) * Vector2(r, r * clampf(absf(g.cam.global_basis.z.y), 0.25, 1.0))
+			if i % 2 == 0 and e.distance_to(mid) < big - 2.0:
+				c.draw_rect(Rect2(e.round(), Vector2.ONE), col)
+		if on == 2 and blink:
+			c.draw_rect(Rect2(o.x - 17, o.y + 14, 34, 12), Color(0.75, 0.08, 0.06, 0.88))
+			Pix.text(c, o + Vector2(0, 16), "DROP", Color.WHITE, 1, 1, false)
+		var up := s.line_up()
+		if not up.is_empty() and on < 2:              # which way, and how long
+			var secs: float = float(up[1]) / maxf(g.player.speed, 1.0)
+			var off: float = up[2]
+			var line := "DROP IN %d S" % int(ceilf(secs)) if secs < 40.0 else "%.1f KM" % (float(up[1]) / 1000.0)
+			var y := mid.y + big * 0.62
+			c.draw_rect(Rect2(mid.x - 48, y - 3, 96, 22 if absf(off) > 12.0 else 12), Color(0.02, 0.03, 0.05, 0.55))
+			Pix.text(c, Vector2(mid.x, y), line, Pix.GOLD, 1, 1)
+			if absf(off) > 12.0:
+				Pix.text(c, Vector2(mid.x, y + 10), "%d M %s" % [int(absf(off)), "RIGHT >" if off > 0.0 else "LEFT"] if off > 0.0 else "< %d M LEFT" % int(absf(off)), Pix.PAPER, 1, 1)
+	# ---- beside it
+	Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
+	blips(c, map.position + map.size * 0.5, map.size)
+	var x := 8.0
+	var y := h - 88.0
+	Pix.text(c, Vector2(x, y), "ALT", Pix.DIM)
+	Pix.text(c, Vector2(x + 24, y), str(int(g.player.position.y)), Pix.PAPER)
+	Pix.text(c, Vector2(x, y + 10), "SPD", Pix.DIM)
+	Pix.text(c, Vector2(x + 24, y + 10), str(int(g.player.speed * 3.6)), Pix.PAPER)
+	Pix.text(c, Vector2(x, y + 20), "HDG", Pix.DIM)
+	Pix.text(c, Vector2(x + 24, y + 20), "%03d" % int(fposmod(rad_to_deg(atan2(g.player.ahead().x, -g.player.ahead().z)), 360.0)), Pix.PAPER)
+	var n: int = g.load_now.size()
+	y = h - 14.0 - n * 11.0
+	for k2: String in g.load_now:                     # the bomb bay
+		var mine: bool = k2 == g.kind and g.arm == "bomb"
+		var left: int = g.load_now[k2]
+		if mine:
+			c.draw_rect(Rect2(w - 68, y - 2, 63, 11), Color(Pix.FIRE, 0.9))
+		Pix.text(c, Vector2(w - 65, y), Bomb.KINDS[k2].one, Color.WHITE if mine else (Bomb.KINDS[k2].col if left > 0 else Color(0.35, 0.37, 0.44)))
+		Pix.text(c, Vector2(w - 8, y), str(left), Color.WHITE if mine else (Pix.PAPER if left > 0 else Pix.RED), 1, 2)
+		y += 11.0
+
+
+## A straight line through o across the round glass, with a gap round o.
+func _chord(c: Control, mid: Vector2, big: float, o: Vector2, flat: bool, gap: float, col: Color) -> void:
+	var d := (o - mid).y if flat else (o - mid).x
+	var half := sqrt(maxf(big * big - d * d, 0.0))
+	var a := (mid.x if flat else mid.y) - half
+	var b := (mid.x if flat else mid.y) + half
+	var at := o.x if flat else o.y
+	for e: Array in [[a, at - gap], [at + gap, b]]:
+		if e[1] > e[0]:
+			Pix.line(c, Vector2(e[0], o.y) if flat else Vector2(o.x, e[0]), Vector2(e[1], o.y) if flat else Vector2(o.x, e[1]), col)
+	c.draw_rect(Rect2(o, Vector2.ONE), col)
+
+
+## The picture from the bomb camera: a frame, how far it still has to fall, and afterwards what it did.
+func _bomb_camera(c: Control, w: float, h: float) -> void:
+	var s := g.strike
+	var ink := Color(0.90, 0.96, 0.92, 0.92)
+	if s.watch_t < 0.22:                              # the picture jumps over
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(seen * 60.0)
+		for i in 26:
+			c.draw_rect(Rect2(0, rng.randf() * h, w, rng.randf_range(1, 7)), Color(0.8, 0.9, 0.86, rng.randf_range(0.10, 0.45)))
+	for y in range(0, int(h), 3):
+		c.draw_rect(Rect2(0, y, w, 1), Color(0, 0, 0, 0.09))
+	var m := Vector2(18, 34)
+	for sx: float in [0.0, 1.0]:
+		for sy: float in [0.0, 1.0]:
+			var e := Vector2(lerpf(m.x, w - m.x - 1.0, sx), lerpf(m.y, h - 17.0, sy)).round()
+			Pix.line(c, e, e + Vector2(16.0 * (1.0 - 2.0 * sx), 0), ink)
+			Pix.line(c, e, e + Vector2(0, 11.0 * (1.0 - 2.0 * sy)), ink)
+	var falls: bool = s.eye != null and is_instance_valid(s.eye)
+	if fmod(seen, 1.0) < 0.6:
+		c.draw_rect(Rect2(24, h - 29, 5, 5), Pix.RED)
+	var what: String = Bomb.KINDS[s.eye.kind if falls else s.hit_kind].one
+	Pix.text(c, Vector2(33, h - 31), "BOMB CAMERA" + ("  " + what if what != "" else ""), ink)
+	Pix.text(c, Vector2(w - 24, h - 31), "ON AUTOPILOT  %d M" % int(g.player.position.y), Color(ink, 0.7), 1, 2)
+	if falls:
+		var b := s.eye
+		var secs := b.left()
+		var q := _see(b.position + b.vel.normalized() * 3.0)
+		if q.z > 0.0:
+			var o := Vector2(q.x, q.y).round()
+			_bracket(c, o, 11.0, ink, 4.0)
+			Pix.text(c, o + Vector2(16, -9), "%.1f S" % secs, Pix.GOLD if secs > 2.0 else Pix.RED)
+			Pix.text(c, o + Vector2(16, 1), "%d M" % maxi(int(b.position.y - World.floor_y(b.position.x, b.position.z)), 0), ink)
+		if b.goal and is_instance_valid(b.goal) and b.goal.alive():
+			var a := _see(b.goal.position + Vector3.UP * 6.0)
+			if a.z > 0.0:
+				_ring(c, Vector2(a.x, a.y), 9.0, Bomb.KINDS.smart.col)
+	var y := h - 44.0 - s.report.size() * 11.0
+	for r: Array in s.report:
+		c.draw_rect(Rect2(21, y - 2, Pix.wide(r[0]) + 7.0, 11), Color(0.02, 0.03, 0.05, 0.62))
+		Pix.text(c, Vector2(24, y), r[0], r[1])
+		y += 11.0
 
 
 ## The way down: gates in the air to the runway's near end, and two lamps that say high or low.
@@ -684,17 +853,22 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"pull": "%s: PULL UP AND FLY" % Main.key("climb"),
 		"steer": ("%s: STEER" % Main.key("steer")) if Snd.opt.easy else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),
-		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else "%s DROPS A BOMB WHERE THE RING IS" % Main.key("rocket"),
+		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else ("%s DROPS A BOMB WHERE THE RING IS.  %s: OTHER BOMBS" % [Main.key("rocket"), Main.key("swap")] if g.view != "chase" or not g.big_plane() else "%s: BOMB SIGHT.  %s DROPS.  %s: OTHER BOMBS" % [Main.key("view"), Main.key("rocket"), Main.key("swap")]),
+		"bombcam": "HOLD %s: FOLLOW THE BOMB" % Main.key("look"),
 		"gear": "%s: WHEELS DOWN.  FOLLOW THE GREEN GATES" % Main.key("gear"),
 		"gun": "HOLD %s: GUN.  AIM AT THE GOLD RING" % Main.key("fire"),
 		"missile": "WAIT FOR THE LOCK, THEN %s: MISSILE" % Main.key("rocket"),
-		"view": "%s: COCKPIT, OVERHEAD OR CHASE VIEW" % Main.key("view"),
+		"view": ("%s: COCKPIT, OVERHEAD OR CHASE VIEW" if not g.big_plane() else "%s: BOMB SIGHT, COCKPIT, OVERHEAD OR CHASE VIEW") % Main.key("view"),
 		"roll": ("%s: BARREL ROLL.  THROWS OFF GUNS AND MISSILES" if not g.plane.has("tail_gun") else "%s: FLARES.  THEY FOOL MISSILES") % Main.key("roll"),
 	}.get(g.hint, "")
 	if t == "":
 		return
-	var x := Pix.wide(t) + 14.0
 	var y := h - 62.0 if k < 0.35 else h - 150.0
+	if g.scoped() > 0.0:                              # inside the eyepiece, clear of its numbers
+		y = h * 0.62
+		if g.hint == "bomb":
+			t = "%s: DROP   %s: OTHER BOMBS" % [Main.key("rocket"), Main.key("swap")]
+	var x := Pix.wide(t) + 14.0
 	c.draw_rect(Rect2(roundf(w * 0.5 - x * 0.5), y, x, 15), Color(0.95, 0.46, 0.10, 0.92))
 	c.draw_rect(Rect2(roundf(w * 0.5 - x * 0.5), y + 14, x, 1), Color(0.55, 0.20, 0.05))
 	Pix.text(c, Vector2(w * 0.5, y + 4), t, Color.WHITE, 1, 1)

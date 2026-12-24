@@ -1,27 +1,71 @@
 class_name Bomb
 extends Node3D
-## A bomb on its way down.
+## A bomb on its way down, and what kinds there are.
 
 const DRAG := 0.00006
 
+## part, size: what it looks like. power: its blast against ordinary things, hard: against thick concrete (both times the plane's own number).
+## wide: how far the blast reaches (m). ring: how big the sight draws it.
+const KINDS := {
+	"iron": {"name": "IRON BOMBS", "one": "IRON", "part": "bomb", "size": 1.7, "power": 1.0, "hard": 1.0, "wide": 66.0, "ring": 40.0, "col": Color(0.62, 0.70, 0.50),
+		"text": "A blast that wrecks whatever is near"},
+	"cluster": {"name": "CLUSTER BOMBS", "one": "CLUSTER", "part": "bomb_cluster", "size": 1.7, "power": 0.45, "hard": 0.0, "wide": 34.0, "ring": 95.0, "col": Color(0.95, 0.90, 0.72),
+		"text": "Opens in the air. For planes, guns and trucks"},
+	"fire": {"name": "FIRE BOMBS", "one": "FIRE", "part": "bomb_fire", "size": 1.7, "power": 0.35, "hard": 0.15, "wide": 44.0, "ring": 60.0, "col": Color(1.0, 0.55, 0.20),
+		"text": "A wall of flame that keeps burning"},
+	"deep": {"name": "BUNKER BUSTERS", "one": "BUSTER", "part": "bomb_deep", "size": 1.8, "power": 0.9, "hard": 3.2, "wide": 30.0, "ring": 18.0, "col": Color(0.62, 0.68, 0.80),
+		"text": "Digs in, then goes off. Must hit the roof"},
+	"smart": {"name": "GUIDED BOMBS", "one": "GUIDED", "part": "bomb_smart", "size": 1.7, "power": 1.2, "hard": 1.2, "wide": 54.0, "ring": 30.0, "col": Color(0.55, 0.85, 1.0),
+		"text": "Steers itself to the target you have locked"},
+	"giant": {"name": "THE BIG ONE", "one": "BIG ONE", "part": "bomb_giant", "size": 2.0, "power": 3.2, "hard": 3.4, "wide": 180.0, "ring": 160.0, "col": Color(1.0, 0.80, 0.34),
+		"text": "There is only one. Drop it from high up"},
+	"bomblet": {"name": "", "one": "", "part": "bomblet", "size": 1.8, "power": 0.45, "hard": 0.0, "wide": 34.0, "ring": 30.0, "col": Color.WHITE, "text": ""},
+}
+
+const OPENS := 175.0              # how high above the ground a cluster bomb comes apart
+
+var kind := "iron"
 var vel := Vector3.ZERO
-var blast := 260.0
-var mine := true
+var blast := 260.0                # the plane's number; the kind's own factors come on top
 var life := 60.0
+var fuse := -1.0                  # a bunker buster has gone in and counts down
+var goal: Foe                     # what a guided one steers for
+var roof := false                 # it went through a roof, not into the ground
+var age := 0.0
 
 
 func _ready() -> void:
-	add_child(Models.make("bomb", 1.7, 0.0))
+	add_child(Models.make(KINDS[kind].part, KINDS[kind].size, 0.0))
 
 
 ## Moves it. Returns true when it arrives.
 func step(dt: float) -> bool:
 	life -= dt
+	age += dt
+	if fuse > 0.0:
+		fuse -= dt
+		return fuse <= 0.0
 	vel = fall(vel, dt)
+	if goal != null and is_instance_valid(goal) and goal.alive() and age > 0.5:
+		_steer(dt)
 	position += vel * dt
 	var way := vel.normalized()
 	basis = basis.slerp(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.97 else Vector3.FORWARD), 1.0 - exp(-2.5 * dt)).orthonormalized()
 	return life <= 0.0 or position.y < World.solid_y(position.x, position.z)
+
+
+## Bends the fall so that it ends on the target.
+func _steer(dt: float) -> void:
+	var end := aim(position, vel)
+	var left := maxf(float(end[1]), 0.25)
+	var off := goal.position + goal.vel * left - (end[0] as Vector3)
+	off.y = 0.0
+	vel += (off * 2.0 / (left * left)).limit_length(26.0) * dt
+
+
+## How long until it lands.
+func left() -> float:
+	return fuse if fuse > 0.0 else float(aim(position, vel)[1])
 
 
 static func fall(v: Vector3, dt: float) -> Vector3:

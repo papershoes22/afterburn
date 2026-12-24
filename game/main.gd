@@ -11,7 +11,8 @@ const KEYS := {
 	"view": [[KEY_V], [JOY_BUTTON_Y], -1, "V", "Y"],
 	"next": [[KEY_TAB], [JOY_BUTTON_X], -1, "TAB", "X"],
 	"look": [[KEY_F], [JOY_BUTTON_B], -1, "F", "B"],
-	"swap": [[KEY_R], [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT], -1, "R", "DPAD LEFT"],
+	"swap": [[KEY_R], [JOY_BUTTON_DPAD_RIGHT], -1, "R", "DPAD RIGHT"],
+	"swap_back": [[KEY_T], [JOY_BUTTON_DPAD_LEFT], -1, "T", "DPAD LEFT"],
 	"gear": [[KEY_G], [JOY_BUTTON_DPAD_DOWN], -1, "G", "DPAD DOWN"],
 	"ok": [[KEY_ENTER, KEY_SPACE], [JOY_BUTTON_A], -1, "ENTER", "A"],
 	"no": [[KEY_ESCAPE, KEY_BACKSPACE], [JOY_BUTTON_B], -1, "ESC", "B"],
@@ -353,7 +354,7 @@ func _process(dt: float) -> void:
 		for a: String in ["fire", "boost", "brake", "look"]:
 			p[a] = live and Input.is_action_pressed(a)
 		p.push = Input.get_action_strength("boost") if live else 0.0
-		for a: String in ["rocket", "roll", "view", "next", "swap", "gear"]:
+		for a: String in ["rocket", "roll", "view", "next", "swap", "swap_back", "gear"]:
 			p[a] = live and Input.is_action_just_pressed(a)
 		p.release = live and Input.is_action_pressed("rocket")
 		p.head = _head(dt) if live else Vector2.ZERO

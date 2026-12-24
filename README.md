@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel jet game for Linux PCs: dogfights, bombing raids, takeoffs and landings, five planes,
-thirteen missions and an Endless mode.
+nineteen missions and an Endless mode.
 
 ### [⬇ Download the game (60 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
@@ -35,11 +35,12 @@ flight, press Esc and choose **Leave** first.
 | Brake (air and wheels) | Ctrl | Left bumper |
 | Gun | Space | Right trigger |
 | Missile, or drop a bomb | E | Right bumper |
-| Switch missiles / bombs | R | D-pad left or right |
+| Next weapon: missiles, then each kind of bomb | R (back: T) | D-pad right (back: left) |
 | Wheels up / down | G | D-pad down |
 | Dodge missiles | Q | A |
 | Change the view | V | Y |
 | Next target | Tab | X |
+| Bomb camera: follow the bomb you just dropped | F (hold) | B (hold) |
 | Look at the target | F (hold) | B (hold) |
 | Pause | Esc or P | Menu / Start |
 
@@ -59,11 +60,41 @@ The game shows the same list under **Controls**.
 7. **Landing:** wheels down (G), slow down with Ctrl, fly through the green gates down to the runway, then brake. If you'd
    rather not, hold F to skip the landing.
 
-Finishing a mission opens the next one. Endless is open from the start. You have three jets in every mission. Hitting the
+In the campaign, finishing a mission opens the next one. The six bombing missions and Endless are open from the start. You have three jets in every mission. Hitting the
 ground, the sea or another aircraft costs you one.
 
 - **Too hard to steer?** Options → **Steering: Easy**. Then the plane banks and turns by itself wherever you point.
 - **Up and down feel the wrong way round?** Options → **Stick up**.
+
+## Bombing
+
+![Through the bomb sight](pictures/sight.png)
+
+Choose **Bombing Missions** on the title screen: an airstrip, a power station, an arsenal, a harbor, a rocket base and the enemy's
+headquarters. The hangar suggests the **Albatross**.
+
+1. Press R until you have the bomb you want.
+2. Press V for the **bomb sight** (Albatross and Condor). The cross lies where a bomb dropped now would land. The plane keeps level and
+   holds its height by itself: ← → steers it, ↑ ↓ changes the height. With the other planes, aim with the ring on the ground.
+3. Fly so that the target runs down the line to the cross. When it turns red, press E.
+4. Now hold F: the **bomb camera** follows the bomb down and stays to show you what it did. Your plane flies on by itself. Let go, and
+   you're back in it.
+
+Out of bombs? Land at Haven, stop on the runway, and the ground crew loads you up again.
+
+![The bomb camera](pictures/bombcam.png)
+
+| Bomb | Good for |
+|---|---|
+| **Iron** | Everything ordinary. Drop a row of them. |
+| **Cluster** | Opens in the air and lets out eighteen small ones: parked planes, guns, launchers. Useless against concrete. |
+| **Fire** | A wall of flame that keeps burning: fuel, huts, anything that isn't concrete. |
+| **Buster** | Digs itself in before it goes off. Thick concrete: submarine pens, bunkers, headquarters. It has to hit the roof. |
+| **Guided** | Steers itself to the target marked in blue. |
+| **The Big One** | The Albatross carries one. Drop it from high up. |
+
+A runway only counts when the bomb hits it. Ammunition and fuel blow up whatever stands beside them. Without electricity the
+launchers of a base are dead.
 
 ## The planes
 
@@ -74,8 +105,8 @@ ground, the sea or another aircraft costs you one.
 | **Merlin** | Good at everything. Start with this one. |
 | **Swift** | Small and quick to turn, but can't take many hits. |
 | **Peregrine** | The fastest and the highest: more than twice the speed of sound, and up to the edge of space. |
-| **Condor** | Heavy and armored, with a big cannon and 8 bombs. |
-| **Albatross** | The bomber: 20 bombs, a tail gunner, and flares against missiles. The only one that can't pass the speed of sound in level flight. |
+| **Condor** | Heavy and armored, with a big cannon, 10 bombs and a bomb sight. |
+| **Albatross** | The bomber: 22 bombs, a bomb sight, a tail gunner, and flares against missiles. The only one that can't pass the speed of sound in level flight. |
 
 Things to try: hold Shift in level flight until you break the sound barrier. Or take Peregrine up to 12,000 meters, go flat
 out, and pull up.
@@ -132,7 +163,7 @@ You only need these for the scripts in `tools/`; playing and changing the code n
 | Let the test pilot fly: `tools/play.sh 100 1280 800 --sortie 0 --shots 4` | `gamescope` (without it you get a normal window) and ImageMagick |
 | Make the finished game: `tools/build.sh` | the linters above, and Godot's export templates (in the editor: Editor → Manage Export Templates) |
 | Make the map, pictures, sounds and music again | Python with `numpy`, `scipy` and `pillow`; `ffmpeg` for the music |
-| Make the planes and cockpits again: `tools/models.sh` | Blender 5.2 |
+| Make the planes, buildings and cockpits again: `tools/models.sh` | Blender 5.2 |
 | Make the radio voices again: `tools/voice.py` | Python package `kokoro-onnx` and its two model files |
 
 If a program isn't on your PATH, add its folder in a file `tools/local.sh`, for example `PATH=$HOME/blender:$PATH`. Git

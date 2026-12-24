@@ -23,7 +23,7 @@ func _ready() -> void:
 	var only: PackedStringArray = a[a.find("--only") + 1].split(",") if a.has("--only") else PackedStringArray()
 	var at := Vector3(9000, 900, 6500)
 	for part: String in Models.meshes:
-		if not only.is_empty() and not part in only or part.begins_with("cab"):
+		if (not only.is_empty() and not part in only) or part.begins_with("cab"):
 			continue
 		var mi := Models.make(part, 1.0, 0.12 if part == "leviathan" else 1.0)
 		sv.add_child(mi)

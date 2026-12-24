@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds every model (Blender) into game/data/models.bin.
+# Builds every model (Blender) into game/data/models.bin.gz.
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck disable=SC1091
 [ -f tools/local.sh ] && source tools/local.sh       # this computer's own paths, not in git

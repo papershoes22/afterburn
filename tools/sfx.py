@@ -196,4 +196,29 @@ save('breath', breath, .6)
 s = 2.25
 x = low(noise(s), 210, 3) * 2.2 + band(noise(s), 500, 1100) * .22 + low((rng.random(int(s * R)) > .9985) * rng.uniform(-1, 1, int(s * R)) * 30, 260)
 save('tyres', ring(x), .8)
+
+# ---- the third round: what falls, burns and comes down
+s = 2.25
+q = t(s)
+f = 940 * (1 + .010 * np.sin(2 * np.pi * 6.5 * q))        # the whistle of a falling bomb; the game slides its pitch down
+x = np.sin(2 * np.pi * np.cumsum(f) / R) * .5 + np.sin(2 * np.pi * np.cumsum(f * 2.01) / R) * .12 + band(noise(s), 700, 1500) * .35
+save('whistle', ring(x), .5)
+len_ = 2.4
+n_ = int(len_ * R)
+x = moving(noise(len_), 260, 2400, .35, kind='low') * np.minimum(t(len_) / .10, 1) * np.exp(-t(len_) / .75) * 1.6 + low(noise(len_), 130) * env(n_, .03, .6) * 2.2
+save('whoomp', x + low((rng.random(n_) > .9975) * rng.uniform(-1, 1, n_) * 12, 2200) * env(n_, .25, .9) * .8)
+len_ = 3.6
+n_ = int(len_ * R)
+grind = moving(noise(len_), 1500, 220, .8) * (.45 + .55 * low(rng.uniform(0, 1, n_), 9) / .5) * np.sin(np.linspace(0, np.pi, n_)) ** .8
+blocks = np.zeros(n_)
+for _ in range(34):                                       # masonry, piece by piece
+    a = int(rng.uniform(.15, 2.7) * R)
+    b = low(noise(.35), rng.uniform(250, 1100)) * env(int(.35 * R), .002, rng.uniform(.03, .09)) * rng.uniform(.5, 1.6)
+    blocks[a:a + len(b)] += b[:max(n_ - a, 0)]
+save('collapse', echo(grind * 1.1 + blocks + low(noise(len_), 90) * 1.4 * env(n_, .4, 1.4), .5, .25, .5))
+len_ = 6.5
+n_ = int(len_ * R)
+x = moving(noise(len_), 6500, 45, .28) * env(n_, .002, 1.1) * 2.0 + sweep(len_, 95, 17, k=.4) * env(n_, .003, 1.5) * 1.8
+x += low(noise(len_), 70, 3) * env(n_, .5, 2.2) * 3.0 + np.roll(moving(noise(len_), 900, 70, .5) * env(n_, .15, .9), int(.7 * R)) * .9
+save('giant', echo(np.tanh(x * 1.4), 1.4, .5, 1.6), .98)
 print()

@@ -7,6 +7,7 @@ signal over(result: Dictionary)
 
 const GUN_FAST := 920.0
 const VIEWS: Array[String] = ["chase", "cockpit", "top"]
+const BIG_VIEWS: Array[String] = ["chase", "sight", "cockpit", "top"]
 
 var world: World
 var fx: Fx
@@ -19,7 +20,7 @@ var shots: Array[Shot] = []
 var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
-var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "boost": false, "push": 0.0, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "gear": false, "release": false}
+var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "boost": false, "push": 0.0, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo
@@ -73,6 +74,7 @@ var step_t := 0.0
 var step_dt := 0.0
 var goal_text := ""
 var goal_of := ""
+var goal_spare := 0               # so many of them may stay
 var hint := ""
 var hint_t := 0.0
 var used := {}                    # which hinted things the player has done
@@ -112,11 +114,17 @@ var in_pieces := false
 var bits: Array = []              # wreckage in the air: [node, speed, tumble]
 var cut := 0.0                    # black between a crash and the next jet
 var arm := "missile"              # what the release button lets go: missile or bomb
-var bombs := 2
-var bomb_t := 0.0
+var kind := "iron"                # which bomb is next
+var load_now := {}                # how many of each kind are left
+var arm_line := []
+var bombs: int:                   # all kinds together
+	get:
+		var n := 0
+		for k: String in load_now:
+			n += int(load_now[k])
+		return n
 var bombs_out := 0
 var bombs_in := 0
-var drops: Array[Bomb] = []
 var drop_at: Array = []           # where a bomb let go now would land: [place, seconds]
 var landing := false              # the story wants us on the ground
 var landed_ok := false
@@ -179,8 +187,9 @@ func _new_jet() -> Craft:
 	c.leg = float(plane.leg) * float(plane.size)
 	hull = plane.hull
 	rack = plane.rack
-	bombs = plane.bombs
-	arm = "bomb" if plane.bombs > 6 else "missile"
+	load_now = (plane.load as Dictionary).duplicate()
+	arm = "bomb" if big_plane() else "missile"
+	kind = plane.load.keys()[0]
 	_wheels_on(c)
 	vapor = MeshInstance3D.new()
 	vapor.mesh = Fx.cone_mesh()
@@ -201,7 +210,7 @@ func _wheels_on(c: Craft) -> void:
 			at.x = -at.x
 		var m := c.wear("leg_nose" if i == 0 else "leg_main", at, 1.0, 0.0)
 		m.set_meta("tall", float(plane.leg) + at.y)
-		m.scale = Vector3.ONE * (1.35 if plane.bombs > 6 else 1.0)
+		m.scale = Vector3.ONE * (1.35 if big_plane() else 1.0)
 		m.add_to_group("legs")
 
 
@@ -454,7 +463,36 @@ func _like_new() -> void:
 	heat = 0.0
 	jammed = false
 	rack = plane.rack
-	bombs = plane.bombs
+	load_now = (plane.load as Dictionary).duplicate()
+
+
+## The two that are made for bombing.
+func big_plane() -> bool:
+	return Planes.bombs(plane) > 6
+
+
+## The views this plane has: the two that carry many bombs also have a bomb sight.
+func views() -> Array[String]:
+	return BIG_VIEWS if big_plane() else VIEWS
+
+
+## On to the next weapon: missiles, then each kind of bomb that is left.
+func next_arm(way: int) -> void:
+	var all := ["missile"] if view != "sight" or bombs == 0 else []       # (through the bomb sight there are only bombs)
+	for k: String in load_now:
+		if int(load_now[k]) > 0:
+			all.append(k)
+	var at := all.find(kind if arm == "bomb" else "missile")
+	if at < 0:                                        # the kind in hand has just run out: on to the first (or last) that is left
+		at = 0
+	var to: String = all[posmod(at + way, all.size())]
+	arm = "missile" if to == "missile" else "bomb"
+	if arm == "bomb":
+		kind = to
+	Snd.play("tick", -6.0)
+	feed.erase(arm_line)                              # one line for this, however often it is pressed
+	say_feed("MISSILES" if arm == "missile" else "%s  %d" % [Bomb.KINDS[kind].name, load_now[kind]], Pix.PAPER if arm == "missile" else Bomb.KINDS[kind].col)
+	arm_line = feed.back()
 
 
 func drop(f: Foe) -> void:

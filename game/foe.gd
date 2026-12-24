@@ -2,6 +2,8 @@ class_name Foe
 extends Craft
 ## Everybody else in the sky, on the sea and on the ground - and Bishop, who flies like they do but for us.
 
+## armor: how much of a bullet gets through (0.2 or less = thick concrete: Bomb.KINDS.hard counts). ruin: the model of what is left.
+## chain / spread: it blows up and hurts its neighbours, this hard and this far. flat: only a hit on it counts. fall: "over" = tips over.
 const TYPES := {
 	"drone": {"part": "drone", "size": 1.9, "hp": 16, "grow": 5.0, "pts": 30, "go": [80.0, 110.0, 150.0], "turn": 0.5, "kind": "drone", "boom": 9.0,
 		"tips": Vector3(5.6, 0, 0.5), "flames": [Vector3(0, -0.8, 3.6)], "wide": 0.3, "title": "DRONE"},
@@ -23,14 +25,31 @@ const TYPES := {
 		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
 	"cruiser": {"part": "cruiser", "size": 1.7, "hp": 760, "grow": 4.0, "pts": 1500, "go": [7.0, 9.0, 11.0], "turn": 0.03, "kind": "sea", "boom": 60.0, "title": "CRUISER",
 		"guns": [Vector3(0, 7.8, -52), Vector3(0, 7.0, -38), Vector3(0, 12.8, 32), Vector3(0, 6.0, 48)], "gun_size": 1.9},
-	"sam": {"part": "pad", "size": 1.5, "hp": 60, "grow": 5.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 24.0, "title": "LAUNCHER"},
-	"flak": {"part": "flak_pad", "size": 1.6, "hp": 55, "grow": 5.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 16.0, "title": "FLAK GUN", "sting": 0.55, "guns": [Vector3(0, 2.0, 0)], "gun_size": 1.0},
-	"tank": {"part": "fuel_tank", "size": 1.6, "hp": 90, "grow": 2.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 40.0, "title": "FUEL TANK", "chain": 260.0},
-	"works": {"part": "works", "size": 1.6, "hp": 1500, "grow": 2.0, "pts": 2500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 70.0, "title": "FOUNDRY", "armor": 0.10},
-	"bunker": {"part": "bunker", "size": 1.6, "hp": 520, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "BUNKER", "armor": 0.10},
-	"shed": {"part": "shed", "size": 1.6, "hp": 420, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 36.0, "title": "HANGAR", "armor": 0.35},
-	"parked": {"part": "bomber", "size": 1.5, "hp": 130, "grow": 2.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "PARKED BOMBER", "camo": 0.5, "chain": 90.0},
-	"mast": {"part": "mast", "size": 1.9, "hp": 120, "grow": 6.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 28.0, "title": "RADAR MAST"},
+	"sam": {"part": "pad", "size": 1.5, "hp": 60, "grow": 5.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 24.0, "title": "LAUNCHER", "ruin": "ruin_pad"},
+	"flak": {"part": "flak_pad", "size": 1.6, "hp": 55, "grow": 5.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 16.0, "title": "FLAK GUN", "ruin": "ruin_flak_pad", "sting": 0.55, "guns": [Vector3(0, 2.0, 0)], "gun_size": 1.0},
+	"tank": {"part": "fuel_tank", "size": 1.6, "hp": 90, "grow": 2.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 40.0, "title": "FUEL TANK", "chain": 260.0, "ruin": "ruin_fuel_tank"},
+	"works": {"part": "works", "size": 1.6, "hp": 1500, "grow": 2.0, "pts": 2500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 70.0, "title": "FOUNDRY", "armor": 0.10, "ruin": "ruin_works"},
+	"bunker": {"part": "bunker", "size": 1.6, "hp": 520, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "BUNKER", "armor": 0.10, "ruin": "ruin_bunker"},
+	"shed": {"part": "shed", "size": 1.6, "hp": 420, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 36.0, "title": "HANGAR", "armor": 0.35, "ruin": "ruin_shed"},
+	"parked": {"part": "bomber", "size": 1.5, "hp": 130, "grow": 2.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "PARKED BOMBER", "camo": 0.5, "chain": 90.0, "ruin": "ruin_plane", "ruin_size": 1.6},
+	"mast": {"part": "mast", "size": 1.9, "hp": 120, "grow": 6.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 28.0, "title": "RADAR MAST", "ruin": "ruin_mast", "fall": "over"},
+	"jet": {"part": "viper", "size": 1.75, "hp": 44, "grow": 2.0, "pts": 250, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 18.0, "title": "PARKED FIGHTER", "chain": 40.0, "ruin": "ruin_plane", "ruin_size": 0.75},
+	"runway": {"part": "runway", "size": 1.0, "hp": 200, "grow": 1.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 24.0, "title": "RUNWAY", "gone": "CUT", "armor": 0.0, "flat": true, "ruin": "ruin_runway"},
+	"tower": {"part": "tower", "size": 1.5, "hp": 260, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 30.0, "title": "CONTROL TOWER", "armor": 0.35, "ruin": "ruin_tower"},
+	"hq": {"part": "hq", "size": 1.4, "hp": 2300, "grow": 2.0, "pts": 4000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 70.0, "title": "HEADQUARTERS", "armor": 0.08, "ruin": "ruin_hq"},
+	"barracks": {"part": "barracks", "size": 1.5, "hp": 110, "grow": 2.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 20.0, "title": "BARRACKS", "armor": 0.6, "ruin": "ruin_barracks"},
+	"turbines": {"part": "turbines", "size": 1.4, "hp": 1500, "grow": 2.0, "pts": 2500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "TURBINE HALL", "armor": 0.10, "ruin": "ruin_turbines"},
+	"cooler": {"part": "cooler", "size": 1.25, "hp": 620, "grow": 2.0, "pts": 900, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 40.0, "title": "COOLING TOWER", "armor": 0.12, "ruin": "ruin_cooler"},
+	"grid": {"part": "grid", "size": 1.3, "hp": 160, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 26.0, "title": "TRANSFORMERS", "ruin": "ruin_grid"},
+	"radome": {"part": "radome", "size": 1.4, "hp": 260, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 30.0, "title": "RADAR DOME", "armor": 0.4, "ruin": "ruin_radome"},
+	"rocket": {"part": "gantry", "size": 1.1, "hp": 215, "grow": 2.0, "pts": 1500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "ROCKET", "armor": 0.4, "ruin": "ruin_gantry"},
+	"ammo": {"part": "ammo", "size": 1.3, "hp": 330, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 56.0, "title": "MUNITIONS", "armor": 0.10, "chain": 400.0, "spread": 112.0, "ruin": "ruin_ammo"},
+	"pens": {"part": "pens", "size": 1.2, "hp": 2300, "grow": 2.0, "pts": 4000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 80.0, "title": "SUBMARINE PENS", "armor": 0.05, "ruin": "ruin_pens", "foot": [-37.0, 30.0]},
+	"crane": {"part": "crane", "size": 1.3, "hp": 100, "grow": 1.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 18.0, "title": "CRANE", "armor": 0.6, "ruin": "ruin_crane", "fall": "over", "foot": [-9.0, 9.0]},
+	"store": {"part": "store", "size": 1.3, "hp": 260, "grow": 2.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "WAREHOUSE", "armor": 0.5, "ruin": "ruin_store"},
+	"pump": {"part": "pump", "size": 1.3, "hp": 140, "grow": 2.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 28.0, "title": "PUMP HOUSE", "armor": 0.8, "chain": 120.0, "ruin": "ruin_pump"},
+	"dock": {"part": "destroyer", "size": 1.6, "hp": 320, "grow": 4.0, "pts": 800, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
+		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
 	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
@@ -69,6 +88,8 @@ var flip := false
 var shut := false                 # can't be hurt yet
 var smoke_t := 0.0
 var box: AABB
+var foot: AABB                    # the building itself, without the margin
+var dark := false                 # no electricity
 var twirl := 0.0
 var lead_k := 1.0                 # how well this burst is led
 var corner_v := 150.0
@@ -95,7 +116,11 @@ func set_up(what: String, how_good: float) -> void:
 	if t.has("tint"):
 		mats[0].set_shader_parameter("tint", t.tint)
 	box = m.mesh.get_aabb()
-	box = AABB(box.position * float(t.size), box.size * float(t.size)).grow(t.grow)
+	foot = AABB(box.position * float(t.size), box.size * float(t.size))
+	if t.has("foot"):                                 # what sticks out over the water does not count
+		foot.position.x = float(t.foot[0]) * float(t.size)
+		foot.size.x = float(t.foot[1] - t.foot[0]) * float(t.size)
+	box = foot.grow(t.grow)
 	if t.has("tips"):
 		var w: Vector3 = t.tips
 		tips = [Vector3(-w.x, w.y, w.z), w]
@@ -112,6 +137,48 @@ func set_up(what: String, how_good: float) -> void:
 		box.size.y += 14.0
 	elif what == "lev_gun":
 		guns.append(body)
+	elif what == "rocket":
+		spin_part = wear("big_rocket", Vector3.ZERO, 1.0, 0.0)
+		box.size.y = 46.0
+	elif what == "jet":
+		_legs()
+
+
+## Three thin legs with wheels, for standing on.
+func _legs() -> void:
+	for at: Vector3 in [Vector3(0, -0.4, -4.6), Vector3(-1.5, -0.4, 1.6), Vector3(1.5, -0.4, 1.6)]:
+		var l := wear("leg_nose" if at.x == 0.0 else "leg_main", at, 1.0, 0.0)
+		l.scale.y = 0.62
+		l.add_to_group("wheels")
+
+
+## A fighter at the end of its own runway, about to take off.
+func start_roll() -> void:
+	_legs()
+	mode = "takeoff"
+	mode_t = 0.0
+	speed = 0.0
+	vel = Vector3.ZERO
+
+
+func _take_off(dt: float) -> void:
+	mode_t += dt
+	speed += 17.0 * dt
+	boost = true
+	thrust = 1.0
+	var flat := Vector3(ahead().x, 0, ahead().z).normalized()
+	var up := smoothstep(76.0, 104.0, speed) * 0.26
+	frame = Basis.looking_at((flat + Vector3.UP * up).normalized(), Vector3.UP)
+	att = frame * Basis(Vector3.RIGHT, 0.10 * smoothstep(62.0, 80.0, speed))
+	vel = ahead() * speed
+	position += vel * dt
+	bank = 0.0
+	if speed > 120.0:
+		mode = "circle"
+		for l in body.get_children():
+			if l.is_in_group("wheels"):
+				mats.erase((l as MeshInstance3D).material_override)
+				l.queue_free()
 
 
 ## The player's old jet, falling: his own model, not Bishop's.
@@ -149,7 +216,16 @@ func struck(a: Vector3, b: Vector3) -> Variant:
 	return null if hit == null else body.global_transform.orthonormalized() * (hit as Vector3)
 
 
+## How far a place on the ground is from our walls: 0 = it is on us.
+func gap_to(at: Vector3) -> float:
+	var q := body.global_transform.orthonormalized().affine_inverse() * at - foot.get_center()
+	return Vector2(maxf(absf(q.x) - foot.size.x * 0.5, 0.0), maxf(absf(q.z) - foot.size.z * 0.5, 0.0)).length()
+
+
 func think(g: Game, dt: float) -> void:
+	if mode == "takeoff":
+		_take_off(dt)
+		return
 	match kind:
 		"air": _fighter(g, dt)
 		"drone": _drone(g, dt)
@@ -323,7 +399,7 @@ func _path(g: Game, dt: float) -> void:
 
 ## Everything on the ground stands on the ground, however uneven.
 func settle() -> void:
-	position.y = World.floor_y(position.x, position.z) + (3.4 if type == "parked" else 0.2)
+	position.y = World.floor_y(position.x, position.z) + float({"parked": 3.7, "jet": 3.5, "runway": 0.4}.get(type, 0.2)) if kind != "sea" else 0.0
 
 
 func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float) -> void:
@@ -366,7 +442,7 @@ func _sea(g: Game, dt: float) -> void:
 	f = f.normalized()
 	var look := position + f * box.size.z * 1.2
 	var turn := 0.15 * sin(twirl * 0.2)
-	if World.land(look.x, look.z) > -12.0:
+	if World.land(look.x, look.z) > -12.0 and cruise > 0.0:
 		turn = 1.0
 	twirl += dt
 	frame = Basis(Vector3.UP, turn * float(t.turn) * 3.0 * dt) * Basis.looking_at(f, Vector3.UP)
@@ -378,7 +454,7 @@ func _sea(g: Game, dt: float) -> void:
 	var n := guns.size()
 	_gunner(g, dt, 900.0 + 180.0 * n, 2 + n, 0.13, 2.1 - n * 0.2, 430.0)
 	smoke_t -= dt * 0.5
-	if fmod(twirl, 0.22) < dt:
+	if fmod(twirl, 0.22) < dt and cruise > 0.0:
 		var back := position + frame.z * box.size.z * 0.46
 		back.y = 1.0
 		g.fx.puff(back, frame.x * randf_range(-3, 3), box.size.x * 0.25, box.size.x * 0.6, 1.8, Color(0.92, 0.97, 1.0), 4, 0.0, 0.8)
@@ -391,19 +467,43 @@ func _site(g: Game, dt: float) -> void:
 		spin_part.rotation.y = twirl * 1.4
 		return
 	if type == "flak":
-		_gunner(g, dt, 1400.0, 5, 0.11, 2.2, 620.0)
+		_gunner(g, dt, 1400.0, 5, 0.11, 2.2 if not dark else 5.0, 620.0)
 		return
-	if type != "sam":
+	if type in ["cooler", "turbines", "works", "rocket"]:
+		_steam(g)
+		return
+	if type != "sam" or dark:
 		return
 	if not g.flying():
 		return
 	var to := g.player.position - position
 	var yaw := atan2(-to.x, -to.z)
 	spin_part.rotation.y = lerp_angle(spin_part.rotation.y, yaw - body.rotation.y, 1.0 - exp(-2.5 * dt))
-	rocket_t -= dt * (1.0 if g.count("mast") > 0 else 0.45)
+	rocket_t -= dt * (1.0 if g.count("mast") + g.count("radome") > 0 else 0.45)
 	if rocket_t <= 0.0 and to.length() < 2100.0 and to.length() > 260.0 and g.rockets_at_me() < 2:
 		rocket_t = randf_range(14.0, 21.0) - skill * 3.0
 		g.foe_rocket(self, g.player, position + Vector3.UP * 20.0, (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
+
+
+## Busy places: steam over the cooling towers, smoke from the chimneys, cold vapour round a rocket.
+func _steam(g: Game) -> void:
+	if twirl < rest or dark or position.distance_squared_to(g.cam.position) > 2.5e7:
+		return
+	var b := body.global_basis.orthonormalized()
+	var wind := Vector3(3.0, 0, 5.0)
+	match type:
+		"cooler":
+			rest = twirl + 0.55
+			g.fx.puff(position + Vector3(randf_range(-8, 8), 58, randf_range(-8, 8)), Vector3.UP * 7.0 + wind, 15.0, randf_range(34, 48), 6.5, Color(0.97, 0.98, 1.0), 0, 3.0, 0.3)
+		"turbines":
+			rest = twirl + 0.42
+			g.fx.puff(position + b * Vector3([-33.6, 0.0, 33.6].pick_random(), 74, -29.4), Vector3.UP * 8.0 + wind * 1.4, 4.0, randf_range(15, 22), 5.0, Color(0.30, 0.29, 0.31), 0, 3.0, 0.35)
+		"works":
+			rest = twirl + 0.42
+			g.fx.puff(position + b * ([Vector3(17, 35, 26), Vector3(24, 35, 26), Vector3(17, 35, 34)].pick_random() as Vector3) * 1.6, Vector3.UP * 8.0 + wind * 1.4, 4.0, randf_range(15, 22), 5.0, Color(0.26, 0.24, 0.25), 0, 3.0, 0.35)
+		"rocket":
+			rest = twirl + 0.30
+			g.fx.puff(position + Vector3(randf_range(-3, 3), 4, randf_range(-3, 3)), Vector3(randf_range(-6, 6), 1, randf_range(-6, 6)), 3.0, randf_range(8, 13), 2.2, Color(0.96, 0.98, 1.0), 0, 0.5, 0.8)
 
 
 func _boss(g: Game, dt: float) -> void:
@@ -445,6 +545,9 @@ func show_foe(dt: float, now: float) -> void:
 		mats[0].set_shader_parameter("hurt", 0.75 if blink > 0.35 else 0.0)
 		return
 	show_body(dt, now)
+	if kind == "site" and blink > 0.35:               # a whole building flashing white is too much
+		for m in mats:
+			m.set_shader_parameter("hurt", 0.0 if t.has("flat") else 0.28)
 
 
 ## Falling out of the sky. Returns true when there is nothing left to fall.

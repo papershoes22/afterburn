@@ -2,7 +2,7 @@ class_name Fx
 extends Node3D
 ## Smoke, fire, sparks, spray, tracers and wingtip ribbons.
 
-const PUFFS := 2600
+const PUFFS := 6000
 const TRACERS := 260
 
 static var _flame: ArrayMesh
@@ -162,8 +162,8 @@ func crater(at: Vector3, size: float) -> void:
 	for i in 16:
 		var a := randf() * TAU
 		puff(at + Vector3.UP * 2.0, Vector3(cos(a) * randf_range(4, 26), randf_range(28, 78), sin(a) * randf_range(4, 26)), 2.4, randf_range(8, 17), randf_range(1.3, 2.7), Color(0.40, 0.34, 0.27), 0, -26.0, 0.8)
-	for i in 5:
-		puff(at + Vector3(randf_range(-6, 6), 4, randf_range(-6, 6)), Vector3.UP * randf_range(9, 20), 9.0, randf_range(24, 38), randf_range(3.5, 5.5), Color(0.16, 0.15, 0.17), 0, 7.0, 0.5)
+	for i in 9:                                       # and smoke that hangs over it for a while
+		puff(at + Vector3(randf_range(-7, 7), 4.0 + i, randf_range(-7, 7)), Vector3(1.5, randf_range(8, 24), 0.8), 10.0, randf_range(26, 44), randf_range(5.5, 10.0), Color(0.17, 0.16, 0.18), 0, 4.5, 0.45)
 
 
 func splash(at: Vector3, size: float) -> void:
@@ -203,3 +203,110 @@ func draw_trails(flyers: Array) -> void:
 				lines.surface_set_color(Color(1, 1, 1, clampf(1.0 - age / 1.6, 0.0, 1.0) * clampf(p[2] * 1.4, 0.0, 0.95)))
 				lines.surface_add_vertex(p[0])
 			lines.surface_end()
+
+
+# ---------------------------------------------------------------- bombs, each kind its own way
+
+## Dust running out over the ground.
+func dust(at: Vector3, wide: float) -> void:
+	var n := 18
+	for i in n:
+		var a := i * TAU / n + randf() * 0.2
+		var o := Vector3(cos(a), 0, sin(a))
+		puff(at + o * wide * 0.35 + Vector3.UP * 2.0, o * wide * randf_range(0.9, 1.5) + Vector3.UP * 3.0, 4.0, wide * randf_range(0.28, 0.46), randf_range(1.4, 2.6), Color(0.66, 0.59, 0.47), 0, 1.0, 1.7)
+
+
+## A cluster bomb opens.
+func pop(at: Vector3, vel: Vector3) -> void:
+	puff(at, vel, 3.0, 13.0, 0.10, Color.WHITE, 5)
+	puff(at, vel * 0.6, 4.0, 30.0, 0.4, Color(1, 0.95, 0.85), 2)
+	for i in 9:
+		puff(at, vel * 0.55 + anywhere() * 22.0, 2.0, 6.0, randf_range(0.7, 1.3), Color(0.85, 0.85, 0.86), 0, 0.0, 1.8)
+	sparks(at, 12, 40.0, vel)
+
+
+func pop_small(at: Vector3) -> void:
+	puff(at + Vector3.UP * 2.0, Vector3.ZERO, 9.0, 15.0, 0.08, Color.WHITE, 5)
+	puff(at + Vector3.UP, Vector3.ZERO, 4.0, 24.0, 0.34, Color(1, 0.93, 0.78), 2)
+	for i in 4:
+		var d := anywhere()
+		d.y = absf(d.y)
+		puff(at + Vector3.UP * 2.0, d * randf_range(8, 22), 3.0, randf_range(6, 10), randf_range(0.35, 0.7), Color.WHITE, 1, 4.0, 2.4)
+	for i in 3:
+		puff(at + Vector3.UP * 2.0, Vector3(randf_range(-9, 9), randf_range(16, 38), randf_range(-9, 9)), 1.8, randf_range(6, 11), randf_range(1.0, 1.9), Color(0.42, 0.37, 0.31), 0, -14.0, 0.9)
+	sparks(at + Vector3.UP * 2.0, 7, 46.0)
+
+
+## A fire bomb's flames catch in one more place.
+func flare_up(at: Vector3) -> void:
+	puff(at + Vector3.UP * 4.0, Vector3.ZERO, 12.0, 22.0, 0.10, Color(1.0, 0.85, 0.5), 5)
+	for i in 5:
+		puff(at + Vector3(randf_range(-6, 6), 3, randf_range(-6, 6)), Vector3(randf_range(-8, 8), randf_range(12, 30), randf_range(-8, 8)), 7.0, randf_range(13, 21), randf_range(0.7, 1.3), Color.WHITE, 1, 13.0, 1.6)
+	for i in 2:
+		puff(at + Vector3.UP * 9.0, Vector3(randf_range(-4, 4), randf_range(14, 24), randf_range(-4, 4)), 9.0, randf_range(24, 34), randf_range(2.6, 4.4), Color(0.10, 0.09, 0.10), 0, 9.0, 0.6)
+
+
+func flame(at: Vector3, k: float) -> void:
+	var o := Vector3(randf_range(-7, 7), 1.5, randf_range(-7, 7))
+	puff(at + o, Vector3.UP * randf_range(9, 17) * k, 5.5 * k, randf_range(8, 13) * k, randf_range(0.55, 0.95), Color.WHITE, 1, 9.0, 1.0)
+	if randf() < 0.35:
+		puff(at + o + Vector3.UP * 11.0, Vector3(2.5, randf_range(11, 18), 1.0), 7.0 * k, randf_range(20, 32) * k, randf_range(2.6, 4.4), Color(0.11, 0.10, 0.11), 0, 8.0, 0.5)
+
+
+## Something burns, quietly: one flame, and now and then smoke.
+func burn(at: Vector3, size: float) -> void:
+	puff(at + Vector3(randf_range(-1, 1) * size * 0.5, 0, randf_range(-1, 1) * size * 0.5), Vector3.UP * size * 1.7, size * 0.75, size * 1.25, randf_range(0.5, 0.8), Color.WHITE, 1, size, 1.0)
+	if randf() < 0.55:
+		puff(at + Vector3.UP * size * 1.6, Vector3(2.6, 6.0 + size * 1.3, 1.2) + anywhere() * 1.5, size * 0.9, size * randf_range(3.6, 5.2), randf_range(3.4, 5.2), Color(0.15, 0.14, 0.16), 0, 5.0, 0.5)
+
+
+## A bunker buster: nothing, then the ground stands up.
+func deep(at: Vector3, roof: bool) -> void:
+	puff(at + Vector3.UP * 3.0, Vector3.ZERO, 14.0, 30.0, 0.10, Color.WHITE, 5)
+	puff(at + Vector3.UP * 2.0, Vector3.ZERO, 12.0, 120.0, 0.5, Color(1, 0.95, 0.86), 2)
+	for i in 30:                                      # a tall, narrow fountain
+		var a := randf() * TAU
+		var out := randf_range(1, 13)
+		var col := Color(0.44, 0.38, 0.31) if not roof else Color(0.50, 0.48, 0.45)
+		puff(at + Vector3.UP * 2.0, Vector3(cos(a) * out, randf_range(45, 125), sin(a) * out), 3.5, randf_range(9, 19), randf_range(1.6, 3.4), col, 0, -30.0, 0.7)
+	for i in 10:
+		puff(at + Vector3.UP * randf_range(2, 16), anywhere() * 14.0 + Vector3.UP * 26.0, 7.0, randf_range(13, 20), randf_range(0.5, 1.0), Color.WHITE, 1, 6.0, 1.6)
+	dust(at, 46.0)
+	sparks(at + Vector3.UP * 3.0, 20, 110.0)
+
+
+## The big one: a white flash, two rings, and a cloud with a stalk.
+func giant(at: Vector3, wet: bool) -> void:
+	puff(at + Vector3.UP * 30.0, Vector3.ZERO, 150.0, 330.0, 0.22, Color.WHITE, 5)
+	puff(at + Vector3.UP * 6.0, Vector3.ZERO, 30.0, 560.0, 1.1, Color(1, 0.97, 0.9), 2)
+	puff(at + Vector3.UP * 40.0, Vector3.ZERO, 20.0, 330.0, 0.8, Color(1, 0.90, 0.72), 2)
+	var earth := Color(0.55, 0.49, 0.40) if not wet else Color(0.93, 0.97, 1.0)
+	for i in 44:                                      # the wall of dust
+		var a := i * TAU / 44.0
+		var o := Vector3(cos(a), 0, sin(a))
+		puff(at + o * 45.0 + Vector3.UP * 5.0, o * randf_range(120, 165) + Vector3.UP * 5.0, 14.0, randf_range(48, 74), randf_range(3.2, 5.4), earth, 0, 1.0, 0.95)
+	for i in 34:                                      # fire in the middle
+		var d := anywhere()
+		d.y = absf(d.y)
+		puff(at + d * 18.0 + Vector3.UP * 10.0, d * randf_range(24, 70) + Vector3.UP * 26.0, 22.0, randf_range(38, 62), randf_range(1.0, 2.3), Color.WHITE, 1, 16.0, 1.2)
+	for i in 54:                                      # and the cap, rolling outwards (the stalk under it: stalk())
+		var a := i * TAU / 54.0 * 5.0
+		var o := Vector3(cos(a), 0, sin(a))
+		var out := randf_range(4, 42)
+		var up := randf_range(96, 122) - out * 0.35
+		puff(at + o * 14.0 + Vector3.UP * 40.0, o * out + Vector3.UP * up, 30.0, randf_range(84, 124), randf_range(10.0, 15.0), Color(0.46, 0.40, 0.36), 0, 1.0, 0.45)
+		if i % 2 == 0:
+			puff(at + o * 10.0 + Vector3.UP * 42.0, o * out * 0.7 + Vector3.UP * up, 30.0, randf_range(60, 84), randf_range(2.6, 4.6), Color.WHITE, 1, 0.0, 0.47)
+	sparks(at + Vector3.UP * 10.0, 50, 230.0)
+
+
+## The stalk under that cloud grows for a few seconds. k: 0 at the start, 1 at the end.
+func stalk(at: Vector3, k: float) -> void:
+	for i in 2:
+		var a := randf() * TAU
+		puff(at + Vector3(cos(a) * 9.0, 6.0, sin(a) * 9.0), Vector3(cos(a) * -2.0, randf_range(74, 104) * (1.0 - 0.45 * k), sin(a) * -2.0), 20.0, randf_range(38, 56), randf_range(7.0, 10.0), Color(0.36, 0.32, 0.30), 0, 0.5, 0.45)
+	if randf() < 0.6 * (1.0 - k):
+		puff(at + Vector3(randf_range(-9, 9), 8.0, randf_range(-9, 9)), Vector3.UP * randf_range(60, 90), 18.0, randf_range(28, 40), randf_range(1.4, 2.4), Color.WHITE, 1, 0.0, 0.45)
+	if randf() < 0.5:
+		var b := randf() * TAU
+		puff(at + Vector3(cos(b) * 60.0, 4.0, sin(b) * 60.0), Vector3(cos(b) * -26.0, 6.0, sin(b) * -26.0), 16.0, randf_range(34, 50), randf_range(3.0, 5.0), Color(0.55, 0.49, 0.40), 0, 2.0, 0.7)

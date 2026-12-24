@@ -14,6 +14,7 @@ var res := {}
 var back_to := ""
 var map: ColorRect
 var pick := 0
+var first := 0                    # which sortie the list on the screen starts with
 
 
 func _init(main: Main) -> void:
@@ -70,18 +71,23 @@ func _open(p: String, list: Array, at := 0) -> void:
 
 
 func show_title() -> void:
-	_open("title", ["CAMPAIGN", "ENDLESS", "CONTROLS", "OPTIONS", "QUIT"])
+	_open("title", ["CAMPAIGN", "BOMBING MISSIONS", "ENDLESS", "CONTROLS", "OPTIONS", "QUIT"])
 
 
-func show_sorties(at := -1) -> void:
+## The campaign's list, or that of the bombing missions. at: where to start (counted through the whole of Sorties.LIST), -1 = the first
+## one not done yet.
+func show_sorties(at := -1, strikes := false) -> void:
+	strikes = strikes if at < 0 else at >= Sorties.STRIKES
+	first = Sorties.STRIKES if strikes else 0
+	var last := Sorties.LIST.size() if strikes else Sorties.STRIKES
 	if at < 0:
-		at = 0
-		while at < Sorties.LIST.size() - 1 and m.save.done.has(Sorties.LIST[at].id):
+		at = first
+		while at < last - 1 and m.save.done.has(Sorties.LIST[at].id):
 			at += 1
 	var names := []
-	for s: Dictionary in Sorties.LIST:
-		names.append(s.name)
-	_open("sorties", names, at)
+	for i in range(first, last):
+		names.append(Sorties.LIST[i].name)
+	_open("sorties", names, at - first)
 
 
 func show_pause() -> void:
@@ -103,13 +109,14 @@ func show_debrief(r: Dictionary) -> void:
 	if r.sortie < 0:
 		_open("debrief", ["FLY AGAIN", "TITLE"])
 	elif r.won:
-		_open("debrief", ["NEXT SORTIE" if r.sortie < Sorties.LIST.size() - 1 else "CONTINUE", "FLY IT AGAIN", "TITLE"])
+		var last: bool = r.sortie == Sorties.LIST.size() - 1
+		_open("debrief", ["CONTINUE" if r.sortie == Sorties.STRIKES - 1 else ("MISSIONS" if last else ("NEXT MISSION" if r.sortie >= Sorties.STRIKES else "NEXT SORTIE")), "FLY IT AGAIN", "TITLE"])
 	else:
-		_open("debrief", ["TRY AGAIN", "SORTIES", "TITLE"])
+		_open("debrief", ["TRY AGAIN", "SORTIES" if r.sortie < Sorties.STRIKES else "ALL MISSIONS", "TITLE"])
 
 
 func unlocked(i: int) -> bool:
-	return i == 0 or m.save.done.has(Sorties.LIST[i - 1].id) or Main.args.has("--all")
+	return i == 0 or i >= Sorties.STRIKES or m.save.done.has(Sorties.LIST[i - 1].id) or Main.args.has("--all")
 
 
 func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
@@ -129,7 +136,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	elif no and t > 0.15:
 		_no()
 	if page == "sorties":
-		var p := m.game.place_of(Sorties.LIST[sel].near)
+		var p := m.game.place_of(Sorties.LIST[first + sel].near)
 		(map.material as ShaderMaterial).set_shader_parameter("at", Vector2(p.x, p.z))
 		map.position = Vector2(roundf(size.x * 0.5) + 36, 40)
 	queue_redraw()
@@ -142,6 +149,7 @@ func _ok() -> void:
 		"title":
 			match it:
 				"CAMPAIGN": show_sorties()
+				"BOMBING MISSIONS": show_sorties(-1, true)
 				"ENDLESS": show_hangar(-1)
 				"CONTROLS": show_controls("title")
 				"OPTIONS": show_options("title")
@@ -149,8 +157,8 @@ func _ok() -> void:
 					m.store()
 					get_tree().quit()
 		"sorties":
-			if unlocked(sel):
-				show_hangar(sel)
+			if unlocked(first + sel):
+				show_hangar(first + sel)
 			else:
 				Snd.play("empty", -6.0)
 		"hangar":
@@ -172,12 +180,14 @@ func _ok() -> void:
 		"controls": _no()
 		"debrief":
 			match it:
-				"NEXT SORTIE":
+				"MISSIONS":
+					m.title(func() -> void: show_sorties(Sorties.STRIKES))
+				"NEXT SORTIE", "NEXT MISSION":
 					var to: int = res.sortie + 1
 					m.title(func() -> void: show_hangar(to))
 				"CONTINUE": _open("ending", ["TITLE"])
 				"TRY AGAIN", "FLY IT AGAIN", "FLY AGAIN": m.fly(res.sortie)
-				"SORTIES":
+				"SORTIES", "ALL MISSIONS":
 					var at: int = res.sortie
 					m.title(func() -> void: show_sorties(at))
 				"TITLE": m.title()
@@ -267,10 +277,10 @@ func _title(w: float, h: float) -> void:
 	var x := roundf(w * 0.5 - LOGO.get_width() * 0.5)
 	var come := 1.0 - pow(1.0 - clampf(t * 1.5, 0.0, 1.0), 3.0)
 	for i in 5:
-		draw_rect(Rect2(0, h - 100 + i * 20, w, 20), Color(0.03, 0.03, 0.09, 0.12 * (i + 1)))
+		draw_rect(Rect2(0, h - 110 + i * 22, w, 22), Color(0.03, 0.03, 0.09, 0.12 * (i + 1)))
 	draw_texture(LOGO, Vector2(roundf(x + (1.0 - come) * w), 22))
-	draw_rect(Rect2(roundf(w * 0.5) - 48, h - 94, 96, 76), Color(0.03, 0.04, 0.10, 0.55))
-	_list(Vector2(roundf(w * 0.5), h - 86), 1)
+	draw_rect(Rect2(roundf(w * 0.5) - 64, h - 106, 128, 90), Color(0.03, 0.04, 0.10, 0.55))
+	_list(Vector2(roundf(w * 0.5), h - 99), 1)
 	if int(m.save.best) > 0:
 		Pix.text(self, Vector2(w - 6, h - 12), "ENDLESS BEST %d  WAVE %d" % [int(m.save.best), int(m.save.best_wave)], Pix.GOLD, 1, 2)
 	Pix.text(self, Vector2(6, h - 12), "%s: SELECT" % Main.key("ok"), Pix.DIM)
@@ -280,7 +290,7 @@ func _sorties(w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.66))
 	var mid := roundf(w * 0.5)
 	var x := mid - 194.0
-	Pix.text(self, Vector2(x, 14), "CAMPAIGN", Pix.PAPER, 2)
+	Pix.text(self, Vector2(x, 14), "CAMPAIGN" if first == 0 else "BOMBING MISSIONS", Pix.PAPER, 2)
 	var top := clampi(sel - 6, 0, maxi(items.size() - 10, 0))
 	if top > 0:
 		Pix.text(self, Vector2(x + 89, 33), "^", Pix.GOLD, 1, 1)
@@ -289,29 +299,29 @@ func _sorties(w: float, h: float) -> void:
 	for i in range(top, mini(top + 10, items.size())):
 		var y := 42.0 + (i - top) * 19.0
 		var on := i == sel
-		var open := unlocked(i)
+		var open := unlocked(first + i)
 		Pix.panel(self, Rect2(x, y, 178, 17), Color(Pix.FIRE, 0.92) if on else Color(0.07, 0.09, 0.15, 0.85))
 		var col := Color.WHITE if on else (Pix.PAPER if open else Color(0.38, 0.41, 0.50))
 		Pix.text(self, Vector2(x + 6, y + 5), "%02d" % (i + 1), col)
 		Pix.text(self, Vector2(x + 26, y + 5), items[i] if open else "- - -", col)
-		var d: Dictionary = m.save.done.get(Sorties.LIST[i].id, {})
+		var d: Dictionary = m.save.done.get(Sorties.LIST[first + i].id, {})
 		if not d.is_empty():
 			var gr: String = d.grade
 			Pix.text(self, Vector2(x + 168, y + 5), gr, {"S": Pix.GOLD, "A": Pix.GREEN, "B": Pix.BLUE}.get(gr, Pix.DIM) if not on else Color.WHITE)
-	var s: Dictionary = Sorties.LIST[sel]
+	var s: Dictionary = Sorties.LIST[first + sel]
 	var px := mid - 4.0
 	Pix.panel(self, Rect2(px, 32, 200, 200), Color(0.05, 0.06, 0.11, 0.88))
 	map.visible = true
 	Pix.line(self, Vector2(mid + 96, 74), Vector2(mid + 96, 82), Pix.RED)
 	Pix.line(self, Vector2(mid + 92, 78), Vector2(mid + 100, 78), Pix.RED)
-	if unlocked(sel):
+	if unlocked(first + sel):
 		Pix.text(self, Vector2(px + 100, 124), s.name, Pix.GOLD, 1, 1)
 		var when: String = {"dawn": "DAWN", "noon": "MIDDAY", "afternoon": "AFTERNOON", "sunset": "SUNSET", "storm": "STORM", "night": "NIGHT"}[s.day]
 		Pix.text(self, Vector2(px + 100, 135), when, Pix.DIM, 1, 1)
 		var lines := Pix.wrap(s.brief, 31)
 		for i in lines.size():
 			Pix.text(self, Vector2(px + 8, 150 + i * 11), lines[i])
-		var d: Dictionary = m.save.done.get(Sorties.LIST[sel].id, {})
+		var d: Dictionary = m.save.done.get(s.id, {})
 		if not d.is_empty():
 			Pix.text(self, Vector2(px + 8, 219), "BEST  %s   %d" % [d.grade, int(d.score)], Pix.GOLD)
 	else:
@@ -348,23 +358,31 @@ func _hangar(w: float, h: float) -> void:
 	Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
 	for i in items.size():                            # one dot for each
 		draw_rect(Rect2(mid - items.size() * 5 + i * 10, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
-	var y := h - 92.0
+	var y := h - 111.0
 	draw_rect(Rect2(0, y - 6, w, h - y + 6), Color(0.03, 0.04, 0.09, 0.70))
 	draw_rect(Rect2(0, y - 6, w, 1), Color(Pix.FIRE, 0.9))
 	var x := maxf(mid - 205.0, 8.0)
 	Pix.text(self, Vector2(x, y), p.name, Pix.PAPER, 2)
 	Pix.text(self, Vector2(x + Pix.wide(p.name, 2) + 8, y + 8), p.role, Pix.FIRE)
 	if pick >= 0 and Sorties.LIST[pick].get("best", "") == p.id:
-		Pix.text(self, Vector2(x, y + 66), "BEST FOR THIS SORTIE", Pix.GREEN)
-	elif pick >= 0 and Sorties.LIST[pick].has("best") and p.bombs < 6:
-		Pix.text(self, Vector2(x, y + 66), "ONLY %d BOMBS. LAND AT HAVEN TO RELOAD" % p.bombs, Pix.GOLD)
+		Pix.text(self, Vector2(x, y + 82), "BEST FOR THIS SORTIE", Pix.GREEN)
+	elif pick >= 0 and Sorties.LIST[pick].has("best") and Planes.bombs(p) < 6:
+		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT HAVEN FOR MORE" % Planes.bombs(p), Pix.GOLD)
 	var lines := Pix.wrap(p.text, 33)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
+	var bx0 := mid + 22.0                             # what hangs under it
+	var parts := []
+	for k: String in p.load:
+		parts.append([k, int(p.load[k])])
+	for i in parts.size():
+		var col: Color = Bomb.KINDS[parts[i][0]].col
+		var at := Vector2(bx0 + (i % 3) * 62.0, y + 74.0 + (i / 3) * 10.0)
+		Pix.text(self, at, "%d %s" % [parts[i][1], Bomb.KINDS[parts[i][0]].one], col)
 	var bars := Planes.bars(p)
-	var bx := mid + 22.0
+	var bx := bx0
 	for i in bars.size():
-		var by := y - 1.0 + i * 9.5
+		var by := y - 3.0 + i * 9.0
 		Pix.text(self, Vector2(bx, by), bars[i][0], Pix.DIM)
 		Pix.bar(self, Vector2(bx + 54, by + 1), 20, clampf(bars[i][1], 0.03, 1.0) * clampf(t * 3.0, 0.0, 1.0), Pix.GOLD)
 	for s: float in [-1.0, 1.0]:                      # arrows at the sides
@@ -378,7 +396,7 @@ func _controls(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	Pix.text(self, Vector2(mid, 10), "CONTROLS", Pix.PAPER, 2, 1)
 	var rows := [["steer", "Roll left and right. Roll, then pull, to turn"], ["head", "Look around"], ["boost", "Throttle. All the way: afterburner"], ["brake", "Air brake. On the ground: wheel brakes"], ["fire", "Gun. Let it cool or it jams"],
-		["rocket", "Missile, or drop a bomb"], ["swap", "Switch between missiles and bombs"], ["roll", "Barrel roll, or flares. Throws off missiles"], ["view", "Chase, cockpit or overhead view"], ["next", "Lock on to the next target"], ["look", "Hold to look at your target"], ["gear", "Wheels up or down"], ["pause", "Pause"]]
+		["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["roll", "Barrel roll, or flares. Throws off missiles"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["next", "Lock on to the next target"], ["look", "Hold after a drop: bomb camera. Or look at the target"], ["gear", "Wheels up or down"], ["pause", "Pause"]]
 	if Snd.opt.easy:
 		rows[0][1] = "Steer. The jet banks and pulls by itself"
 	for i in rows.size():

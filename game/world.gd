@@ -41,14 +41,13 @@ const DAYS := {
 }
 
 static var ground := PackedFloat32Array()      # heights in metres, N x N (kept between scenes)
-static var woods := PackedByteArray()          # two bytes a spot; the second is how thick the forest is
+static var woods := PackedByteArray()          # three bytes a spot; the second is how thick the forest is, the third how rocky it is
 static var world_tex: ImageTexture
 static var cloud_tex: ImageTexture
 static var noise_tex: ImageTexture
 static var cone_tex: ImageTexture
 static var shades := {}                       # a day's mountain shadows, read when that day first comes up
 static var home := Vector2.ZERO
-static var bases: Array[Vector4] = []
 static var noise_img: Image
 static var cloud_img: Image
 static var shade_img := {}
@@ -75,7 +74,6 @@ func _ready() -> void:
 	mat.set_shader_parameter("noise_map", noise_tex)
 	mat.set_shader_parameter("cone_map", cone_tex)
 	mat.set_shader_parameter("home", home)
-	mat.set_shader_parameter("bases", bases)
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	var m := MeshInstance3D.new()
@@ -94,7 +92,7 @@ static func _load() -> void:
 	one.convert(Image.FORMAT_RF)
 	ground = one.get_data().to_float32_array()
 	one = img.duplicate() as Image
-	one.convert(Image.FORMAT_RG8)
+	one.convert(Image.FORMAT_RGB8)
 	woods = one.get_data()
 	img.generate_mipmaps()
 	world_tex = ImageTexture.create_from_image(img)
@@ -114,10 +112,6 @@ static func _load() -> void:
 	cone_tex = ImageTexture.create_from_image(ci)
 	sites = JSON.parse_string(FileAccess.get_file_as_string("res://data/sites.json"))
 	home = Vector2(sites.field[0], sites.field[1])
-	for b: Array in [["field", 210.0, 640.0], ["airbase", 210.0, 520.0], ["depot", 270.0, 270.0], ["works", 290.0, 290.0]]:
-		var s: Array = sites[b[0]]
-		var p := near(Vector3(s[0], 0, s[1]), Vector3(home.x, 0, home.y))
-		bases.append(Vector4(p.x, p.z, b[1], b[2]))
 
 
 func set_day(which: String) -> void:
@@ -143,6 +137,12 @@ func set_day(which: String) -> void:
 		shades[which] = ImageTexture.create_from_image(im)
 		shade_img[which] = im
 	mat.set_shader_parameter("shade_map", shades[which])
+
+
+## Clouds at another height than this time of day usually has them.
+func raise_clouds(y: float) -> void:
+	cloud_y = y
+	mat.set_shader_parameter("cloud_y", cloud_y)
 
 
 func sun() -> Vector3:
@@ -224,7 +224,7 @@ static func floor_y(x: float, z: float) -> float:
 ## The height of whatever is solid here: ground, sea or treetops.
 static func solid_y(x: float, z: float) -> float:
 	var y := floor_y(x, z)
-	if y > 6.0 and woods[(posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 2 + 1] > 112:
+	if y > 6.0 and woods[(posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 3 + 1] > 112:
 		y += 6.0
 	return y
 
@@ -262,12 +262,9 @@ static func roof_y(x: float, z: float) -> float:
 	var y := solid_y(x, z)
 	if y < 7.0 or y > 62.0:
 		return y
-	var i := (posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 2 + 1
-	if woods[i] > 64:
+	var i := (posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 3 + 1
+	if woods[i] > 64 or woods[i + 1] > 76:            # forest, or rock (the bases count as a little rocky: world_gen.py)
 		return y
-	for b in bases:
-		if absf(x - b.x) < b.z and absf(z - b.y) < b.w:
-			return y
 	if noise_img.get_pixel(posmod(int(floorf(x / 8.0)), 256), posmod(int(floorf(z / 8.0)), 256)).g < 0.60:
 		return y
 	var cx := floori(x / 30.0)

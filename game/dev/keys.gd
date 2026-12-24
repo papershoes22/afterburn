@@ -8,9 +8,9 @@ var pad := true
 var n := 0
 var bad := 0
 const PAD := {"ok": JOY_BUTTON_A, "no": JOY_BUTTON_B, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT,
-	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "brake": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "gear": JOY_BUTTON_DPAD_DOWN}
+	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "brake": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "swap_back": JOY_BUTTON_DPAD_LEFT, "gear": JOY_BUTTON_DPAD_DOWN}
 const KEYB := {"ok": KEY_ENTER, "no": KEY_ESCAPE, "up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "pause": KEY_P, "view": KEY_V, "roll": KEY_Q,
-	"rocket": KEY_E, "brake": KEY_CTRL, "next": KEY_TAB, "look": KEY_F, "fire": KEY_SPACE, "boost": KEY_SHIFT, "swap": KEY_R, "gear": KEY_G}
+	"rocket": KEY_E, "brake": KEY_CTRL, "next": KEY_TAB, "look": KEY_F, "fire": KEY_SPACE, "boost": KEY_SHIFT, "swap": KEY_R, "swap_back": KEY_T, "gear": KEY_G}
 const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
 const LOOK := {"left": [JOY_AXIS_RIGHT_X, -1.0, KEY_J], "right": [JOY_AXIS_RIGHT_X, 1.0, KEY_L], "up": [JOY_AXIS_RIGHT_Y, -1.0, KEY_I], "down": [JOY_AXIS_RIGHT_Y, 1.0, KEY_K]}
 
@@ -119,14 +119,31 @@ func run() -> void:
 	await shot("title")
 	check("title is up", s.up and s.page == "title")
 	await tap("down")
-	await tap("down")
-	check("down moves", s.sel == 2)
+	await tap("ok")
+	check("the bombing missions open", s.page == "sorties" and s.first == Sorties.STRIKES and s.items.size() == Sorties.LIST.size() - Sorties.STRIKES)
+	await shot("missions")
+	var free := true
+	for i in s.items.size():
+		free = free and s.unlocked(s.first + s.sel)
+		await tap("down")
+	check("every one of them is open from the start, and the list goes round", free and s.sel == 0)
+	await tap("ok")
+	check("a mission goes to the hangar, with the bomber picked", s.page == "hangar" and s.pick == Sorties.STRIKES and m.game.plane.id == "albatross")
+	await wait(0.6)
+	await shot("mission_hangar")
+	await tap("no")
+	check("back to the same list", s.page == "sorties" and s.first == Sorties.STRIKES)
+	await tap("no")
+	check("and to the title", s.page == "title")
+	for i in 3:
+		await tap("down")
+	check("down moves", s.sel == 3)
 	await tap("ok")
 	check("controls open", s.page == "controls")
 	await shot("controls")
 	await tap("no")
 	check("back to title", s.page == "title")
-	for i in 3:
+	for i in 4:
 		await tap("down")
 	await tap("ok")
 	check("options open", s.page == "options")
@@ -255,10 +272,41 @@ func run() -> void:
 	await shot("bombsight")
 	check("the bomb sight finds the ground", not g.drop_at.is_empty())
 	await tap("rocket", 0.05)
-	check("a bomb drops", g.bombs == 1 and g.drops.size() == 1)
+	check("a bomb drops", g.bombs == 3 and g.strike.drops.size() == 1)
 	await shot("bomb")
+	var height := g.player.position.y
+	await wait(0.6)
+	put("look", true)
+	await wait(0.5)
+	check("holding look follows the bomb", g.strike.watching and g.strike.eye != null and g.cam.position.distance_to(g.strike.eye.position) < 60.0)
+	check("the cockpit and the sights are away", g.seated() == 0.0)
+	await shot("bomb_camera")
+	for i in 260:
+		await wait(0.1)
+		if g.strike.hit_age < 5.0:
+			break
+	await wait(1.5)
+	check("it stays and shows where the bomb hit", g.strike.watching and g.cam.position.distance_to(g.strike.hit_at) < 420.0)
+	check("the plane kept its height by itself", absf(g.player.position.y - height) < 180.0 and g.state == "fly")
+	await shot("bomb_damage")
+	put("look", false)
+	await wait(0.2)
+	check("letting go is back in the plane", not g.strike.watching and g.cam.position.distance_to(g.player.position) < 140.0)
+	await wait(8.0)
+	put("look", true)
+	await wait(0.3)
+	check("later on it only looks at the target", not g.strike.watching)
+	put("look", false)
 	await tap("swap")
-	check("swap goes back", g.arm == "missile")
+	check("swap goes on to the next kind", g.arm == "bomb" and g.kind == "cluster")
+	await tap("swap")
+	check("and the next", g.arm == "bomb" and g.kind == "smart")
+	await tap("swap")
+	check("and round to the missiles", g.arm == "missile")
+	await tap("swap_back")
+	check("swap back goes the other way", g.arm == "bomb" and g.kind == "smart")
+	await tap("swap")
+	check("swap goes back to the missiles", g.arm == "missile")
 	put("roll", true)
 	await wait(0.10)
 	check("barrel roll", g.player.spin > 0.0)
@@ -396,7 +444,14 @@ func run() -> void:
 	await tap("ok")
 	await wait(1.6)
 	check("LEAVE goes to the title", s.page == "title")
-	s.show_debrief({"won": true, "sortie": Sorties.LIST.size() - 1, "kills": 12, "score": 9000, "time": 280.0, "accuracy": 0.5, "jets_lost": 0, "grade": "S", "wave": 0, "bombs_in": 3, "bombs_out": 5})
+	s.show_debrief({"won": true, "sortie": Sorties.LIST.size() - 1, "kills": 12, "score": 9000, "time": 280.0, "accuracy": 0.5, "jets_lost": 0, "grade": "A", "wave": 0, "bombs_in": 3, "bombs_out": 5})
+	await wait(1.9)
+	await shot("last_mission")
+	await tap("ok")
+	await wait(1.4)
+	check("after the last mission: the list of missions", s.page == "sorties" and s.first == Sorties.STRIKES)
+	await tap("no")
+	s.show_debrief({"won": true, "sortie": Sorties.STRIKES - 1, "kills": 12, "score": 9000, "time": 280.0, "accuracy": 0.5, "jets_lost": 0, "grade": "S", "wave": 0, "bombs_in": 3, "bombs_out": 5})
 	await wait(1.9)
 	await shot("last")
 	await tap("ok")
@@ -407,6 +462,7 @@ func run() -> void:
 	await wait(1.4)
 	check("ending goes to the title", s.page == "title")
 	await tap("down")
+	await tap("down")
 	await tap("ok")
 	await wait(0.4)
 	check("Endless goes through the hangar", s.page == "hangar" and s.pick == -1)
@@ -415,5 +471,78 @@ func run() -> void:
 	check("Endless starts", m.game.sortie == -1 and m.game.state == "fly")
 	await wait(2.0)
 	await shot("endless")
+	await _bomber()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
+
+
+## The bomb sight: a mission with the bomber, all through the eyepiece.
+func _bomber() -> void:
+	var s := m.screens
+	await tap("pause")
+	for i in 4:
+		await tap("down")
+	await tap("ok")
+	await wait(1.6)
+	await tap("down")
+	await tap("ok")
+	await tap("ok")
+	check("the bomber is picked for a mission", s.page == "hangar" and m.game.plane.id == "albatross")
+	await tap("ok")
+	await wait(1.8)
+	var g := m.game
+	check("the mission starts in the air with bombs in hand", g.state == "fly" and g.sortie == Sorties.STRIKES and g.arm == "bomb" and g.kind == "iron")
+	await tap("view")
+	await wait(1.4)
+	check("one press opens the bomb sight", g.view == "sight" and g.scoped() > 0.9)
+	await shot("sight")
+	var height := g.player.position.y
+	await wait(5.0)
+	check("hands off it holds its height", absf(g.player.position.y - height) < 40.0)
+	var a := g.player.ahead()
+	lean("right", true)
+	await wait(2.5)
+	check("the stick nudges it to the right, gently", a.cross(g.player.ahead()).y < -0.04 and absf(g.player.bank) < 1.25)
+	lean("right", false)
+	height = g.strike.hold
+	lean("up", true)
+	await wait(1.2)
+	lean("up", false)
+	check("up asks for more height", g.strike.hold > height + 20.0)
+	lean("up", true, LOOK)
+	await wait(0.6)
+	await shot("sight_ahead")
+	lean("up", false, LOOK)
+	var seen := []
+	for i in 5:
+		seen.append(g.kind)
+		await tap("swap")
+	check("swap goes through all five kinds and never to the missiles", seen == ["iron", "cluster", "fire", "deep", "giant"] and g.kind == "iron" and g.arm == "bomb")
+	await tap("rocket", 0.05)
+	check("a bomb drops from the sight", int(g.load_now.iron) == 11 and g.strike.drops.size() == 1)
+	put("look", true)
+	await wait(1.0)
+	check("the bomb camera works from the sight", g.strike.watching and g.scoped() == 0.0)
+	put("look", false)
+	await wait(0.4)
+	check("and goes back to it", not g.strike.watching and g.scoped() > 0.9)
+	put("roll", true)
+	await wait(0.1)
+	put("roll", false)
+	check("flares", g.flare_t > 2.0)
+	g.player.speed = 120.0
+	g.player.vel = g.player.vel.normalized() * 120.0
+	await tap("gear")
+	check("wheels down leaves the sight", g.view == "chase" and g.player.gear_out)
+	await tap("gear")
+	await tap("view")
+	await tap("view")
+	await wait(1.2)
+	check("then the cockpit", g.view == "cockpit" and g.seated() > 0.9)
+	await shot("bomber_cockpit")
+	await tap("view")
+	await wait(1.0)
+	check("then from above", g.view == "top")
+	await tap("view")
+	await wait(1.0)
+	check("and round to the chase view", g.view == "chase")
