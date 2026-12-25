@@ -20,6 +20,7 @@ import army
 import buildings
 import city
 import fleet
+import navy
 import robots
 import towns
 from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
@@ -1025,6 +1026,6 @@ def write():
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan):
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan, navy.make_all):
     make()
 write()
