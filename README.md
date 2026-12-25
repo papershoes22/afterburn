@@ -66,6 +66,9 @@ The game asks the first time, and you can change it any time under Options → *
 
 The game shows the same list under **Controls**. How fast the circle moves is under Options → **Aim speed**.
 
+Options → **Graphics** has two levels. **Normal** is for a Steam Deck and everything else. **Heavy** is for a PC with a big graphics card:
+bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and every tree and house much further out.
+
 - **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up. Keep pushing
   past 100 % for the afterburner.
 - **Flaps** have three steps: combat (tighter turns at low speed), take-off and landing. Each has a top speed, shown in the hangar.

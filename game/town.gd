@@ -638,8 +638,8 @@ func _topple(q: Block, from: Vector3, mine: bool) -> void:
 	if away.length() < 2.0:
 		away = Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 	away = away.normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5))
-	if q.plan == null or g.cam.position.distance_to(q.at) > Havoc.PIECES_SEEN or falls.size() >= Havoc.PIECES or chain > 5:
-		if falls.size() < Havoc.PIECES + 8:
+	if q.plan == null or g.cam.position.distance_to(q.at) > float(Look.of(Look.PIECES_SEEN)) or falls.size() >= int(Look.of(Look.PIECES)) or chain > 5:
+		if falls.size() < int(Look.of(Look.PIECES)) + 8:
 			var f := _fall_of(q, null, Vector3(0, q.tall * 0.5, 0), Vector3(q.half.x, q.tall * 0.5, q.half.y) if absf(sin(q.yaw)) < 0.7 else Vector3(q.half.y, q.tall * 0.5, q.half.x), mine)
 			_send(f, how == "over", away, 0.0, 0.0)
 		return
@@ -852,7 +852,7 @@ func _settle(q: Block) -> void:
 			g.damage += worth * 0.06
 			g.say_feed("%s LOST ITS TOP  +%d" % [q.k.title, worth], Pix.GOLD)
 		wrecked["TOPS"] = int(wrecked.get("TOPS", 0)) + 1
-	if which.size() >= Havoc.PIECE_FROM and falls.size() < Havoc.PIECES and there.distance_to(g.cam.position) < Havoc.PIECES_SEEN:
+	if which.size() >= Havoc.PIECE_FROM and falls.size() < int(Look.of(Look.PIECES)) and there.distance_to(g.cam.position) < float(Look.of(Look.PIECES_SEEN)):
 		var o := r.piece(which, bytes)
 		if o:
 			var f := _fall_of(q, o, b[0], b[1], mine)
@@ -1038,7 +1038,7 @@ func tick(dt: float) -> void:
 				if o.fire <= 0.0 and randf() < 0.30 * float(o.k.soft):
 					ignite(o, randf_range(16.0, 34.0))
 					break
-		if shown < Havoc.BURNING_SEEN and q.at.distance_squared_to(g.cam.position) < 9.0e6:
+		if shown < int(Look.of(Look.BURNING_SEEN)) and q.at.distance_squared_to(g.cam.position) < 9.0e6:
 			shown += 1
 			var top := q.hearth + Vector3(randf_range(-0.2, 0.2) * q.half.x, randf_range(-1.0, 3.0), randf_range(-0.2, 0.2) * q.half.y)
 			g.fx.burn(top, clampf(q.half.length() * 0.16, 2.0, 5.0) * (1.0 if not q.tame else 0.55))

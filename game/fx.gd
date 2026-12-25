@@ -4,8 +4,8 @@ extends Node3D
 
 const TRACERS := Havoc.TRACERS
 
-var most: int = Look.of(Look.PUFFS)
-var most_shards: int = Look.of(Look.SHARDS)
+var most := 0                     # puffs of smoke, fire and sparks (look.gd)
+var most_shards := 0
 
 static var _flame: ArrayMesh
 static var _cone: ArrayMesh
@@ -64,14 +64,9 @@ func _ready() -> void:
 	puffs.use_colors = true
 	puffs.use_custom_data = true
 	puffs.mesh = quad
-	puffs.instance_count = most
-	for i in most:
-		puffs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	var pm := ShaderMaterial.new()
 	pm.shader = preload("res://puff.gdshader")
 	_add_multi(puffs, pm)
-	if Look.rich():                                   # smoke throws a shadow, on itself too
-		(get_child(-1) as MultiMeshInstance3D).layers |= SunCam.LAYER
 	var strip := QuadMesh.new()
 	strip.size = Vector2.ONE
 	tracers = MultiMesh.new()
@@ -91,12 +86,10 @@ func _ready() -> void:
 	shards.use_colors = true
 	shards.use_custom_data = true
 	shards.mesh = brick
-	shards.instance_count = most_shards
-	for i in most_shards:
-		shards.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	var bm := ShaderMaterial.new()
 	bm.shader = preload("res://shard.gdshader")
 	_add_multi(shards, bm)
+	make_room()
 	lines = ImmediateMesh.new()
 	var lm := MeshInstance3D.new()
 	lm.mesh = lines
@@ -107,6 +100,19 @@ func _ready() -> void:
 	lm.material_override = m
 	lm.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(lm)
+
+
+## Room for as much smoke and as many pieces as this level allows. Whatever is in the air is gone.
+func make_room() -> void:
+	most = Look.of(Look.PUFFS)
+	most_shards = Look.of(Look.SHARDS)
+	next = 0
+	next_s = 0
+	for q: Array in [[puffs, most], [shards, most_shards]]:
+		(q[0] as MultiMesh).instance_count = q[1]
+		for i in int(q[1]):
+			(q[0] as MultiMesh).set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	(get_child(0) as MultiMeshInstance3D).layers = 1 | (SunCam.LAYER if Look.rich() else 0)      # smoke throws a shadow, on itself too
 
 
 func _add_multi(mm: MultiMesh, m: Material) -> void:

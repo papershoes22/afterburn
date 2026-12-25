@@ -119,7 +119,7 @@ func _ready() -> void:
 	if world_tex == null:
 		_load()
 	mat = ShaderMaterial.new()
-	mat.shader = preload("res://terrain.gdshader")
+	mat.shader = Look.land_shader()
 	mat.set_shader_parameter("world_map", world_tex)
 	mat.set_shader_parameter("cover_map", cover_tex)
 	mat.set_shader_parameter("cloud_map", cloud_tex)

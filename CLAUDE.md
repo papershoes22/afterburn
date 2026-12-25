@@ -74,7 +74,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   in `Siege.ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
 - `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
-  1 = a big graphics card (a first draft: `--look 1`, with `--lines 720` for smaller pixels; no menu entry yet). Shaders ask `lavish`.
+  1 = a big graphics card. The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 1` and `--lines 720`.
+  Shaders ask `lavish`; the land's shader gets other numbers written into it (`LAND`).
   `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at either level.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.

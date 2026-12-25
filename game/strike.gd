@@ -393,7 +393,7 @@ func _smoke(dt: float) -> void:
 	for s: Array in fires.duplicate():
 		s[2] -= dt
 		s[3] -= dt
-		var climbs := float(s[1]) > 2.7 and tall < Havoc.COLUMNS and float(s[2]) > 3.0
+		var climbs := float(s[1]) > 2.7 and tall < int(Look.of(Look.COLUMNS)) and float(s[2]) > 3.0
 		if climbs:
 			tall += 1
 			if randf() < dt * (5.0 if Look.rich() else 2.3) and (s[0] as Vector3).distance_squared_to(g.cam.position) < 4.0e7:

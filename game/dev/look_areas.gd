@@ -1,6 +1,7 @@
 extends Node
 ## Test pictures of the three lands beyond the islands: from the ground, from where one flies, and from high up
-## (tools/run.sh ... res://dev/look_areas.tscn -- --out DIR [--only desert] [--day polar] [--at x,y,z,turn,tilt]).
+## (tools/run.sh ... res://dev/look_areas.tscn -- --out DIR [--only desert] [--day polar] [--at x,y,z,turn,tilt] [--look 1] [--wide 1720 --tall 720]).
+## Also prints what each picture costs the graphics chip (AB_HZ=1000 AB_GODOT=--disable-vsync, or the numbers are too high).
 
 const SHOTS := [
 	# name, land, day, [place, east, south of it], metres over the ground there (or the sea if below 0), turned by, tilted by
@@ -41,7 +42,9 @@ func _ready() -> void:
 	var only: String = arg.call("--only", "")
 	var day: String = arg.call("--day", "")
 	var sv := SubViewport.new()
-	sv.size = Vector2i(640, 400)
+	Look.begin(a)
+	sv.size = Vector2i(int(arg.call("--wide", "640")), int(arg.call("--tall", "400")))
+	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), true)
 	sv.own_world_3d = true
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(sv)
@@ -72,12 +75,16 @@ func _ready() -> void:
 		c.position = p
 		c.rotation_degrees = Vector3(s[7], -float(s[6]), 0)
 		c.fov = 62.0
-		w.view(c.fov, 400)
+		w.view(c.fov, sv.size.y)
 		w.breathe(p, 0.0)
 		w.tick(0.5)
 		w.flash = 0.0
-		for i in 3:
-			await get_tree().process_frame
+		var ms := 0.0
+		for i in 60:
+			await RenderingServer.frame_post_draw
+			if i >= 20:
+				ms += RenderingServer.viewport_get_measured_render_time_gpu(sv.get_viewport_rid()) / 40.0
+		print("AB %-18s %.2f ms" % [s[0], ms])
 		sv.get_texture().get_image().save_png("%s/%s.png" % [out, s[0]])
 	get_tree().quit()
 

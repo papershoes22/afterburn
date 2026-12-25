@@ -26,10 +26,14 @@ const float CLOUDS_W = 16384.0;
 const vec2 CORNER = vec2(1656.0, -3904.0);     // the islands' quarter begins here
 const float VEIL_Y = 9500.0;             // the thin ice clouds
 
-// ---- what costs time. All of it stands here, so that it can be turned up or down in one place.
+// ---- what costs time. All of it stands here, so that it can be turned up or down in one place. (A big graphics card gets other numbers:
+// look.gd, LAND. It writes them over these before the shader is built.)
 const int STEPS = 170;                   // the longest walk of one ray over the land
 const float CARE = 1.0;                  // 1 = the game. Smaller = the slow, exact walk that tools/land_check.py compares with
+const float NEAT = 1.0;                  // smaller = shorter steps close to the ground: smoother trees, dearer
+const float HURRY = 90.0;                // after so many steps a ray begins to run, so that it gets there at all
 const int PUFFS = 88;                    // ... and through the clouds
+const float PUFF_HURRY = 48.0;
 const float SEE_T = 24000.0;             // how far the land is drawn; beyond it there is only the round sea
 const float TREE_T = 1500.0;             // every tree by itself up to here
 const float HOUSE_T = 1700.0;            // ... and every house
@@ -37,6 +41,7 @@ const float SHADE_T = 1100.0;            // trees and houses shade their surroun
 const int SHADE_STEPS = 4;
 const int MIRROR_STEPS = 9;              // mountains in the water
 const float MIRROR_T = 5200.0;
+const float MIRROR_GROW = 1.62;
 const float TREE_GAP = 8.0;              // metres from tree to tree where the forest is thick
 const float FINE_W = 6.0;                // cracks, floes and ripples are drawn while a pixel is narrower than this (metres)
 
@@ -356,7 +361,7 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 			float lod = clamp(log2(w / 4.0) - 0.5, 0.0, 5.0);
 			vec2 c = textureLod(cloud_map, (p.xz + cloud_off) / CLOUDS_W, lod).rg;
 			float tall = c.r * 127.5 * cloud_tall * thin(p.xz);
-			float least = min(5.0, 0.6 + t * 0.022) + max(float(i) - 48.0, 0.0) * 0.5;
+			float least = min(5.0, 0.6 + t * 0.022) + max(float(i) - PUFF_HURRY, 0.0) * 0.5;
 			float s;
 			if (tall < 0.8) {
 				s = c.g * 510.0 / hl + least;
@@ -433,7 +438,7 @@ void fragment() {
 	for (int i = 0; i < STEPS; i++) {
 		if (t > t_max) break;
 		// a long walk speeds up: a ray that ran out of steps would show sky through whatever stood behind
-		float late = CARE < 1.0 ? 0.0 : max(float(i) - 90.0, 0.0);
+		float late = CARE < 1.0 ? 0.0 : max(float(i) - HURRY, 0.0);
 		float rush = 1.0 + late * (0.03 + late * 0.002);
 		vec3 p = o + d * t;
 		p.y += bend * t * t;
@@ -469,7 +474,7 @@ void fragment() {
 		float s = gap / max(cn * cn * 6.0 * hl - dy, 0.004);
 		if (town) s = min(s, 2.5 + gap);
 		last = t;
-		t += max(s, (0.35 + t * (woods || town ? 0.0022 : 0.0040)) * CARE * rush);
+		t += max(s, (0.35 + t * (woods || town ? 0.0022 : 0.0040)) * CARE * NEAT * rush);
 	}
 	if (hit == 0 && (d.y < 0.0 || o.y < 30.0)) {      // out of range: the round sea
 		float q = d.y * d.y - 4.0 * bend * o.y;
@@ -562,7 +567,7 @@ void fragment() {
 						up_there = mix(up_there, sky_hor, haze(o, p, t + rt));
 						break;
 					}
-					rt *= 1.62;
+					rt *= MIRROR_GROW;
 				}
 			}
 			col = mix(col, up_there * 0.92, steps(fr, 14.0, dith));

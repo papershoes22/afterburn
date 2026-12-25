@@ -6,7 +6,7 @@ static var me: Snd
 ## steer: 0 simple, 1 assisted, 2 full real, 3 aim (War Thunder's way). rudder: the right stick works the rudder instead of turning the head.
 ## aim_speed, aim_invert: the circle of AIM and the gunners' sights. told: which tips were shown. asked: which version of the question how
 ## to fly has been answered.
-static var opt := {"music": 7, "sound": 8, "voice": 9, "rumble": true, "invert": false, "steer": 3, "rudder": false, "aim_speed": 5, "aim_invert": false, "told": {}, "asked": 0}
+static var opt := {"music": 7, "sound": 8, "voice": 9, "rumble": true, "invert": false, "steer": 3, "rudder": false, "aim_speed": 5, "aim_invert": false, "told": {}, "asked": 0, "look": 0}
 static var deaf := false          # tests: no sound at all
 
 var pool: Array[AudioStreamPlayer] = []

@@ -118,7 +118,7 @@ func show_wave(what: Dictionary) -> void:
 
 func show_options(from: String) -> void:
 	back_to = from
-	_open("options", ["MUSIC", "SOUND", "VOICES", "RUMBLE", "STEERING", "STICK UP", "RIGHT STICK", "AIM SPEED", "AIM UP", "BACK"])
+	_open("options", ["MUSIC", "SOUND", "VOICES", "GRAPHICS", "RUMBLE", "STEERING", "STICK UP", "RIGHT STICK", "AIM SPEED", "AIM UP", "BACK"])
 
 
 func show_controls(from: String) -> void:
@@ -282,6 +282,9 @@ func _turn(way: int) -> void:
 		"MUSIC": Snd.opt.music = clampi(int(Snd.opt.music) + way, 0, 10)
 		"SOUND": Snd.opt.sound = clampi(int(Snd.opt.sound) + way, 0, 10)
 		"VOICES": Snd.opt.voice = clampi(int(Snd.opt.voice) + way, 0, 10)
+		"GRAPHICS":
+			Snd.opt.look = 1 - int(Snd.opt.look)
+			m.set_look(int(Snd.opt.look))
 		"RUMBLE":
 			Snd.opt.rumble = not Snd.opt.rumble
 			Snd.rumble(0.6, 0.6, 0.2)
@@ -456,12 +459,14 @@ func _options(w: float, h: float) -> void:
 		elif items[i] == "AIM SPEED":
 			Pix.bar(self, Vector2(mid + 14, y + 1), 10, float(Snd.opt.aim_speed) / 10.0, Color.WHITE if on else Pix.GOLD, Color(0.1, 0.11, 0.16, 0.8), Vector2(7, 5))
 		else:
-			var v: String = {"RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0],
+			var v: String = {"GRAPHICS": "HEAVY" if int(Snd.opt.look) == 1 else "NORMAL", "RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0],
 				"RIGHT STICK": ("THE CIRCLE" if Snd.aims() else ("RUDDER" if Snd.opt.rudder else "LOOK AROUND")), "AIM UP": "LOWERS" if Snd.opt.aim_invert else "RAISES"}[items[i]]
 			Pix.text(self, Vector2(mid + 104, y), v, Color.WHITE if on else Pix.GOLD, 1, 2)
 	var tip: String = ""
 	if items[sel] == "STEERING":
 		tip = " ".join(WAYS[int(Snd.opt.steer)][2])
+	elif items[sel] == "GRAPHICS":
+		tip = "HEAVY is for a PC with a big graphics card. NORMAL for a Steam Deck and everything else."
 	elif items[sel] == "RIGHT STICK":
 		tip = "For ASSISTED and FULL REAL. Press the right stick in to change it in flight."
 	elif items[sel] == "STICK UP":

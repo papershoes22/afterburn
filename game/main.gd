@@ -105,7 +105,6 @@ static func key(what: String) -> String:
 
 func _ready() -> void:
 	args = OS.get_cmdline_user_args()
-	Look.begin(args)
 	randomize()
 	by_pad = not Input.get_connected_joypads().is_empty() or OS.get_environment("SteamDeck") == "1"
 	for a: String in KEYS:
@@ -137,6 +136,7 @@ func _ready() -> void:
 			e.physical_keycode = k
 			InputMap.action_add_event(a, e)
 	_load()
+	Look.begin(args, int(Snd.opt.look))
 	Snd.deaf = args.has("--quiet")
 	add_child(Snd.new())
 	sv = SubViewport.new()
@@ -197,8 +197,19 @@ func _fit() -> void:
 	shown_c.position = shown.position
 	if game:
 		game.tall_px = sv.size.y
-		game.cam.environment.glow_intensity = Look.glow(sv.size.y)
+		Look.spill(game.cam.environment, sv.size.y)
 		cabin.sv.size = sv.size
+
+
+## NORMAL or HEAVY (options): at once, also in the middle of a flight.
+func set_look(n: int) -> void:
+	Look.set_level(n)
+	coarse = 0
+	slow_t = 0.0
+	game.world.mat.shader = Look.land_shader()
+	game.sun_cam.sv.size = Vector2i.ONE * int(Look.of(Look.SUN_SIDE))
+	game.fx.make_room()
+	_fit()
 
 
 ## If this machine needs too long for the world's picture, it is drawn one step coarser from then on.
