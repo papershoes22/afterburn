@@ -60,9 +60,11 @@ Pause                     Esc or P             Menu / Start
 The game shows the same list under CONTROLS. How fast the circle moves is
 under OPTIONS, AIM SPEED.
 
-OPTIONS, GRAPHICS: NORMAL is for a Steam Deck and everything else. HEAVY is
-for a PC with a big graphics card: sharper, with bigger fireballs, more
-smoke and more wreckage.
+OPTIONS, GRAPHICS: NORMAL is for a Steam Deck and older PCs. MEDIUM is for
+newer PCs without a big graphics card: bigger fireballs and more smoke, and
+in its first seconds it finds out how sharp the picture can be. HEAVY is for
+a PC with a big graphics card: sharper, with bigger fireballs, more smoke and
+more wreckage.
 
 
 FOUR WAYS TO FLY

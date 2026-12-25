@@ -66,7 +66,9 @@ The game asks the first time, and you can change it any time under Options → *
 
 The game shows the same list under **Controls**. How fast the circle moves is under Options → **Aim speed**.
 
-Options → **Graphics** has two levels. **Normal** is for a Steam Deck and everything else. **Heavy** is for a PC with a big graphics card:
+Options → **Graphics** has three levels. **Normal** is for a Steam Deck and older PCs. **Medium** is for newer PCs without a big graphics card: sharper where the
+PC can carry it, with bigger fireballs, more smoke and wreckage, sunbeams, and trees and houses further out. It finds out by itself how sharp the
+picture can be, which takes a few seconds. **Heavy** is for a PC with a big graphics card:
 a picture as sharp as your monitor, much bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and
 every tree and house much further out. If it's too much for your PC, the game notices after a few seconds and draws the picture coarser.
 

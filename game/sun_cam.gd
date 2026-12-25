@@ -79,7 +79,7 @@ func _four(v: Vector3, w: float) -> Vector4:
 
 func tick() -> void:
 	turn += 1
-	if turn % 2 == 0 and not Look.rich():                                 # half as often as the picture is plenty
+	if turn % 2 == 0 and not Look.heavy():                                 # half as often as the picture is plenty
 		return
 	_aim()
 	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
