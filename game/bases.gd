@@ -44,7 +44,7 @@ const REFINERY := [["cracker", 16, -108], ["cracker", 66, -108], ["cracker", 116
 	["tank", -150, -140], ["tank", -96, -140], ["tank", -150, -86], ["tank", -96, -86], ["tank", 110, 60], ["tank", 164, 60], ["tank", 110, 176], ["tank", 164, 176],
 	["pump", 30, 40], ["pump", 30, 160, 1.57], ["store", -30, 70, 1.57], ["barracks", 196, -60], ["flak", -210, -196], ["flak", 210, -30], ["flak", -210, 10], ["flak", 40, 206], ["flak", -60, 206], ["sam", -205, 110], ["sam", 212, 118]]
 
-const RIM := [["sam", -420, -160], ["sam", 460, 120], ["sam", -380, 420], ["sam", 420, -420], ["flak", -330, 60], ["flak", 340, -120]]
+const RIM := [["sam", -420, -160], ["sam", 460, 120], ["sam", -380, 420], ["flak", -330, 60], ["flak", 340, -120]]
 
 const CANYON_END := [["mast", -44, 34], ["mast", 46, -26], ["bunker", 0, 6, 0.4], ["barracks", -60, -50], ["flak", -92, 6], ["flak", 86, 40], ["flak", 10, 110], ["sam", 20, -90]]
 
@@ -56,7 +56,7 @@ const SILOS := [["silo", -150, -96], ["silo", -50, -96], ["silo", 50, -96], ["si
 
 const DOMES := [["radome", -70, -60], ["radome", 70, -60], ["radome", 0, -110], ["bunker", 0, 40], ["flak", -130, 110], ["flak", 130, 110], ["flak", -130, -130], ["flak", 130, -130]]
 
-const DAM := [["dam", 0, 0], ["flak", -260, 70], ["flak", 262, -90], ["flak", 80, 250], ["flak", 196, 330], ["flak", -90, 350], ["sam", -300, -60], ["sam", 310, 40]]
+const DAM := [["dam", 0, 0], ["flak", -260, 70], ["flak", 262, -90], ["flak", 70, 250], ["flak", 130, 348], ["flak", -90, 350], ["sam", -300, -60], ["sam", 310, 40]]
 
 ## What stands round these in the town's list (many, drawn in one go) and always in the same spot.
 const BESIDE := {

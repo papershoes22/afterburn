@@ -2,7 +2,8 @@ AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings. Nine planes,
-twenty-four missions, and a whole city you can take apart.
+thirty missions, and four towns you can take apart: on the islands, in a
+desert, in the frozen north and in a jungle.
 
 
 STARTING IT (Linux PC)
@@ -108,7 +109,7 @@ the ground, a building, the sea or another aircraft costs you one.
 
 THE WAR
 -------
-Eleven missions, all open from the start. The first eight take the
+Seventeen missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -122,10 +123,32 @@ COLOSSUS          Eighty meters tall. Bullets and small shells don't hurt
                   it: bring bunker busters or the 105 millimeter gun.
                   When its eye lights up, turn away.
 
-FREE FIRE is the same city with nobody in it, and bombs that never run
-out.
+Beyond the islands (in their middle lies Haven) there are three more lands:
+a desert in the east, ice to the north and south, a jungle beyond both.
 
-Nearly everything can be destroyed: every building of the city, the camps
+BLACK GOLD        A refinery on the desert coast, at dusk. Break the three
+                  cracking towers, and the rest burns by itself.
+BELOW THE RIM     A convoy at the bottom of a canyon. Fly lower than 200
+                  meters above the ground, and the launchers on the rim
+                  can't see you.
+UNDER THE ICE     Submarines under a concrete roof, at the end of a fjord
+                  full of flak. Take bunker busters.
+COLD LAUNCH       Six rocket silos in a snowstorm, and seven minutes.
+                  Take out the radar domes first.
+HIGH WATER        A dam in the jungle. Break it, and the water takes the
+                  valley with it.
+LAST PLANE OUT    Three transports on a strip at night, and robots coming
+                  out of the trees. You have the gunship.
+
+Each of these lands has a runway of ours. When you need bombs there,
+that's where you land.
+
+FREE FIRE is a whole town with nobody in it, and bombs that never run out.
+Choose the town in the hangar with the up and down keys (or the D-pad):
+PORT VESPER, SAFRAN in the desert, KOLDVIK in the ice, MOKARA in the
+jungle.
+
+Nearly everything can be destroyed: every building of the towns, the camps
 and fuel dumps around every enemy base, every house in every village.
 Towers fall over and take their neighbors with them. Fire spreads. Fuel and
 gas blow up whatever stands beside them.
@@ -170,8 +193,8 @@ BOMBING
    and use the wheel (or the left stick) to get nearer. Your plane flies
    on by itself. Let go, and you're back in it.
 
-Out of bombs? Land at Haven, stop on the runway, and the ground crew
-loads you up again.
+Out of bombs? Land at Haven (or at the strip of the land you're in), stop
+on the runway, and the ground crew loads you up again.
 
 IRON      Everything ordinary. Drop a row of them.
 CLUSTER   Opens in the air and lets out eighteen small ones: parked

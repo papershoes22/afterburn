@@ -373,12 +373,12 @@ func _shells(dt: float) -> void:
 
 func _burst(i: int, where: Vector3, on: Foe, mate: bool) -> void:
 	var k: Dictionary = GUNS[i]
-	var wet := World.floor_y(where.x, where.z) <= 0.05 and where.y < 2.0
+	var wet := World.wet(where.x, where.z) and where.y < World.floor_y(where.x, where.z) + 2.0
 	var hits := g.strike.blast(where, float(k.soft), float(k.hard), float(k.wide), false, [0.05, 0.25, 0.5][i])
 	if not mate and (not hits.is_empty() or g.strike.razed_now > 0 or on):
 		g.landed += 1
 	if wet:
-		g.fx.splash(Vector3(where.x, 1, where.z), [3.0, 9.0, 24.0][i])
+		g.fx.splash(Vector3(where.x, World.floor_y(where.x, where.z) + 1.0, where.z), [3.0, 9.0, 24.0][i])
 		return
 	match i:
 		0:

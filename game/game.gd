@@ -143,6 +143,7 @@ func tick(dt: float) -> void:
 	fx.now = world.clock
 	if state != "won" and state != "lost" and state != "demo":
 		clock += dt
+	exposed = 0.0 if low_enough() else exposed + dt
 	_run_steps(dt)
 	match state:
 		"fly": _fly(dt)
@@ -164,6 +165,8 @@ func tick(dt: float) -> void:
 	town.tick(dt)
 	machines.tick(dt)
 	war.tick(dt)
+	if flood:
+		flood.tick(dt)
 	ground.tick(dt)
 	_talk(dt)
 	seats.tick(dt)

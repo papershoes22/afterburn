@@ -37,7 +37,19 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
   `STRIKES` on they are THE WAR (all open from the start), the last one (`FREE`) is free fire. `only` = the planes a sortie can be flown with.
-- `town.gd` (`game.town`) = buildings by the hundred: the city (`data/city.json`) and the camps round the bases (`Bases.around`). One MultiMesh for
+- The world is one square of 32,768 m that repeats without a seam. A quarter of it are the islands, with Haven in their middle
+  (`World.LEFT`, `World.TOP`); everything old stands on them, so their numbers never change (`world_gen.py: old_islands`). The other three
+  are the desert (east), the frozen north (its fjord opens towards Haven's north) and the jungle (`tools/lands.py`). `World.climate(x, z)` says
+  how much of each a place is; the shader has the same sums, and draws other ground, trees, houses, water and air by it. The map is two
+  pictures: heights alone (`world.bin.zst`, read at every step of a ray) and `cover.pix` (forest, rock, distance to the coast, and "odd":
+  ground of a kind of its own, which is salt, ice, lava or the lake behind the dam, depending on the land).
+- `sites.json`: every place a sortie needs. Those on the islands are given where they lie round Haven, those beyond in their own land: use them
+  as they are (`Stage.place_of`), never the nearest copy. `lines` = the canyon, the fjord, the valley below the dam. `grounds` = level ground
+  for a runway and a camp on many islands, with free approaches and how near ships can come; nothing uses it yet.
+- A sortie's `home` is the airfield that is ours in it (`Sorties.HOMES`, `Stage.settle_home`): `game.field` is always that one.
+- `flood.gd` = the water after the dam breaks: a strip along the valley's line, whatever it reaches is swept away.
+- `town.gd` (`game.town`) = buildings by the hundred: the city (`data/city.json`), the three other towns (`data/safran.json`, `koldvik.json`,
+  `mokara.json`; `town.here` = the plan of the one that stands, `town.centre` = its middle) and the camps round the bases (`Bases.around`). One MultiMesh for
   each kind, a grid to find them, no thinking. It also fells the villages' houses, which only the land's shader draws (`World.house`). Everything
   that explodes goes through `strike.blast`, which asks the town as well.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
@@ -61,19 +73,21 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `dev/` = the test pilot and test pictures. Not in the real build.
 
 ## Tools (tools/)
-- Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
-  machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `robots.py`,
+- Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
+  machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
+  the three other towns, and the refinery, the silos, the dam, `robots.py`,
   `shapes.py` = what all use), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
-- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 23 = the war, 24 = free
-  fire, -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
+  a sortie's id; 13 to 29 = the war, 30 = free fire, with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
-  the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `look_war.tscn --sortie 21 --at marcher`
+  the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
+  lands from the ground, from flight height and from high up; `look_flood.tscn` = the dam breaks; `look_war.tscn --sortie 21 --at marcher`
   = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
@@ -99,6 +113,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - The engine's extra depth pass drew the land twice (its shader walks a ray for every pixel). It is off in `project.godot`; leave it off.
 - `Dictionary` steps in `sorties.gd` are read-only, and a lambda that runs later must not hold a `Foe`: it may be gone by then.
 - After adding a class file, one import; before that every script that names it fails to parse.
+- What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
+- A new sortie goes before the last one (`FREE`); count `FREE` up. In code ask for a sortie by its id, not its number.
+- Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
+- A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
 ## Making a release
 `tools/build.sh`, then put `build/afterburn`, `game/art/icon.png` and the two files from `release/` in a folder called Afterburn, pack it as

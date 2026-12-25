@@ -447,6 +447,12 @@ def jungle():
     way = down[6] - down[0]
     dam = down[0]
     places['dam'] = (float(dam[0]), float(dam[1]), 9.0, float(np.arctan2(way[0], way[1])))
+    way = way / np.hypot(*way)                                                  # the water stands right against the arch (towns.py: dam_wall)
+    ahead, aside = (XX - dam[0]) * way[0] + (ZZ - dam[1]) * way[1], np.abs((XX - dam[0]) * way[1] - (ZZ - dam[1]) * way[0])
+    face = -13 + 190 - np.sqrt(np.maximum(190.0 ** 2 - aside ** 2, 0))
+    held = (aside < 124) & (ahead < face + 9) & (ahead > -240) & (h < LAKE + 6)
+    h = np.where(held, LAKE, h)
+    lake = np.maximum(lake, held)
     slope = np.hypot(*np.gradient(h, 8.0))
     wide = nd.gaussian_filter(slope, 3.0)
     odd = np.clip(np.maximum(lava, lake), 0, 1)

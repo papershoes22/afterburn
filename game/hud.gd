@@ -759,9 +759,9 @@ func _marks(c: Control) -> void:
 
 ## In sorties where their launchers only see what flies high: are we too high?
 func _seen(c: Control) -> void:
-	if not g.data.has("low") or g.state != "fly" or g.count("sam") == 0:
+	if not g.data.has("low") or g.state != "fly" or not g.foes.any(func(f: Foe) -> bool: return f.type == "sam" and f.alive() and not f.dark):
 		return
-	if g.hidden():
+	if g.low_enough():
 		Pix.text(c, Vector2(8, 36), "TOO LOW FOR THEIR RADAR", Pix.GREEN)
 	elif fmod(seen, 0.6) < 0.45:
 		Pix.text(c, Vector2(8, 36), "RADAR SEES YOU. GET LOWER", Pix.RED)

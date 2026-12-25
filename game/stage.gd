@@ -129,6 +129,7 @@ var field := Vector3.ZERO         # the airfield that is ours in this sortie
 var home_at := "field"            # ... and which one that is (Sorties.HOMES)
 var strip: MeshInstance3D
 var strip_shade := []
+var exposed := 0.0                # how long their radar has seen us
 var flood: Flood                  # only where a dam breaks
 var whoosh_t := 0.0
 var hurt_by := {}
@@ -409,9 +410,14 @@ func flying() -> bool:
 	return state == "fly" and not player.wheels
 
 
-## Too low for their launchers to see us? (Only in sorties that say how low that is.)
-func hidden() -> bool:
+## Too low for their radar? (Only in sorties that say how low that is.)
+func low_enough() -> bool:
 	return data.has("low") and player.position.y - World.floor_y(player.position.x, player.position.z) < float(data.low)
+
+
+## ... then their launchers can't see us either. When we come up it takes them a moment.
+func hidden() -> bool:
+	return data.has("low") and exposed < 2.5
 
 
 func count(type: String) -> int:

@@ -152,7 +152,7 @@ const LINES := {
 	"rf4": ["HAVEN", "We can see the fire from Haven, and that's sixteen kilometers. The dune strip is waiting for you. Come and have some shade."],
 	"cn1": ["HAVEN", "Their trucks hide at the bottom of that canyon, and launchers sit along the rim. Fly below two hundred meters and they can't see you. Fly above it, and they will."],
 	"cn2": ["BISHOP", "I'll stay up here and keep the launchers interested. The canyon's all yours. Mind the walls, kid."],
-	"cn3": ["HAVEN", "That was the last truck. The canyon ends at their radar post. Two masts and a bunker. Put them out."],
+	"cn3": ["HAVEN", "That was the last truck. The canyon ends at their radar post. Two masts and a bunker. Without the masts, the launchers are blind."],
 	"cn4": ["HAVEN", "They're blind on the whole coast. Good flying, Kestrel. Up you come."],
 	"fj1": ["HAVEN", "Three submarines are lying under the concrete at the end of that fjord, frozen in and waiting for the thaw. We're not going to wait."],
 	"fj2": ["BISHOP", "Flak on both sides, and nowhere to turn. I hate this place. Go in straight and drop on the roof!"],
@@ -440,11 +440,11 @@ const LIST := [
 		],
 	},
 	{
-		"id": "canyon", "music": "chase", "name": "BELOW THE RIM", "day": "heat", "start": "air", "from": [-1300.0, 3700.0, 110.0], "low": 200.0, "wide": true, "clouds": 1200.0, "par": 260, "near": "canyon_c", "home": "dune_field", "skill": 0.42, "wing": true, "best": "condor",
+		"id": "canyon", "music": "chase", "name": "BELOW THE RIM", "day": "heat", "start": "air", "from": [-1300.0, 3700.0, 110.0], "low": 200.0, "wide": true, "clouds": 1200.0, "par": 260, "near": "canyon_c", "home": "dune_field", "skill": 0.36, "wing": true, "best": "condor",
 		"brief": "A convoy hides at the bottom of a canyon, with launchers along the rim. Below 200 meters they can't see you. Down there it's you, the trucks and the walls.",
 		"steps": [
 			{"goal": "DESTROY THE CONVOY"}, {"targets": Bases.RIM, "at": "canyon_c"}, {"targets": Bases.CANYON_END, "at": "canyon_b"}, {"convoy": ["crawler", "lorry", "tanker", "lorry", "lorry", "tanker", "lorry", "crawler", "tanker", "lorry"], "from": "canyon_a", "to": "canyon_b", "away": 0.36}, {"say": "cn1"},
-			{"clear": 0, "of": "column", "near": 1900}, {"say": "cn2"}, {"clear": 0, "of": "column"}, {"heal": 30}, {"say": "cn3"}, {"goal": "DESTROY THE RADAR POST"}, {"clear": 0, "of": "mast"}, {"foes": {"viper": 3}, "side": "around", "far": 2600},
+			{"clear": 0, "of": "column", "near": 1900}, {"say": "cn2"}, {"clear": 0, "of": "column"}, {"heal": 30}, {"say": "cn3"}, {"goal": "DESTROY THE RADAR MASTS"}, {"clear": 0, "of": "mast"}, {"dark": "sam"}, {"heal": 30}, {"foes": {"viper": 2}, "side": "around", "far": 2600},
 			{"goal": "DESTROY THE BUNKER"}, {"clear": 0, "of": "bunker"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"}, {"wait": 1.0}, {"say": "cn4"}, {"win": true},
 		],
 	},
@@ -453,7 +453,7 @@ const LIST := [
 		"brief": "Submarine pens at the end of a frozen fjord, and flak on both banks. One way in. Bunker busters for the roof, anything else for the destroyers.",
 		"steps": [
 			{"goal": "BOMB THE SUBMARINE PENS"}, {"targets": Bases.FJORD, "at": "pens", "yard": "fjord"}, {"town": "koldvik"}, {"say": "fj1"}, {"clear": 0, "of": "pens", "near": 3000}, {"say": "fj2"}, {"hint": "bomb"}, {"clear": 0, "of": "pens"},
-			{"heal": 35}, {"say": "fj3"}, {"goal": "SINK THE DESTROYERS"}, {"foes": {"hornet": 1, "viper": 2}, "side": "around", "far": 2800}, {"clear": 0, "of": "dock"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0}, {"wait": 1.0}, {"say": "fj4"}, {"win": true},
+			{"heal": 35}, {"say": "fj3"}, {"goal": "SINK THE DESTROYERS"}, {"foes": {"hornet": 1, "viper": 2}, "side": "around", "far": 2800}, {"clear": 0, "of": "dock"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"}, {"clear": 0, "of": "hornet"}, {"wait": 1.0}, {"say": "fj4"}, {"win": true},
 		],
 	},
 	{
@@ -470,7 +470,7 @@ const LIST := [
 		"brief": "The dam above Mokara, the town that makes their guns. Break it with bunker busters, and let the water do the rest.",
 		"steps": [
 			{"goal": "BREAK THE DAM"}, {"targets": Bases.DAM, "at": "dam", "yard": "gorge"}, {"town": "mokara"}, {"say": "dm1"}, {"clear": 0, "of": "dam", "near": 2600}, {"hint": "bomb"}, {"half": "dam", "at": 0.45}, {"say": "dm2"}, {"clear": 0, "of": "dam"},
-			{"say": "dm3"}, {"goal": "WATCH THE WATER"}, {"flood": 0.60}, {"say": "dm4"}, {"heal": 40}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"flood": 0.76}, {"goal": "BURN WHAT IS LEFT OF MOKARA"}, {"raze": 0.68}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0},
+			{"say": "dm3"}, {"goal": "WATCH THE WATER"}, {"flood": 0.60}, {"say": "dm4"}, {"heal": 40}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"flood": 0.76}, {"goal": "BURN WHAT IS LEFT OF MOKARA"}, {"raze": 0.68}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"}, {"clear": 0, "of": "hornet"},
 			{"wait": 1.0}, {"say": "dm5"}, {"win": true},
 		],
 	},

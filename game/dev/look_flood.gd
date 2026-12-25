@@ -57,8 +57,7 @@ func _ready() -> void:
 		g.fx.show_lights(1.0 / 30.0, g.cam.position)
 		g.sun_cam.tick()
 		if g.flood:
-			g.flood.set_process(false)
-			g.flood._process(1.0 / 30.0)
+			g.flood.tick(1.0 / 30.0)
 		t += 1.0 / 30.0
 		if t >= float(v[0]):
 			g.world.flash = 0.0

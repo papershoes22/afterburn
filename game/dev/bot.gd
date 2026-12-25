@@ -23,6 +23,8 @@ var end_t := 0.0
 var dodge := 0.0
 var out := 0.0
 var away := 0.0
+var diving := false
+var dive_t := 0.0
 var home := false
 var lane := 0.0
 var final := false
@@ -243,7 +245,7 @@ func _play(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
-	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler"]) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and g.bombs <= 0):
+	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler"]) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
 		if g.bombs <= 0 and who.t.has("armor"):
 			home = true
 			print("AB %6.1f out of bombs, going home" % g.clock)
@@ -252,6 +254,9 @@ func _play(g: Game, dt: float) -> void:
 			return
 	if g.arm == "bomb":
 		p.swap = true
+	if who and (who.kind == "bot" or who.type == "mast") and g.data.has("low"):
+		_strafe(g, who, dt * fast)
+		return
 	if who == null:
 		_to(g, Vector3(me.ahead().x, 0.06 if me.position.y < 520 else -0.05, me.ahead().z), 1.5)
 		_hands(g)
@@ -293,6 +298,37 @@ func _play(g: Game, dt: float) -> void:
 			p.roll = true
 
 
+## Trucks between high walls: down at them steeply, a burst, and up again before the ground comes.
+func _strafe(g: Game, who: Foe, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	var lead := g.lead_to(who)
+	var flat := Vector3(lead.x, 0, lead.z)
+	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
+	var up := me.position.y - who.position.y
+	dive_t += dt
+	if diving:
+		_to(g, lead, 3.2)
+		_raw(g)
+		want_brake = me.speed > 190.0
+		p.fire = me.ahead().angle_to(lead) < 0.05 and lead.length() < 950.0 and not g.jammed and g.heat < 0.9
+		if up < 260.0 or lead.length() < 380.0 or me.ahead().angle_to(lead) > 0.9 or dive_t > 9.0:
+			diving = false
+			away = 1.0
+		return
+	if away <= 0.0 and flat.length() < 1000.0 and (up < 430.0 or f.dot(flat.normalized()) < 0.93):
+		away = 1.0
+	elif away > 0.0 and flat.length() > 2000.0 and up > 500.0:
+		away = 0.0
+	var dir := f if away > 0.0 else flat.normalized()
+	_to(g, (dir * 900.0 + Vector3.UP * clampf(who.position.y + 640.0 - me.position.y, -260.0, 420.0)).normalized(), 3.0)
+	_hands(g)
+	want_push = 1.0 if me.speed < 170.0 or up < 400.0 else 0.0
+	if away <= 0.0 and flat.length() < 1050.0 and up > 430.0 and f.dot(flat.normalized()) > 0.93:
+		diving = true
+		dive_t = 0.0
+
+
 ## Level over the target, and let go when the sight is on it.
 func _bomb(g: Game, who: Foe, dt: float) -> void:
 	var me := g.player
@@ -318,7 +354,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 			miss_by = int(Vector2(g.drop_at[0].x - who.position.x, g.drop_at[0].z - who.position.z).length())
 		print("AB  bomb t%4d %s d%5d turn %4d h%4d %3d m/s away %d bombs %d in %d of %d hull %d miss %d" % [int(clock), who.type, int(flat.length()),
 			int(rad_to_deg(f.signed_angle_to(flat.normalized(), Vector3.UP))), int(me.position.y), int(me.speed), int(away), g.bombs, g.bombs_in, g.bombs_out, int(g.hull), miss_by])
-	var high := (460.0 if not g.data.has("low") else float(g.data.low) - 45.0) + World.floor_y(me.position.x + f.x * (900.0 if not g.data.has("low") else 350.0), me.position.z + f.z * (900.0 if not g.data.has("low") else 350.0))
+	var high := 460.0 + World.floor_y(me.position.x + f.x * 900.0, me.position.z + f.z * 900.0)
 	_to(g, (dir * 900.0 + Vector3.UP * clampf(high - me.position.y, -260.0, 330.0)).normalized(), 3.0)
 	_hands(g)
 	if g.view == "sight":                             # through the sight the stick only nudges

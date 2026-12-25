@@ -108,9 +108,8 @@ func share() -> float:
 	return clampf(front / maxf(long, 1.0), 0.0, 1.0)
 
 
-func _process(dt: float) -> void:
-	if g.slowmo > 0.0:
-		dt *= 0.35
+## Called by the game, so that it stands still when the game does.
+func tick(dt: float) -> void:
 	age += dt
 	g.world.drain(LAKE * smoothstep(0.0, 70.0, age))
 	front += lerpf(96.0, 62.0, smoothstep(0.0, 2600.0, front)) * dt
