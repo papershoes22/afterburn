@@ -110,7 +110,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
   a sortie's id; 13 to 30 = the war, 31 = free fire, with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
-  `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
+  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three

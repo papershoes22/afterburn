@@ -432,6 +432,8 @@ func _corner(c: Control, w: float) -> void:
 	if g.veil.hides() and k < 0.5:
 		_seen(c, Vector2(4, 30))
 		y += 10.0
+	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
+		y = maxf(y, 86.0)
 	if g.guard and g.town.shelter and g.town.shelter.hp > 0.0:
 		var share := g.town.shelter.hp / g.town.shelter.full
 		Pix.text(c, Vector2(8, y), "SHELTER" if g.town.shelter.kind == "c_stadium" else "PLANES", Pix.BLUE if share > 0.3 or fmod(seen, 0.5) < 0.3 else Pix.RED)
@@ -448,8 +450,6 @@ func _corner(c: Control, w: float) -> void:
 			c.draw_rect(Rect2(w * 0.5 - 61, 16 + top, 122, 5), Pix.INK)
 			c.draw_rect(Rect2(w * 0.5 - 60, 17 + top, 120.0 * clampf(f.hp / f.full, 0, 1), 3), Pix.RED if f.type != "vulture" else Color(0.72, 0.40, 1.0))
 			break
-	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
-		y = maxf(y, 86.0)
 	if _too_high(c, y):
 		y += 11
 	for e: Array in g.feed:
