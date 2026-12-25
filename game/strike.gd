@@ -77,10 +77,10 @@ func hands(dt: float) -> void:
 			gap_t = 0.35
 		elif g.pad.rocket:
 			Snd.play("empty", -8.0)
-			g.say_feed("NO BOMBS. LAND AT HAVEN FOR MORE", Pix.RED)
+			g.say_feed("NO BOMBS. LAND AT %s FOR MORE" % Sorties.HOMES[g.home_at], Pix.RED)
 			if not g.used.has("nobombs"):
 				g.used["nobombs"] = true
-				g.say("nobombs")
+				g.say("nobombs" if g.home_at == "field" else "nobombs2")
 		return
 	gap_t = 0.45
 	if g.kind == "iron" and g.big_plane():
@@ -209,7 +209,7 @@ func _open(b: Bomb) -> void:
 func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 	var k: Dictionary = Bomb.KINDS[b.kind]
 	var ground := World.floor_y(at.x, at.z)
-	var wet := ground <= 0.05 and not roof
+	var wet := World.wet(at.x, at.z) and not roof
 	if not roof:
 		at.y = ground
 	var fx := g.fx
@@ -221,7 +221,7 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 		if b.kind != "bomblet":
 			fx.debris(at + Vector3.UP * 2.0, 14 if b.kind != "giant" else 90, 40.0 if b.kind != "giant" else 95.0, 1.5 if b.kind != "giant" else 2.6, Color(0.40, 0.34, 0.27), Vector3(6, 2, 6))
 	if wet and b.kind != "giant":
-		fx.splash(Vector3(at.x, 1, at.z), 10.0 if b.kind == "bomblet" else 26.0)
+		fx.splash(Vector3(at.x, ground + 1.0, at.z), 10.0 if b.kind == "bomblet" else 26.0)
 		Snd.at("splash", at, g.cam, 2.0)
 	match b.kind:
 		"iron", "smart":
@@ -451,6 +451,9 @@ func wreck(f: Foe) -> void:
 		q.y = World.floor_y(q.x, q.z) + 2.0
 		fires.append([q, clampf(wide * 0.16, 2.2, 6.5), randf_range(50.0, 110.0), 0.4 + i * 0.2])
 	f.soot(0.6)
+	if f.type == "dam" and g.flood == null:           # what stood behind it comes down the valley
+		g.flood = Flood.new(g)
+		g.add_child(g.flood)
 	if f.t.has("flat") or f.type in ["jet", "parked"]:
 		f.body.visible = false
 		return
@@ -523,6 +526,9 @@ func build(s: Dictionary) -> void:
 		var way: float = q[3] if q.size() > 3 else 0.0
 		var f := g.spawn(q[0], c + Vector3(q[1], 0, q[2]), Vector3.FORWARD.rotated(Vector3.UP, way))
 		f.settle()
+		if q[0] == "dam":                             # it stands across its gorge, whatever the ground under its middle does
+			f.position.y = c.y
+			f.face(Vector3.FORWARD.rotated(Vector3.UP, float(World.sites.dam[3])))
 		f.show_body(0.0, g.fx.now)
 
 

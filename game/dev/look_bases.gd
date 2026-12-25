@@ -16,7 +16,7 @@ func _ready() -> void:
 		var s: Dictionary = Sorties.LIST[i]
 		var at := {}
 		for q: Dictionary in s.steps:
-			if q.has("targets"):
+			if q.has("targets") and at.is_empty():
 				at = q
 		if at.is_empty() or (not only.is_empty() and not s.id in only):
 			continue
@@ -29,7 +29,9 @@ func _ready() -> void:
 		g.tall_px = tall
 		sv.add_child(g)
 		g.begin(i)
-		g._step(at)
+		for q: Dictionary in s.steps:
+			if q.has("targets") or q.has("town"):
+				g._step(q)
 		g.state = "demo"
 		g.player.visible = false
 		g.player.position.y = 3000.0

@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import buildings
 import city
 import robots
+import towns
 from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
                     Part, bar, merge)
 
@@ -965,7 +966,7 @@ def baked(bm, name):
         rays.append(Vector((r * math.cos(a), r * math.sin(a), z)))
     seen = {}
 
-    if name.startswith('yard_city'):                    # flat, and far too many corners
+    if name.startswith(('yard_city', 'yard_safran', 'yard_koldvik', 'yard_mokara', 'yard_refinery', 'yard_fjord', 'yard_silos', 'yard_domes')):      # flat; wide slabs with few corners would come out dark
         return lambda co, nor: 1.0
 
     def shade(co, nor):
@@ -1043,6 +1044,6 @@ def write():
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, bits, buildings.make_all, city.make_all, robots.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan):
     make()
 write()

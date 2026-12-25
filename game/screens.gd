@@ -136,7 +136,12 @@ func unlocked(i: int) -> bool:
 
 func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	t += dt
-	if page == "hangar" and step != Vector2i.ZERO:
+	if page == "hangar" and pick == Sorties.FREE and step.y != 0:             # free fire: which town
+		Sorties.place = posmod(Sorties.place + step.y, Sorties.PLACES.size())
+		m.save["place"] = Sorties.place
+		t = maxf(t, 0.3)
+		Snd.play("move", -10.0, 1.1)
+	elif page == "hangar" and step != Vector2i.ZERO:
 		sel = posmod(sel + (step.x if step.x != 0 else step.y), items.size())
 		t = maxf(t, 0.3)
 		Snd.play("move", -12.0)
@@ -293,7 +298,7 @@ func _draw() -> void:
 		"debrief": _debrief(w, h)
 		"ending": _ending(w, h)
 	if page == "hangar":
-		Pix.text(self, Vector2(mid, h - 14), "%s %s: CHOOSE    %s: FLY    %s: BACK" % ["<", ">", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    ^ V: TOWN" if pick == Sorties.FREE else "< >: CHOOSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "ways":
 		Pix.text(self, Vector2(mid, h - 14), "%s: CHOOSE" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "controls":
@@ -375,7 +380,8 @@ func _sorties(w: float, h: float) -> void:
 	Pix.line(self, Vector2(mid + 92, 78), Vector2(mid + 100, 78), Pix.RED)
 	if unlocked(first + sel):
 		Pix.text(self, Vector2(px + 100, 124), s.name, Pix.GOLD, 1, 1)
-		var when: String = {"dawn": "DAWN", "noon": "MIDDAY", "afternoon": "AFTERNOON", "sunset": "SUNSET", "storm": "STORM", "night": "NIGHT", "ash": "UNDER SMOKE", "burning": "MIDNIGHT"}[s.day]
+		var when: String = {"dawn": "DAWN", "noon": "MIDDAY", "afternoon": "AFTERNOON", "sunset": "SUNSET", "storm": "STORM", "night": "NIGHT", "ash": "UNDER SMOKE", "burning": "MIDNIGHT", "dusk": "DUSK", "heat": "THE HEAT OF THE DAY",
+			"polar": "A SHORT DAY", "whiteout": "SNOWSTORM", "steam": "AFTER THE RAIN", "rain": "NIGHT, RAIN"}[s.day]
 		Pix.text(self, Vector2(px + 100, 135), when, Pix.DIM, 1, 1)
 		var lines := Pix.wrap(s.brief, 31)
 		for i in lines.size():
@@ -431,7 +437,10 @@ func _hangar(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	draw_rect(Rect2(0, 0, w, 30), Color(0.03, 0.04, 0.09, 0.62))
 	Pix.text(self, Vector2(mid, 9), "CHOOSE YOUR PLANE" if fleet.size() > 1 else "YOUR PLANE FOR THIS ONE", Pix.PAPER, 1, 1)
-	Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
+	if pick == Sorties.FREE:
+		Pix.text(self, Vector2(mid, 19), "^  %s  V" % Sorties.PLACES[Sorties.place].town_name, Pix.FIRE, 1, 1)
+	else:
+		Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
 	for i in items.size():                            # one dot for each
 		draw_rect(Rect2(mid - items.size() * 5 + i * 10 + 2, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
 	var y := h - 111.0
@@ -443,7 +452,7 @@ func _hangar(w: float, h: float) -> void:
 	if pick >= 0 and Sorties.LIST[pick].get("best", "") == p.id:
 		Pix.text(self, Vector2(x, y + 82), "BEST FOR THIS SORTIE", Pix.GREEN)
 	elif pick >= 0 and Sorties.LIST[pick].has("best") and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
-		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT HAVEN FOR MORE" % Planes.bombs(p), Pix.GOLD)
+		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.HOMES[Sorties.LIST[pick].get("home", "field")]], Pix.GOLD)
 	var lines := Pix.wrap(p.text, 33)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))

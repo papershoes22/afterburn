@@ -308,6 +308,7 @@ func _load() -> void:
 		if save.done.has(str(i)):
 			save.done[["first", "patrol", "bombers", "gunboats", "shepherd", "sable", "thunder", "night", "fleet", "leviathan"][i]] = save.done[str(i)]
 			save.done.erase(str(i))
+	Sorties.place = clampi(int(save.get("place", 0)), 0, Sorties.PLACES.size() - 1)
 	for o: String in Snd.opt:
 		if save.opt.has(o):
 			Snd.opt[o] = save.opt[o]

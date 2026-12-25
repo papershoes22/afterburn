@@ -125,7 +125,11 @@ var pick_dir := Vector3.FORWARD
 var held_was := {}
 var spray_t := 0.0
 var smoke_t := 0.0
-var field := Vector3.ZERO
+var field := Vector3.ZERO         # the airfield that is ours in this sortie
+var home_at := "field"            # ... and which one that is (Sorties.HOMES)
+var strip: MeshInstance3D
+var strip_shade := []
+var flood: Flood                  # only where a dam breaks
 var whoosh_t := 0.0
 var hurt_by := {}
 var mach_was := 0.0
@@ -183,12 +187,11 @@ func _ready() -> void:
 	cam.environment = e
 	add_child(cam)
 	cam.current = true
-	var f: Array = World.sites.field
-	field = Vector3(f[0], f[2], f[1])
-	var strip := Models.make("airfield", 1.0, 0.0, false)
-	strip.position = field + Vector3(0, 0.3, 0)
+	strip = Models.make("airfield", 1.0, 0.0, false)
 	add_child(strip)
-	shaded.append([field, 560.0])
+	strip_shade = [field, 560.0]
+	shaded.append(strip_shade)
+	settle_home("field")
 	aim = Aim.new(self)
 	seats = Seats.new(self)
 	add_child(seats)
@@ -270,17 +273,26 @@ func _show_legs() -> void:
 			(m as Node3D).scale.y = float(m.get_meta("tall")) / 2.0 * maxf(k, 0.05)
 
 
+## Our airfield in this sortie: Haven, or the strip in one of the lands beyond the islands.
+func settle_home(which: String) -> void:
+	home_at = which
+	var f: Array = World.sites[which]
+	field = Vector3(f[0], f[2], f[1])
+	strip.position = field + Vector3(0, 0.3, 0)
+	strip_shade[0] = field
+
+
+## A place by its name in data/sites.json, or by its number in one of the two lists there. (They all lie where the sorties need them: the
+## islands' places round Haven, the others together in their own land.)
 func place_of(near: Variant) -> Vector3:
-	if near is String and near == "field":
-		return field
 	if near is String:
 		var b: Array = World.sites[near]
-		return World.near(Vector3(b[0], b[2], b[1]), field)
+		return Vector3(b[0], b[2], b[1])
 	if near[0] is String and near[0] == "mid":        # halfway between two places
 		var from := place_of(near[1])
 		return from.lerp(World.near(place_of(near[2]), from), 0.5)
 	var p: Array = World.sites[near[0]][int(near[1])]
-	return World.near(Vector3(p[0], maxf(p[2], 0.0), p[1]), field)
+	return Vector3(p[0], maxf(p[2], 0.0), p[1])
 
 
 func spawn(type: String, at: Vector3, dir: Vector3) -> Foe:
@@ -395,6 +407,11 @@ func raise_boss() -> void:
 
 func flying() -> bool:
 	return state == "fly" and not player.wheels
+
+
+## Too low for their launchers to see us? (Only in sorties that say how low that is.)
+func hidden() -> bool:
+	return data.has("low") and player.position.y - World.floor_y(player.position.x, player.position.z) < float(data.low)
 
 
 func count(type: String) -> int:

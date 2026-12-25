@@ -11,6 +11,7 @@ var beams: Array[MeshInstance3D] = []
 var flak_t := 3.0
 var far_t := 1.0
 var smoke_t := 0.0
+var ash_t := 0.0
 var hot := false                  # is there a war here at all?
 
 
@@ -77,6 +78,7 @@ func ring(at: Vector3, strong: float) -> void:
 
 func tick(dt: float) -> void:
 	_picture(dt)
+	_volcano(dt)
 	if not hot or g.state in ["demo"]:
 		return
 	var p := g.player.position
@@ -113,6 +115,21 @@ func tick(dt: float) -> void:
 		var side := way.cross(Vector3.FORWARD).normalized()
 		b.transform = Transform3D(Basis(side, way, side.cross(way)), (b.get_meta("at") as Vector3) + way * 750.0)
 		b.visible = not g.seats.thermal() and not g.strike.dark
+
+
+## The jungle's volcano never sleeps: a column of smoke from its crater, and a glow under it at night.
+func _volcano(dt: float) -> void:
+	var b: Array = World.sites.volcano
+	var at := World.near(Vector3(b[0], 512.0, b[1]), g.cam.position)
+	if at.distance_squared_to(g.cam.position) > 8.0e7:
+		return
+	ash_t -= dt
+	if ash_t > 0.0:
+		return
+	ash_t = 0.30
+	g.fx.puff(at + Vector3(randf_range(-70, 70), 0, randf_range(-70, 70)), Vector3(randf_range(3, 9), randf_range(20, 32), randf_range(8, 18)), 26.0, randf_range(90, 150), randf_range(7.0, 11.0), Color(0.26, 0.23, 0.23), 0, 3.0, 0.5)
+	if randf() < 0.3:
+		g.fx.light(at + Vector3.UP * 10.0, 260.0, 1.2, true)
 
 
 ## A flak shell: a flash, a hard black puff that hangs there, sparks.

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-23 the war, 24 free fire, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --sortie N (0-12 air campaign, 13-29 the war, 30 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 
 var m: Main
@@ -48,6 +48,10 @@ func _init(main: Main) -> void:
 	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else (1 if o.has("stick") else 3))
 	m.save.plane = o.get("plane", "merlin")
 	seed(int(o.get("seed", "7")))
+	Sorties.place = int(o.get("place", str(Sorties.place)))
+	for i in Sorties.LIST.size():
+		if o.get("sortie", "") == Sorties.LIST[i].id:
+			o.sortie = str(i)
 	if o.has("vol"):
 		var v: PackedStringArray = (o.vol as String).split(",")
 		Snd.opt.music = int(v[0])
@@ -314,7 +318,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 			miss_by = int(Vector2(g.drop_at[0].x - who.position.x, g.drop_at[0].z - who.position.z).length())
 		print("AB  bomb t%4d %s d%5d turn %4d h%4d %3d m/s away %d bombs %d in %d of %d hull %d miss %d" % [int(clock), who.type, int(flat.length()),
 			int(rad_to_deg(f.signed_angle_to(flat.normalized(), Vector3.UP))), int(me.position.y), int(me.speed), int(away), g.bombs, g.bombs_in, g.bombs_out, int(g.hull), miss_by])
-	var high := 460.0 + World.floor_y(me.position.x + f.x * 900.0, me.position.z + f.z * 900.0)
+	var high := (460.0 if not g.data.has("low") else float(g.data.low) - 45.0) + World.floor_y(me.position.x + f.x * (900.0 if not g.data.has("low") else 350.0), me.position.z + f.z * (900.0 if not g.data.has("low") else 350.0))
 	_to(g, (dir * 900.0 + Vector3.UP * clampf(high - me.position.y, -260.0, 330.0)).normalized(), 3.0)
 	_hands(g)
 	if g.view == "sight":                             # through the sight the stick only nudges

@@ -7,7 +7,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_always, fog_di
 #include "res://air.gdshaderinc"
 #include "res://war.gdshaderinc"
 
-uniform sampler2D world_map : filter_linear_mipmap, repeat_enable;    // height, forest, rock, coast
+uniform sampler2D world_map : filter_linear_mipmap, repeat_enable;    // height
+uniform sampler2D cover_map : filter_linear_mipmap, repeat_enable;    // forest, rock, coast (see cover), ground of a kind of its own
 uniform sampler2D cloud_map : filter_linear_mipmap, repeat_enable;    // tall, far
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cone_map : filter_linear, repeat_enable;            // how steeply land can rise from here
@@ -18,13 +19,26 @@ uniform vec2 cloud_off = vec2(0.0);
 uniform float px_ang = 0.004;            // how wide one pixel is, in radians
 uniform float swell = 1.0;               // how rough the sea is
 uniform vec2 home = vec2(0.0);           // Haven: around it the land is as the map says
+uniform vec4 lake_at = vec4(0.0);        // the water behind the dam: its middle, how far it reaches, how many metres of it have run out
 
-const float W = 16384.0;
-const float TREE_T = 1500.0;
+const float W = 32768.0;                 // the world repeats after so many metres (world.gd has the same)
+const float CLOUDS_W = 16384.0;
+const vec2 CORNER = vec2(1656.0, -3904.0);     // the islands' quarter begins here
 const float VEIL_Y = 9500.0;             // the thin ice clouds
+
+// ---- what costs time. All of it stands here, so that it can be turned up or down in one place.
 const int STEPS = 170;                   // the longest walk of one ray over the land
 const float CARE = 1.0;                  // 1 = the game. Smaller = the slow, exact walk that tools/land_check.py compares with
 const int PUFFS = 88;                    // ... and through the clouds
+const float SEE_T = 24000.0;             // how far the land is drawn; beyond it there is only the round sea
+const float TREE_T = 1500.0;             // every tree by itself up to here
+const float HOUSE_T = 1700.0;            // ... and every house
+const float SHADE_T = 1100.0;            // trees and houses shade their surroundings up to here
+const int SHADE_STEPS = 4;
+const int MIRROR_STEPS = 9;              // mountains in the water
+const float MIRROR_T = 5200.0;
+const float TREE_GAP = 8.0;              // metres from tree to tree where the forest is thick
+const float FINE_W = 6.0;                // cracks, floes and ripples are drawn while a pixel is narrower than this (metres)
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -49,7 +63,7 @@ float steps(float x, float n, float dith) {
 
 // ---- far from home every copy of the map is a little different: some islands lie deeper, some skies are clearer (world.gd has the same)
 float far_k(vec2 p) {
-	return smoothstep(11000.0, 24000.0, distance(p, home));
+	return smoothstep(36000.0, 56000.0, distance(p, home));
 }
 
 float sunk(vec2 p) {
@@ -58,30 +72,55 @@ float sunk(vec2 p) {
 	return k * clamp(110.0 + 190.0 * sin(p.x / 9100.0 + 1.3) * sin(p.y / 7700.0 + 0.4) + 130.0 * sin(p.x / 23000.0 - p.y / 17000.0 + 2.0), 0.0, 420.0);
 }
 
+// ---- which land this is: x = the desert, y = the frozen north, z = the jungle, nothing at all = the islands (world.gd has the same)
+vec3 climate(vec2 p) {
+	vec2 q = mod(p - CORNER, W) - W * 0.5 + 260.0 * sin(p.yx * TAU / W * vec2(7.0, 6.0) + vec2(1.0, 2.0)) + 120.0 * sin(p.yx * TAU / W * vec2(23.0, 19.0));
+	vec2 k = smoothstep(vec2(900.0), vec2(2300.0), min(q, W * 0.5 - q));
+	return vec3(k.x * (1.0 - k.y), (1.0 - k.x) * k.y, k.x * k.y);
+}
+
 float thin(vec2 p) {
+	vec3 c = climate(p);
+	float most = 1.0 - 0.55 * c.x - 0.15 * c.y + 0.15 * c.z;
 	float k = far_k(p);
-	if (k <= 0.0) return 1.0;
-	return mix(1.0, clamp(0.75 + 1.1 * sin(p.x / 14000.0 + 2.0) * sin(p.y / 19000.0 + 1.0) + 0.6 * sin((p.x + p.y) / 31000.0), 0.0, 1.15), k);
+	if (k <= 0.0) return most;
+	return most * mix(1.0, clamp(0.75 + 1.1 * sin(p.x / 14000.0 + 2.0) * sin(p.y / 19000.0 + 1.0) + 0.6 * sin((p.x + p.y) / 31000.0), 0.0, 1.15), k);
 }
 
 // ---- things that stand on the land
-float tree(vec2 p, float dens) {
-	vec2 b = floor(p / 8.0 - 0.5);
+// Round ones on the islands, firs in the north, a tall canopy in the jungle, palms in the desert.
+float tree(vec2 p, float dens, vec3 cl) {
+	vec2 b = floor(p / TREE_GAP - 0.5);
 	float top = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 c = b + vec2(float(i & 1), float(i >> 1));
 		float r1 = hash(c), r2 = hash(c + 911.0);
 		if (r1 * 0.75 + 0.2 > dens) continue;
-		vec2 m = (c + 0.25 + 0.5 * vec2(r2, fract(r1 * 7.7))) * 8.0;
+		vec2 m = (c + 0.25 + 0.5 * vec2(r2, fract(r1 * 7.7))) * TREE_GAP;
 		float r = 3.6 + 1.9 * fract(r2 * 9.1);
 		float q = r * r - dot(p - m, p - m);
-		if (q > 0.0) top = max(top, sqrt(q) * 1.15 + 1.5);
+		if (q <= 0.0) continue;
+		float h = sqrt(q) * 1.15 + 1.5;
+		if (cl.y > 0.5) h = (r - distance(p, m)) * 2.3 + 1.0;
+		else if (cl.z > 0.5) h = h * 1.25 + 4.5 + (r2 > 0.86 ? 4.5 : 0.0);
+		else if (cl.x > 0.5) h = q > r * r * 0.40 ? h * 0.6 + 4.6 : 0.0;
+		top = max(top, h);
 	}
 	return top;
 }
 
+// how high the treetops can be there
+float crown(vec3 cl) {
+	return cl.y > 0.5 ? 13.7 : (cl.z > 0.5 ? 18.8 : (cl.x > 0.5 ? 9.3 : 7.5));
+}
+
+// how the villages build: the walls, and what the roof adds (world.gd: roof_form)
+vec2 roof_form(vec3 cl) {
+	return cl.x > 0.5 ? vec2(5.0, 0.0) : (cl.y > 0.5 ? vec2(4.0, 5.0) : (cl.z > 0.5 ? vec2(3.0, 4.6) : vec2(4.4, 3.4)));
+}
+
 // villages: x = roof height here (0 = no house), y = which house, z = across the ridge -1..1
-vec3 house(vec2 p) {
+vec3 house(vec2 p, vec3 cl) {
 	vec2 c = floor(p / 30.0);
 	float r = hash(c + 1200.0);
 	if (r < 0.52) return vec3(0.0);
@@ -95,20 +134,42 @@ vec3 house(vec2 p) {
 		float n = hash(floor(p / 1.6) + 77.0);
 		return vec3(min(e.x, e.y) < 1.1 ? 0.7 + 3.0 * n * n : 0.5 + 0.9 * n, r, 9.0);
 	}
-	return vec3(4.4 + 3.4 * (1.0 - abs(z)), r, z);
+	vec2 form = roof_form(cl);
+	return vec3(form.x + form.y * (1.0 - abs(z)), r, z);
 }
 
 // How much of the sun reaches a place among trees and houses: a few steps towards it, over what stands there.
-float among(vec3 p, float base, float dens, bool in_woods, float dith) {
+float among(vec3 p, float base, float dens, bool in_woods, float dith, vec3 cl) {
 	float k = 1.0;
 	vec2 way = sun_dir.xz / max(sun_dir.y, 0.24);
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < SHADE_STEPS; i++) {
 		float up = (float(i) + 0.6 + dith * 0.5) * 1.9;
 		vec2 q = p.xz + way * up;
-		float h = in_woods ? tree(q, dens) : house(q).x;
+		float h = in_woods ? tree(q, dens, cl) : house(q, cl).x;
 		if (h > p.y - base + up + 0.4) k = min(k, 0.30);
 	}
 	return k;
+}
+
+// what grows and lies here: forest, rock, metres to the coast (the sea counts below zero), ground of a kind of its own
+vec4 cover(vec2 p, float lod) {
+	vec4 c = textureLod(cover_map, p / W, lod);
+	c.b = 32.0 - c.b * 512.0;
+	return c;
+}
+
+// cells like dried mud or broken ice: x = metres to the nearest crack, y = which cell (0 .. 1)
+vec2 cells(vec2 p, float size) {
+	vec2 b = floor(p / size), f = p / size - b;
+	float d1 = 9.0, d2 = 9.0, id = 0.0;
+	for (int i = 0; i < 9; i++) {
+		vec2 c = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
+		float h = hash(b + c + 77.0);
+		vec2 r = c + 0.5 + 0.40 * (vec2(h, hash(b + c + 311.0)) * 2.0 - 1.0) - f;
+		float d = dot(r, r);
+		if (d < d1) { d2 = d1; d1 = d; id = h; } else d2 = min(d2, d);
+	}
+	return vec2((sqrt(d2) - sqrt(d1)) * 0.5 * size, id);
 }
 
 // (the bases are a little rocky on the map, .32: no houses and no fields there)
@@ -164,7 +225,7 @@ vec3 lit(vec3 a, float k, float ao) {
 }
 
 float cloud_top(vec2 p, float lod) {
-	return textureLod(cloud_map, (p + cloud_off) / W, lod).r * 127.5 * cloud_tall * thin(p);
+	return textureLod(cloud_map, (p + cloud_off) / CLOUDS_W, lod).r * 127.5 * cloud_tall * thin(p);
 }
 
 // How much sun gets through the clouds down to p.
@@ -213,7 +274,7 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 			vec3 p = o + d * t;
 			float w = t * px_ang;
 			float lod = clamp(log2(w / 4.0) - 0.5, 0.0, 5.0);
-			vec2 c = textureLod(cloud_map, (p.xz + cloud_off) / W, lod).rg;
+			vec2 c = textureLod(cloud_map, (p.xz + cloud_off) / CLOUDS_W, lod).rg;
 			float tall = c.r * 127.5 * cloud_tall * thin(p.xz);
 			float least = min(5.0, 0.6 + t * 0.022) + max(float(i) - 48.0, 0.0) * 0.5;
 			float s;
@@ -277,7 +338,7 @@ void fragment() {
 	float hl = max(length(d.xz), 0.0001);
 	float bend = BEND * hl * hl;
 	const float ROOF = 614.0;
-	float t_max = 24000.0;
+	float t_max = SEE_T;
 	int hit = 0;                                 // 1 land or sea, 3 the far sea
 	float t = 0.6;
 	if (o.y > ROOF) {                            // down to where the land can begin
@@ -287,6 +348,7 @@ void fragment() {
 	float last = t;
 	bool woods = false;
 	bool town = false;
+	vec3 cl = vec3(0.0);
 	float tree_t = TREE_T * (0.72 + 0.28 * hash(FRAGCOORD.xy + 40.0));
 	for (int i = 0; i < STEPS; i++) {
 		if (t > t_max) break;
@@ -298,16 +360,28 @@ void fragment() {
 		float dy = d.y + 2.0 * bend * t;
 		if (dy > 0.0 && p.y > ROOF) { t = t_max + 1.0; break; }
 		float w = t * px_ang;
-		vec4 m = textureLod(world_map, p.xz / W, clamp(log2(w / 8.0), 0.0, 6.0));
-		float h = max(m.r - sunk(p.xz), 0.0);
+		float lod = clamp(log2(w / 8.0), 0.0, 6.0);
+		float raw = textureLod(world_map, p.xz / W, lod).r;
+		float h = max(raw - sunk(p.xz), 0.0);
 		float gap = p.y - h;
-		woods = m.g > 0.42 && t < tree_t && h > 5.0;
+		woods = false;
 		town = false;
-		if (woods) {
-			if (gap < 9.0) gap -= tree(p.xz, m.g); else gap -= 7.5;
-		} else if (t < 1700.0 && gap < 60.0 && village(m, p.xz)) {
-			town = true;
-			if (gap < 8.5) gap -= house(p.xz).x; else gap -= 8.0;
+		if (t < HOUSE_T && h > 5.0) {              // what stands on the land only counts near by, and low down
+			if (gap > 60.0) {
+				gap -= 20.0;
+			} else {
+				vec4 c = cover(p.xz, lod);
+				woods = c.r > 0.42 && t < tree_t;
+				if (woods) {
+					cl = climate(p.xz);
+					float most = crown(cl);
+					if (gap < most + 1.5) gap -= tree(p.xz, c.r, cl); else gap -= most;
+				} else if (village(vec4(raw, c.rgb), p.xz)) {
+					town = true;
+					cl = climate(p.xz);
+					if (gap < 9.7) gap -= house(p.xz, cl).x; else gap -= 9.2;
+				}
+			}
 		}
 		if (gap < 0.0) { hit = 1; break; }
 		float cn = texelFetch(cone_map, ivec2(floor(mod(p.xz, W) / 16.0)), 0).r;
@@ -335,10 +409,10 @@ void fragment() {
 			for (int i = 0; i < 6; i++) {
 				float q = (a + b) * 0.5;
 				vec3 pp = o + d * q;
-				vec4 m = textureLod(world_map, pp.xz / W, 0.0);
-				float h = max(m.r - sunk(pp.xz), 0.0);
-				if (woods && m.g > 0.42) h += tree(pp.xz, m.g);
-				else if (town) h += house(pp.xz).x;
+				float h = max(textureLod(world_map, pp.xz / W, 0.0).r - sunk(pp.xz), 0.0);
+				float dens = woods ? textureLod(cover_map, pp.xz / W, 0.0).r : 0.0;
+				if (woods && dens > 0.42) h += tree(pp.xz, dens, cl);
+				else if (town) h += house(pp.xz, cl).x;
 				if (pp.y + bend * q * q < h) b = q; else a = q;
 			}
 			t = b;
@@ -348,7 +422,10 @@ void fragment() {
 		p = o + d * t;
 		float py = hit == 1 ? p.y + bend * t * t : 0.0;
 		vec3 pw = vec3(p.x, py, p.z);
-		vec4 m = textureLod(world_map, p.xz / W, clamp(log2(w / 8.0), 0.0, 6.0));
+		float lod = clamp(log2(w / 8.0), 0.0, 6.0);
+		vec4 cov = cover(p.xz, lod);
+		vec4 m = vec4(textureLod(world_map, p.xz / W, lod).r, cov.rgb);
+		cl = climate(p.xz);
 		float sink = sunk(p.xz);
 		m.r -= sink;
 		vec4 n1 = texture(noise_map, p.xz / 512.0);
@@ -357,7 +434,14 @@ void fragment() {
 		float sun = under_cloud(pw, w) * clear_sun(pw, sink) * cast_sun(pw + vec3(0.0, 0.3, 0.0), dith);
 		float warm = 0.10;
 		vec3 fires = vec3(0.0);
-		if (m.r <= 0.05) {
+		// which land's ground is drawn here: the borders are frayed, not blurred
+		float fray = (n1.r - 0.5) * 0.65 + dith * 0.2;
+		int kind = cl.x + fray > 0.5 ? 1 : (cl.y + fray > 0.5 ? 2 : (cl.z + fray > 0.5 ? 3 : 0));
+		bool odd = cov.a > 0.5 && m.r > 0.05;
+		bool pool = odd && kind == 3 && distance(p.xz, lake_at.xy) < lake_at.z;            // the water behind the dam
+		bool mud = pool && n1.g * 0.6 + n3.r * 0.4 > 1.0 - lake_at.w / 34.0;                  // ... has run out
+		if (pool && !mud) m.a = -400.0;
+		if (m.r <= 0.05 || (pool && !mud)) {
 			// ---- the sea
 			float off = (sink > 0.5 ? min(-m.r * 3.0, 900.0) : -m.a) + (n1.r - 0.5) * 46.0;
 			vec3 deep = mix(vec3(0.050, 0.215, 0.52), vec3(0.030, 0.150, 0.43), smoothstep(0.40, 0.62, n3.r));
@@ -366,6 +450,12 @@ void fragment() {
 			col = mix(col, vec3(0.09, 0.40, 0.72), smoothstep(0.0, 0.55, shoal));
 			col = mix(col, vec3(0.20, 0.62, 0.80), smoothstep(0.55, 0.86, shoal));
 			col = mix(col, vec3(0.50, 0.83, 0.86), smoothstep(0.88, 1.0, shoal) * step(off, 44.0));
+			// each land's own water: green over desert sand, black and cold in the north, brown and green out of the jungle's rivers
+			vec3 bright = mix(vec3(0.030, 0.200, 0.420), vec3(0.23, 0.70, 0.66), smoothstep(0.0, 0.9, shoal));
+			vec3 cold = mix(vec3(0.022, 0.095, 0.205), vec3(0.090, 0.270, 0.360), smoothstep(0.35, 1.0, shoal));
+			vec3 murk = mix(vec3(0.030, 0.165, 0.330), vec3(0.130, 0.345, 0.260), smoothstep(0.0, 0.8, shoal));
+			if (pool) murk = mix(vec3(0.030, 0.150, 0.170), vec3(0.060, 0.230, 0.200), n3.r);
+			col = mix(mix(mix(col, bright, cl.x), cold, cl.y), murk, cl.z);
 			// waves: two swells that cross
 			float calm = 1.0 / (1.0 + w * w * 0.02);
 			vec4 a1 = texture(noise_map, p.xz / 210.0 + vec2(now_s * 0.011, now_s * 0.017));
@@ -381,13 +471,14 @@ void fragment() {
 			float fr = 0.03 + 0.80 * pow(1.0 - clamp(dot(-d, n), 0.0, 1.0), 4.0);
 			fr *= mix(1.0, 0.45, smoothstep(3000.0, 9000.0, o.y));
 			vec3 up_there = mix(mix(sky_hor, sky_mid, smoothstep(0.0, 0.30, rf.y)), sky_top, smoothstep(0.25, 0.9, rf.y));
-			if (fr > 0.12 && t < 5200.0 && CARE >= 1.0) {
+			if (fr > 0.12 && t < MIRROR_T && CARE >= 1.0) {
 				float rt = 24.0 + t * 0.01;
-				for (int i = 0; i < 9; i++) {
+				for (int i = 0; i < MIRROR_STEPS; i++) {
 					vec2 q = p.xz + rf.xz * rt;
-					float rh = textureLod(world_map, q / W, 2.0).r - sink;
+					float rh = textureLod(world_map, q / W, 2.0).r - sink - py;
 					if (rh > rf.y * rt) {
-						up_there = lit(rh > 185.0 ? vec3(0.40, 0.36, 0.35) : vec3(0.16, 0.34, 0.13), 0.45, 1.0);
+						vec3 bank = rh > 185.0 ? vec3(0.40, 0.36, 0.35) : vec3(0.16, 0.34, 0.13);
+						up_there = lit(kind == 1 ? vec3(0.66, 0.44, 0.27) : (kind == 2 ? vec3(0.62, 0.67, 0.74) : bank), 0.45, 1.0);
 						up_there = mix(up_there, sky_hor, haze(o, p, t + rt));
 						break;
 					}
@@ -417,6 +508,27 @@ void fragment() {
 				foam = foam || (wave < 46.0 && roll > 0.86 && n2.b > 0.40 + wave * 0.007);
 				if (foam) col = lit(vec3(0.94, 0.98, 1.0), 0.8 * sun, 1.0);
 			}
+			// ---- ice on the northern sea: a solid edge along the shore, floes further out
+			if (cl.y > 0.03 && !pool) {
+				float pack = texture(noise_map, p.xz / 4096.0 + now_s * 0.00004).r;
+				float much = cl.y * clamp(0.10 + 0.75 * (1.0 - smoothstep(20.0, 330.0, off)) + (pack - 0.52) * 2.3, 0.0, 1.0);
+				vec3 floe = mix(vec3(0.70, 0.81, 0.90), vec3(0.92, 0.95, 0.98), n2.g);
+				vec3 above = lit(floe, 0.9 * sun, 1.0);
+				if (w < FINE_W) {
+					vec2 slow = p.xz + vec2(now_s * 0.35, sin(now_s * 0.05) * 6.0);
+					vec2 big = cells(slow, 54.0), small = cells(slow, 15.0);
+					bool on = big.y < much && big.x > 1.2 + 3.0 * n2.r;
+					bool bit = !on && small.y < much * 0.55 && small.x > 0.7;
+					if (on || bit) {
+						float rim = on ? smoothstep(1.2, 5.5, big.x) : smoothstep(0.7, 2.4, small.x);
+						vec3 at_rim = lit(vec3(0.36, 0.66, 0.78), 0.7 * sun, 1.0);
+						col = mix(col, mix(at_rim, above, steps(rim, 3.0, dith)), 1.0 - smoothstep(FINE_W * 0.6, FINE_W, w));
+						m.a = -900.0;                                                       // no surf on it
+						fr = 0.0;
+					}
+				}
+				if (w > FINE_W * 0.6) col = mix(col, above, steps(much * 0.85, 6.0, dith) * smoothstep(FINE_W * 0.6, FINE_W, w));
+			}
 			fires = fire_glow(pw, vec3(0.0, 0.7, 0.0)) * (0.25 + 0.5 * fr);
 			col += floor(fires * 6.0 + 0.5 + dith * 0.8) / 6.0 * 0.6;
 			warm = 0.06 + 0.10 * (a1.r - 0.5) * calm;
@@ -438,9 +550,106 @@ void fragment() {
 			float fine = 1.0 - smoothstep(2.0, 9.0, w);
 			if (stone) n = normalize(n + vec3(n2.r - 0.5, n2.b - 0.5, texture(noise_map, p.xz / 47.0 + py * 0.013).g - 0.5) * (0.65 * fine + 0.25));
 			float ao = clamp(0.80 + (m.r + sink - textureLod(world_map, p.xz / W, 4.5).r) / 170.0, 0.52, 1.12);
+			vec3 glow = vec3(0.0);
 			float k = max(dot(n, sun_dir), 0.0) * 1.12 + 0.04;
 			float d2 = (n2.a - 0.5) * 0.10;
-			if (m.r < 3.6 + n1.r * 3.0 && sink < 0.5) {
+			if (kind == 1) {                                                                    // ---- the desert
+				float rise = py + (n1.r - 0.5) * 9.0;
+				if (odd) {                                                                      // salt, dried into plates
+					col = mix(vec3(0.86, 0.83, 0.76), vec3(0.97, 0.96, 0.93), n2.g);
+					if (w < FINE_W * 0.5 && cells(p.xz, 9.0).x < 0.34 + w * 0.3) col *= 0.84;
+					stone = false;
+				} else if (stone && slope > 0.20) {                                             // the walls: beds of red, ochre and cream
+					float bed = rise / 7.5;
+					float r = hash(vec2(floor(bed), 5.0));
+					float under = hash(vec2(floor(rise / 31.0), 9.0));
+					col = r > 0.80 ? vec3(0.83, 0.66, 0.45) : (r > 0.52 ? vec3(0.74, 0.41, 0.24) : (r > 0.22 ? vec3(0.62, 0.30, 0.19) : vec3(0.50, 0.24, 0.18)));
+					col = mix(col, under > 0.6 ? vec3(0.80, 0.55, 0.33) : vec3(0.56, 0.27, 0.18), 0.40);
+					if (fract(bed) < 0.18 && w < 5.0) col *= 0.80;
+					col *= 0.88 + 0.26 * steps(n2.b, 4.0, dith);
+				} else if (m.r < 4.5 + n1.r * 3.0) {
+					col = mix(vec3(0.86, 0.72, 0.48), vec3(0.96, 0.87, 0.64), n2.r);
+				} else {
+					float grit = steps(n1.g * 0.55 + n2.r * 0.25 + n3.b * 0.30, 6.0, dith);
+					col = mix(vec3(0.79, 0.58, 0.36), vec3(0.92, 0.75, 0.49), grit);
+					col = mix(col, vec3(0.70, 0.40, 0.24), steps(smoothstep(0.26, 0.52, m.b + (n2.g - 0.5) * 0.3), 4.0, dith) * 0.85);      // bare red ground
+					col = mix(col, vec3(0.90, 0.80, 0.60), smoothstep(0.58, 0.82, n3.a) * 0.5);
+					if (w < 1.6) {                                                                 // ripples, blown by the wind
+						float rip = fract((p.x * 0.91 + p.z * 0.41 + (n2.r - 0.5) * 9.0) / 1.9);
+						col *= 1.0 + (abs(rip - 0.5) - 0.25) * 0.26 * (1.0 - smoothstep(0.7, 1.6, w));
+					}
+					if (w < 3.4 && slope < 0.5) {                                                  // thorn bushes
+						vec2 ci = floor(p.xz / 5.0);
+						float r = hash(ci + 41.0);
+						if (r > 0.985 - 0.07 * smoothstep(0.45, 0.75, n3.r) && length(fract(p.xz / 5.0) - 0.5) < 0.20 + 0.10 * fract(r * 91.0)) { col = vec3(0.34, 0.36, 0.17); k *= 0.8; }
+					}
+					col = mix(col, vec3(0.38, 0.50, 0.18), smoothstep(0.12, 0.42, m.g) * 0.9);     // the oasis
+				}
+			} else if (kind == 2) {                                                             // ---- the frozen north
+				bool cliff = rk > 0.52 || slope > 1.25;
+				if (odd) {                                                                      // glaciers, and lakes under ice
+					float flow = m.r / 7.0 + (n1.r - 0.5) * 2.4 + (n2.g - 0.5) * 0.8;
+					col = mix(vec3(0.58, 0.78, 0.89), vec3(0.88, 0.94, 0.98), steps(n1.g * 0.6 + n2.r * 0.4, 5.0, dith));
+					if (slope > 0.05) {                                                             // it breaks where it bends
+						float gape = abs(fract(flow) - 0.5) * 2.0;
+						if (w < 9.0 && gape < 0.13 + 0.12 * n2.b) col = mix(vec3(0.17, 0.42, 0.60), vec3(0.36, 0.64, 0.78), n2.r);
+					} else if (w < FINE_W) {
+						col = mix(vec3(0.42, 0.62, 0.76), vec3(0.70, 0.83, 0.90), n1.g);
+						if (cells(p.xz, 33.0).x < 0.30 + w * 0.25) col = vec3(0.90, 0.95, 0.99);
+					}
+					stone = false;
+					n = normalize(vec3(-g.x, 1.0, -g.y));
+				} else if (m.r < 0.9 + n1.r * 1.5) {
+					col = mix(vec3(0.34, 0.36, 0.40), vec3(0.52, 0.54, 0.58), n2.r);               // shingle
+				} else if (cliff && n.y < 0.90) {
+					float bed = py + (n1.r - 0.5) * 30.0 + (p.x + p.z) * 0.12;
+					col = mix(vec3(0.235, 0.245, 0.285), vec3(0.42, 0.43, 0.475), steps(n1.g * 0.6 + 0.4 * fract(floor(bed / 23.0) * 0.41), 5.0, dith));
+					if (fract(bed / 23.0) < 0.02 + 0.08 * n2.r && n1.b + 0.4 * n2.g > 0.80 && w < 4.0) col = mix(col, vec3(0.80, 0.85, 0.92), 0.75);      // snow on some ledges
+					col = mix(col, vec3(0.86, 0.90, 0.96), smoothstep(0.62, 0.86, n.y + (n2.b - 0.5) * 0.30));
+				} else {
+					col = mix(vec3(0.80, 0.86, 0.95), vec3(0.97, 0.98, 1.0), steps(n1.g * 0.5 + n2.g * 0.5, 5.0, dith));
+					if (m.r < 46.0 && slope < 0.35) col = mix(col, vec3(0.56, 0.53, 0.45), steps(smoothstep(0.70, 0.86, n3.a + (n2.r - 0.5) * 0.25), 4.0, dith) * 0.55);      // the ground looks through
+					k = mix(k, 0.62, 0.55);                                                             // snow is bright wherever it lies
+					ao *= 1.16;
+					if (w < 1.8) col *= 0.97 + 0.05 * step(0.5, fract((p.x * 0.35 + p.z + (n2.r - 0.5) * 16.0) / 4.2));                       // drifts
+					stone = false;
+				}
+			} else if (kind == 3) {                                                             // ---- the jungle
+				if (mud) {
+					col = mix(vec3(0.25, 0.19, 0.13), vec3(0.40, 0.32, 0.22), n2.g);
+					if (w < FINE_W && cells(p.xz, 12.0).x < 0.4 + w * 0.3) col *= 0.7;
+				} else if (odd) {                                                               // lava: black skin, and the fire under it
+					col = mix(vec3(0.045, 0.040, 0.045), vec3(0.11, 0.09, 0.09), n2.g);
+					float gape = w < FINE_W ? cells(p.xz + vec2(0.0, now_s * 0.25), 13.0).x : 1.6 * n2.b;
+					float heat = 1.0 - smoothstep(0.35, 1.9 + 1.5 * n1.g, gape);
+					heat = max(heat, smoothstep(470.0, 500.0, m.r) * (0.55 + 0.45 * n2.r));        // the crater is open
+					glow = mix(vec3(0.75, 0.10, 0.02), vec3(2.3, 0.95, 0.20), heat) * heat * (0.85 + 0.15 * sin(now_s * 0.7 + n1.r * 20.0));
+					warm += 0.75 * heat + 0.15;
+					stone = false;
+				} else if (m.b > 0.30 && m.r > 170.0) {                                         // the volcano: ash and basalt
+					col = mix(vec3(0.115, 0.105, 0.110), vec3(0.27, 0.235, 0.225), steps(n1.g * 0.6 + n2.r * 0.4, 5.0, dith));
+					col = mix(col, vec3(0.40, 0.22, 0.15), smoothstep(0.58, 0.85, n3.g) * 0.6);
+				} else if (m.r < 3.2 + n1.r * 2.6 && sink < 0.5) {
+					col = mix(vec3(0.72, 0.62, 0.42), vec3(0.92, 0.85, 0.64), steps(smoothstep(0.4, 4.0, m.r + n2.r * 2.0), 4.0, dith));
+				} else if (stone) {                                                             // limestone, streaked black and green
+					float run = hash(floor(vec2((p.x + p.z) / 2.6, 3.0)));
+					col = mix(vec3(0.50, 0.49, 0.45), vec3(0.74, 0.72, 0.66), steps(n1.g * 0.5 + n2.b * 0.5, 5.0, dith));
+					if (run > 0.66 && w < 4.0) col *= 0.70;
+					col = mix(col, vec3(0.15, 0.36, 0.13), smoothstep(0.52, 0.72, n.y + (n2.r - 0.5) * 0.5));
+				} else {
+					float lush = steps(n1.g * 0.55 + n2.r * 0.25 + n3.b * 0.30, 6.0, dith);
+					col = mix(vec3(0.105, 0.33, 0.10), vec3(0.32, 0.58, 0.16), lush);
+					col = mix(col, vec3(0.56, 0.29, 0.16), steps(smoothstep(0.66, 0.84, n3.a + 0.25 * smoothstep(0.3, 0.8, slope)), 3.0, dith) * 0.75);      // red earth
+					if (w < 2.6) col *= 0.86 + 0.28 * hash(floor(p.xz / 1.7));
+					bool there = m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.31 && n3.g > 0.50;
+					if (there && slope < 0.34) {                                                    // rice, in steps
+						float shelf = (m.r + (n1.r - 0.5) * 3.0) / 1.7;
+						float r = hash(vec2(floor(shelf), floor(p.x / 61.0) + 3.0 * floor(p.z / 83.0)));
+						vec3 crop = r > 0.72 ? mix(vec3(0.20, 0.36, 0.34), sky_mid, 0.35) : (r > 0.35 ? vec3(0.42, 0.66, 0.18) : vec3(0.62, 0.68, 0.24));
+						col = fract(shelf) < 0.16 ? vec3(0.15, 0.31, 0.10) : mix(col, crop, 0.88);
+					}
+				}
+			} else if (m.r < 3.6 + n1.r * 3.0 && sink < 0.5) {
 				col = mix(vec3(0.80, 0.68, 0.43), vec3(0.95, 0.86, 0.60), steps(smoothstep(0.4, 4.0, m.r + n2.r * 2.0), 4.0, dith));
 			} else if (m.r > 322.0 + (n1.r - 0.5) * 110.0 + slope * 24.0 && slope < 1.45) {
 				col = mix(vec3(0.80, 0.86, 0.95), vec3(0.98, 0.99, 1.0), n2.g);
@@ -481,22 +690,26 @@ void fragment() {
 			warm += 0.12 + 0.10 * (n2.r - 0.5);
 			if (m.g > 0.42 && m.r > 5.0) {                                                      // woods
 				vec3 dark = vec3(0.040, 0.165, 0.095), mid = vec3(0.075, 0.300, 0.130), lite = vec3(0.185, 0.460, 0.160);
+				if (kind == 2) { dark = vec3(0.040, 0.105, 0.100); mid = vec3(0.095, 0.205, 0.180); lite = vec3(0.70, 0.78, 0.86); }
+				else if (kind == 3) { dark = vec3(0.022, 0.130, 0.060); mid = vec3(0.055, 0.275, 0.090); lite = vec3(0.225, 0.480, 0.110); }
+				else if (kind == 1) { dark = vec3(0.140, 0.180, 0.070); mid = vec3(0.180, 0.340, 0.110); lite = vec3(0.400, 0.540, 0.200); }
 				if (woods) {
-					float t0 = tree(p.xz, m.g);
+					float t0 = tree(p.xz, m.g, cl);
 					if (t0 > 0.0) {
-						vec2 tg = vec2(tree(p.xz + vec2(0.9, 0.0), m.g), tree(p.xz + vec2(0.0, 0.9), m.g)) - t0;
+						vec2 tg = vec2(tree(p.xz + vec2(0.9, 0.0), m.g, cl), tree(p.xz + vec2(0.0, 0.9), m.g, cl)) - t0;
 						float tk = dot(normalize(vec3(-tg.x, 0.9, -tg.y)), sun_dir) + (n2.a - 0.5) * 0.3;
 						col = t0 < 2.6 ? dark : mix(mid, lite, steps(tk, 4.0, dith));
-						col = mix(col, col * vec3(1.35, 1.12, 0.75), step(0.62, n1.b));
+						if (kind == 1 && t0 < 6.6) col = vec3(0.36, 0.27, 0.17);                      // a palm's stem
+						if (kind != 2) col = mix(col, col * vec3(1.35, 1.12, 0.75), step(0.62, n1.b));
 						k = 0.35 + 0.45 * tk;
-						ao *= 0.75 + 0.25 * clamp(t0 / 6.0, 0.0, 1.0);
+						ao *= 0.75 + 0.25 * clamp(t0 / (crown(cl) * 0.8), 0.0, 1.0);
 					} else {
 						col *= 0.62;
 					}
 				} else if (m.g > 0.46) {
 					float r = hash(floor(p.xz / clamp(w * 1.1, 4.0, 48.0)));
 					vec3 a = mix(mid, r > 0.70 ? lite : (r > 0.25 ? mid : dark), 1.0 - smoothstep(5.0, 22.0, w));
-					col = mix(col, mix(a, a * vec3(1.35, 1.12, 0.75), step(0.62, n1.b)), 0.92);
+					col = mix(col, kind == 2 ? a : mix(a, a * vec3(1.35, 1.12, 0.75), step(0.62, n1.b)), kind == 2 ? 0.80 : 0.92);
 				}
 				warm += 0.05;
 			}
@@ -505,21 +718,28 @@ void fragment() {
 				col = mix(col, mix(vec3(0.105, 0.085, 0.070), vec3(0.045, 0.042, 0.045), step(0.45, n2.g)), b * 0.92);
 				warm += 0.14 * b;
 			}
-			if ((woods || town) && t < 1100.0) sun *= mix(among(vec3(p.x, py, p.z), m.r, m.g, woods, dith), 1.0, smoothstep(700.0, 1100.0, t));
+			if ((woods || town) && t < SHADE_T) sun *= mix(among(vec3(p.x, py, p.z), m.r, m.g, woods, dith, cl), 1.0, smoothstep(SHADE_T * 0.64, SHADE_T, t));
 			if (town) {
-				vec3 hs = house(p.xz);
+				vec3 hs = house(p.xz, cl);
 				if (hs.z > 8.0) {                                                                // rubble
 					col = mix(vec3(0.115, 0.10, 0.095), vec3(0.42, 0.35, 0.30), step(0.55, hash(floor(p.xz / 1.6) + 77.0)));
 					ao = 0.85;
 				} else if (hs.x > 0.0 && py > m.r + 0.5) {
 					warm += 0.12;
 					float over = py - m.r;
-					if (over < 4.2) {
-						col = fract(hs.y * 41.0) > 0.5 ? vec3(0.93, 0.90, 0.82) : vec3(0.86, 0.80, 0.70);
+					bool one = fract(hs.y * 41.0) > 0.5;
+					if (over < roof_form(cl).x - 0.2) {
+						col = one ? vec3(0.93, 0.90, 0.82) : vec3(0.86, 0.80, 0.70);
+						if (kind == 1) col = one ? vec3(0.84, 0.64, 0.42) : vec3(0.93, 0.80, 0.60);
+						else if (kind == 2) col = one ? vec3(0.62, 0.17, 0.14) : vec3(0.80, 0.66, 0.34);
+						else if (kind == 3) col = one ? vec3(0.50, 0.38, 0.24) : vec3(0.66, 0.54, 0.36);
 						k = 0.55;
 						if (w < 1.4 && fract((p.x + p.z) / 3.2) > 0.62 && over > 1.4 && over < 3.0) col = night > 0.5 ? vec3(3.0, 2.0, 0.9) : vec3(0.22, 0.28, 0.36);
 					} else {
 						col = fract(hs.y * 23.0) > 0.4 ? vec3(0.78, 0.33, 0.20) : vec3(0.55, 0.27, 0.22);
+						if (kind == 1) col = one ? vec3(0.78, 0.60, 0.40) : vec3(0.88, 0.74, 0.54);
+						else if (kind == 2) col = fract(hs.y * 23.0) > 0.25 ? vec3(0.93, 0.96, 1.0) : vec3(0.36, 0.38, 0.43);
+						else if (kind == 3) col = one ? vec3(0.56, 0.46, 0.27) : vec3(0.42, 0.35, 0.22);
 						k = hs.z > 0.0 ? 0.95 : 0.55;
 						if (w < 1.2) col *= 0.88 + 0.16 * step(0.5, fract(py * 1.6));
 					}
@@ -527,7 +747,7 @@ void fragment() {
 				}
 			}
 			fires = fire_glow(pw, n);
-			col = lit(col, steps((k + d2) * sun, 9.0, dith), ao) + col * floor(fires * 7.0 + 0.5 + dith * 0.8) / 7.0 * 1.2;
+			col = lit(col, steps((k + d2) * sun, 9.0, dith), ao) + col * floor(fires * 7.0 + 0.5 + dith * 0.8) / 7.0 * 1.2 + glow;
 			warm += 0.05 * k;
 			// lamps along the coast at night
 			if (night > 0.5 && m.r > 4.0 && m.r < 62.0 && n3.g > 0.60) {

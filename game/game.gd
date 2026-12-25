@@ -5,7 +5,7 @@ extends Stage
 
 
 
-const WAR_STEPS: Array[String] = ["town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home"]
+const WAR_STEPS: Array[String] = ["town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home", "flood", "dark"]
 
 
 # ---------------------------------------------------------------- starting
@@ -15,6 +15,9 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which]
+		if which == Sorties.FREE:                     # ... in the town he picked
+			data = data.duplicate()
+			data.merge(Sorties.PLACES[Sorties.place], true)
 		steps = data.steps
 		skill = data.skill
 	else:
@@ -25,6 +28,7 @@ func begin(which: int) -> void:
 	if data.has("clouds"):
 		world.raise_clouds(data.clouds)
 	middle = place_of(data.near)
+	settle_home(data.get("home", "field"))
 	_crew_in()
 	if data.start == "runway":
 		state = "fly"
@@ -43,7 +47,11 @@ func begin(which: int) -> void:
 			from = field + Vector3(0, 0, float(data.back)).rotated(Vector3.UP, randf_range(-0.12, 0.12))
 		elif data.has("out"):                         # a long way to a base: we come from Haven's side
 			from = middle + (Vector3(field.x - middle.x, 0, field.z - middle.z).normalized() * float(data.out)).rotated(Vector3.UP, randf_range(-0.5, 0.5))
+		elif data.has("from"):                        # from this side of it
+			from = middle + Vector3(data.from[0], 0, data.from[1])
 		from.y = maxf(World.floor_y(from.x, from.z) + 260.0, 520.0)
+		if data.has("from"):
+			from.y = World.floor_y(from.x, from.z) + float(data.from[2])
 		player.position = from
 		if data.has("back"):
 			from.y = 1100.0
@@ -66,9 +74,10 @@ func begin(which: int) -> void:
 		wing.side = 0
 		if player.wheels:
 			wing.position = field + Vector3(-160, 240, 1500)
-	banner = data.name
+	banner = data.name if which != Sorties.FREE else data.town_name
 	banner_t = 3.2
 	war.begin()
+	world.breathe(player.position, 0.0)
 
 
 func _crew_in() -> void:
@@ -128,6 +137,7 @@ func tick(dt: float) -> void:
 		slowmo -= dt
 		dt *= 0.35
 	state_t += dt
+	world.breathe(cam.position, dt)
 	if world.tick(dt):
 		Snd.play("thunder%d" % randi_range(1, 2), -4.0, randf_range(0.85, 1.1), randf_range(0.2, 1.4))
 	fx.now = world.clock
@@ -1109,9 +1119,9 @@ func friendly_fire(q: Town.Block, dmg: float) -> void:
 		return
 	if not used.has("own"):
 		used["own"] = true
-		say("own")
+		say("own" if q.kind == "c_stadium" else "own2")
 	if clock - own_t > 1.0:
-		say_feed("CEASE FIRE! THAT IS THE SHELTER", Pix.RED)
+		say_feed("CEASE FIRE! THAT IS THE SHELTER" if q.kind == "c_stadium" else "CEASE FIRE! THOSE ARE OURS", Pix.RED)
 	own_t = clock
 	hurt = maxf(hurt, 0.4)
 	score = maxi(score - int(dmg), 0)
@@ -1121,7 +1131,10 @@ func friendly_fire(q: Town.Block, dmg: float) -> void:
 
 func shelter_gone() -> void:
 	if guard:
-		lose("losts" if not used.has("ownlost") else "losto")
+		if town.shelter.kind != "c_stadium":
+			lose("lostp")
+		else:
+			lose("losts" if not used.has("ownlost") else "losto")
 
 
 func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
@@ -1467,7 +1480,7 @@ func _step(s: Dictionary) -> bool:
 		if not landing:
 			landing = true
 			landed_ok = false
-			goal_text = "LAND AT HAVEN"
+			goal_text = "LAND AT %s" % Sorties.HOMES[home_at]
 			goal_of = "home"
 			hint = "gear"
 			hint_t = 12.0
@@ -1477,7 +1490,7 @@ func _step(s: Dictionary) -> bool:
 		var d := Vector2(player.position.x - field.x, player.position.z - field.z).length()
 		if d < 4200.0 and not used.has("land1") and not player.wheels:
 			used["land1"] = true
-			say("land1")
+			say("land1" if home_at == "field" else "land3")
 		skip_t = skip_t + step_dt if pad.look and not strike.watching else 0.0
 		if landed_ok:
 			say("land2")
@@ -1527,16 +1540,25 @@ func _step(s: Dictionary) -> bool:
 
 ## The steps that only the war has.
 func _war_step(s: Dictionary) -> bool:
-	if s.has("town"):                               # the city, streets and all
-		town.raise_city(place_of(s.town))
+	if s.has("town"):                               # a whole town, streets and all ("here": the one this sortie is about)
+		town.raise_city(place_of(data.near if s.town == "here" else s.town), data.near if s.town == "here" else s.town)
+	elif s.has("dark"):                               # these have lost their radar
+		for f in foes:
+			if f.type == s.dark:
+				f.dark = true
+		say_feed("THEIR LAUNCHERS ARE BLIND", Pix.GREEN)
+	elif s.has("flood"):                              # wait until the water has come so far
+		return flood != null and flood.share() >= float(s.flood)
 	elif s.has("hives"):
 		machines.land_hives(s)
 	elif s.has("bots"):
 		machines.send(s)
 	elif s.has("convoy"):
 		machines.convoy(s)
-	elif s.has("shelter"):                            # people are in there: it must not fall
+	elif s.has("shelter"):                            # people are in there: it must not fall. (Not in a town: what it is, and where)
 		guard = true
+		if s.shelter is String:
+			town.raise([[s.shelter, s.at[0], s.at[1], 0.0]], middle)
 	elif s.has("empty"):                              # everything has been dropped already
 		for k: String in load_now:
 			load_now[k] = 0
@@ -1807,7 +1829,7 @@ func _sounds(dt: float) -> void:
 	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
 	var falling_one: bool = strike.watching and strike.eye != null and strike.eye.fuse < 0.0
 	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)
-	Snd.loop("rain", -14.0 if world.day == "storm" else -60.0, 1.0)
+	Snd.loop("rain", -14.0 if World.DAYS[world.day].has("rain") else -60.0, 1.0)
 	Snd.loop("warn", -13.0 if rockets_at_me() > 0 and state == "fly" else -60.0, 1.0)
 	Snd.loop("pull", -13.0 if pull_up and state == "fly" and not player.wheels else -60.0, 1.0)
 	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, player.gee) if state == "fly" and player.gee > 5.0 else -60.0, 1.0)

@@ -74,6 +74,8 @@ const LINES := {
 	"crash1": ["HAVEN", "Kestrel is down! Get the next jet in the air, now!"],
 	"crash2": ["HAVEN", "We saw the smoke, Kestrel. A new jet is on its way. Watch the ground this time."],
 	"nobombs": ["HAVEN", "You're out of bombs, Kestrel. Land at Haven and we'll load you up again."],
+	"nobombs2": ["HAVEN", "You're out of bombs, Kestrel. Land at the forward strip and they'll load you up again."],
+	"land3": ["HAVEN", "The forward strip has you in sight. Runway is clear. Wheels down, nice and slow."],
 	"land1": ["HAVEN", "Haven Tower. Runway is clear and the wind is calm. Wheels down, nice and slow."],
 	"land2": ["HAVEN", "Welcome home, Kestrel. The ground crew is on its way."],
 	"b1a": ["HAVEN", "That destroyer was carrying fuel, and we know where it was going. Big tanks, on the west island. Burn them."],
@@ -144,7 +146,47 @@ const LINES := {
 	"losto": ["HAVEN", "Cease fire! Cease fire! Kestrel, that was the stadium. That was you."],
 	"lostc": ["HAVEN", "Too many of them got through. That column just reached the city, Kestrel."],
 	"lostr": ["HAVEN", "It's away. The rocket is away. All stations, take cover."],
+	"rf1": ["HAVEN", "Every bomber they fly drinks from that refinery, Kestrel. The three cracking towers are its heart. Break them, and the rest burns by itself."],
+	"rf2": ["BISHOP", "Look at it go! Careful with the smoke, I can't see a thing in there."],
+	"rf3": ["HAVEN", "That's the towers. Now the gas spheres, over on the west side. Stay high. When those go, you don't want to be near them."],
+	"rf4": ["HAVEN", "We can see the fire from Haven, and that's sixteen kilometers. The dune strip is waiting for you. Come and have some shade."],
+	"cn1": ["HAVEN", "Their trucks hide at the bottom of that canyon, and launchers sit along the rim. Fly below two hundred meters and they can't see you. Fly above it, and they will."],
+	"cn2": ["BISHOP", "I'll stay up here and keep the launchers interested. The canyon's all yours. Mind the walls, kid."],
+	"cn3": ["HAVEN", "That was the last truck. The canyon ends at their radar post. Two masts and a bunker. Put them out."],
+	"cn4": ["HAVEN", "They're blind on the whole coast. Good flying, Kestrel. Up you come."],
+	"fj1": ["HAVEN", "Three submarines are lying under the concrete at the end of that fjord, frozen in and waiting for the thaw. We're not going to wait."],
+	"fj2": ["BISHOP", "Flak on both sides, and nowhere to turn. I hate this place. Go in straight and drop on the roof!"],
+	"fj3": ["HAVEN", "The roof's come down. Two destroyers at the quay, and they've just woken up."],
+	"fj4": ["HAVEN", "Nothing in that fjord will ever swim again. Come home before you freeze."],
+	"sl1": ["HAVEN", "Six silos under the snow, Kestrel, and their lids are opening. First take their eyes away. Three radar domes on the hill north of them."],
+	"sl2": ["BISHOP", "Can't see my own wingtips in this. Watch the hill!"],
+	"sl3": ["HAVEN", "Their launchers are blind. Now the silos. All six, before the clock runs out. Soft bombs won't do it, they're made of concrete."],
+	"sl4": ["HAVEN", "Six holes in the snow, and nothing left in them. That's how I like a winter."],
+	"dm1": ["HAVEN", "Mokara makes every gun they have, and the dam above it gives it power and water. Bunker busters, Kestrel, low on the wall. The town was cleared out last night."],
+	"dm2": ["BISHOP", "It's cracking! One more like that!"],
+	"dm3": ["BISHOP", "There it goes! Get up, get up! Look at that water!"],
+	"dm4": ["HAVEN", "It has reached the furnaces. I can hear it over the radio. Burn what's still standing, and that's the end of Mokara."],
+	"dm5": ["HAVEN", "No more guns from there. Remind me to never stand below a dam when you're in the air."],
+	"lp1": ["HAMMER", "Three transports on the strip, engines cold, two hundred people climbing in. And the jungle is moving. Machines, on both sides. I'll load, you shoot."],
+	"lp2": ["HAMMER", "East side now! They're coming out of the trees!"],
+	"lp3": ["HAMMER", "Striders! Give them the one-oh-five!"],
+	"lp4": ["HAVEN", "The first engine is running. Hold them off, Hammer. A few more minutes."],
+	"lp5": ["HAVEN", "All three are rolling. That's everybody, Kestrel. Nobody is left behind on that strip."],
+	"own2": ["HAMMER", "Check your fire! Those are our planes!"],
+	"lostp": ["HAVEN", "We lost the transports. All of them. Pull back, there's nobody left to cover."],
 }
+
+## Our airfields: what data/sites.json calls them, and what we do.
+const HOMES := {"field": "HAVEN", "dune_field": "THE DUNE STRIP", "ice_field": "THE ICE STRIP", "green_field": "THE JUNGLE STRIP"}
+
+## FREE FIRE can be flown over any of these towns. What stands here takes the place of the same thing in its entry below.
+const PLACES := [
+	{"near": "city", "town_name": "PORT VESPER", "day": "afternoon", "home": "field"},
+	{"near": "safran", "town_name": "SAFRAN", "day": "heat", "home": "dune_field"},
+	{"near": "koldvik", "town_name": "KOLDVIK", "day": "polar", "home": "ice_field"},
+	{"near": "mokara", "town_name": "MOKARA", "day": "steam", "home": "green_field"},
+]
+static var place := 0             # which of them is chosen
 
 ## best: the jet the hangar suggests; targets: what stands on an enemy base; land: come home (or hold the look button to skip it).
 ## start: "runway" or "air"; par: seconds for a good time; near: where it happens ("field", ["sea", n], ["land", n])
@@ -153,11 +195,13 @@ const LINES := {
 ## scramble / most / every / spare: fighters take off from it until no more than so many pieces of the runway are left. timer: seconds.
 ## back: so many metres from Haven, flying home. only: the planes it can be flown with. wide: burnt ground and roads over 8 km instead of 4.
 ## Steps of the war: convoy (trucks on a road), town (the city), hives, bots, shelter (must not fall), seat, raze (so much of the city),
-## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end).
+## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end), flood (the water has come this far).
+## home (of the sortie itself): the airfield that is ours, if not Haven (HOMES). from: where we come from, [east, south of it, metres up].
+## low: flying lower than this over the ground, their launchers can't see us.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city with nobody in it (FREE).
 const STRIKES := 13
-const FREE := 24
+const FREE := 30
 
 const LIST := [
 	{
@@ -387,10 +431,64 @@ const LIST := [
 		],
 	},
 	{
-		"id": "free", "music": "day", "name": "FREE FIRE", "day": "afternoon", "start": "air", "out": 3000.0, "clouds": 1100.0, "par": 0, "near": "city", "skill": 0.10, "wing": false, "best": "albatross",
-		"brief": "The whole city, no enemies, and bombs that never run out. How much of it can you bring down?",
+		"id": "refinery", "music": "chase", "name": "BLACK GOLD", "day": "dusk", "start": "air", "out": 4200.0, "clouds": 1200.0, "par": 230, "near": "refinery", "home": "dune_field", "skill": 0.44, "wing": true, "best": "albatross",
+		"brief": "A refinery on the desert coast, at dusk. Everything in it burns. Break the three cracking towers, then the gas spheres, and land on the dune strip.",
 		"steps": [
-			{"town": "city"}, {"plenty": true}, {"goal": "LEVEL THE CITY"}, {"say": "f1a"}, {"hint": "bomb"}, {"raze": 0.90}, {"wait": 2.0}, {"say": "f1b"}, {"win": true},
+			{"goal": "BREAK THE CRACKING TOWERS"}, {"targets": Bases.REFINERY, "at": "refinery", "yard": "refinery"}, {"town": "safran"}, {"say": "rf1"}, {"clear": 0, "of": "cracker", "near": 3000}, {"hint": "bomb"}, {"clear": 1, "of": "cracker"}, {"say": "rf2"}, {"clear": 0, "of": "cracker"},
+			{"heal": 30}, {"say": "rf3"}, {"goal": "BLOW UP THE GAS SPHERES"}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"clear": 0, "of": "sphere"},
+			{"wait": 2.0}, {"say": "rf4"}, {"land": true}, {"win": true},
+		],
+	},
+	{
+		"id": "canyon", "music": "chase", "name": "BELOW THE RIM", "day": "heat", "start": "air", "from": [-1300.0, 3700.0, 110.0], "low": 200.0, "wide": true, "clouds": 1200.0, "par": 260, "near": "canyon_c", "home": "dune_field", "skill": 0.42, "wing": true, "best": "condor",
+		"brief": "A convoy hides at the bottom of a canyon, with launchers along the rim. Below 200 meters they can't see you. Down there it's you, the trucks and the walls.",
+		"steps": [
+			{"goal": "DESTROY THE CONVOY"}, {"targets": Bases.RIM, "at": "canyon_c"}, {"targets": Bases.CANYON_END, "at": "canyon_b"}, {"convoy": ["crawler", "lorry", "tanker", "lorry", "lorry", "tanker", "lorry", "crawler", "tanker", "lorry"], "from": "canyon_a", "to": "canyon_b", "away": 0.36}, {"say": "cn1"},
+			{"clear": 0, "of": "column", "near": 1900}, {"say": "cn2"}, {"clear": 0, "of": "column"}, {"heal": 30}, {"say": "cn3"}, {"goal": "DESTROY THE RADAR POST"}, {"clear": 0, "of": "mast"}, {"foes": {"viper": 3}, "side": "around", "far": 2600},
+			{"goal": "DESTROY THE BUNKER"}, {"clear": 0, "of": "bunker"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"}, {"wait": 1.0}, {"say": "cn4"}, {"win": true},
+		],
+	},
+	{
+		"id": "fjord", "music": "boss", "name": "UNDER THE ICE", "day": "polar", "start": "air", "from": [500.0, 5600.0, 420.0], "clouds": 1100.0, "par": 210, "near": "pens", "home": "ice_field", "skill": 0.54, "wing": true, "best": "albatross",
+		"brief": "Submarine pens at the end of a frozen fjord, and flak on both banks. One way in. Bunker busters for the roof, anything else for the destroyers.",
+		"steps": [
+			{"goal": "BOMB THE SUBMARINE PENS"}, {"targets": Bases.FJORD, "at": "pens", "yard": "fjord"}, {"town": "koldvik"}, {"say": "fj1"}, {"clear": 0, "of": "pens", "near": 3000}, {"say": "fj2"}, {"hint": "bomb"}, {"clear": 0, "of": "pens"},
+			{"heal": 35}, {"say": "fj3"}, {"goal": "SINK THE DESTROYERS"}, {"foes": {"hornet": 1, "viper": 2}, "side": "around", "far": 2800}, {"clear": 0, "of": "dock"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0}, {"wait": 1.0}, {"say": "fj4"}, {"win": true},
+		],
+	},
+	{
+		"id": "silos", "music": "boss", "name": "COLD LAUNCH", "day": "whiteout", "start": "runway", "clouds": 1100.0, "par": 300, "near": "silos", "home": "ice_field", "skill": 0.52, "wing": true, "best": "albatross",
+		"brief": "Six rocket silos on a white plain, in a snowstorm. They launch in seven minutes. Knock out the radar on the hill first, and their launchers go blind.",
+		"steps": [
+			{"goal": "TAKE OFF"}, {"targets": Bases.DOMES, "at": "domes", "yard": "domes"}, {"targets": Bases.SILOS, "at": "silos", "yard": "silos"}, {"timer": 420.0, "of": "silo"}, {"say": "sl1"}, {"air": true}, {"goal": "DESTROY THE RADAR DOMES"}, {"clear": 0, "of": "radome", "near": 2200}, {"say": "sl2"},
+			{"clear": 0, "of": "radome"}, {"dark": "sam"}, {"heal": 30}, {"say": "sl3"}, {"goal": "DESTROY THE SILOS"}, {"hint": "bomb"}, {"clear": 3, "of": "silo"}, {"foes": {"viper": 2}, "side": "around", "far": 2400}, {"clear": 0, "of": "silo"},
+			{"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"}, {"wait": 1.0}, {"say": "sl4"}, {"win": true},
+		],
+	},
+	{
+		"id": "dam", "music": "boss", "name": "HIGH WATER", "day": "steam", "start": "air", "from": [900.0, 4300.0, 480.0], "wide": true, "clouds": 1200.0, "par": 260, "near": "dam", "home": "green_field", "skill": 0.48, "wing": true, "best": "albatross",
+		"brief": "The dam above Mokara, the town that makes their guns. Break it with bunker busters, and let the water do the rest.",
+		"steps": [
+			{"goal": "BREAK THE DAM"}, {"targets": Bases.DAM, "at": "dam", "yard": "gorge"}, {"town": "mokara"}, {"say": "dm1"}, {"clear": 0, "of": "dam", "near": 2600}, {"hint": "bomb"}, {"half": "dam", "at": 0.45}, {"say": "dm2"}, {"clear": 0, "of": "dam"},
+			{"say": "dm3"}, {"goal": "WATCH THE WATER"}, {"flood": 0.60}, {"say": "dm4"}, {"heal": 40}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"flood": 0.76}, {"goal": "BURN WHAT IS LEFT OF MOKARA"}, {"raze": 0.68}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0},
+			{"wait": 1.0}, {"say": "dm5"}, {"win": true},
+		],
+	},
+	{
+		"id": "planes", "music": "night", "name": "LAST PLANE OUT", "day": "rain", "start": "air", "clouds": 1500.0, "par": 280, "near": "green_field", "home": "green_field", "skill": 0.42, "wing": false, "only": ["ac130"],
+		"brief": "Night, rain, a strip in the jungle. Three transports are loading two hundred people, and machines are coming out of the trees. You have the gunship.",
+		"steps": [
+			{"shelter": "j_planes", "at": [0, 70]}, {"goal": "KEEP THEM OFF THE PLANES"}, {"bots": {"marcher": 12, "crawler": 2}, "at": [[-560, -120], [-540, 40], [-580, 190]]}, {"seat": "guns"}, {"say": "lp1"}, {"wait": 4.0}, {"hint": "gunship"}, {"hold": 34.0},
+			{"bots": {"marcher": 16, "crawler": 3}, "at": [[590, -160], [560, 0], [610, 170], [570, 300]]}, {"say": "lp2"}, {"hold": 34.0}, {"bots": {"marcher": 14, "strider": 2, "crawler": 2}, "at": [[-600, 60], [-560, -200], [-590, 260]]}, {"say": "lp3"}, {"heal": 25}, {"hold": 32.0},
+			{"bots": {"marcher": 10, "crawler": 4}, "at": [[60, -760], [-60, -780]]}, {"hold": 22.0}, {"say": "lp4"}, {"bots": {"marcher": 16, "strider": 2, "crawler": 3}, "at": [[-570, 0], [600, 40], [-560, 240], [590, -220]]}, {"hold": 38.0},
+			{"bots": {"marcher": 12, "strider": 2, "crawler": 3}, "at": [[560, 120], [-570, -160], [80, 780]]}, {"goal": "DESTROY THE ROBOTS"}, {"clear": 1, "of": "machine"}, {"wait": 1.0}, {"say": "lp5"}, {"win": true},
+		],
+	},
+	{
+		"id": "free", "music": "day", "name": "FREE FIRE", "day": "afternoon", "start": "air", "out": 3000.0, "clouds": 1100.0, "par": 0, "near": "city", "skill": 0.10, "wing": false, "best": "albatross",
+		"brief": "A whole town, no enemies, and bombs that never run out. How much of it can you bring down?",
+		"steps": [
+			{"town": "here"}, {"plenty": true}, {"goal": "LEVEL THE CITY"}, {"say": "f1a"}, {"hint": "bomb"}, {"raze": 0.90}, {"wait": 2.0}, {"say": "f1b"}, {"win": true},
 		],
 	},
 ]

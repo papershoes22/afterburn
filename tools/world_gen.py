@@ -1,23 +1,32 @@
 #!/usr/bin/env python3
-"""Builds the world: one 16,384 m square of sea and islands that repeats without a seam, and its clouds.
+"""Builds the world: one 32,768 m square of sea and land that repeats without a seam, and its clouds. A quarter of it are the islands round
+Haven, exactly as they always were (a 16,384 m square that once was the whole world and repeated by itself); the other three are the desert
+coast, the frozen north and the jungle (lands.py).
 
-Writes game/data/world.bin.gz   2048 x 2048 half floats x 4: height (m), forest, rock, distance to the coast (m)
-       game/data/clouds.pix     4096 x 4096: R = how tall the cloud is here, G = how far the nearest cloud is
-       game/data/shade_DAY.pix  1024 x 1024: up to what height (2 m steps) each spot lies in the shadow of the mountains
-       game/data/sites.json     the airfield, the enemy's bases, places on land and at sea for the sorties
+Writes game/data/world.bin.zst  4096 x 4096 half floats: height (m)
+       game/data/cover.pix      4096 x 4096: R = forest, G = rock, B = distance to the coast, A = ground of a kind of its own (salt, ice, lava)
+       game/data/cones.pix      2048 x 2048: how steeply the land can rise from here
+       game/data/clouds.pix     4096 x 4096 (4 m each, half the world's side): R = how tall the cloud is here, G = how far the nearest cloud is
+       game/data/shade_DAY.pix  2048 x 2048: up to what height (2 m steps) each spot lies in the shadow of the mountains
+       game/data/sites.json     the airfields, the enemy's bases, the towns, places on land and at sea for the sorties
 """
-import gzip
 import json
 import os
+import subprocess
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
+import lands
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'game', 'data')
-W = 16384.0
+W = 16384.0                                             # the old islands' square
 N = 2048
+WW = 32768.0                                            # the world
+B = 4096
+LEFT, TOP = 1656, -3904                                 # the west and north edge of the old islands in it: Haven is their middle
 C = 4096
 rng = np.random.default_rng(1723)
 
@@ -62,10 +71,10 @@ def smooth(a, lo, hi):
     return t * t * (3 - 2 * t)
 
 
-def wrap_dist(mask):
-    """Distance in texels to the nearest True, across the seams."""
+def wrap_dist(mask, p=0):
+    """Distance in texels to the nearest True, across the seams (looking p texels past them)."""
     n = mask.shape[0]
-    p = n // 4
+    p = p or n // 4
     big = np.pad(mask, p, mode='wrap')
     return nd.distance_transform_edt(~big)[p:p + n, p:p + n]
 
@@ -201,26 +210,29 @@ DAYS = {'dawn': (95, 13), 'noon': (150, 56), 'afternoon': (235, 33), 'sunset': (
 
 def shades(h):
     """The shadow each mountain throws: for every spot the height below which the sun is hidden."""
-    h = np.maximum(h, 0)
-    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    h = np.maximum(h, 0).astype(np.float32)
+    n = h.shape[0]
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    half = lambda a: a.reshape(n // 2, 2, n // 2, 2).mean((1, 3))
     for day, (az, el) in DAYS.items():
         a, tan = np.radians(az), np.tan(np.radians(max(el, 13)))
-        dx, dz = np.sin(a), -np.cos(a)
-        step = lambda m, s: nd.map_coordinates(m, [yy + dz * s, xx + dx * s], order=1, mode='grid-wrap') - s * 8 * tan
+        dx, dz = np.float32(np.sin(a)), np.float32(-np.cos(a))
+        step = lambda m, s: nd.map_coordinates(m, [yy + dz * s, xx + dx * s], order=1, mode='grid-wrap') - np.float32(s * 8 * tan)
         m, s = step(h, 1.0), 1.0
         while s * 8 * tan < h.max():
             m = np.maximum(m, step(m, s))
             s *= 2
-        m = np.maximum(m, 0).reshape(N // 2, 2, N // 2, 2).mean((1, 3))
+        m = half(np.maximum(m, 0))
         Image.fromarray(np.clip(np.rint(m / 2), 0, 255).astype(np.uint8)).save(os.path.join(OUT, f'shade_{day}.pix'), 'PNG', optimize=True)
-        print(day, 'in shadow %.0f %%' % (100 * (m > h.reshape(N // 2, 2, N // 2, 2).mean((1, 3)) + 2).mean()), end='  ')
+        print(day, 'in shadow %.0f %%' % (100 * (m > half(h) + 2).mean()), end='  ', flush=True)
     print()
 
 
 def cones(h):
     """How steeply the land can rise from each spot, looking any way: lets the ray take the longest safe step."""
-    s = np.maximum(h, 0).reshape(N // 2, 2, N // 2, 2).max((1, 3))            # 16 m a texel
-    low = np.maximum(h, 0).reshape(N // 2, 2, N // 2, 2).min((1, 3))
+    n = h.shape[0]
+    s = np.maximum(h, 0).reshape(n // 2, 2, n // 2, 2).max((1, 3)).astype(np.float32)            # 16 m a texel
+    low = np.maximum(h, 0).reshape(n // 2, 2, n // 2, 2).min((1, 3)).astype(np.float32)
     c = np.zeros_like(s)
     r0 = 1.0
     while r0 < 400:
@@ -237,7 +249,7 @@ def cones(h):
         c = np.maximum(c, (top - low) / (max(r0 - .7, .6) * 16.0))
         r0 = r1
     c = nd.maximum_filter(c, 3, mode='wrap')
-    print('steepest', c.max(), 'typical', np.median(c))
+    print('steepest', c.max(), 'typical', np.median(c), 'steeper than the ray can know (6): %.5f %%' % (100 * (c > 6).mean()))
     im = np.clip(np.ceil(np.sqrt(c / 6.0) * 255), 0, 255).astype(np.uint8)
     Image.fromarray(im).save(os.path.join(OUT, 'cones.pix'), 'PNG', optimize=True)
 
@@ -280,7 +292,8 @@ def clouds():
     Image.fromarray(im).save(os.path.join(OUT, 'clouds.pix'), 'PNG', optimize=True)
 
 
-def main():
+def old_islands():
+    """The square round Haven: (height, forest, rock, places). Its numbers must never change: every old sortie stands on them."""
     h, up = land()
     h, field, clear = airfield(h)
     first = h                                         # the sorties' places were picked on this land: keep them where they are
@@ -319,11 +332,8 @@ def main():
     made['city'] = list(CITY)
     flat_at.append([CITY[0], CITY[1], 690, 620])
     h = approach(h, field)
-    is_land = h > 0
-    coast = np.where(is_land, wrap_dist(~is_land), -wrap_dist(is_land)) * 8.0
     slope = np.hypot(*np.gradient(h, 8.0))
     wide = nd.gaussian_filter(slope, 3.5, mode='wrap')
-    cones(h)
     forest = np.clip(fbm(N, 34, 4, 606, .55) * 1.9 + 0.40, 0, 1) * smooth(h, 7, 16) * (1 - smooth(h, 170, 230))
     forest *= clear * (1 - smooth(wide, .55, .85))
     rock = smooth(h + 60 * fbm(N, 50, 3, 707), 185, 245) + smooth(wide, .62, .95) * smooth(h, 20, 50)
@@ -332,28 +342,130 @@ def main():
     for x, z, hx, hz in flat_at:                      # .32: not yet rock to look at, but no place for houses and fields either
         on = (np.abs((xx - x + W / 2) % W - W / 2) < hx) & (np.abs((yy - z + W / 2) % W - W / 2) < hz)
         rock = np.where(on, np.maximum(rock, .32), rock)
-    data = np.stack([h, forest, rock, np.clip(coast, -2000, 2000)], -1).astype('<f2')
-    with gzip.open(os.path.join(OUT, 'world.bin.gz'), 'wb', 6) as f:
-        f.write(data.tobytes())
-    print('land', is_land.mean(), 'highest', h.max(), 'airfield', field)
-
+    print('islands: land', (h > 0).mean(), 'highest', h.max(), 'airfield', field)
     high = lambda got: [[float(a), float(b), float(h[int(b / 8), int(a / 8)])] for a, b in got]
-    sites = {'field': field, 'land': high(land_at), 'sea': high(sea_at), **made}
+    return h, forest, rock, {'field': list(field), 'land': high(land_at), 'sea': high(sea_at), **made}
+
+
+# ---------------------------------------------------------------- the whole world
+
+def join(old, new, t):
+    """The islands' own square, as many copies of it as the world holds (the one that counts lies top left), and what takes over beyond."""
+    return np.tile(np.roll(old, (-(TOP // 8), -(LEFT // 8)), (0, 1)), (2, 2)) * (1 - t) + new * t
+
+
+def put_in(which, areas):
+    """One kind of picture of all three lands, in the frame whose top left quarter are the islands."""
+    out = np.zeros((B, B))
+    for name, (i, j) in (('desert', (0, N)), ('north', (N, 0)), ('jungle', (N, N))):
+        out[i:i + N, j:j + N] = areas[name][which]
+    return out
+
+
+ORIGIN = {'desert': (LEFT + W, TOP), 'north': (LEFT, TOP + W), 'jungle': (LEFT + W, TOP + W)}
+
+
+def level_places(h, sites):
+    """Every place where a runway and a camp have room, for a later war over islands: all of them hold a strip that runs north and south."""
+    out = [['Haven', 'islands', *sites['field']], ['airbase', 'islands', *sites['airbase']], ['airstrip', 'islands', *sites['airstrip']]]
+    # what the old islands offer without moving a stone: 500 m by 1,120 m that differ by little
+    at = lambda x, z: (int(round(z / 8)) % B, int(round(x / 8)) % B)
+    size = (141, 63)
+    mean = nd.uniform_filter(h, size, mode='wrap')
+    std = np.sqrt(np.maximum(nd.uniform_filter(h ** 2, size, mode='wrap') - mean ** 2, 0))
+    std[nd.minimum_filter(h, size, mode='wrap') < 4] = 1e9
+    order = np.argsort(std, axis=None)[:400000]
+    for i in order[::7]:
+        if std.flat[i] > 5.0 or len(out) >= 6:
+            break
+        z, x = (i // B) * 8.0, (i % B) * 8.0
+        x, z = LEFT + (x - LEFT) % WW, TOP + (z - TOP) % WW
+        if x > LEFT + W or z > TOP + W or any(np.hypot(x - q[2], z - q[3]) < 2600 for q in out) or any(np.hypot(x - q[0], z - q[1]) < 1300 for k, q in sites.items() if k not in ('land', 'sea')):
+            continue
+        out.append([f'level ground {len(out) - 2}', 'islands', x, z, float(mean.flat[i])])
+    out += sites.pop('grounds')
+    deep = nd.binary_erosion(np.pad(h < -22, 40, mode='wrap'), np.ones((3, 3)), iterations=12)                    # water where a ship finds 100 m to each side
+    open_sea = nd.label(deep)[0]
+    big = np.argmax(np.bincount(open_sea[open_sea > 0]))
+    open_sea = (open_sea == big)[40:-40, 40:-40]
+    far = wrap_dist(open_sea, 700) * 8.0
+    rows = []
+    for name, area, x, z, lvl in out:
+        free = []
+        for way, side in ((-1, 'north'), (1, 'south')):                    # is the way down to this end clear? (3.5 degrees, 120 m to each side)
+            ok = True
+            for d in range(100, 4600, 40):
+                for e in range(-120, 121, 40):
+                    ok &= h[at(x + e, z + way * (472 + d))] < lvl + d * .0612 - 2
+            if ok:
+                free.append(side)
+        i, j = at(x, z)
+        rows.append({'name': name, 'area': area, 'x': round(x, 1), 'z': round(z, 1), 'height': round(lvl, 2), 'heading': 0, 'length': 944, 'free': free, 'ships': int(far[i, j])})
+        print('  %-16s %-8s %8.0f %8.0f  %5.1f m, free from %-14s ships as near as %d m' % (name, area, x, z, lvl, ' and '.join(free) or 'NOWHERE', far[i, j]))
+    return rows
+
+
+def main():
+    h, forest, rock, sites = old_islands()
+    areas = {}
+    for name in ORIGIN:
+        areas[name] = getattr(lands, name)()
+        print(name, 'land %.2f' % (areas[name]['h'] > 0).mean(), 'highest %.0f' % areas[name]['h'].max(), flush=True)
+    k = np.arange(B) * 8.0                                # how far outside the islands' square: they run on for 1,100 m, then the new land takes over
+    k = np.where(k < W, 0, np.minimum(k - W, WW - k))
+    fray = np.tile(lands.fbm(11, 4, 7001), (2, 2)) * 700                                                          # no ruled line where they meet
+    t = smooth(np.hypot(k[None, :], k[:, None]) - np.abs(fray), 1100, 2300)
+    h = join(h, put_in('h', areas), t)
+    forest = join(forest, put_in('forest', areas), t)
+    rock = join(rock, put_in('rock', areas), t)
+    odd = put_in('odd', areas) * t
+    here = lambda a: np.roll(a, (TOP // 8, LEFT // 8), (0, 1)).astype(np.float32)                                # ... and to where it lies in the world
+    h, forest, rock, odd = here(h), here(forest), here(rock), here(odd)
+    h = np.where(np.abs(h) > 24, np.rint(h * 32) / 32, np.rint(h * 128) / 128).astype(np.float32)                # finer than anybody sees, packs far better
+    is_land = h > 0
+    coast = np.where(is_land, wrap_dist(~is_land, 80), -wrap_dist(is_land, 80)) * 8.0
+    h.astype('<f2').tofile(os.path.join(OUT, 'world.bin'))
+    subprocess.run(['zstd', '-q', '-f', '--ultra', '-22', '--long=27', '--rm', os.path.join(OUT, 'world.bin'), '-o', os.path.join(OUT, 'world.bin.zst')], check=True)
+    cover = np.stack([forest * 255, rock * 255, (32 - coast) / 512 * 255, odd * 255], -1)
+    Image.fromarray(np.clip(np.rint(cover), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'cover.pix'), 'PNG', optimize=True)
+    print('world: land %.2f' % is_land.mean(), 'highest', h.max())
+    cones(h)
     shades(h)
+    # ---- the places, each in the copy that lies round Haven, or in its own land
+    for name, q in sites.items():
+        for p in (q if name in ('land', 'sea') else [q]):
+            p[0], p[1] = LEFT + (p[0] - LEFT) % W, TOP + (p[1] - TOP) % W
+    sites['grounds'] = []
+    sites['lines'] = {}
+    for name, (x, z) in ORIGIN.items():
+        for k, q in areas[name]['places'].items():
+            sites[k] = [round(q[0] + x, 1), round(q[1] + z, 1), *[round(float(v), 3) for v in q[2:]]]
+        for k, q in areas[name]['free'].items():
+            sites['grounds'].append([k, name, q[0] + x, q[1] + z, q[2]])
+        for k, q in areas[name]['line'].items():
+            sites['lines'][k] = [[round(float(a) + x, 1), round(float(b) + z, 1)] for a, b in q[::4]]
+        own = {'desert': 'dune_field', 'north': 'ice_field', 'jungle': 'green_field'}[name]
+        sites['grounds'].append([own, name, *sites[own]])
+    sites['grounds'] = level_places(h, sites)
     json.dump(sites, open(os.path.join(OUT, 'sites.json'), 'w'), indent=1)
-    print({k: len(v) for k, v in sites.items()})
     clouds()
-    # a map to look at
+    # a map to look at, Haven in the middle of its quarter
     os.makedirs(os.path.join(HERE, '..', 'build'), exist_ok=True)
+    back = lambda a: np.roll(a, (-(TOP // 8), -(LEFT // 8)), (0, 1))[::2, ::2]
+    h, coast, forest, rock, odd = (back(a) for a in (h, coast, forest, rock, odd))
     r = np.zeros((N, N, 3))
     r[:] = (34, 92, 170)
-    r[(~is_land) & (coast > -90)] = (60, 150, 205)
-    r[is_land] = (110, 190, 60)
-    r[(forest > .5)] = (30, 105, 55)
-    r[(rock > .5)] = (140, 130, 125)
-    r[(h > 330)] = (245, 245, 250)
-    r *= np.clip(1 + (np.roll(h, 1, 1) - np.roll(h, -1, 1)) / 40, .6, 1.3)[..., None]
-    Image.fromarray(np.clip(r, 0, 255).astype(np.uint8)).resize((1024, 1024)).save(os.path.join(HERE, '..', 'build', 'map.png'))
+    r[(h <= 0) & (coast > -90)] = (60, 150, 205)
+    for i, j, land_col, tree_col, stone, own in ((0, 0, (110, 190, 60), (30, 105, 55), (140, 130, 125), (0, 0, 0)), (0, 1, (222, 176, 110), (60, 120, 60), (176, 98, 62), (246, 244, 236)),
+                                                (1, 0, (232, 238, 246), (44, 84, 66), (98, 100, 112), (170, 214, 236)), (1, 1, (96, 160, 66), (22, 88, 44), (120, 112, 104), (230, 90, 20))):
+        q = np.s_[i * 1024:(i + 1) * 1024, j * 1024:(j + 1) * 1024]
+        c = r[q]
+        c[h[q] > 0] = land_col
+        c[(forest[q] > .42) & (h[q] > 0)] = tree_col
+        c[(rock[q] > .5) & (h[q] > 0)] = stone
+        c[(odd[q] > .5) & (h[q] > 0)] = own
+    r *= np.clip(1 + (np.roll(h, 1, 1) - np.roll(h, -1, 1)) / 70, .5, 1.35)[..., None]
+    Image.fromarray(np.clip(r, 0, 255).astype(np.uint8)).save(os.path.join(HERE, '..', 'build', 'map.png'))
 
 
 if __name__ == '__main__':
