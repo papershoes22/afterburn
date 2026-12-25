@@ -27,6 +27,7 @@ var pick := 0
 var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
 var sheet := 0                    # which page of the controls
 var first := 0                    # which sortie the list on the screen starts with
+var warned := -1                  # the day of the war the radio has last warned about their ships
 
 
 func _init(main: Main) -> void:
@@ -132,6 +133,9 @@ func show_isles(at := -1) -> void:
 	chart.open(m.isles, m.news)
 	chart.sel = at if at >= 0 else chart.likely()
 	_open("isles", [])
+	if int(m.isles.d.raid) >= 0 and warned != int(m.isles.d.day):      # once for each day
+		warned = int(m.isles.d.day)
+		Snd.voice("i27", Sorties.LINES.i27[1])
 
 
 ## What can be done with the chosen island. On one of ours the war can also be given up.

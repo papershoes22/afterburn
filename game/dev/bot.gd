@@ -96,6 +96,7 @@ func _next_order() -> void:
 
 
 func _fly_order(order: Dictionary) -> void:
+	m.isles = war
 	Orders.give(war, order)
 	o.sortie = str(Sorties.ISLE)
 	m.save.plane = o.get("plane", Orders.data.get("best", "merlin"))
@@ -105,7 +106,7 @@ func _fly_order(order: Dictionary) -> void:
 ## One mission of a whole war is over: the rules have their turn, then the next one.
 func _war_goes_on(r: Dictionary) -> void:
 	print("AB ISLE %s %s %d s, kills %d, jets lost %d, %s" % ["WON" if r.won else "LOST", r.grade, int(r.time), int(r.kills), int(r.jets_lost), r.isle])
-	for l: Array in war.after(Orders.order, r.isle):
+	for l: Array in r.news:                           # (Main has asked the rules already)
 		print("AB NEWS %s: %s" % [l[1], l[0]])
 	if war.over():
 		print("AB WAR %s after %d days, %d flights, taken %d lost %d held %d" % [war.d.over, int(war.d.day), int(war.d.flown), int(war.d.taken), int(war.d.lost), int(war.d.held)])
