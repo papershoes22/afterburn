@@ -653,7 +653,7 @@ func run() -> void:
 ## Free Fire's waves, and what it asks between them.
 func _siege() -> void:
 	var s := m.screens
-	m.save.plane = "albatross"
+	m.game.plane = Planes.find("albatross")           # (as the hangar would hand it out)
 	m.fly(Sorties.FREE)
 	await wait(2.0)
 	var g := m.game
