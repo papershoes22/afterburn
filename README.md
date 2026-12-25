@@ -92,6 +92,22 @@ every tree and house much further out. If it's too much for your PC, the game no
 In the air campaign, finishing a mission opens the next one. Everything else is open from the start. You have three jets in every
 mission. Hitting the ground, a building, the sea or another aircraft costs you one.
 
+## The island war
+
+**Island War** on the title screen: eight islands, seven of them theirs, and one long war for all of them. It takes an evening or two. The war
+stands still while the game is off.
+
+1. **Pick an island** on the map. Only those next to one of yours can be reached.
+2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
+   burn it down: then they attack less often. Take it whole, and it works for you.
+3. **Clear the way.** You take off from your own island. When the flak is silent, three landing ships come in, and two transports behind them.
+   Gunboats and fighters go for the ships. One has to reach the beach, but the more get through, the more guns the island will have.
+4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
+5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, or wait for them at the beach with your own flak.
+   If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
+
+An island that is cut off from its friends runs out of guns, theirs and yours. The last island is their headquarters: bring something heavy.
+
 ## The war
 
 ![A street in Port Vesper](pictures/robots.png)

@@ -72,6 +72,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   round any town centre: `start(middle)`; in the four towns they keep to the streets, elsewhere they find their own way (`way`). Between waves it asks
   (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`. A new kind of building with a flat roof belongs
   in `Siege.ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
+- THE ISLAND WAR is four files. `isles.gd` = its rules and nothing else: a dictionary (`d`) that is saved as it is, what can be ordered
+  (`plans`), what an order leads to (`after`), what the enemy does at night. It knows no planes and no pictures, so that two players or a
+  server can use it later: keep it that way. `orders.gd` turns an order into a mission with the same kind of steps as `sorties.gd`
+  (`Sorties.ISLE`; its own steps: `trip`, `ours`, `landing`, `take`, `invasion`, `repelled`). `beach.gd` (`game.beach`) = those steps: where ships can
+  land (`find`), the landing ships and what is sent against them, transports, our flak, the flag, and the result for the rules (`report`).
+  `warmap.gd` = the map on the screen. After a change to the rules: `look_isles.tscn` plays a thousand wars in seconds (`tools/run.sh` or `--headless`).
+- Side 0 is ours, also on the ground and at sea: `Foe._site` lets our flak look for one of theirs, `Foe._sail` steers ships that have somewhere to go
+  ("sail", "ashore", "stalk"), `Game._shots` lets their fire hit our ships. Whoever spawns something of ours has to set `side = 0`.
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
 - `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
   1 = a big graphics card. The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 1` and `--lines 720`.
@@ -124,6 +132,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look_war.tscn --sortie 31 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
+- The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill; `look_beach.tscn` = where ships can land
+  and whether every gun finds a place, on all islands (both need no picture); `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
+  outside, with nobody to protect it; `look_navy.tscn` = the ships. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order,
+  `--war 5` = a whole war, order after order (give it `--fast 5 --secs 9000`).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
 

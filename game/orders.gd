@@ -38,7 +38,7 @@ static func give(w: Isles, o: Dictionary) -> void:
 		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
-	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "others": _others(w, i, from)}
+	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "others": _others(w, i, from)}
 	if plan in ["sea", "beach"]:
 		_defend(w, plan)
 	else:

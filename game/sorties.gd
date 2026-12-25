@@ -179,6 +179,7 @@ const LINES := {
 	"i24": ["HAVEN", "They're ashore. Everybody out. We're losing the island."],
 	"i25": ["HAVEN", "That was the last one. No enemy flag anywhere, from one end of the map to the other. The islands are free, Kestrel. All of them."],
 	"i26": ["HAVEN", "That was our last runway. There is nothing left to land on. Get yourself to the mainland, Kestrel. We'll be back."],
+	"i27": ["HAVEN", "Kestrel, their ships are gathering again. Tomorrow they come for one of our islands."],
 	"own": ["HAMMER", "Check your fire! That's the shelter!"],
 	"losts": ["HAVEN", "The stadium is gone. We couldn't get them out. All units, pull back."],
 	"losto": ["HAVEN", "Cease fire! Cease fire! Kestrel, that was the stadium. That was you."],

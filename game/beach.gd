@@ -231,7 +231,7 @@ func _take() -> void:
 	var tw := create_tween()
 	tw.tween_property(pole, "position:y", pole.position.y + 38.0, 5.0)
 	g.goal_of = ""
-	g.say("i16" if runway_gone() else "i15")
+	g.say("i25" if g.data.isle.last else ("i16" if runway_gone() else "i15"))
 	g.say_feed("%s IS OURS" % g.data.name, Pix.GREEN)
 	g.banner = "%s IS OURS" % g.data.name
 	g.banner_t = 4.5
@@ -275,7 +275,7 @@ func tick(dt: float) -> void:
 			fate[i] = "ashore"
 			_ashore(f)
 	if on == "invasion" and fate.count("ashore") >= LOSE_AT:
-		g.lose("i24")
+		g.lose("i24" if not g.data.isle.last else "i26")
 
 
 func _ashore(f: Foe) -> void:

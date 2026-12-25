@@ -311,7 +311,7 @@ func _play(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
-	var bombs_for := who != null and (who.kind == "site" or who.type in ["dock", "lander_x", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "gunboat" and g.plane.gun.has("none")) or (who.type == "marcher" and g.siege.on))
+	var bombs_for: bool = who != null and (who.kind == "site" or who.type in ["dock", "lander_x", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "gunboat" and g.plane.gun.has("none")) or (who.type == "marcher" and g.siege.on))
 	if who and who.type == "mast":
 		bombs_for = g.data.has("isle") and g.bombs > 0
 	if bombs_for and not o.has("nobombs") and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
