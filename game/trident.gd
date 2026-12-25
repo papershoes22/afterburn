@@ -5,7 +5,7 @@ extends Node3D
 ## Nothing here goes through craft.gd: the player's Craft is only where it is, and this moves it. The steps of its sortie: {"t": ...}.
 ## Its models are in a file of their own (tools/trident.py).
 
-const BASE := Vector3(-1900, 0, 2560)       # the platforms, seen from Haven: the start ...
+const BASE := Vector3(-1900, 0, 2560)       # the platforms, seen from Haven (in the island war from `zero`): the start ...
 const PADS: Array[Vector3] = [Vector3(-560, 0, 2300), Vector3(-760, 0, 2300)]      # ... and the two to land on: his, and the other one's
 const DECK := 14.0                  # so high above the sea
 const STAND := 28.4                 # a booster's middle above the deck when it stands on its legs
@@ -97,6 +97,7 @@ var peak := 0.0
 var fastest := 0.0
 var gas_t := 0.0
 var look := 0.0                     # he looks round it
+var zero := Vector3.INF             # what the platforms are counted from
 
 
 func _init(game: Game) -> void:
@@ -139,7 +140,9 @@ func _platforms() -> void:
 
 
 func at(q: Vector3) -> Vector3:
-	return Vector3(g.field.x + q.x, q.y, g.field.z + q.z)
+	if zero == Vector3.INF:
+		zero = Cover.launch_sea(g.middle) if g.data.has("isle") else g.field
+	return Vector3(zero.x + q.x, q.y, zero.z + q.z)
 
 
 func _clear() -> void:

@@ -20,6 +20,7 @@ import army
 import buildings
 import city
 import fleet
+import forts
 import navy
 import robots
 import towns
@@ -28,7 +29,7 @@ from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, 
                     Part, bar, fin_rudder, lamps, lamps_one, lid, merge, nozzle, roundel, stores)
 
 OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
-ALONE = {'trident': trident.make_all}                   # sets with a file of their own: models.py -- trident makes only that one
+ALONE = {'trident': trident.make_all, 'forts': forts.make_all}                   # sets with a file of their own: models.py -- trident makes only that one
 
 
 def merlin():
@@ -950,7 +951,7 @@ def baked(bm, name):
         rays.append(Vector((r * math.cos(a), r * math.sin(a), z)))
     seen = {}
 
-    if name.startswith(('yard_city', 'yard_safran', 'yard_koldvik', 'yard_mokara', 'yard_refinery', 'yard_fjord', 'yard_silos', 'yard_domes', 'trident_pad', 'trident_base')):      # flat; wide slabs with few corners would come out dark
+    if name.startswith(('yard_city', 'yard_safran', 'yard_koldvik', 'yard_mokara', 'yard_refinery', 'yard_fjord', 'yard_silos', 'yard_domes', 'trident_pad', 'trident_base', 'coast_pad')):      # flat; wide slabs with few corners would come out dark
         return lambda co, nor: 1.0
 
     def shade(co, nor):

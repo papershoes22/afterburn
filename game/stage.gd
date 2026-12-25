@@ -588,6 +588,8 @@ func sight_dir() -> Vector3:
 		return seats.tail_dir()
 	if seats.at == "guns":
 		return -seats.look.z
+	if seats.at == "post":
+		return beach.post.dir()
 	return player.ahead()
 
 

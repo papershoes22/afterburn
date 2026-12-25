@@ -27,6 +27,10 @@ const TYPES := {
 		"guns": [Vector3(0, 7.8, -52), Vector3(0, 7.0, -38), Vector3(0, 12.8, 32), Vector3(0, 6.0, 48)], "gun_size": 1.9},
 	"sam": {"part": "pad", "size": 1.5, "hp": 60, "grow": 5.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 24.0, "title": "LAUNCHER", "ruin": "ruin_pad"},
 	"flak": {"part": "flak_pad", "size": 1.6, "hp": 55, "grow": 5.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 16.0, "title": "FLAK GUN", "ruin": "ruin_flak_pad", "sting": 0.55, "guns": [Vector3(0, 2.0, 0)], "gun_size": 1.0},
+	# ---- what we build ourselves in the island war (tools/forts.py); beach.gd tells them when to shoot
+	"coast": {"part": "coast_pad", "size": 1.3, "hp": 170, "grow": 4.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 26.0, "title": "COAST GUN", "ruin": "ruin_coast_pad", "camo": 0.0, "guns": [Vector3(0, 2.4, 0)], "gun_part": "coast_gun", "gun_size": 1.0},
+	"gen": {"part": "gen", "size": 1.3, "hp": 150, "grow": 3.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 30.0, "title": "GENERATOR", "ruin": "ruin_gen", "camo": 0.0},
+	"guard": {"part": "panzer", "size": 1.25, "hp": 230, "grow": 2.0, "pts": 250, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 20.0, "title": "TANK", "camo": 0.8, "heat": 0.66, "ruin": "ruin_panzer", "armor": 0.32},
 	"tank": {"part": "fuel_tank", "size": 1.6, "hp": 90, "grow": 2.0, "pts": 200, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 40.0, "title": "FUEL TANK", "chain": 260.0, "ruin": "ruin_fuel_tank"},
 	"works": {"part": "works", "size": 1.6, "hp": 1500, "grow": 2.0, "pts": 2500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 70.0, "title": "FOUNDRY", "armor": 0.10, "ruin": "ruin_works"},
 	"bunker": {"part": "bunker", "size": 1.6, "hp": 520, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "BUNKER", "armor": 0.10, "ruin": "ruin_bunker"},
@@ -181,7 +185,7 @@ func set_up(what: String, how_good: float) -> void:
 	light_up(t.get("flames", []), t.get("wide", 0.5), t.get("hot", Vector3(1.0, 0.45, 0.12)))
 	rocket_t = randf_range(6.0, 11.0) - skill * 3.0
 	for g: Vector3 in t.get("guns", []):
-		var n := wear("turret", g, float(t.gun_size))
+		var n := wear(t.get("gun_part", "turret"), g, float(t.gun_size))
 		guns.append(n)
 	if what == "sam":
 		spin_part = wear("launcher", Vector3(0, 1.2, 0), 1.5)
@@ -189,7 +193,7 @@ func set_up(what: String, how_good: float) -> void:
 	elif what == "roof_sam":
 		spin_part = wear("launcher", Vector3(0, 1.0, 0), 0.5)
 		box.size.y += 5.0
-	elif what == "panzer":
+	elif what in ["panzer", "guard"]:
 		spin_part = wear("panzer_turret", Vector3(0, 1.80, 0.3), 1.0, 0.8)
 	elif what == "heli":
 		spin_part = wear("heli_rotor", Vector3(0, 2.32, -0.2), 1.0, 0.0)
@@ -359,6 +363,11 @@ func _fighter(g: Game, dt: float) -> void:
 	if side == 1 and tag == "hunter" and g.beach.on == "landing":      # sent after our ships: whichever is still on its way
 		if not is_instance_valid(prey) or not (prey as Foe).alive() or (prey as Foe).mode in ["ashore", "parked", "gone"]:
 			prey = g.beach.any_of_ours(true)
+	elif side == 1 and tag == "raider" and g.beach.on == "invasion":      # after our guns
+		if not is_instance_valid(prey) or not (prey as Foe).alive():
+			prey = g.beach.any_post()
+			if prey == null:
+				tag = ""
 	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop") else (g.player as Craft)
 	if side == 0:
 		who = g.mark_for(self)
@@ -589,6 +598,8 @@ func _sail(g: Game, dt: float) -> void:
 	var f := Vector3(ahead().x, 0, ahead().z).normalized()
 	if dist > 1.0 and go > 0.0:
 		var on := to / dist
+		if mode == "sail" and side == 1 and dist > 350.0 and g.beach.post.gun:      # under the big guns nobody sails straight on
+			on = on.rotated(Vector3.UP, 0.36 * sin(twirl * 0.27 + pace))
 		for i in 3:                                   # not onto the land
 			var q := position + on * (90.0 + 70.0 * i)
 			if mode == "stalk" and World.land(q.x, q.z) > -9.0:
@@ -613,6 +624,18 @@ func _sea(g: Game, dt: float) -> void:
 		if side == 1 and not fled:
 			var near: Craft = prey if mode == "stalk" and is_instance_valid(prey) and prey.position.distance_to(position) < 900.0 else null
 			_gunner(g, dt, 1000.0, 3, 0.14, 1.7, 430.0, near)
+		elif side == 0 and type == "destroyer":       # ours, beside the landing ships
+			mode_t -= dt
+			if mode_t <= 0.0 or not is_instance_valid(prey) or not (prey as Foe).alive():
+				mode_t = 0.8
+				prey = null
+				var far := 1700.0
+				for f in g.foes:
+					if f.side == 1 and f.alive() and f.kind in ["air", "path", "sea"] and f.position.distance_to(position) < far:
+						far = f.position.distance_to(position)
+						prey = f
+			if prey:
+				_gunner(g, dt, 1700.0, 6, 0.12, 1.4, 620.0, prey)
 		_wake(g, dt)
 		return
 	var f := ahead()
@@ -648,19 +671,8 @@ func _site(g: Game, dt: float) -> void:
 	if type == "mast":
 		spin_part.rotation.y = twirl * 1.4
 		return
-	if side == 0:                                     # ours: it looks for one of theirs
-		if type == "flak":
-			mode_t -= dt
-			if mode_t <= 0.0 or not is_instance_valid(prey) or not (prey as Foe).alive():
-				mode_t = 0.8
-				prey = null
-				var far := 1700.0
-				for f in g.foes:
-					if f.side == 1 and f.alive() and f.kind in ["air", "path", "sea", "drone"] and f.position.distance_to(position) < far:
-						far = f.position.distance_to(position)
-						prey = f
-			if prey:
-				_gunner(g, dt, 1700.0, 6, 0.11, 1.5, 620.0, prey)
+	if side == 0:
+		_ours(g, dt)
 		return
 	if type in ["flak", "roof_gun"]:
 		_gunner(g, dt, 1400.0, 5, 0.11, 2.2 if not dark else 5.0, 620.0)
@@ -679,6 +691,60 @@ func _site(g: Game, dt: float) -> void:
 	if rocket_t <= 0.0 and to.length() < 2100.0 and to.length() > 260.0 and g.rockets_at_me() < 2:
 		rocket_t = randf_range(14.0, 21.0) - skill * 3.0
 		g.foe_rocket(self, g.player, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
+
+
+## Something of ours on the ground: it looks for one of theirs that it can reach and see.
+const OUR_GUNS := {"flak": [1700.0, ["air", "path", "sea", "drone"]], "coast": [3000.0, ["sea"]], "sam": [2400.0, ["air", "path"]], "guard": [950.0, ["sea"]]}
+
+
+func _ours(g: Game, dt: float) -> void:
+	if type == "gen" and not dark and fmod(twirl, 0.5) < dt:
+		g.fx.puff(position + body.global_basis.orthonormalized() * Vector3([-6.8, 3.1].pick_random(), 13.0, 1.3), Vector3(2.0, 6.0, 3.0), 1.2, 5.0, 2.6, Color(0.26, 0.25, 0.26), 0, 2.0, 0.4)
+	if not OUR_GUNS.has(type) or dark or g.beach.post.gun == self or g.state in ["won", "lost"]:
+		return
+	mode_t -= dt
+	if mode_t <= 0.0 or not is_instance_valid(prey) or not (prey as Foe).alive() or (prey as Foe).side == 0:
+		mode_t = 0.8
+		prey = null
+		var far: float = OUR_GUNS[type][0]
+		for f in g.foes:
+			if f.side == 1 and f.alive() and not f.fled and f.kind in OUR_GUNS[type][1] and f.position.distance_to(position) < far:
+				if type == "coast" and not g.beach.in_sight(self, f):
+					continue
+				far = f.position.distance_to(position)
+				prey = f
+	if prey == null:
+		return
+	if type == "flak":
+		_gunner(g, dt, 1700.0, 6, 0.11, 1.5, 620.0, prey)
+		return
+	var it := prey as Foe
+	var to := it.position - position
+	rocket_t -= dt
+	if type == "sam":
+		spin_part.rotation.y = lerp_angle(spin_part.rotation.y, atan2(-to.x, -to.z) - body.rotation.y, 1.0 - exp(-2.5 * dt))
+		if rocket_t <= 0.0 and to.length() > 260.0 and g.beach.eyes():
+			rocket_t = randf_range(10.0, 15.0)
+			g.beach.post.launch(self, it)
+		return
+	if type == "guard":                               # a tank at the beach
+		spin_part.rotation.y = lerp_angle(spin_part.rotation.y, atan2(-to.x, -to.z) - body.rotation.y, 1.0 - exp(-2.0 * dt))
+		if rocket_t <= 0.0:
+			rocket_t = randf_range(5.0, 7.0)
+			var at := it.position + it.vel * (to.length() / Post.FAST) + Vector3(randf_range(-20, 20), 5.0, randf_range(-20, 20))
+			var out := position + Vector3.UP * 3.5 + to.normalized() * 10.0
+			g.beach.post.fire(out, Post.shot_at(out, at) * Post.FAST, 30.0, false)
+		return
+	var way := Post.shot_at(Post.muzzle(self, to.normalized()), Post.lead(position, it))
+	for n in guns:
+		var s := n.scale.x
+		n.global_basis = Basis(n.global_basis.orthonormalized().slerp(Basis.looking_at(way, Vector3.UP), 1.0 - exp(-2.0 * dt))).scaled_local(Vector3.ONE * s * float(t.size))
+	if rocket_t <= 0.0 and -guns[0].global_basis.z.normalized().dot(way) > 0.995:
+		rocket_t = Post.CREW_S * randf_range(0.85, 1.2)
+		var miss := 9.0 + to.length() * 0.013          # they aim well, not perfectly
+		var at := Post.lead(position, it) + Vector3(randfn(0.0, miss), 0, randfn(0.0, miss))
+		var from := Post.muzzle(self, way)
+		g.beach.post.fire(from, Post.shot_at(from, at) * Post.FAST, Post.THEIRS, false)
 
 
 ## Busy places: steam over the cooling towers, smoke from the chimneys, cold vapour round a rocket.

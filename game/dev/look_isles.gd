@@ -1,6 +1,7 @@
 extends Node
-## Plays the island war's rules without flying: res://dev/look_isles.tscn -- [--wars 1000] [--skill 0.8] [--lay 6]
-## Every order is won with that chance. Prints how long the wars are, how they end, and some layouts. (It needs no picture: --headless.)
+## Plays the island war's rules without flying: res://dev/look_isles.tscn -- [--wars 1000] [--skill 0.8] [--lay 6] [--who command]
+## Every order is won with that chance. who: "command" = it builds everything and never launches a rocket, "player" = he builds, asks for support and
+## launches, "nothing" = nobody ever builds, "old" = a war from version 1.4 goes on. Prints how long the wars are, how they end, and some layouts. (It needs no picture: --headless.)
 
 var a: PackedStringArray
 
@@ -16,35 +17,78 @@ func _ready() -> void:
 		var w := Isles.fresh(1, 1000 + n)
 		for i in Isles.MANY:
 			var q: Dictionary = w.d.isles[i]
-			print("ISLES layout %d  %d %-13s %6.1f %6.1f km  guns %.2f%s%s  beside %s" % [n, i, w.title(i), w.place(i).x / 1000.0, w.place(i).y / 1000.0, q.guns, "  FACTORY" if int(q.works) == 1 else "", "  HEADQUARTERS" if q.head else "", w.beside(i)])
-	for skill: float in ([float(_arg("--skill", "0"))] if a.has("--skill") else [1.0, 0.85, 0.7, 0.5, 0.3]):
-		_many(skill, int(_arg("--wars", "1000")))
+			print("ISLES layout %d  %d %-13s %6.1f %6.1f km  guns %.2f%s%s%s  beside %s" % [n, i, w.title(i), w.place(i).x / 1000.0, w.place(i).y / 1000.0, q.guns, "  FACTORY" if int(q.works) == 1 else "", "  HEADQUARTERS" if q.head else "", "  " + str(q.gives).to_upper() if q.gives != "" else "", w.beside(i)])
+	for who: String in ([_arg("--who", "")] if a.has("--who") else ["command", "player", "nothing", "old"]):
+		print("ISLES --- %s" % who)
+		for skill: float in ([float(_arg("--skill", "0"))] if a.has("--skill") else [1.0, 0.85, 0.7, 0.5, 0.3]):
+			_many(skill, int(_arg("--wars", "1000")), who)
 	get_tree().quit()
 
 
-func _many(skill: float, wars: int) -> void:
+func _many(skill: float, wars: int, who: String) -> void:
 	var ends := {}
 	var days := []
 	var flown := []
 	var defended := 0
 	var alone := 0
 	var bad := 0
+	var stats := {"built": 0, "sat": 0, "lift": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "first": 0, "firsts": 0}
 	for n in wars:
 		var w := Isles.fresh(1 + n % 4, n * 7 + 3)
+		if who == "old":
+			w = Isles.from_save(_as_before(w))
+		var launched := false
 		for guard in 400:
 			if w.over():
 				break
+			if who == "nothing":
+				Supply.let_command(w, false)
+			elif who == "player":
+				_build(w, stats)
 			var o := choose(w)
 			var way: String = o.plan
 			var won := randf() < skill
+			if who == "player":
+				if Supply.why_no_launch(w) == "" and w.hit() < 0:
+					o = {"at": Supply.pad(w), "plan": "lift" if randf() < 0.3 else "sat"}
+					way = o.plan
+					stats[way] += 1
+					stats.landed += int(won)
+					if not launched:
+						stats.first += int(w.d.day)
+						stats.firsts += 1
+						launched = true
+				elif way in ["blind", "cut", "low"]:
+					o["with"] = _support(w, o.at)
+					stats.support += o.with.size()
+					won = won or randf() < 0.25 * o.with.size()
+			if Supply.pad(w) >= 0:
+				stats.fuel += int(w.d.isles[Supply.pad(w)].fuel)
+			for i in Isles.MANY:
+				if w.ours(i) and w.front(i):
+					stats.nights += 1
+					stats.strong += Supply.strength(w, i)
+					stats.crates += int(w.d.isles[i].crates)
+					stats.dark += int(not Supply.lit(w, i))
+			var mine_before := w.count(Isles.OURS)
 			if way in ["sea", "beach"]:
 				defended += 1
-			elif int(w.d.raid) >= 0:
+			elif w.hit() >= 0:
 				alone += 1
-			w.after(o, {"won": won, "ships": randi_range(1, 3), "planes": randi_range(0, 2), "guns": randf_range(0.6, 1.0) if won else randf_range(0.0, 0.7),
-				"works": way == "raid" and won or randf() < 0.2, "cut": way == "cut" and (won or randf() < 0.7)})
-			w = Isles.new(JSON.parse_string(JSON.stringify(w.d)))      # (as if the game had been closed in between)
-			bad += int(w.count(0) + w.count(1) != Isles.MANY)
+			var gone := []
+			if way in ["sea", "beach"]:
+				for k in w.d.isles[o.at].posts.size():
+					if randf() < (0.12 if won else 0.5):
+						gone.append(k)
+			for l: Array in w.after(o, {"posts": gone, "up": true, "site": way in ["blind", "cut", "low"] and randf() < 0.15, "won": won, "ships": randi_range(1, 3), "planes": randi_range(0, 2), "guns": randf_range(0.6, 1.0) if won else randf_range(0.0, 0.7),
+				"works": way == "raid" and won or randf() < 0.2, "cut": way == "cut" and (won or randf() < 0.7)}):
+				stats.sunk += int((l[0] as String).begins_with("THEY SANK"))
+				stats.theirs += int((l[0] as String).begins_with("THEY HAVE LAUNCHED"))
+			w = Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))      # (as if the game had been closed in between)
+			if w == null:
+				print("ISLES THE SAVE WAS REFUSED")
+				return
+			bad += int(w.count(0) + w.count(1) != Isles.MANY or absi(w.count(Isles.OURS) - mine_before) > 2 or not _sound(w))
 		var end: String = w.d.over if w.over() else "ENDLESS"
 		ends[end] = ends.get(end, 0) + 1
 		days.append(int(w.d.day))
@@ -54,11 +98,72 @@ func _many(skill: float, wars: int) -> void:
 	var at := func(l: Array, k: float) -> int: return l[int(l.size() * k)]
 	print("ISLES skill %.2f  %s  days %d / %d / %d  flown %d / %d / %d (tenth, middle, ninetieth)  defended %d  left to command %d  broken %d" % [skill, ends, at.call(days, 0.1), at.call(days, 0.5), at.call(days, 0.9),
 		at.call(flown, 0.1), at.call(flown, 0.5), at.call(flown, 0.9), defended, alone, bad])
+	var per := 1.0 / wars
+	print("      each war: front islands %.2f strong, %.1f crates lying there, %.0f%% dark; built by hand %.1f; support %.1f; satellites %.1f, lifts %.1f, boosters home %.1f, first launch on day %.1f; convoys sunk %.1f; their rockets %.1f; fuel at the site %.1f" % [
+		stats.strong / maxf(stats.nights, 1.0), stats.crates / maxf(stats.nights, 1.0), 100.0 * stats.dark / maxf(stats.nights, 1.0), stats.built * per, stats.support * per, stats.sat * per, stats.lift * per, stats.landed * per,
+		stats.first / maxf(stats.firsts, 1.0), stats.sunk * per, stats.theirs * per, stats.fuel / maxf(days.reduce(func(x: int, y: int) -> int: return x + y, 0), 1.0)])
+
+
+## A war the way version 1.4 saved it.
+static func _as_before(w: Isles) -> Dictionary:
+	var war: Dictionary = JSON.parse_string(JSON.stringify(w.d))
+	for k: String in ["raid_in", "sky_ours", "sky_theirs", "pad", "auto", "auto_routes"]:
+		war.erase(k)
+	for q: Dictionary in war.isles:
+		for k: String in ["gives", "fit", "crates", "oil", "fuel", "route", "posts"]:
+			q.erase(k)
+	return war
+
+
+## Nothing is less than nothing, nothing is stored that has no room, no more stands there than may.
+static func _sound(w: Isles) -> bool:
+	var pads := 0
+	for i in Isles.MANY:
+		var q: Dictionary = w.d.isles[i]
+		pads += int(q.gives == "launch")
+		for what: String in Supply.HOLD:
+			if int(q[what]) < 0 or int(q[what]) > int(Supply.HOLD_DEPOT[what]):
+				return false
+		for k: String in Supply.KINDS:
+			if Supply.many(w, i, k) > int(Supply.KINDS[k].most):
+				return false
+		if not w.ours(i) and not (q.posts as Array).is_empty():
+			return false
+	return pads == 1
+
+
+## A player who looks after his islands, but only every other day, and leaves the routes to command.
+static func _build(w: Isles, stats: Dictionary) -> void:
+	w.d.auto = false
+	if randf() < 0.5:
+		return
+	for i in Isles.MANY:
+		if not w.ours(i) or not (w.front(i) or w.hit() == i):
+			continue
+		for guard in 8:
+			var can: Array = Supply.ORDER.filter(func(k: String) -> bool: return Supply.why_not(w, i, k) == "" and (int(Supply.KINDS[k].power) >= 0 or Supply.power(w, i)[0] - Supply.power(w, i)[1] >= -int(Supply.KINDS[k].power)))
+			if can.is_empty():
+				break
+			if can.has("coast") and randf() < 0.6:
+				can = ["coast"]
+			Supply.build(w, i, can.pick_random(), Vector2(randi_range(-900, 900), randi_range(-900, 900)))
+			stats.built += 1
+
+
+static func _support(w: Isles, i: int) -> Array:
+	var out := []
+	var left: int = w.d.isles[w.base_for(i)].crates
+	for q: Array in w.support(i):
+		var cost: int = Supply.SUPPORT[q[0]].cost
+		if left - cost >= 0 and randf() < 0.35:
+			out.append(q[0])
+			left -= cost
+	return out
 
 
 ## A sensible player: defends what is attacked, takes what is weakest, now and then a factory.
 static func choose(w: Isles) -> Dictionary:
-	var hit := int(w.d.raid)
+	var hit := w.hit() if w.hit() >= 0 and not w.plans(w.hit()).has("wait") else -1
 	if hit >= 0 and randf() < 0.8:
 		return {"at": hit, "plan": ["sea", "beach"].pick_random() if w.strip_ok(hit) else "sea"}
 	var best := -1

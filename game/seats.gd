@@ -203,7 +203,7 @@ func tick(dt: float) -> void:
 				left[i] = GUNS[i].clip
 				if at == "guns" and i == gun:
 					Snd.play("loaded", -8.0)
-	if g.state == "fly" and g.pad.seat:
+	if g.state == "fly" and g.pad.seat and at != "post":
 		g.pad.seat = false
 		if not g.strike.watching:
 			swap()
@@ -534,6 +534,8 @@ func _mate(dt: float) -> void:
 # ---------------------------------------------------------------- the camera
 
 func rig() -> Array:
+	if at == "post":                                  # a gun on the ground: post.gd
+		return g.beach.post.rig()
 	var p := g.player
 	if dome():
 		var seat: Vector3 = g.plane[at + "_seat"]

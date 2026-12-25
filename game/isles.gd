@@ -3,7 +3,7 @@ extends RefCounted
 ## THE ISLAND WAR, its rules and nothing else: who holds which island, what an order wins or costs, and what the enemy does next. It draws
 ## nothing and flies nothing. Everything it knows is in `d`, a dictionary that can be saved, or sent to somebody else, as it is (main.gd
 ## keeps it in the save as "isles"). Chance comes from the war's own seed and the day, so the same orders always lead to the same war.
-## What an order looks like from the cockpit: orders.gd. Landings and invasions: beach.gd. The map on the screen: warmap.gd.
+## What the islands make, send and build, and the rocket: supply.gd. What an order looks like from the cockpit: orders.gd. Landings and invasions: beach.gd. The map on the screen: warmap.gd.
 
 const OURS := 0                   # (the same numbers as Foe.side)
 const THEIRS := 1
@@ -28,6 +28,9 @@ const PLANS := {
 	"raid": {"name": "BURN THE FACTORY", "text": "Bomb the factory and get out. The island stays theirs, but they attack less often. Take the island with its factory whole, and it works for us instead."},
 	"sea": {"name": "MEET THEM AT SEA", "text": "You are in the air when they come, and catch their landing ships far out. More time, but no flak of ours to help."},
 	"beach": {"name": "HOLD THE BEACH", "text": "From the island's own runway, with its flak guns beside you. They are close when you take off."},
+	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun on the island, and change to another one whenever you like. The other crews shoot by themselves, and Bishop is in the air."},
+	"sat": {"name": "LAUNCH A SATELLITE", "text": "Fly the big rocket. For three days we see every gun they have and hear of their attacks a day earlier. Land the booster, and the next rocket is ready sooner. It goes up at first light: the day is still yours."},
+	"lift": {"name": "SUPPLIES FROM ABOVE", "text": "Fly the big rocket. Six crates come down where they are needed most, even if no ship gets through. Land the booster, and the next rocket is ready sooner. The day is still yours."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired and our guns dig in. The enemy doesn't wait."},
 }
 
@@ -46,7 +49,7 @@ func _init(from := {}) -> void:
 static func fresh(no: int, luck: int) -> Isles:
 	var r := RandomNumberGenerator.new()
 	r.seed = luck
-	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "force": 0, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
+	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "force": 0, "sky_ours": 0, "sky_theirs": 0, "pad": 1, "auto": true, "auto_routes": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
 	var others := NAMES.keys()
 	others.erase(HOME)
 	for n in 4000:
@@ -60,7 +63,7 @@ static func fresh(no: int, luck: int) -> Isles:
 		if links.is_empty():
 			continue
 		w.d.links = links
-		w.d.isles = pick.map(func(s: String) -> Dictionary: return {"site": s, "own": THEIRS, "guns": 0.5, "strip": 1.0, "works": 0, "head": false})
+		w.d.isles = pick.map(func(s: String) -> Dictionary: return _isle(s))
 		var deep := w._deep()
 		var near: int = deep.count(1)
 		if deep.max() >= 3 and near >= 2 and near <= 3:
@@ -68,6 +71,77 @@ static func fresh(no: int, luck: int) -> Isles:
 			return w
 	push_error("no war fits on this map")
 	return w
+
+
+static func _isle(site: String) -> Dictionary:
+	return {"site": site, "own": THEIRS, "guns": 0.5, "strip": 1.0, "works": 0, "head": false, "gives": "", "fit": 1.0, "crates": 0, "oil": 0, "fuel": 0, "route": -1, "posts": []}
+
+
+## A war out of a save, or null if something is missing or wrong. One that was begun before there were supplies (1.4) gets what it lacks.
+static func from_save(v: Variant) -> Isles:
+	if not v is Dictionary:
+		return null
+	var war: Dictionary = (v as Dictionary).duplicate(true)
+	for k: String in ["no", "seed", "day", "anger", "raid", "force", "flown", "taken", "lost", "held"]:
+		if not _number(war.get(k)):
+			return null
+	if not war.get("over") is String or not war.get("isles") is Array or not war.get("links") is Array or (war.isles as Array).size() != MANY or int(war.raid) >= MANY or (war.links as Array).is_empty():
+		return null
+	var seen := {}
+	for q: Variant in war.isles:
+		if not q is Dictionary or not NAMES.has(q.get("site")) or not q.get("head") is bool:
+			return null
+		for k: String in ["own", "guns", "strip", "works"]:
+			if not _number(q.get(k)):
+				return null
+		seen[q.site] = true
+	for l: Variant in war.links:
+		if not l is Array or (l as Array).size() != 2 or not _number(l[0]) or not _number(l[1]) or mini(int(l[0]), int(l[1])) < 0 or maxi(int(l[0]), int(l[1])) >= MANY:
+			return null
+	if seen.size() != MANY:
+		return null
+	var w := Isles.new(war)
+	return w if w._mend() else null
+
+
+static func _number(v: Variant) -> bool:
+	return v is float or v is int
+
+
+## What a war from 1.4 lacks. False: what is there makes no sense.
+func _mend() -> bool:
+	var old: bool = not d.has("auto")
+	for k: String in ["raid_in", "sky_ours", "sky_theirs"]:
+		d[k] = int(d[k]) if _number(d.get(k)) else 0
+	d["pad"] = int(d.pad) if _number(d.get("pad")) else int(d.day)
+	for k: String in ["auto", "auto_routes"]:
+		if not d.get(k) is bool:
+			d[k] = true
+	if old and int(d.raid) >= 0:
+		d.raid_in = 1
+	for q: Dictionary in d.isles:
+		var blank := _isle(q.site)
+		for k: String in ["fit", "crates", "oil", "fuel", "route"]:
+			if not _number(q.get(k)):
+				q[k] = blank[k]
+		if not q.get("gives") is String:
+			q["gives"] = ""
+		if not q.get("posts") is Array:
+			q["posts"] = []
+		q.posts = (q.posts as Array).filter(func(p: Variant) -> bool: return p is Array and (p as Array).size() == 3 and Supply.KINDS.has(p[0]) and _number(p[1]) and _number(p[2]))
+		if int(q.route) >= MANY:
+			q.route = -1
+	if old:
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([int(d.seed), "goods"])
+		_goods(_deep(), r)
+		for i in MANY:
+			if ours(i):                               # the guns they had, as real ones
+				for k in clampi(roundi((float(d.isles[i].guns) - Supply.BASE) / 0.08), 1, 8):
+					d.isles[i].posts.append(["flak", 0, 0])
+				d.isles[i].crates = 3
+				d.isles[i].guns = Supply.strength(self, i)
+	return true
 
 
 ## Which of these places lie next to each other: two do if no third one lies between them. Empty: they don't all hang together.
@@ -110,6 +184,24 @@ func _arm(deep: Array, r: RandomNumberGenerator) -> void:
 	some.remove_at(r.randi() % some.size())
 	for i: int in some:
 		d.isles[i].works = 1
+	_goods(deep, r)
+	d.isles[0].posts = [["flak", 0, 0], ["flak", 0, 0], ["flak", 0, 0], ["flak", 0, 0], ["power", 0, 0], ["coast", 0, 0]]
+	d.isles[0].crates = 4
+	d.isles[0].guns = Supply.strength(self, 0)
+
+
+## Haven refines oil. The oil comes from an island close by, and the launch site stands on another one in every war.
+func _goods(deep: Array, r: RandomNumberGenerator) -> void:
+	d.isles[0].gives = "refinery"
+	d.isles[0].fuel = maxi(int(d.isles[0].fuel), Supply.LAUNCH)
+	var free := range(1, MANY).filter(func(i: int) -> bool: return not d.isles[i].head and int(d.isles[i].works) == 0)
+	if free.size() < 2:                               # (a factory has to make room)
+		free = range(1, MANY).filter(func(i: int) -> bool: return not d.isles[i].head)
+	free.sort_custom(func(a: int, b: int) -> bool: return deep[a] * 100000.0 + _out(a) < deep[b] * 100000.0 + _out(b))
+	var one: int = r.randi() % mini(free.size(), 3)
+	d.isles[free[one]].gives = "launch"
+	free.remove_at(one)
+	d.isles[free[0]].gives = "oil"
 
 
 ## How many steps each island is away from Haven.
@@ -201,6 +293,11 @@ func cut_off(i: int) -> bool:
 	return count(int(d.isles[i].own)) > 1
 
 
+## Where they are coming, as far as we know: a day before, with a satellite two days before. -1: we know of nothing.
+func hit() -> int:
+	return int(d.raid) if int(d.raid) >= 0 and (int(d.raid_in) <= 1 or int(d.sky_ours) > 0) else -1
+
+
 ## The runway can be used.
 func strip_ok(i: int) -> bool:
 	return float(d.isles[i].strip) >= 1.0
@@ -216,9 +313,13 @@ func plans(i: int) -> Array[String]:
 	if over():
 		return out
 	if ours(i):
-		out.assign(["sea", "beach"] if int(d.raid) == i else ["wait"])
+		out.assign(["sea", "beach"] if int(d.raid) == i and int(d.raid_in) <= 1 else ["wait"])
+		if out[0] == "sea" and Supply.armed(self, i):
+			out.append("guns")
+		if Supply.pad(self) == i and Supply.why_no_launch(self) == "":
+			out.append_array(["sat", "lift"])
 	elif front(i):
-		out.assign(["blind", "cut", "low"])
+		out.assign(["blind", "cut", "low"] if int(d.sky_theirs) == 0 else ["blind", "cut"])      # (their satellite sees whoever comes in low)
 		if int(d.isles[i].works) == 1:
 			out.append("raid")
 	return out
@@ -256,9 +357,20 @@ func alone(i: int) -> float:
 
 # ---------------------------------------------------------------- a day of the war
 
-## An order has been carried out. order: {"at": island, "plan": one of PLANS}. res: how it went, from beach.gd (nothing for "wait"):
+## What this attack can be given on the way, and what of it the island it starts from can pay: [[what, can be paid], ...]
+func support(i: int) -> Array:
+	var from := base_for(i)
+	var out := []
+	for k: String in Supply.SUPPORT:
+		out.append([k, from >= 0 and int(d.isles[from].crates) >= int(Supply.SUPPORT[k].cost)])
+	return out
+
+
+## An order has been carried out. order: {"at": island, "plan": one of PLANS, "with": what it was given on the way (Supply.SUPPORT), maybe}. res: how
+## it went, from beach.gd (nothing for "wait"):
 ##   won; ships: how many of ours are ashore; planes: how many cargo planes came through; guns: the share of its flak and launchers that is
-##   gone; works: the factory is gone; cut: its runway is gone.
+##   gone; works: the factory is gone; cut: its runway is gone; site: its oil field or launch site is damaged; posts: which of our defenses are gone
+##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands).
 ## Returns what to tell the player, one line for each thing: [text, "good" / "bad" / "plain"].
 func after(order: Dictionary, res: Dictionary) -> Array:
 	var says := []
@@ -267,10 +379,30 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 	var plan: String = order.plan
 	var won: bool = res.get("won", false)
 	var share: float = clampf(res.get("guns", 0.0), 0.0, 1.0)
+	if plan in ["sat", "lift"]:                       # at first light: the day itself is still to come
+		if res.get("up", won):
+			Supply.launched(self, plan, won, false, says)
+		else:
+			q.fuel = maxi(int(q.fuel) - Supply.LAUNCH, 0)
+			d.pad = int(d.day) + Supply.PAUSE
+			says.append(["THE ROCKET IS LOST", "bad"])
+		return says
 	if plan != "wait":
 		d.flown = int(d.flown) + 1
+	if order.has("with") and base_for(i) >= 0:
+		var from: Dictionary = d.isles[base_for(i)]
+		for k: String in order.with:
+			from.crates = maxi(int(from.crates) - int(Supply.SUPPORT[k].cost), 0)
 	if res.get("cut", false):
 		q.strip = 0.0
+	if res.get("site", false):
+		q.fit = 0.0
+	var gone: Array = res.get("posts", [])
+	for k in range(q.posts.size() - 1, -1, -1):
+		if gone.has(k):
+			q.posts.remove_at(k)
+	if ours(i):
+		q.guns = Supply.strength(self, i)
 	if res.get("works", false) and int(q.works) == 1:
 		q.works = 2
 		if not (won and plan in ["blind", "cut", "low"]):
@@ -279,12 +411,18 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 		"blind", "cut", "low":
 			if won:
 				q.own = OURS
-				q.guns = clampf(0.22 + 0.12 * int(res.get("ships", 1)) + 0.06 * int(res.get("planes", 0)), 0.2, 0.8)
+				q.posts = []
+				for k in 1 + int(res.get("ships", 1)):        # what the ships bring stands there at once
+					q.posts.append(["flak", 0, 0])
+				q.crates = 1 + int(res.get("ships", 1)) + int(res.get("planes", 0))
+				q.guns = Supply.strength(self, i)
 				q.head = false
 				d.taken = int(d.taken) + 1
 				says.append(["%s IS OURS" % title(i), "good"])
 				if int(q.works) == 1:
 					says.append(["ITS FACTORY WORKS FOR US NOW", "good"])
+				if q.gives != "":
+					says.append(["THE %s IS OURS" % {"oil": "OIL FIELD", "launch": "LAUNCH SITE", "refinery": "REFINERY"}[q.gives], "good"])
 				if not strip_ok(i):
 					says.append(["ITS RUNWAY NEEDS TWO DAYS", "plain"])
 			else:
@@ -296,11 +434,10 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			q.guns = maxf(float(q.guns) - 0.45 * share, 0.12)
 			if not won:
 				says.append(["THE FACTORY STILL STANDS", "bad"])
-		"sea", "beach":
+		"sea", "beach", "guns":
 			d.raid = -1
 			if won:
 				d.held = int(d.held) + 1
-				q.guns = maxf(float(q.guns) - 0.08, 0.2)
 				says.append(["%s HOLDS" % title(i), "good"])
 				if res.get("cut", false):
 					says.append(["BUT ITS RUNWAY IS HIT: TWO DAYS", "bad"])
@@ -315,6 +452,10 @@ func _falls(i: int, says: Array) -> void:
 	var q: Dictionary = d.isles[i]
 	q.own = THEIRS
 	q.guns = 0.35
+	q.posts = []
+	for what: String in ["crates", "oil", "fuel"]:
+		q[what] = 0
+	q.route = -1
 	d.lost = int(d.lost) + 1
 	says.append(["WE LOST %s. THEY USE OUR RUNWAY NOW" % title(i) if strip_ok(i) else "WE LOST %s" % title(i), "bad"])
 
@@ -324,14 +465,22 @@ func _night(says: Array) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(d.seed), int(d.day), int(d.flown)])
 	var k := int(d.raid)
-	if k >= 0 and count(THEIRS) > 0:                  # they came, and we were somewhere else
+	if k >= 0 and int(d.raid_in) > 1:
+		d.raid_in = int(d.raid_in) - 1
+		if ours(k):
+			says.append(["ENEMY SHIPS ARE GATHERING OFF %s" % title(k), "bad"])
+		else:
+			d.raid = -1
+	elif k >= 0 and count(THEIRS) > 0:                # they came, and we were somewhere else
 		d.raid = -1
 		if r.randf() < alone(k):
 			d.held = int(d.held) + 1
-			d.isles[k].guns = maxf(float(d.isles[k].guns) - 0.15, 0.2)
+			for n in mini(r.randi() % 3, d.isles[k].posts.size()):      # it cost something
+				d.isles[k].posts.remove_at(r.randi() % d.isles[k].posts.size())
 			says.append(["COMMAND HELD %s WITHOUT YOU" % title(k), "good"])
 		else:
 			_falls(k, says)
+	Supply.night(self, r, says)
 	for i in d.isles.size():
 		_dig_in(i, says)
 	d.day = int(d.day) + 1
@@ -343,7 +492,7 @@ func _night(says: Array) -> void:
 		d.raid = -1
 		return
 	d.anger = float(d.anger) + (0.18 + 0.12 * factories(THEIRS) + 0.02 * (int(d.no) - 1)) * (1.0 if count(OURS) > 1 else 0.6)      # (with their back to the wall a player gets some air)
-	if float(d.anger) >= 1.0:
+	if float(d.anger) >= 1.0 and int(d.raid) < 0:
 		_gather(r, says)
 
 
@@ -352,22 +501,28 @@ func _dig_in(i: int, says: Array) -> void:
 	var q: Dictionary = d.isles[i]
 	var mine := ours(i)
 	var guns := float(q.guns)
+	var quick := 1.0 if mine and Supply.many(self, i, "depot") > 0 else 0.5
 	if float(q.strip) < 1.0:
-		q.strip = minf(float(q.strip) + 0.5, 1.0)
+		q.strip = minf(float(q.strip) + quick, 1.0)
 		if mine and strip_ok(i):
 			says.append(["THE RUNWAY ON %s IS READY" % title(i), "good"])
+	if float(q.fit) < 1.0:
+		q.fit = minf(float(q.fit) + quick, 1.0)
+	if mine:                                          # (its guns are real ones: supply.gd)
+		return
 	if cut_off(i):                                    # nothing gets through to it any more
 		var least := minf(guns, 0.2)
-		q.guns = maxf(guns - (0.07 if mine else 0.14), least)
-		if not mine and guns > 0.2 and guns - 0.14 <= 0.2:
+		q.guns = maxf(guns - 0.14, least)
+		if guns > 0.2 and guns - 0.14 <= 0.2:
 			says.append(["%s IS CUT OFF AND RUNNING DRY" % title(i), "good"])
 		return
-	var most := 1.0 if mine or q.head else 0.75
+	var most := 1.0 if q.head else 0.75
 	if guns < most:
-		q.guns = minf(guns + (0.10 + 0.03 * factories(OURS) if mine else 0.02 + 0.01 * factories(THEIRS)), most)
+		q.guns = minf(guns + 0.02 + 0.01 * factories(THEIRS), most)
 
 
-## They get ships together for one of our islands beside theirs, the weaker the likelier. The player gets a day's warning.
+## They get ships together for one of our islands beside theirs, the weaker the likelier. They need two days for it; we hear of it a day before, or
+## at once if our satellite is up.
 func _gather(r: RandomNumberGenerator, says: Array) -> void:
 	var can := []
 	var sum := 0.0
@@ -385,5 +540,7 @@ func _gather(r: RandomNumberGenerator, says: Array) -> void:
 			break
 	d.anger = float(d.anger) - 1.0
 	d.raid = i
-	d.force = clampi(3 + int(int(d.day) / 6.0) + (int(d.no) - 1), 3, 6)
-	says.append(["ENEMY SHIPS ARE GATHERING OFF %s" % title(i), "bad"])
+	d.raid_in = 2
+	d.force = clampi(3 + int(int(d.day) / 6.0) + (int(d.no) - 1) + int(int(d.sky_theirs) > 0), 3, 6)      # (with their satellite they know how many it takes)
+	if int(d.sky_ours) > 0:
+		says.append(["OUR SATELLITE SEES SHIPS: THEY COME FOR %s IN TWO DAYS" % title(i), "bad"])

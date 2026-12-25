@@ -1,0 +1,383 @@
+class_name Supply
+## What the islands of the war make, send and build: crates, oil and fuel, one route from each island, defenses and their electricity, the
+## rocket. Rules only, like isles.gd (which keeps the war itself): it works on an Isles, draws nothing and flies nothing.
+##
+## Each island has a store of its own. Factories and Haven make crates, an oil field makes oil, Haven's refinery turns oil into fuel, a launch needs
+## fuel. A route is set once and sends what an island has to one next to it, every night. If the player builds nothing himself, command does.
+
+## What can be built. power: + it makes so much, - it needs so much. reach: metres. against: "air" or "sea". most: on one island. worth: how much
+## it helps command to hold the island alone. size: how much level ground it takes (metres). flat words for the player.
+const KINDS := {
+	"flak": {"name": "FLAK GUN", "cost": 1, "power": 0, "reach": 1700.0, "against": "air", "most": 8, "worth": 0.08, "size": 13.0,
+		"text": "Shoots at planes, and at ships that come close. Needs no power."},
+	"coast": {"name": "COAST GUN", "cost": 3, "power": -1, "reach": 3000.0, "against": "sea", "most": 4, "worth": 0.16, "size": 18.0,
+		"text": "Sinks ships from far away, if no mountain is in between. High ground helps."},
+	"sam": {"name": "LAUNCHER", "cost": 3, "power": -1, "reach": 2400.0, "against": "air", "most": 4, "worth": 0.13, "size": 16.0,
+		"text": "Missiles against planes. Blind without a radar on the island."},
+	"radar": {"name": "RADAR", "cost": 2, "power": -2, "reach": 4500.0, "against": "air", "most": 2, "worth": 0.05, "size": 13.0,
+		"text": "The launchers' eyes. Shows you what is coming, too."},
+	"power": {"name": "GENERATOR", "cost": 2, "power": 4, "reach": 0.0, "against": "", "most": 3, "worth": 0.02, "size": 13.0,
+		"text": "Power for coast guns, launchers and radar. Their bombers look for it first."},
+	"tanks": {"name": "TANKS", "cost": 2, "power": 0, "reach": 900.0, "against": "sea", "most": 2, "worth": 0.12, "size": 16.0,
+		"text": "They wait at the beach: with them, one more enemy ship may get ashore."},
+	"depot": {"name": "DEPOT", "cost": 3, "power": 0, "reach": 0.0, "against": "", "most": 1, "worth": 0.03, "size": 17.0,
+		"text": "Repairs take one day instead of two, and the island can store more."},
+}
+const ORDER: Array[String] = ["flak", "coast", "power", "radar", "sam", "tanks", "depot"]      # as the list shows them
+const BASE := 0.10                # what an island without any defenses is worth to command
+const HAVEN := 2                  # crates a night
+const FACTORY := 2
+const OIL := 2
+const REFINED := 3                # so much oil becomes fuel in a night
+const HOLD := {"crates": 12, "oil": 8, "fuel": 9}      # the most an island can store ...
+const HOLD_DEPOT := {"crates": 20, "oil": 12, "fuel": 15}      # ... and with a depot
+const LOAD := {"crates": 4, "oil": 3, "fuel": 3}       # the most one convoy carries
+const SUNK := 0.16                # the chance that a convoy beside the enemy is lost; a coast gun at either end that has power takes most of it away
+const REBUILD := 4                # crates for a burnt factory
+
+## What an attack can be given on the way, paid with crates from the island it starts from.
+const SUPPORT := {
+	"ship": {"name": "ONE MORE LANDING SHIP", "cost": 2, "text": "Four ships instead of three."},
+	"destroyer": {"name": "A DESTROYER", "cost": 3, "text": "It sails with the landing ships and shoots at whatever attacks them."},
+	"bombs": {"name": "BOMBERS FIRST", "cost": 2, "text": "Command's bombers are there before you: fewer guns, and maybe a hole in the runway."},
+}
+
+# the rocket
+const LAUNCH := 6                 # fuel
+const PAUSE := 3                  # days until the next one ...
+const PAUSE_LANDED := 2           # ... if the booster came home
+const SEES := 3                   # days a satellite lasts, today counted
+const SEES_LESS := 2              # ... one that command has launched
+const LIFT := 6                   # crates that come down on a parachute
+const THEIR_PAUSE := 4
+
+
+# ---------------------------------------------------------------- questions
+
+static func isle(w: Isles, i: int) -> Dictionary:
+	return w.d.isles[i]
+
+
+static func many(w: Isles, i: int, kind: String) -> int:
+	var n := 0
+	for p: Array in isle(w, i).posts:
+		n += int(p[0] == kind)
+	return n
+
+
+## [made, needed]
+static func power(w: Isles, i: int) -> Array[int]:
+	var makes := 0
+	var needs := 0
+	for p: Array in isle(w, i).posts:
+		var k: int = KINDS[p[0]].power
+		makes += maxi(k, 0)
+		needs += maxi(-k, 0)
+	return [makes, needs]
+
+
+## Is there enough electricity? If not, everything that needs some is dark, all over the island.
+static func lit(w: Isles, i: int) -> bool:
+	var p := power(w, i)
+	return p[1] <= p[0]
+
+
+## Is there a gun one could sit at?
+static func armed(w: Isles, i: int) -> bool:
+	return many(w, i, "flak") > 0 or lit(w, i) and (many(w, i, "coast") > 0 or many(w, i, "sam") > 0)
+
+
+## How strong an island of ours is, 0 to 1, as command sees it.
+static func strength(w: Isles, i: int) -> float:
+	var sum := BASE
+	var on := lit(w, i)
+	var eyes := many(w, i, "radar") > 0 and on
+	for p: Array in isle(w, i).posts:
+		var k: Dictionary = KINDS[p[0]]
+		if int(k.power) < 0 and not on or p[0] == "sam" and not eyes:
+			continue
+		sum += float(k.worth)
+	return clampf(sum, 0.0, 1.0)
+
+
+## So many of their ships may get ashore before the island is lost.
+static func holds_out(w: Isles, i: int) -> int:
+	return 2 + many(w, i, "tanks")
+
+
+static func room(w: Isles, i: int, what: String) -> int:
+	return int((HOLD_DEPOT if many(w, i, "depot") > 0 else HOLD)[what])
+
+
+## Why this can't be built here now; "" = it can. (Whether the ground is level the map has to ask: cover.gd.)
+static func why_not(w: Isles, i: int, kind: String) -> String:
+	if not w.ours(i):
+		return "NOT OURS"
+	if many(w, i, kind) >= int(KINDS[kind].most):
+		return "NO MORE OF THESE HERE"
+	if int(isle(w, i).crates) < int(KINDS[kind].cost):
+		return "NOT ENOUGH CRATES"
+	return ""
+
+
+static func can_rebuild(w: Isles, i: int) -> bool:
+	return w.ours(i) and int(isle(w, i).works) == 2 and int(isle(w, i).crates) >= REBUILD
+
+
+## Where a route from here can go: to the islands of ours beside it.
+static func ways(w: Isles, i: int) -> Array[int]:
+	var out: Array[int] = []
+	for k in w.beside(i):
+		if w.ours(k):
+			out.append(k)
+	return out
+
+
+## Every route that works: [from, to].
+static func routes(w: Isles) -> Array:
+	var out := []
+	for i in Isles.MANY:
+		var to := int(isle(w, i).route)
+		if w.ours(i) and to >= 0 and to in ways(w, i):
+			out.append([i, to])
+	return out
+
+
+## Which island has the launch site.
+static func pad(w: Isles) -> int:
+	for i in Isles.MANY:
+		if isle(w, i).gives == "launch":
+			return i
+	return -1
+
+
+## Why nothing can be launched today; "" = it can.
+static func why_no_launch(w: Isles) -> String:
+	var i := pad(w)
+	if i < 0 or not w.ours(i):
+		return "WE DON'T HOLD THE LAUNCH SITE"
+	if float(isle(w, i).fit) < 1.0:
+		return "THE LAUNCH SITE IS BROKEN"
+	if int(w.d.day) < int(w.d.pad):
+		var n := int(w.d.pad) - int(w.d.day)
+		return "THE NEXT ROCKET IS READY IN %d DAY%s" % [n, "S" if n > 1 else ""]
+	if int(isle(w, i).fuel) < LAUNCH:
+		return "IT NEEDS %d FUEL, THERE IS %d" % [LAUNCH, int(isle(w, i).fuel)]
+	return ""
+
+
+## Which island supplies from above would go to: one that is cut off, then one that is attacked, then the weakest at the front.
+static func lift_to(w: Isles) -> int:
+	var best := -1
+	var least := 1e9
+	for i in Isles.MANY:
+		if w.ours(i):
+			var need := strength(w, i) - (2.0 if w.cut_off(i) else 0.0) - (1.0 if w.hit() == i else 0.0) - (0.5 if w.front(i) else 0.0)
+			if need < least:
+				least = need
+				best = i
+	return best
+
+
+# ---------------------------------------------------------------- what the player does on the map (none of it takes a day)
+
+## at: metres east and south of the middle of the island's runway. (0, 0): command finds a place.
+static func build(w: Isles, i: int, kind: String, at := Vector2.ZERO, by_hand := true) -> bool:
+	if why_not(w, i, kind) != "":
+		return false
+	isle(w, i).crates = int(isle(w, i).crates) - int(KINDS[kind].cost)
+	isle(w, i).posts.append([kind, roundi(at.x), roundi(at.y)])
+	isle(w, i).guns = strength(w, i)
+	if by_hand:
+		w.d.auto = false                              # (he does it himself now)
+	return true
+
+
+## Taken down again: all but one of its crates come back.
+static func remove(w: Isles, i: int, which: int) -> void:
+	var p: Array = isle(w, i).posts[which]
+	isle(w, i).posts.remove_at(which)
+	isle(w, i).crates = mini(int(isle(w, i).crates) + int(KINDS[p[0]].cost) - 1, room(w, i, "crates"))
+	isle(w, i).guns = strength(w, i)
+	w.d.auto = false
+
+
+static func rebuild(w: Isles, i: int) -> void:
+	if can_rebuild(w, i):
+		isle(w, i).crates = int(isle(w, i).crates) - REBUILD
+		isle(w, i).works = 1
+		isle(w, i).fit = 0.0
+
+
+## to: -1 = nothing leaves this island any more.
+static func send(w: Isles, i: int, to: int) -> void:
+	if to < 0 or to in ways(w, i):
+		isle(w, i).route = to
+		w.d.auto_routes = false
+
+
+static func let_command(w: Isles, on: bool) -> void:
+	w.d.auto = on
+	w.d.auto_routes = on
+
+
+# ---------------------------------------------------------------- the rocket
+
+## what: "sat" or "lift". stood: the booster came home. by_command: nobody of us was there.
+static func launched(w: Isles, what: String, stood: bool, by_command: bool, says: Array) -> void:
+	var i := pad(w)
+	isle(w, i).fuel = maxi(int(isle(w, i).fuel) - LAUNCH, 0)
+	w.d.pad = int(w.d.day) + (PAUSE_LANDED if stood else PAUSE)
+	if what == "sat":
+		w.d.sky_ours = SEES if not by_command else SEES_LESS
+		says.append(["OUR SATELLITE IS UP: WE SEE EVERY GUN THEY HAVE", "good"])
+	else:
+		var to := lift_to(w)
+		isle(w, to).crates = mini(int(isle(w, to).crates) + LIFT, room(w, to, "crates"))
+		says.append(["%d CRATES CAME DOWN ON %s" % [LIFT, w.title(to)], "good"])
+	says.append(["THE BOOSTER IS HOME: THE NEXT ROCKET IN %d DAYS" % PAUSE_LANDED if stood else "THE BOOSTER IS LOST: THE NEXT ROCKET IN %d DAYS" % PAUSE, "good" if stood else "plain"])
+
+
+## Command launches. The booster comes home only every other time, and the satellite lasts a day less. (A launch never takes a day: it goes up at
+## first light, and the day's mission comes after it.)
+static func command_launches(w: Isles, what: String) -> Array:
+	var says := []
+	if why_no_launch(w) == "":
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([int(w.d.seed), int(w.d.day), "rocket"])
+		launched(w, what, r.randf() < 0.5, true, says)
+	return says
+
+
+# ---------------------------------------------------------------- a night
+
+static func night(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
+	_make(w)
+	if w.d.auto_routes:
+		_command_routes(w)
+	_convoys(w, r, says)
+	if w.d.auto:
+		_command_builds(w)
+	for i in Isles.MANY:
+		if w.ours(i):
+			isle(w, i).guns = strength(w, i)
+	w.d.sky_ours = maxi(int(w.d.sky_ours) - 1, 0)
+	w.d.sky_theirs = maxi(int(w.d.sky_theirs) - 1, 0)
+	var p := pad(w)
+	if p >= 0 and not w.ours(p) and float(isle(w, p).fit) >= 1.0 and int(w.d.day) >= int(w.d.pad) and int(w.d.day) >= 3:
+		w.d.pad = int(w.d.day) + THEIR_PAUSE
+		w.d.sky_theirs = 2
+		says.append(["THEY HAVE LAUNCHED A ROCKET FROM %s: THEIR SATELLITE SEES US" % w.title(p), "bad"])
+
+
+static func _add(w: Isles, i: int, what: String, n: int) -> void:
+	isle(w, i)[what] = clampi(int(isle(w, i)[what]) + n, 0, maxi(room(w, i, what), int(isle(w, i)[what])))
+
+
+static func _make(w: Isles) -> void:
+	for i in Isles.MANY:
+		var q := isle(w, i)
+		if not w.ours(i) or float(q.fit) < 1.0:
+			continue
+		if q.site == Isles.HOME:
+			_add(w, i, "crates", HAVEN)
+		if int(q.works) == 1:
+			_add(w, i, "crates", FACTORY)
+		if q.gives == "oil":
+			_add(w, i, "oil", OIL)
+		elif q.gives == "refinery":
+			var n := mini(mini(int(q.oil), REFINED), room(w, i, "fuel") - int(q.fuel))
+			if n > 0:
+				q.oil = int(q.oil) - n
+				_add(w, i, "fuel", n)
+
+
+## Everything leaves at the same time, so that nothing travels two legs in one night.
+static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
+	var under_way := []
+	for q: Array in routes(w):
+		var from := isle(w, q[0])
+		var to := isle(w, q[1])
+		var goods := {}
+		for what: String in LOAD:
+			var n := mini(int(from[what]), int(LOAD[what]))
+			if what == "oil" and from.gives == "refinery" or what == "fuel" and from.gives == "launch":      # (that is where it was meant to go)
+				n = 0
+			n = mini(n, maxi(room(w, q[1], what) - int(to[what]), 0))
+			if n > 0:
+				goods[what] = n
+				from[what] = int(from[what]) - n
+		if not goods.is_empty():
+			under_way.append([q[0], q[1], goods])
+	for c: Array in under_way:
+		if r.randf() < risk(w, c[0], c[1]):
+			says.append(["THEY SANK A CONVOY FROM %s TO %s" % [w.title(c[0]), w.title(c[1])], "bad"])
+			continue
+		for what: String in c[2]:
+			_add(w, c[1], what, c[2][what])
+
+
+## The chance that a convoy between these two is lost in a night.
+static func risk(w: Isles, a: int, b: int) -> float:
+	if not w.front(a) and not w.front(b):
+		return 0.0
+	for i: int in [a, b]:
+		if many(w, i, "coast") > 0 and lit(w, i):
+			return SUNK * 0.25
+	return SUNK
+
+
+## Command's routes: oil to the refinery, fuel to the launch site, crates to the weakest island at the front.
+static func _command_routes(w: Isles) -> void:
+	var fuel_goes := pad(w) if pad(w) >= 0 and w.ours(pad(w)) else -1
+	for i in Isles.MANY:
+		if not w.ours(i):
+			continue
+		var q := isle(w, i)
+		var to := -1
+		if int(q.oil) > 0 and q.gives != "refinery":
+			to = _towards(w, i, func(k: int) -> bool: return isle(w, k).gives == "refinery")
+		if to < 0 and int(q.fuel) > 0 and fuel_goes >= 0 and i != fuel_goes:
+			to = _towards(w, i, func(k: int) -> bool: return k == fuel_goes)
+		if to < 0 and not w.front(i):
+			to = _towards(w, i, w.front)
+		q.route = to
+
+
+## The first step of the shortest way over our islands to one that fits; -1 = there is none, or it is this one.
+static func _towards(w: Isles, i: int, fits: Callable) -> int:
+	if fits.call(i):
+		return -1
+	var first := {i: -1}
+	var edge := [i]
+	while not edge.is_empty():
+		var next := []
+		for a: int in edge:
+			for b in ways(w, a):
+				if not first.has(b):
+					first[b] = b if a == i else first[a]
+					if fits.call(b):
+						return first[b]
+					next.append(b)
+		edge = next
+	return -1
+
+
+const WANTS: Array[String] = ["flak", "flak", "power", "coast", "flak", "flak", "tanks", "radar", "sam", "coast", "flak", "power", "sam", "flak", "coast", "tanks", "flak", "sam", "flak", "coast"]
+
+
+## Command builds where the front is, one thing after another, on ordinary spots near the runway: less clever than a player who looks at the map.
+static func _command_builds(w: Isles) -> void:
+	for i in Isles.MANY:
+		if not w.ours(i) or not w.front(i):
+			continue
+		for guard in 6:
+			var have := {}
+			var next := ""
+			for k in WANTS:
+				have[k] = int(have.get(k, 0)) + 1
+				if many(w, i, k) < int(have[k]):
+					next = k
+					break
+			if next == "" or not build(w, i, next, Vector2.ZERO, false):
+				break
