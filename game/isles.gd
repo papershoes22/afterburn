@@ -26,12 +26,12 @@ const PLANS := {
 	"cut": {"name": "CUT THE RUNWAY", "text": "Bombs on the runway first, and no more fighters take off. Then the flak. But a runway in pieces is no use to us either: it takes two days to repair."},
 	"low": {"name": "UNDER THE RADAR", "text": "In from the sea, below 200 meters, alone. The launchers can't see you down there, and their fighters wake up late. The flak sees you very well."},
 	"raid": {"name": "BURN THE FACTORY", "text": "Bomb the factory and get out. The island stays theirs, but they attack less often. Take the island with its factory whole, and it works for us instead."},
-	"sea": {"name": "MEET THEM AT SEA", "text": "You are in the air when they come, and catch their landing ships far out. More time, but no flak of ours to help."},
-	"beach": {"name": "HOLD THE BEACH", "text": "From the island's own runway, with its flak guns beside you. They are close when you take off."},
+	"sea": {"name": "MEET THEM AT SEA", "text": "You are in the air when they come, and catch their landing ships far out. More time, but only your coast guns reach that far."},
+	"beach": {"name": "HOLD THE BEACH", "text": "From the island's own runway, with everything you have built beside you. They are close when you take off."},
 	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun on the island, and change to another one whenever you like. The other crews shoot by themselves, and Bishop is in the air."},
 	"sat": {"name": "LAUNCH A SATELLITE", "text": "Fly the big rocket. For three days we see every gun they have and hear of their attacks a day earlier. Land the booster, and the next rocket is ready sooner. It goes up at first light: the day is still yours."},
 	"lift": {"name": "SUPPLIES FROM ABOVE", "text": "Fly the big rocket. Six crates come down where they are needed most, even if no ship gets through. Land the booster, and the next rocket is ready sooner. The day is still yours."},
-	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired and our guns dig in. The enemy doesn't wait."},
+	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
 
 static var _spots := {}           # site -> where it lies, in metres from Haven, the short way round the world
@@ -112,8 +112,10 @@ static func _number(v: Variant) -> bool:
 func _mend() -> bool:
 	var old: bool = not d.has("auto")
 	for k: String in ["raid_in", "sky_ours", "sky_theirs"]:
-		d[k] = int(d[k]) if _number(d.get(k)) else 0
-	d["pad"] = int(d.pad) if _number(d.get("pad")) else int(d.day)
+		if not _number(d.get(k)):
+			d[k] = 0
+	if not _number(d.get("pad")):
+		d["pad"] = int(d.day)
 	for k: String in ["auto", "auto_routes"]:
 		if not d.get(k) is bool:
 			d[k] = true

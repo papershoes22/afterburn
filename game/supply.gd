@@ -11,7 +11,7 @@ const KINDS := {
 	"flak": {"name": "FLAK GUN", "cost": 1, "power": 0, "reach": 1700.0, "against": "air", "most": 8, "worth": 0.08, "size": 13.0,
 		"text": "Shoots at planes, and at ships that come close. Needs no power."},
 	"coast": {"name": "COAST GUN", "cost": 3, "power": -1, "reach": 3000.0, "against": "sea", "most": 4, "worth": 0.16, "size": 18.0,
-		"text": "Sinks ships from far away, if no mountain is in between. High ground helps."},
+		"text": "Sinks ships from far away, if no mountain is in between. The arrows: where they can land, and for how many seconds your guns reach them."},
 	"sam": {"name": "LAUNCHER", "cost": 3, "power": -1, "reach": 2400.0, "against": "air", "most": 4, "worth": 0.13, "size": 16.0,
 		"text": "Missiles against planes. Blind without a radar on the island."},
 	"radar": {"name": "RADAR", "cost": 2, "power": -2, "reach": 4500.0, "against": "air", "most": 2, "worth": 0.05, "size": 13.0,
@@ -254,7 +254,7 @@ static func command_launches(w: Isles, what: String) -> Array:
 static func night(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 	_make(w)
 	if w.d.auto_routes:
-		_command_routes(w)
+		command_routes(w)
 	_convoys(w, r, says)
 	if w.d.auto:
 		_command_builds(w)
@@ -328,7 +328,7 @@ static func risk(w: Isles, a: int, b: int) -> float:
 
 
 ## Command's routes: oil to the refinery, fuel to the launch site, crates to the weakest island at the front.
-static func _command_routes(w: Isles) -> void:
+static func command_routes(w: Isles) -> void:
 	var fuel_goes := pad(w) if pad(w) >= 0 and w.ours(pad(w)) else -1
 	for i in Isles.MANY:
 		if not w.ours(i):
@@ -379,5 +379,7 @@ static func _command_builds(w: Isles) -> void:
 				if many(w, i, k) < int(have[k]):
 					next = k
 					break
+			if next != "" and int(KINDS[next].power) < 0 and power(w, i)[0] - power(w, i)[1] < -int(KINDS[next].power):
+				next = "power"                        # first the electricity, then what needs it
 			if next == "" or not build(w, i, next, Vector2.ZERO, false):
 				break

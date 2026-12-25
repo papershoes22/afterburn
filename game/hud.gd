@@ -1393,7 +1393,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
 		"trip": "HOLD %s: SKIP THE FLIGHT" % Main.key("look"),
-		"post": "%s: OTHER KIND OF GUN   %s: NEXT ONE LIKE THIS" % [Main.key("seat"), Main.key("swap")],
+		"post": "%s: AIM  %s: FIRE  %s: ZOOM.  AHEAD OF THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire"), Main.key("zoom")],
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],

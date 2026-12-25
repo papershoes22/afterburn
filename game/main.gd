@@ -414,6 +414,13 @@ func _left() -> Vector2:
 	return s.normalized() * pow(clampf((l - 0.13) / 0.82, 0.0, 1.0), 1.25) if l > 0.13 else Vector2.ZERO
 
 
+## The stick or the arrows as they are held right now, up is up: for the cursor on the island's map.
+func held() -> Vector2:
+	var hand := _left()
+	var keys := _keys()
+	return hand if hand.length() > keys.length() else keys
+
+
 func _keys() -> Vector2:
 	var d := Vector2(Input.get_axis("left", "right"), Input.get_axis("down", "up")) if screens.up else Vector2(Input.get_axis("fly_left", "fly_right"), Input.get_axis("fly_down", "fly_up"))
 	return d.limit_length(1.0)

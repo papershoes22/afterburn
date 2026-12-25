@@ -45,23 +45,18 @@ func _many(skill: float, wars: int, who: String) -> void:
 				Supply.let_command(w, false)
 			elif who == "player":
 				_build(w, stats)
-			var o := choose(w)
+			var o := choose(w) if who != "player" else choose_all(w)
 			var way: String = o.plan
 			var won := randf() < skill
-			if who == "player":
-				if Supply.why_no_launch(w) == "" and w.hit() < 0:
-					o = {"at": Supply.pad(w), "plan": "lift" if randf() < 0.3 else "sat"}
-					way = o.plan
-					stats[way] += 1
-					stats.landed += int(won)
-					if not launched:
-						stats.first += int(w.d.day)
-						stats.firsts += 1
-						launched = true
-				elif way in ["blind", "cut", "low"]:
-					o["with"] = _support(w, o.at)
-					stats.support += o.with.size()
-					won = won or randf() < 0.25 * o.with.size()
+			if way in ["sat", "lift"]:
+				stats[way] += 1
+				stats.landed += int(won)
+				if not launched:
+					stats.first += int(w.d.day)
+					stats.firsts += 1
+					launched = true
+			stats.support += o.get("with", []).size()
+			won = won or randf() < 0.25 * o.get("with", []).size()
 			if Supply.pad(w) >= 0:
 				stats.fuel += int(w.d.isles[Supply.pad(w)].fuel)
 			for i in Isles.MANY:
@@ -71,12 +66,12 @@ func _many(skill: float, wars: int, who: String) -> void:
 					stats.crates += int(w.d.isles[i].crates)
 					stats.dark += int(not Supply.lit(w, i))
 			var mine_before := w.count(Isles.OURS)
-			if way in ["sea", "beach"]:
+			if way in ["sea", "beach", "guns"]:
 				defended += 1
 			elif w.hit() >= 0:
 				alone += 1
 			var gone := []
-			if way in ["sea", "beach"]:
+			if way in ["sea", "beach", "guns"]:
 				for k in w.d.isles[o.at].posts.size():
 					if randf() < (0.12 if won else 0.5):
 						gone.append(k)
@@ -130,6 +125,18 @@ static func _sound(w: Isles) -> bool:
 		if not w.ours(i) and not (q.posts as Array).is_empty():
 			return false
 	return pads == 1
+
+
+## ... and who uses everything there is: the rocket, support for his attacks, a gun of his own.
+static func choose_all(w: Isles) -> Dictionary:
+	if Supply.why_no_launch(w) == "" and randf() < 0.8:
+		return {"at": Supply.pad(w), "plan": "lift" if randf() < 0.3 else "sat"}
+	var o := choose(w)
+	if o.plan in ["blind", "cut", "low"]:
+		o["with"] = _support(w, o.at)
+	elif o.plan in ["sea", "beach"] and Supply.armed(w, o.at) and randf() < 0.4:
+		o.plan = "guns"
+	return o
 
 
 ## A player who looks after his islands, but only every other day, and leaves the routes to command.

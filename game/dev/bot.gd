@@ -114,7 +114,10 @@ func _one_isle(a: PackedStringArray) -> void:
 
 
 func _next_order() -> void:
-	_fly_order(load("res://dev/look_isles.gd").choose(war))
+	var rules: GDScript = load("res://dev/look_isles.gd")
+	if o.has("all"):                                  # --all: he builds himself, launches rockets, sits at guns, asks for support
+		rules._build(war, {"built": 0})
+	_fly_order(rules.choose_all(war) if o.has("all") else rules.choose(war))
 
 
 func _fly_order(order: Dictionary) -> void:

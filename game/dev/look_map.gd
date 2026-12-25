@@ -35,12 +35,57 @@ func _ready() -> void:
 	for i in Isles.MANY:
 		m.screens.chart.sel = i
 		await _shot("isle_%d" % i)
-	for what: Array in [[int(m.isles.d.raid), "orders_raid"], [0, "orders_home"], [_first(true), "orders_factory"], [_first(false), "orders_attack"]]:
+	for what: Array in [[int(m.isles.d.raid), "orders_raid"], [0, "orders_home"], [Supply.pad(m.isles), "orders_rocket"], [_first(true), "orders_factory"], [_first(false), "orders_attack"]]:
 		m.screens.chart.sel = what[0]
 		m.screens.show_orders()
 		await _shot(what[1])
 	m.screens._order(Screens.GIVE_UP)
 	await _shot("sure")
+	m.screens.chart.sel = 0
+	m.screens._order("send")
+	await _shot("route")
+	m.screens.chart.sel = Supply.pad(m.isles)
+	m.screens._order("rocket")
+	await _shot("load")
+	m.screens._order("sat")
+	await _shot("rocket")
+	m.screens.chart.sel = int(m.isles.d.raid)
+	m.screens._order("build")
+	var f := m.screens.fort
+	f.sel = 1
+	await _shot("fort")
+	f._pick("coast")
+	await _shot("fort_place")
+	var from := Time.get_ticks_usec()
+	for n in 20:
+		f.spot += Vector2(20, 0)
+		f.hand_t = 0.0
+		f._shading()
+	print("MAP the cursor's shading takes %.1f ms" % ((Time.get_ticks_usec() - from) / 20000.0))
+	from = Time.get_ticks_usec()
+	f.shown = ""
+	f._shading()
+	print("MAP all of it anew %.1f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
+	f.spot = Vector2(0, 100)
+	await _shot("fort_runway")
+	f.mode = "list"
+	f.sel = 0
+	await _shot("fort_flak")
+	f._pick("take")
+	await _shot("fort_take")
+	m.screens.chart.sel = _first(false)
+	m.screens.show_orders("above")
+	await _shot("orders_above")
+	m.screens._order("above")
+	await _shot("above")
+	for i in Isles.MANY:
+		if m.isles.ours(i):
+			m.isles.d.isles[i].crates = 9
+	m.screens._order("blind")
+	m.screens.sel = 2
+	m.screens.chart.plan = 2
+	m.screens._give("destroyer")
+	await _shot("with")
 	m.screens.chart.sel = _first(false)
 	m.screens._order("cut")
 	await _shot("hangar", 1.0)
@@ -73,9 +118,25 @@ func _middle(w: Isles) -> void:
 		if not i in mine and int(w.d.isles[i].works) == 1:
 			w.d.isles[i].works = 2
 			break
+	var pad := Supply.pad(w)
+	if not w.ours(pad):
+		w.d.isles[mine[3]].gives = "launch"
+		w.d.isles[pad].gives = "oil"
+		pad = mine[3]
+	w.d.isles[pad].fuel = 7
+	w.d.pad = 4
+	w.d.sky_ours = 2
+	for i: int in mine:
+		var q: Dictionary = w.d.isles[i]
+		q.crates = 7
+		for k in Supply.WANTS.slice(0, 3 + mine.find(i) * 3):
+			q.posts.append([k, 0, 0])
+		q.guns = Supply.strength(w, i)
+	Supply.command_routes(w)
 	w.d.day = 6
 	w.d.flown = 6
 	w.d.raid = mine[1]
+	w.d.raid_in = 1
 	w.d.force = 4
 	m.news = [["COMMAND HELD HAVEN WITHOUT YOU", "good"], ["ENEMY SHIPS ARE GATHERING OFF %s" % w.title(mine[1]), "bad"]]
 

@@ -10,6 +10,19 @@ const LAND := {"islands": "THE ISLANDS", "desert": "THE DESERT", "north": "THE F
 const BLUE := Color(0.36, 0.68, 1.0)
 const RED := Color(0.93, 0.25, 0.20)
 const DARK := Color(0.04, 0.05, 0.09)
+## The rows of the pages that aren't plans (isles.gd: PLANS): what they are called, and what they mean.
+const WORDS := {
+	"build": ["BUILD DEFENSES", "Guns, launchers, a radar and power for this island, placed by you. It takes no day."],
+	"above": ["LOOK FROM ABOVE", "Our satellite sees every gun on this island, and what they reach."],
+	"send": ["SEND SUPPLIES", "One route leaves every island. Set it once: every night it takes along what is lying here."],
+	"rebuild": ["REBUILD THE FACTORY", "Four crates. In two days it makes crates again."],
+	"rocket": ["LAUNCH THE ROCKET", "A satellite, or supplies from above. It goes up at first light: the day is still yours."],
+	"fly": ["FLY IT YOURSELF", "You launch it, and you bring the booster home. Land it, and the next rocket is ready a day sooner."],
+	"leave": ["LEAVE IT TO COMMAND", "It goes up while you do something else. But they bring the booster home only every other time, and their satellite lasts a day less."],
+	"go": ["GO", "On to the plane."],
+	"stay": ["NOTHING LEAVES", "Everything stays on this island."],
+	"auto": ["COMMAND DECIDES", "Oil to the refinery, fuel to the launch site, crates to the front. For all islands."],
+}
 
 var w: Isles
 var sel := 0
@@ -18,6 +31,7 @@ var page := "isles"
 var news: Array = []              # what happened last: [text, "good" / "bad" / "plain"]
 var plans: Array = []             # on the page "orders": what can be done here, and which of it is chosen
 var plan := 0
+var extras: Array = []            # what the attack is given on the way: Supply.SUPPORT
 var chart: ColorRect
 var at := Vector2.ZERO            # the map's upper left corner, and the panel's
 var beside := Vector2.ZERO
@@ -53,8 +67,8 @@ func open(war: Isles, told: Array) -> void:
 
 ## The island a player most likely wants: the one they are coming for, else the weakest we can reach.
 func likely() -> int:
-	if int(w.d.raid) >= 0:
-		return int(w.d.raid)
+	if w.hit() >= 0:
+		return w.hit()
 	var best := 0
 	var least := 9.0
 	for i in w.d.isles.size():
@@ -112,7 +126,7 @@ func _name_them() -> void:
 	var taken: Array[Rect2] = []
 	for i in w.d.isles.size():
 		taken.append(Rect2(dot(i) - at - Vector2(9, 9), Vector2(19, 19)))
-		if int(w.d.isles[i].works) > 0:
+		if int(w.d.isles[i].works) > 0 or w.d.isles[i].gives != "":
 			taken.append(Rect2(_stack(i) - at - Vector2(1, 6), Vector2(11, 12)))
 	for i in w.d.isles.size():
 		var p := dot(i) - at
@@ -149,6 +163,8 @@ func _draw() -> void:
 	_head()
 	for l: Array in w.d.links:
 		_link(int(l[0]), int(l[1]))
+	for r: Array in Supply.routes(w):
+		_convoy(int(r[0]), int(r[1]))
 	for i in w.d.isles.size():
 		if i != sel:
 			_island(i)
@@ -156,7 +172,7 @@ func _draw() -> void:
 	Pix.panel(self, Rect2(beside - Vector2(0, 2), Vector2(SIDE, WIDE + 4)), Color(0.05, 0.06, 0.11, 0.92))
 	if page == "isles":
 		_about(beside + Vector2(8, 6))
-	elif page == "orders":
+	elif page in ["orders", "with", "route", "how", "load"]:
 		_orders(beside + Vector2(8, 6))
 	else:
 		_sure(beside + Vector2(8, 6))
@@ -164,12 +180,12 @@ func _draw() -> void:
 
 ## The line on top: which war, which day; or who is coming.
 func _head() -> void:
-	var hit := int(w.d.raid)
+	var hit := w.hit()
 	var y := at.y - 16.0
 	if hit >= 0:
 		var on := fmod(t, 1.0) < 0.6
 		draw_rect(Rect2(at.x - 2, y - 4, WIDE + SIDE + 10, 14), Color(0.62, 0.10, 0.08, 0.95 if on else 0.75))
-		Pix.text(self, Vector2(at.x + 4, y - 1), "THEY ARE COMING FOR %s" % w.title(hit), Color.WHITE)
+		Pix.text(self, Vector2(at.x + 4, y - 1), ("THEY ARE COMING FOR %s" if int(w.d.raid_in) <= 1 else "IN TWO DAYS THEY COME FOR %s") % w.title(hit), Color.WHITE)
 		Pix.text(self, Vector2(beside.x + SIDE - 6, y - 1), "ITS CHANCES WITHOUT YOU: %d%%" % roundi(w.alone(hit) * 100.0), Color(1.0, 0.86, 0.80), 1, 2)
 	else:
 		Pix.text(self, Vector2(at.x, y - 1), "ISLAND WAR" if int(w.d.no) < 2 else "ISLAND WAR %d" % int(w.d.no), Pix.PAPER)
@@ -191,6 +207,24 @@ func _link(a: int, b: int) -> void:
 		var q := p + d * ((i + (fmod(t * 1.6, 1.0) if front else 0.5)) / n)
 		draw_rect(Rect2(q.round() - Vector2.ONE * 0.0, Vector2(2, 2)), Color(DARK, 0.7))
 		draw_rect(Rect2(q.round() - Vector2.ONE, Vector2(2, 2)), col)
+
+
+## What is under way between two islands of ours: small crates, running from one to the other.
+func _convoy(a: int, b: int) -> void:
+	var p := dot(a)
+	var d := dot(b) - p
+	var many := maxi(int(d.length() / 26.0), 1)
+	var from := isle_has(a)
+	for i in many:
+		var q := (p + d * ((i + fmod(t * 0.35, 1.0)) / many)).round()
+		draw_rect(Rect2(q - Vector2(2, 2), Vector2(5, 5)), DARK)
+		draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Pix.GOLD if from else Color(0.55, 0.60, 0.70))
+
+
+## Is there anything lying here that could leave?
+func isle_has(i: int) -> bool:
+	var q: Dictionary = w.d.isles[i]
+	return int(q.crates) + int(q.oil) + int(q.fuel) > 0
 
 
 func _island(i: int) -> void:
@@ -227,7 +261,9 @@ func _island(i: int) -> void:
 		_broken(p)
 	if int(q.works) > 0:
 		chimney(_stack(i), int(q.works) == 1)
-	if int(w.d.raid) == i:
+	elif q.gives != "":
+		sign_of(q.gives, _stack(i), float(q.fit) >= 1.0)
+	if w.hit() == i:
 		_coming(p)
 	var r := names[i]
 	var bright := Color.WHITE if i == sel else (Pix.PAPER if can or mine else Color(0.74, 0.76, 0.82))
@@ -246,6 +282,21 @@ func _broken(p: Vector2) -> void:
 	draw_rect(Rect2(p + Vector2(-1, 2), Vector2(3, 3)), DARK)
 	draw_rect(Rect2(p - Vector2(2, 1), Vector2(5, 3)), Pix.FIRE)
 	draw_rect(Rect2(p - Vector2(1, 0), Vector2(3, 1)), Pix.GOLD)
+
+
+## An oil field (a derrick), a refinery (a tower and a tank) or the launch site (a rocket).
+func sign_of(what: String, p: Vector2, works: bool) -> void:
+	draw_rect(Rect2(p - Vector2(1, 6), Vector2(11, 12)), Color(DARK, 0.9))
+	var col := Color(0.95, 0.88, 0.72) if works else Color(0.42, 0.43, 0.48)
+	var parts: Array = {
+		"oil": [Rect2(4, -5, 1, 2), Rect2(3, -3, 3, 1), Rect2(3, -2, 1, 3), Rect2(5, -2, 1, 3), Rect2(2, 1, 5, 1), Rect2(2, 2, 1, 3), Rect2(6, 2, 1, 3), Rect2(4, 2, 1, 3)],
+		"refinery": [Rect2(1, -4, 2, 9), Rect2(4, 1, 5, 4), Rect2(5, 0, 3, 1), Rect2(3, -2, 3, 1), Rect2(5, -2, 1, 2)],
+		"launch": [Rect2(4, -5, 1, 1), Rect2(3, -4, 3, 6), Rect2(2, 0, 1, 3), Rect2(6, 0, 1, 3), Rect2(1, 4, 7, 1)],
+	}[what]
+	for r: Rect2 in parts:
+		draw_rect(Rect2(p + r.position, r.size), col)
+	if what == "launch" and works:
+		draw_rect(Rect2(p + Vector2(3, 2 + int(t * 4.0) % 2), Vector2(3, 1)), Pix.FIRE)
 
 
 ## A factory: a hall and a chimney. Working ones smoke, burnt ones are crossed out.
@@ -299,13 +350,29 @@ func _about(p: Vector2) -> void:
 	var q: Dictionary = w.d.isles[sel]
 	var mine := w.ours(sel)
 	var y := _name_of_it(p)
-	Pix.text(self, Vector2(p.x, y), "GUNS", Pix.DIM)
+	Pix.text(self, Vector2(p.x, y), "GUNS" if not mine else "DEFENSES", Pix.DIM)
 	Pix.bar(self, Vector2(p.x + SIDE - 16.0 - 99.0, y + 1), 20, clampf(float(q.guns), 0.05, 1.0), BLUE if mine else Pix.RED)
 	y += 11.0
 	_row(p.x, y, "RUNWAY", "READY" if w.strip_ok(sel) else ("BROKEN, 1 DAY" if float(q.strip) > 0.0 else "BROKEN, 2 DAYS"), Pix.PAPER if w.strip_ok(sel) else Pix.FIRE)
 	y += 11.0
-	_row(p.x, y, "FACTORY", ["NONE", "WORKS FOR US" if mine else "WORKS FOR THEM", "BURNT DOWN"][int(q.works)], [Pix.DIM, Pix.GREEN if mine else Pix.FIRE, Pix.DIM][int(q.works)])
-	y += 11.0
+	if int(q.works) > 0:
+		_row(p.x, y, "FACTORY", ["", "WORKS FOR US" if mine else "WORKS FOR THEM", "BURNT DOWN"][int(q.works)], [Pix.DIM, Pix.GREEN if mine else Pix.FIRE, Pix.DIM][int(q.works)])
+		y += 11.0
+	if q.gives != "":
+		_row(p.x, y, {"oil": "OIL FIELD", "refinery": "REFINERY", "launch": "LAUNCH SITE"}[q.gives], ("WORKS" if mine else "THEIRS") if float(q.fit) >= 1.0 else "BROKEN", (Pix.GREEN if mine else Pix.FIRE) if float(q.fit) >= 1.0 else Pix.DIM)
+		y += 11.0
+	if mine:
+		var some := []
+		for what: String in ["crates", "oil", "fuel"]:
+			if int(q[what]) > 0 or what == "crates":
+				some.append("%d %s" % [int(q[what]), what.to_upper()])
+		_row(p.x, y, "STORE", ", ".join(some), Pix.GOLD)
+		y += 11.0
+		_row(p.x, y, "SENDS TO", w.title(int(q.route)) if int(q.route) in Supply.ways(w, sel) else "NOBODY", Pix.PAPER if int(q.route) in Supply.ways(w, sel) else Pix.DIM)
+		y += 11.0
+		if not Supply.lit(w, sel):
+			Pix.text(self, Vector2(p.x, y), "NOT ENOUGH POWER", Pix.RED)
+			y += 11.0
 	for line: Array in _notes(q, mine):
 		Pix.text(self, Vector2(p.x, y), line[0], line[1])
 		y += 11.0
@@ -316,7 +383,7 @@ func _about(p: Vector2) -> void:
 			Pix.text(self, Vector2(p.x, y), l, what[1])
 			y += 10.0
 	var near := Pix.wrap("BESIDE " + ", ".join(w.beside(sel).map(w.title)), 29)
-	if y + 4.0 + near.size() * 10.0 < beside.y + WIDE - 104.0:                # (if there is room)
+	if y + 4.0 + near.size() * 10.0 < beside.y + WIDE - 118.0:                # (if there is room)
 		y += 4.0
 		for l in near:
 			Pix.text(self, Vector2(p.x, y), l, Pix.DIM)
@@ -331,26 +398,28 @@ func _notes(q: Dictionary, mine: bool) -> Array:
 		out.append(["THEIR HEADQUARTERS", Pix.FIRE])
 	if w.cut_off(sel):
 		out.append(["CUT OFF: WEAKER EVERY DAY", Pix.RED if mine else Pix.GREEN])
-	if int(w.d.raid) == sel:
-		out.append(["ENEMY SHIPS OFF THE COAST", Pix.RED])
+	if w.hit() == sel:
+		out.append(["ENEMY SHIPS OFF THE COAST" if int(w.d.raid_in) <= 1 else "THEY COME IN TWO DAYS", Pix.RED])
 	return out
 
 
 ## What can be done here, and with which button.
 func _hint(mine: bool) -> Array:
-	if int(w.d.raid) == sel:
+	if w.plans(sel).has("sea"):
 		return ["%s: DEFEND IT" % Main.key("ok"), Pix.GOLD]
 	if mine:
-		return ["%s: WAIT A DAY, REPAIR" % Main.key("ok"), Pix.PAPER]
+		return ["%s: BUILD, SEND, WAIT" % Main.key("ok") if not w.plans(sel).has("sat") else "%s: THE ROCKET IS READY" % Main.key("ok"), Pix.PAPER if not w.plans(sel).has("sat") else Pix.GOLD]
 	if not w.plans(sel).is_empty():
 		return ["%s: PLAN THE ATTACK" % Main.key("ok"), Pix.GOLD]
+	if int(w.d.sky_ours) > 0:
+		return ["%s: LOOK FROM ABOVE" % Main.key("ok"), Pix.PAPER]
 	return ["OUT OF REACH. TAKE AN ISLAND BESIDE IT FIRST", Pix.DIM]
 
 
 ## The lower half: how the war stands, and the last night.
 func _the_war(p: Vector2, y: float) -> void:
 	var low := beside.y + WIDE - 6.0
-	y = maxf(y, low - 96.0)
+	y = maxf(y, low - 108.0)
 	draw_rect(Rect2(p.x, y, SIDE - 16, 1), Color(Pix.FIRE, 0.8))
 	y += 6.0
 	var us := w.count(Isles.OURS)
@@ -360,6 +429,9 @@ func _the_war(p: Vector2, y: float) -> void:
 	y += 13.0
 	var n := w.factories(Isles.THEIRS)
 	_row(p.x, y, "%d FACTOR%s" % [n, "Y" if n == 1 else "IES"], ["FEW ATTACKS", "SOME ATTACKS", "MANY ATTACKS", "MANY ATTACKS"][mini(n, 3)], [Pix.GREEN, Pix.PAPER, Pix.FIRE, Pix.RED][mini(n, 3)])
+	y += 11.0
+	var sky := _sky()
+	_row(p.x, y, sky[0], sky[1], sky[2])
 	y += 14.0
 	if not news.is_empty():
 		Pix.text(self, Vector2(p.x, y), "LAST NIGHT" if int(w.d.day) > 1 else "HOW IT GOES", Pix.DIM)
@@ -372,6 +444,47 @@ func _the_war(p: Vector2, y: float) -> void:
 			y += 10.0
 
 
+## The satellites, or how it stands with the next rocket.
+func _sky() -> Array:
+	if int(w.d.sky_theirs) > 0:
+		return ["THEIR SATELLITE", "SEES US", Pix.RED]
+	if int(w.d.sky_ours) > 0:
+		return ["OUR SATELLITE", "%d MORE DAY%s" % [int(w.d.sky_ours), "" if int(w.d.sky_ours) == 1 else "S"], Pix.GREEN]
+	var i := Supply.pad(w)
+	if i < 0:
+		return ["ROCKET", "NO LAUNCH SITE", Pix.DIM]
+	if not w.ours(i):
+		return ["LAUNCH SITE", w.title(i), Pix.FIRE]
+	var why := Supply.why_no_launch(w)
+	if why == "":
+		return ["ROCKET", "READY", Pix.GREEN]
+	if int(w.d.day) < int(w.d.pad):
+		return ["ROCKET", "IN %d DAY%s" % [int(w.d.pad) - int(w.d.day), "S" if int(w.d.pad) - int(w.d.day) > 1 else ""], Pix.PAPER]
+	return ["ROCKET", "FUEL %d OF %d" % [int(w.d.isles[i].fuel), Supply.LAUNCH] if float(w.d.isles[i].fit) >= 1.0 else "SITE IS BROKEN", Pix.PAPER]
+
+
+## What a row of these pages is called.
+func label(what: String) -> String:
+	if Isles.PLANS.has(what):
+		return Isles.PLANS[what].name
+	if Supply.SUPPORT.has(what):
+		return Supply.SUPPORT[what].name
+	if what.is_valid_int():                           # the route to this island
+		return w.title(int(what))
+	return WORDS[what][0] if WORDS.has(what) else what
+
+
+func _meaning(what: String) -> String:
+	if Isles.PLANS.has(what):
+		return Isles.PLANS[what].text
+	if Supply.SUPPORT.has(what):
+		return Supply.SUPPORT[what].text
+	if what.is_valid_int():
+		var risk := Supply.risk(w, sel, int(what))
+		return "Every night up to 4 crates, 3 oil and 3 fuel. %s" % ("Safe: no enemy beside it." if risk <= 0.0 else ("A coast gun watches the way: %d%% get lost." if risk < Supply.SUNK else "Beside the enemy %d%% get lost. A coast gun would help.") % roundi(risk * 100.0))
+	return WORDS[what][1] if WORDS.has(what) else "Give this war up and begin another one, on other islands."
+
+
 static func shade(how: String) -> Color:
 	return {"good": Pix.GREEN, "bad": Color(1.0, 0.45, 0.38)}.get(how, Pix.PAPER)
 
@@ -379,16 +492,32 @@ static func shade(how: String) -> Color:
 ## The plans for this island, the chosen one with what it means.
 func _orders(p: Vector2) -> void:
 	var y := _name_of_it(p) + 1.0
+	var from := w.base_for(sel)
+	if page == "with":                                # what the attack can be given on the way
+		Pix.text(self, Vector2(p.x, y), "%d CRATES ON %s" % [int(w.d.isles[from].crates) - _spent(), w.title(from)], Pix.GOLD)
+		y += 13.0
+	elif page == "route":
+		Pix.text(self, Vector2(p.x, y), "WHERE TO, EVERY NIGHT?", Pix.GOLD)
+		y += 13.0
+	var row := 17.0 if plans.size() < 7 else 15.0
 	for i in plans.size():
 		var on := i == plan
 		var what: String = plans[i]
-		var text: String = Isles.PLANS[what].name if Isles.PLANS.has(what) else what
 		Pix.panel(self, Rect2(p.x, y, SIDE - 16, 15), Color(Pix.FIRE, 0.92) if on else Color(0.10, 0.12, 0.20, 0.9))
-		Pix.text(self, Vector2(p.x + 6, y + 4), text, Color.WHITE if on else Pix.PAPER)
-		y += 18.0
-	y += 3.0
+		if Supply.SUPPORT.has(what):                  # a box to tick, and its price
+			draw_rect(Rect2(p.x + 5, y + 4, 7, 7), Color(0.02, 0.03, 0.06))
+			if extras.has(what):
+				draw_rect(Rect2(p.x + 6, y + 5, 5, 5), Pix.GREEN)
+			Pix.text(self, Vector2(p.x + 17, y + 4), label(what), Color.WHITE if on else Pix.PAPER)
+			Pix.text(self, Vector2(p.x + SIDE - 21, y + 4), str(int(Supply.SUPPORT[what].cost)), Color.WHITE if on else Pix.GOLD, 1, 2)
+		else:
+			Pix.text(self, Vector2(p.x + 6, y + 4), label(what), Color.WHITE if on else Pix.PAPER)
+			if page == "route" and (what == "auto" and w.d.auto_routes or not w.d.auto_routes and (what == str(int(w.d.isles[sel].route)) or what == "stay" and int(w.d.isles[sel].route) < 0)):
+				Pix.text(self, Vector2(p.x + SIDE - 21, y + 4), "NOW", Color.WHITE if on else Pix.GREEN, 1, 2)
+		y += row
+	y += 4.0
 	var it: String = plans[plan]
-	var lines := Pix.wrap(Isles.PLANS[it].text if Isles.PLANS.has(it) else "Give this war up and begin another one, on other islands.", 29)
+	var lines := Pix.wrap(_meaning(it), 29)
 	for l in lines:
 		Pix.text(self, Vector2(p.x, y), l, Color(0.86, 0.88, 0.94))
 		y += 10.0
@@ -400,9 +529,27 @@ func _orders(p: Vector2) -> void:
 		y += 2.0
 
 
+## Crates that the ticked boxes cost.
+func _spent() -> int:
+	var n := 0
+	for k: String in extras:
+		n += int(Supply.SUPPORT[k].cost)
+	return n
+
+
 ## From which island we start, and what happens to the one we leave alone.
 func _where_from(it: String) -> Array:
 	var out := []
+	if it in ["sat", "lift", "rocket"]:
+		out.append(["IT COSTS %d FUEL, NO DAY" % Supply.LAUNCH, Pix.GOLD])
+		if it == "lift":
+			out.append(["THEY COME DOWN ON %s" % w.title(Supply.lift_to(w)), Pix.GOLD])
+		return out
+	if it == "guns":
+		out.append(["%d SHIPS, ONE MORE THAN USUAL" % (int(w.d.force) + 1), Pix.GOLD])
+		return out
+	if it == "wait" and Supply.pad(w) == sel and Supply.why_no_launch(w) != "":
+		out.append([Supply.why_no_launch(w), Pix.GOLD])
 	if Isles.PLANS.has(it) and it != "wait":
 		var b := w.base_for(sel)
 		if it == "low" or it == "sea":
@@ -411,8 +558,8 @@ func _where_from(it: String) -> Array:
 			out.append(["YOU START FROM %s" % w.title(b), Pix.GOLD])
 		else:
 			out.append(["THE RUNWAY ON %s IS BROKEN: YOU START IN THE AIR" % w.title(b), Pix.FIRE])
-	if int(w.d.raid) >= 0 and int(w.d.raid) != sel and Isles.PLANS.has(it):
-		out.append(["%s IS LEFT TO COMMAND THEN. CHANCES: %d%%" % [w.title(int(w.d.raid)), roundi(w.alone(int(w.d.raid)) * 100.0)], Color(1.0, 0.45, 0.38)])
+	if w.hit() >= 0 and w.hit() != sel and int(w.d.raid_in) <= 1 and Isles.PLANS.has(it):
+		out.append(["%s IS LEFT TO COMMAND THEN. CHANCES: %d%%" % [w.title(w.hit()), roundi(w.alone(w.hit()) * 100.0)], Color(1.0, 0.45, 0.38)])
 	return out
 
 
