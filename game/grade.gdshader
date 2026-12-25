@@ -10,6 +10,7 @@ uniform vec4 ring_0 = vec4(0.0);       // where on the screen (0..1), how big, h
 uniform vec4 ring_1 = vec4(0.0);
 uniform vec4 ring_2 = vec4(0.0);
 uniform float wide = 1.6;              // the picture's width to its height
+uniform vec3 shaft = vec3(0.0);        // the sun on the screen, and how strong its beams are (big graphics cards)
 uniform float grim = 0.0;              // the war's own light: less colour, warmer lights, colder shadows
 
 vec2 bend(vec2 uv, vec4 r) {
@@ -27,6 +28,19 @@ float hash(vec2 p) {
 void fragment() {
 	vec2 uv = SCREEN_UV + bend(SCREEN_UV, ring_0) + bend(SCREEN_UV, ring_1) + bend(SCREEN_UV, ring_2);
 	vec3 c = textureLod(picture, clamp(uv, 0.0, 1.0), 0.0).rgb;
+	if (shaft.z > 0.0 && thermal < 0.5) {                    // beams of light between clouds, smoke and towers
+		vec2 px0 = floor(SCREEN_UV / SCREEN_PIXEL_SIZE);
+		vec2 to = (shaft.xy - uv) / 40.0;
+		vec2 p = uv + to * hash(px0);
+		float sum = 0.0, w = 1.0;
+		for (int i = 0; i < 40; i++) {
+			vec3 s = textureLod(picture, clamp(p, 0.0, 1.0), 0.0).rgb;
+			sum += smoothstep(0.62, 1.05, dot(s, vec3(0.34, 0.50, 0.16))) * w;
+			w *= 0.965;
+			p += to;
+		}
+		c += vec3(1.0, 0.86, 0.62) * sum / 40.0 * shaft.z;
+	}
 	vec2 q = SCREEN_UV - 0.5;
 	float corner = dot(q, q);
 	if (thermal > 0.5) {

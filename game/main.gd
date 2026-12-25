@@ -105,6 +105,7 @@ static func key(what: String) -> String:
 
 func _ready() -> void:
 	args = OS.get_cmdline_user_args()
+	Look.begin(args)
 	randomize()
 	by_pad = not Input.get_connected_joypads().is_empty() or OS.get_environment("SteamDeck") == "1"
 	for a: String in KEYS:
@@ -186,7 +187,7 @@ func _ready() -> void:
 func _fit() -> void:
 	var win := Vector2(get_window().size)
 	var n := maxi(1, roundi(win.y / 268.0))
-	var fine := maxi(1, roundi(win.y / 420.0)) + coarse
+	var fine := maxi(1, roundi(win.y / Look.tall())) + coarse
 	for q: Array in [[sv, shown, fine], [sv2, shown2, n]]:
 		var s := Vector2i(ceili(win.x / q[2]), ceili(win.y / q[2]))
 		(q[0] as SubViewport).size = s
@@ -196,6 +197,7 @@ func _fit() -> void:
 	shown_c.position = shown.position
 	if game:
 		game.tall_px = sv.size.y
+		game.cam.environment.glow_intensity = Look.glow(sv.size.y)
 		cabin.sv.size = sv.size
 
 

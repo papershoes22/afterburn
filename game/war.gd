@@ -133,6 +133,14 @@ func _picture(dt: float) -> void:
 	var size := Vector2(g.cam.get_viewport().size) if g.cam.is_inside_tree() else Vector2(640, 400)
 	m.set_shader_parameter("wide", size.x / maxf(size.y, 1.0))
 	m.set_shader_parameter("grim", (1.0 if g.world.day == "ash" else 0.55) if hot else 0.0)
+	if Look.rich():
+		var s := g.world.sun()
+		var q := Vector3.ZERO
+		if World.DAYS[g.world.day].night < 0.5 and s.dot(-g.cam.global_basis.z) > 0.1:
+			var at := g.cam.unproject_position(g.cam.position + s * 1000.0) / size
+			var out := maxf(absf(at.x - 0.5), absf(at.y - 0.5))
+			q = Vector3(at.x, at.y, 0.34 * clampf(1.6 - out * 1.6, 0.0, 1.0))
+		m.set_shader_parameter("shaft", q)
 	for i in 3:
 		var v := Vector4.ZERO
 		if i < rings.size():

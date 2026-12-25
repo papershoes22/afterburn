@@ -4,7 +4,6 @@ extends Node
 ## are (layer 20; toon.gdshader does the noting). The land, the streets and the machines then ask that picture whether something is in the
 ## way (war.gdshaderinc). It covers one place at a time: the city, a base, or the ground around the player.
 
-const SIDE := 2048
 const LAYER := 1 << 19
 
 var g: Game
@@ -22,7 +21,7 @@ func _init(game: Game) -> void:
 
 func _ready() -> void:
 	sv = SubViewport.new()
-	sv.size = Vector2i(SIDE, SIDE)
+	sv.size = Vector2i.ONE * int(Look.of(Look.SUN_SIDE))
 	sv.use_hdr_2d = true
 	sv.world_3d = g.get_world_3d()
 	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -80,7 +79,7 @@ func _four(v: Vector3, w: float) -> Vector4:
 
 func tick() -> void:
 	turn += 1
-	if turn % 2 == 0:                                 # half as often as the picture is plenty
+	if turn % 2 == 0 and not Look.rich():                                 # half as often as the picture is plenty
 		return
 	_aim()
 	sv.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -561,6 +561,21 @@ func _raw(g: Game) -> void:
 	g.pad.steer = Vector2(signf(c.x) * pow(absf(c.x), 0.69), signf(y) * pow(clampf(absf(y), 0.0, 1.0), 0.8))
 
 
+## The same moment with other sizes of pixels: --sizes 420,720,1440 (about so many lines).
+func _each_size(where: String, nth: int) -> void:
+	m.set_process(false)
+	for l in (o.sizes as String).split(","):
+		Look.lines = float(l)
+		m._fit()
+		m.game.world.view(m.game.cam.fov, m.sv.size.y)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png("%s/s%03d_%s.png" % [where, nth, l])
+	Look.lines = float((o.sizes as String).split(",")[0])
+	m._fit()
+	m.set_process(true)
+
+
 func after(dt: float) -> void:
 	frames += 1
 	var t := RenderingServer.viewport_get_measured_render_time_gpu(m.sv.get_viewport_rid())
@@ -576,8 +591,10 @@ func after(dt: float) -> void:
 			c = last_shot
 		if c - last_shot >= every:
 			last_shot = c
-			var img := m.get_viewport().get_texture().get_image()
-			img.save_png("%s/s%03d.png" % [s[0], n])
+			if o.has("sizes"):
+				_each_size(s[0], n)
+			else:
+				m.get_viewport().get_texture().get_image().save_png("%s/s%03d.png" % [s[0], n])
 			n += 1
 	if m.screens.up and m.screens.page == "debrief" and not ended:
 		ended = true

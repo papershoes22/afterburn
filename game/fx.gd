@@ -2,8 +2,8 @@ class_name Fx
 extends Node3D
 ## Smoke, fire, sparks, spray, tracers and wingtip ribbons.
 
-const PUFFS := 9000
-const SHARDS := 1800
+var most: int = Look.of(Look.PUFFS)
+var most_shards: int = Look.of(Look.SHARDS)
 const TRACERS := 260
 
 static var _flame: ArrayMesh
@@ -53,19 +53,24 @@ static func _turned(rings: Array, n: int, long: float) -> ArrayMesh:
 
 
 func _ready() -> void:
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
+	var arr := []                                     # one triangle round the circle: two would leave a seam across big clouds
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.875, -0.505, 0), Vector3(0, 1.01, 0), Vector3(0.875, -0.505, 0)])
+	var quad := ArrayMesh.new()
+	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	puffs = MultiMesh.new()
 	puffs.transform_format = MultiMesh.TRANSFORM_3D
 	puffs.use_colors = true
 	puffs.use_custom_data = true
 	puffs.mesh = quad
-	puffs.instance_count = PUFFS
-	for i in PUFFS:
+	puffs.instance_count = most
+	for i in most:
 		puffs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	var pm := ShaderMaterial.new()
 	pm.shader = preload("res://puff.gdshader")
 	_add_multi(puffs, pm)
+	if Look.rich():                                   # smoke throws a shadow, on itself too
+		(get_child(-1) as MultiMeshInstance3D).layers |= SunCam.LAYER
 	var rod := BoxMesh.new()
 	rod.size = Vector3.ONE
 	tracers = MultiMesh.new()
@@ -87,8 +92,8 @@ func _ready() -> void:
 	shards.use_colors = true
 	shards.use_custom_data = true
 	shards.mesh = brick
-	shards.instance_count = SHARDS
-	for i in SHARDS:
+	shards.instance_count = most_shards
+	for i in most_shards:
 		shards.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	var bm := ShaderMaterial.new()
 	bm.shader = preload("res://shard.gdshader")
@@ -116,16 +121,26 @@ func _add_multi(mm: MultiMesh, m: Material) -> void:
 
 ## kind: 0 smoke, 1 fire, 2 ring, 3 spark, 4 spray, 5 flash
 func puff(at: Vector3, vel: Vector3, from: float, to: float, life: float, col: Color, kind := 0, rise := 0.0, drag := 1.0) -> void:
+	if Look.rich() and kind == 0 and to > 5.0:        # one cloud out of several smaller ones
+		for i in int(Look.of(Look.SMOKE_SPLIT)):
+			var d := anywhere()
+			_one(at + d * from * 0.45, vel + d * to * 0.42 / maxf(life, 0.8), from * 0.72, to * randf_range(0.62, 0.86), life * randf_range(0.85, 1.2), col.lightened(randf() * 0.05), kind, rise, drag)
+		return
+	_one(at, vel, from, to, life, col, kind, rise, drag)
+
+
+## later: it only appears after so many seconds.
+func _one(at: Vector3, vel: Vector3, from: float, to: float, life: float, col: Color, kind: int, rise: float, drag: float, later := 0.0) -> void:
 	puffs.set_instance_transform(next, Transform3D(Basis(vel, Vector3(from, to, life), Vector3(rise, drag, kind)), at))
 	puffs.set_instance_color(next, col)
-	puffs.set_instance_custom_data(next, Color(now, randf(), 0, 0))
-	next = (next + 1) % PUFFS
+	puffs.set_instance_custom_data(next, Color(now + later, randf(), 0, 0))
+	next = (next + 1) % most
 
 
 ## Pieces of what just blew up: n of them, thrown out at `fast`, as big as `size`, until they lie on the ground.
 func debris(at: Vector3, n: int, fast: float, size: float, col: Color, wide := Vector3.ONE, vel := Vector3.ZERO) -> void:
 	var low := World.floor_y(at.x, at.z) + 0.4
-	for i in n:
+	for i in n * int(Look.of(Look.DEBRIS)):
 		var d := anywhere()
 		d.y = absf(d.y) * 1.2 + 0.25
 		var from := at + Vector3(randf_range(-0.5, 0.5) * wide.x, randf_range(-0.3, 0.5) * wide.y, randf_range(-0.5, 0.5) * wide.z)
@@ -133,12 +148,12 @@ func debris(at: Vector3, n: int, fast: float, size: float, col: Color, wide := V
 		shards.set_instance_transform(next_s, Transform3D(Basis(v, Vector3(size * randf_range(0.4, 1.5), randf_range(0.2, 0.8), randf_range(9.0, 22.0)), Vector3(low, randf_range(3.0, 13.0), 0.0)), from))
 		shards.set_instance_color(next_s, col.darkened(randf_range(0.0, 0.55)))
 		shards.set_instance_custom_data(next_s, Color(now, randf(), 0, 0))
-		next_s = (next_s + 1) % SHARDS
+		next_s = (next_s + 1) % most_shards
 
 
 ## Something that lights up what is around it. reach: how far, in metres. steady: a fire, which flickers instead of dying down.
 func light(at: Vector3, reach: float, secs: float, steady := false) -> void:
-	if lights.size() > 60:
+	if lights.size() > 60 * (1 + Look.level):
 		lights.pop_front()
 	lights.append([at, reach, secs, secs, steady])
 
@@ -155,12 +170,12 @@ func show_lights(dt: float, eye: Vector3) -> void:
 		var reach: float = float(l[1]) * (minf(k * 4.0, 1.0) * randf_range(0.82, 1.0) if l[4] else sqrt(k))
 		best.append([reach / (300.0 + eye.distance_to(l[0])), l[0], reach])
 	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	for i in 4:
+	for i in int(Look.of(Look.LIGHTS)):
 		var v := Vector4.ZERO
 		if i < best.size():
 			var p: Vector3 = best[i][1]
 			v = Vector4(p.x, p.y, p.z, best[i][2])
-		RenderingServer.global_shader_parameter_set(["fire_0", "fire_1", "fire_2", "fire_3"][i], v)
+		RenderingServer.global_shader_parameter_set("fire_%d" % i, v)
 
 
 static func anywhere() -> Vector3:
@@ -179,6 +194,53 @@ func boom(at: Vector3, size: float, vel := Vector3.ZERO) -> void:
 		var d := anywhere()
 		puff(at + d * size * 0.4, vel * 0.3 + d * size * randf_range(0.4, 1.3), size * 0.5, size * randf_range(1.1, 1.9), randf_range(1.3, 2.6), Color(0.34, 0.31, 0.34), 0, size * 0.22, 1.7)
 	sparks(at, 14, size * 5.0, vel)
+	if Look.rich() and size > 9.0:
+		fireball(at, size, vel)
+		streamers(at, size, vel)
+		embers(at, int(size * 1.5), size * 1.4)
+
+
+## The heart of a big blast: a ball of fire that rolls up into itself, turns to black smoke and leaves a cloud that hangs for a while.
+func fireball(at: Vector3, size: float, vel: Vector3) -> void:
+	light(at + Vector3.UP * size * 0.8, size * 11.0, 1.1 + size * 0.02)
+	light(at + Vector3.UP * size * 0.5, size * 4.0, 3.5, true)
+	for i in int(size * 2.2):
+		var d := anywhere()
+		d.y = absf(d.y) * 0.9 + 0.1
+		var out := size * randf_range(0.7, 2.6)
+		var t := randf() * 0.22
+		_one(at + d * size * 0.35, vel * 0.3 + d * out + Vector3.UP * size * randf_range(0.2, 1.0), size * 0.30, size * randf_range(0.55, 1.05), randf_range(0.8, 2.1), Color.WHITE, 1, size * 0.32, 2.2, t)
+	for i in int(size * 2.6):                         # the same places a moment later: what it burns to
+		var d := anywhere()
+		d.y = absf(d.y)
+		var dark := randf_range(0.09, 0.22)
+		_one(at + d * size * 0.6 + Vector3.UP * size * 0.4, vel * 0.2 + d * size * randf_range(0.5, 1.7) + Vector3.UP * size * randf_range(0.3, 1.1), size * 0.45, size * randf_range(1.0, 2.1), randf_range(3.0, 8.5), Color(dark * 1.05, dark, dark), 0, size * 0.16, 1.5, randf_range(0.10, 0.75))
+	for i in 26:                                      # dust that runs out along the ground
+		var a := i * TAU / 26.0 + randf() * 0.2
+		var o := Vector3(cos(a), 0, sin(a))
+		_one(at + o * size * 0.5, o * size * randf_range(2.2, 3.6) + Vector3.UP * size * 0.12, size * 0.25, size * randf_range(0.7, 1.25), randf_range(2.0, 4.5), Color(0.62, 0.56, 0.47).darkened(randf() * 0.25), 0, 1.0, 1.9, randf() * 0.1)
+
+
+## Burning pieces fly out of a blast in arcs and draw smoke behind them. Every puff of the whole arc is written now and appears in its turn.
+func streamers(at: Vector3, size: float, vel: Vector3) -> void:
+	for i in randi_range(5, 9):
+		var d := anywhere()
+		d.y = absf(d.y) + 0.35
+		var v := d.normalized() * size * randf_range(1.6, 3.6) + vel * 0.4
+		var n := randi_range(14, 24)
+		for k in n:
+			var t := k * 0.055
+			var p := at + v * t + Vector3.DOWN * 9.0 * t * t
+			var s := size * 0.20 * (1.0 - 0.7 * k / n)
+			_one(p, v * 0.05, s * 0.7, s * 2.6, randf_range(1.2, 2.4), Color(0.30, 0.27, 0.27), 0, 1.2, 1.4, t)
+			if k < n * 0.6:
+				_one(p, v * 0.12, s * 0.9, s * 0.5, 0.22, Color.WHITE, 1, 0.0, 1.0, t)
+
+
+## Glowing specks that rise with the hot air.
+func embers(at: Vector3, n: int, wide: float) -> void:
+	for i in n:
+		_one(at + anywhere() * wide * 0.5, anywhere() * wide * 0.5 + Vector3.UP * randf_range(4.0, 16.0), 0.45, 0.2, randf_range(1.5, 4.5), Color(1.0, randf_range(0.42, 0.72), 0.16), 3, randf_range(2.0, 7.0), 0.5, randf() * 0.5)
 
 
 func sparks(at: Vector3, n: int, fast: float, vel := Vector3.ZERO, col := Color(1.0, 0.86, 0.42)) -> void:
@@ -315,6 +377,8 @@ func flame(at: Vector3, k: float) -> void:
 
 ## Something burns, quietly: one flame, and now and then smoke.
 func burn(at: Vector3, size: float) -> void:
+	if Look.rich():
+		embers(at, 2, size * 2.0)
 	puff(at + Vector3(randf_range(-1, 1) * size * 0.5, 0, randf_range(-1, 1) * size * 0.5), Vector3.UP * size * 1.7, size * 0.75, size * 1.25, randf_range(0.5, 0.8), Color.WHITE, 1, size, 1.0)
 	if randf() < 0.55:
 		puff(at + Vector3.UP * size * 1.6, Vector3(2.6, 6.0 + size * 1.3, 1.2) + anywhere() * 1.5, size * 0.9, size * randf_range(3.6, 5.2), randf_range(3.4, 5.2), Color(0.15, 0.14, 0.16), 0, 5.0, 0.5)
@@ -322,6 +386,8 @@ func burn(at: Vector3, size: float) -> void:
 
 ## A big fire's smoke: a column that climbs, leans with the wind and is seen for miles. One puff of it.
 func column(at: Vector3, size: float) -> void:
+	if Look.rich():
+		embers(at + Vector3.UP * size, 5, size * 3.0)
 	var o := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * size * 1.2
 	var dark := randf_range(0.10, 0.19)
 	puff(at + o + Vector3.UP * size, Vector3(4.6, randf_range(13.0, 19.0), 2.4) + anywhere() * 1.6, size * 1.6, size * randf_range(9.0, 13.0), randf_range(9.0, 14.0), Color(dark, dark * 0.95, dark * 0.97), 0, 3.0, 0.10)
