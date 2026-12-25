@@ -17,6 +17,8 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import buildings
+import city
+import robots
 from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
                     Part, bar, merge)
 
@@ -228,6 +230,64 @@ def albatross():
         for k in range(5):
             p.box(s * 1.42, 7.6 - k * 1.5, .45, .06, .5, .34, SMOKE)
     lamps(p, 13.6, -7.2, .60)
+
+
+def ac130():
+    """Yours: the gunship. A fat grey transport with four propellers and three guns looking out of its left side."""
+    GREY, DARKER, BELLY = (.33, .35, .38), (.22, .23, .26), (.42, .44, .46)
+    p = Part('ac130')
+    p.loft([(9.7, .30, .30, .30, 0, -.75), (9.2, .74, .62, .66, 0, -.66), (8.2, 1.10, .96, .94, 0, -.42), (7.0, 1.28, 1.26, 1.12, 0, -.16), (5.0, 1.34, 1.34, 1.26), (-2.4, 1.34, 1.34, 1.26), (-5.6, 1.12, 1.20, .60, 0, .22), (-8.0, .66, .86, .26, 0, .62), (-9.4, .26, .42, .14, 0, .92)],
+           GREY, n=18, sq=2.5, cols=[SMOKE, GREY, GREY, GREY, GREY, GREY, DARKER, GREY])
+    p.loft([(8.75, .62, .16, .1, 0, .10), (8.0, 1.0, .60, .1, 0, .24), (7.1, 1.06, .72, .1, 0, .46), (6.3, .98, .60, .1, 0, .66)], GLASS, .5, 14)
+    for x in (-.72, -.26, .26, .72):
+        p.solid([(x - .04, 8.7, .28), (x + .04, 8.7, .28), (x + .04, 7.2, 1.24), (x - .04, 7.2, 1.24)], [[0, 1, 2, 3]], DARKER, .75)
+    p.box(0, 7.95, .72, 2.1, .06, .08, DARKER)
+    # ---- the high, straight wing
+    p.pair([(0, 2.9, 1.38, .52), (4.6, 2.75, 1.44, .44), (4.6, .2, 1.44, .40), (0, .05, 1.38, .50)], GREY)
+    p.pair([(4.6, 2.75, 1.44, .44), (12.0, 2.25, 1.62, .20), (12.0, .85, 1.62, .18), (4.6, .2, 1.44, .40)], GREY)
+    p.pair([(11.7, 2.27, 1.615, .22), (12.6, 2.0, 1.64, .12), (12.6, .95, 1.64, .10), (11.7, .86, 1.615, .20)], ORANGE)
+    p.hinged('flap', [([(1.1, .16, 1.40, .48), (7.4, .52, 1.50, .32), (7.4, -.62, 1.49, .06), (1.1, -1.05, 1.37, .10)], DARKER)])
+    p.hinged('ail', [([(7.7, .54, 1.51, .32), (11.6, .84, 1.61, .20), (11.6, .10, 1.61, .05), (7.7, -.40, 1.49, .06)], DARKER)])
+    p.box(0, 1.3, 1.52, 2.3, 3.6, .5, GREY, .75, .8)
+    # ---- engines and propellers
+    for x, y, z in ((3.1, 4.6, 1.20), (6.4, 4.4, 1.28)):
+        for s in (-1, 1):
+            p.loft([(y, .16, .16, .16, s * x, z + .06), (y - .25, .34, .36, .36, s * x, z + .02), (y - 1.6, .42, .44, .50, s * x, z), (y - 3.4, .34, .36, .40, s * x, z + .06), (y - 4.6, .14, .16, .16, s * x, z + .14)], GREY, .75, 12, cols=[DARKER, GREY, GREY, DARKER])
+            p.box(s * x, y - .5, z - .46, .34, .5, .22, SMOKE)
+            with p.moving('prop', ((s * x, y, z + .06), (s * x, y + 1, z + .06)), s):
+                p.loft([(y + .62, .02, .02, .02, s * x, z + .06), (y + .35, .15, .15, .15, s * x, z + .06), (y + .02, .20, .20, .20, s * x, z + .06)], DARKER, .75, 10)
+                for k in range(4):
+                    a = k * math.pi / 2 + .4
+                    c, d = math.cos(a), math.sin(a)
+                    q = [(s * x + c * .15 - d * .10, y + .22, z + .06 + d * .15 + c * .10), (s * x + c * .15 + d * .10, y + .12, z + .06 + d * .15 - c * .10),
+                         (s * x + c * 1.30 + d * .13, y + .14, z + .06 + d * 1.30 - c * .13), (s * x + c * 1.30 - d * .13, y + .20, z + .06 + d * 1.30 + c * .13)]
+                    p.solid(q + [(a_, b - .03, c_) for a_, b, c_ in q], [[0, 1, 2, 3], [7, 6, 5, 4]], SMOKE, .75)
+                    p.solid([(s * x + c * 1.12 - d * .115, y + .23, z + .06 + d * 1.12 + c * .115), (s * x + c * 1.12 + d * .115, y + .13, z + .06 + d * 1.12 - c * .115), (s * x + c * 1.31 + d * .13, y + .145, z + .06 + d * 1.31 - c * .13), (s * x + c * 1.31 - d * .13, y + .235, z + .06 + d * 1.31 + c * .13)], [[0, 1, 2, 3]], AMBER, .75)
+                n = 16                                   # the disc it makes when it turns (alpha .45: the shader draws one pixel in four)
+                ring = [(s * x + 1.31 * math.cos(2 * math.pi * i / n), y + .10, z + .06 + 1.31 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+                p.face([p.bm.verts.new(q) for q in ring], (.55, .56, .58), .45)
+    for s in (-1, 1):                                   # fuel tanks under the wing
+        p.loft([(3.4, .05, .05, .05, s * 9.0, 1.0), (2.8, .26, .26, .26, s * 9.0, 1.0), (.4, .26, .26, .26, s * 9.0, 1.0), (-.6, .05, .05, .05, s * 9.0, 1.05)], BELLY, .75, 10)
+        p.loft([(3.0, .10, .10, .10, s * 1.42, -.92), (2.4, .42, .40, .42, s * 1.42, -.86), (-1.4, .42, .40, .42, s * 1.42, -.86), (-2.4, .10, .10, .10, s * 1.36, -.72)], GREY, .75, 10)       # wheel boxes
+    # ---- the tail
+    p.slab([(0, -5.6, 1.35, .52), (0, -8.0, 5.0, .26), (0, -9.6, 5.05, .22), (0, -9.3, 1.1, .46)], GREY, 1.0, (1, 0, 0))
+    p.slab([(0, -7.62, 4.45, .30), (0, -8.0, 5.05, .28), (0, -9.6, 5.10, .24), (0, -9.55, 4.45, .28)], ORANGE, 1.0, (1, 0, 0))
+    fin_rudder(p, [(0, -9.0, 1.4, .46), (0, -9.42, 4.4, .26), (0, -10.25, 4.4, .06), (0, -10.2, 1.4, .10)], DARKER)
+    p.pair([(.2, -7.4, 1.25, .30), (4.9, -8.3, 1.32, .16), (4.9, -9.35, 1.32, .14), (.2, -9.3, 1.25, .26)], GREY)
+    p.hinged('elev', [([(.5, -9.25, 1.25, .26), (4.7, -9.3, 1.32, .15), (4.7, -9.95, 1.32, .05), (.5, -10.2, 1.25, .08)], DARKER)])
+    # ---- the guns, all on the left
+    for y, z, long, r in ((4.2, -.30, 1.0, .085), (-2.0, -.10, 1.5, .10), (-3.3, .02, 2.1, .17)):
+        p.box(-1.30, y, z, .22, 1.0, .72, SMOKE)
+        bar(p, (-1.2, y, z), (-1.3 - long, y, z - long * .22), r, DARKER)
+        bar(p, (-1.25 - long * .85, y, z - long * .20), (-1.36 - long, y, z - long * .235), r * 1.35, SMOKE)
+    p.post(-.95, 6.0, -1.62, -1.10, .28, .30, SMOKE, .75, 10)      # the camera's ball
+    p.box(-1.12, 6.0, -1.42, .12, .26, .2, GLASS, .5)
+    p.box(1.33, 1.2, .3, .06, 1.0, 1.5, DARKER)
+    for s in (-1, 1):
+        roundel(p, s * 9.6, 1.45, 1.70, .62)
+        for k in range(4):
+            p.box(s * 1.33, 3.6 - k * 1.4, .55, .05, .34, .34, SMOKE)
+    lamps(p, 12.6, 1.5, 1.70)
 
 
 def shrike():
@@ -817,6 +877,8 @@ def cabins():
           mfds=((-.225, -.335, .185, .165), (.225, -.335, .185, .165), (0, -.475, .150, .150)))
     cabin('albatross', wide=.84, bow=.70, top=.46, sill=-.22, inside=(.44, .47, .45), trim=(.55, .58, .57), dash=-.190, flight_deck=True,
           mfds=((-.270, -.330, .200, .165), (.270, -.330, .200, .165), (0, -.330, .200, .165), (-.540, -.330, .160, .150), (.540, -.330, .160, .150)), dials=((-.690, -.300, .038), (.690, -.300, .038), (-.690, -.395, .038), (.690, -.395, .038)))
+    cabin('ac130', wide=.90, bow=.70, top=.48, sill=-.21, inside=(.38, .41, .39), trim=(.48, .51, .50), dash=-.180, flight_deck=True,
+          mfds=((-.290, -.330, .205, .170), (.290, -.330, .205, .170), (0, -.330, .205, .170), (-.580, -.330, .170, .155), (.580, -.330, .170, .155)), dials=((-.750, -.300, .038), (.750, -.300, .038), (-.750, -.395, .038), (.750, -.395, .038)))
     cabin('shrike', wide=.42, bow=.58, top=.385, sill=-.235, thick=.026, deep=.05, inside=(.30, .33, .31), trim=(.50, .53, .54), dash=-.190, old=True,
           mfds=((-.158, -.392, .150, .140), (.158, -.392, .150, .140)),
           dials=((-.308, -.285, .040), (.308, -.285, .040), (-.308, -.385, .040), (.308, -.385, .040), (-.050, -.525, .036), (.050, -.525, .036)))
@@ -903,6 +965,9 @@ def baked(bm, name):
         rays.append(Vector((r * math.cos(a), r * math.sin(a), z)))
     seen = {}
 
+    if name.startswith('yard_city'):                    # flat, and far too many corners
+        return lambda co, nor: 1.0
+
     def shade(co, nor):
         key = (round(co.x, 3), round(co.y, 3), round(co.z, 3), round(nor.x, 1), round(nor.y, 1), round(nor.z, 1))
         if key not in seen:
@@ -978,6 +1043,6 @@ def write():
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, shrike, gannet, kingfisher, bits, buildings.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, bits, buildings.make_all, city.make_all, robots.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
     make()
 write()

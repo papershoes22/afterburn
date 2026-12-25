@@ -2,7 +2,8 @@ class_name Fx
 extends Node3D
 ## Smoke, fire, sparks, spray, tracers and wingtip ribbons.
 
-const PUFFS := 6000
+const PUFFS := 9000
+const SHARDS := 1800
 const TRACERS := 260
 
 static var _flame: ArrayMesh
@@ -13,6 +14,9 @@ var next := 0
 var tracers: MultiMesh
 var lines: ImmediateMesh
 var now := 0.0
+var shards: MultiMesh
+var next_s := 0
+var lights: Array = []            # flashes and fires that light up what is near: [place, reach, seconds left, how long it lasts, steady]
 
 
 static func flame_mesh() -> ArrayMesh:
@@ -76,6 +80,19 @@ func _ready() -> void:
 	sm.vertex_color_is_srgb = true
 	sm.albedo_color = Color(1.35, 1.35, 1.35)         # just bright enough to glow
 	_add_multi(tracers, sm)
+	var brick := BoxMesh.new()
+	brick.size = Vector3.ONE
+	shards = MultiMesh.new()
+	shards.transform_format = MultiMesh.TRANSFORM_3D
+	shards.use_colors = true
+	shards.use_custom_data = true
+	shards.mesh = brick
+	shards.instance_count = SHARDS
+	for i in SHARDS:
+		shards.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	var bm := ShaderMaterial.new()
+	bm.shader = preload("res://shard.gdshader")
+	_add_multi(shards, bm)
 	lines = ImmediateMesh.new()
 	var lm := MeshInstance3D.new()
 	lm.mesh = lines
@@ -105,11 +122,54 @@ func puff(at: Vector3, vel: Vector3, from: float, to: float, life: float, col: C
 	next = (next + 1) % PUFFS
 
 
+## Pieces of what just blew up: n of them, thrown out at `fast`, as big as `size`, until they lie on the ground.
+func debris(at: Vector3, n: int, fast: float, size: float, col: Color, wide := Vector3.ONE, vel := Vector3.ZERO) -> void:
+	var low := World.floor_y(at.x, at.z) + 0.4
+	for i in n:
+		var d := anywhere()
+		d.y = absf(d.y) * 1.2 + 0.25
+		var from := at + Vector3(randf_range(-0.5, 0.5) * wide.x, randf_range(-0.3, 0.5) * wide.y, randf_range(-0.5, 0.5) * wide.z)
+		var v := d * fast * randf_range(0.35, 1.0) + vel
+		shards.set_instance_transform(next_s, Transform3D(Basis(v, Vector3(size * randf_range(0.4, 1.5), randf_range(0.2, 0.8), randf_range(9.0, 22.0)), Vector3(low, randf_range(3.0, 13.0), 0.0)), from))
+		shards.set_instance_color(next_s, col.darkened(randf_range(0.0, 0.55)))
+		shards.set_instance_custom_data(next_s, Color(now, randf(), 0, 0))
+		next_s = (next_s + 1) % SHARDS
+
+
+## Something that lights up what is around it. reach: how far, in metres. steady: a fire, which flickers instead of dying down.
+func light(at: Vector3, reach: float, secs: float, steady := false) -> void:
+	if lights.size() > 60:
+		lights.pop_front()
+	lights.append([at, reach, secs, secs, steady])
+
+
+## The four that matter most from here go to the shaders.
+func show_lights(dt: float, eye: Vector3) -> void:
+	var best := []
+	for l: Array in lights.duplicate():
+		l[2] -= dt
+		if l[2] <= 0.0:
+			lights.erase(l)
+			continue
+		var k: float = float(l[2]) / float(l[3])
+		var reach: float = float(l[1]) * (minf(k * 4.0, 1.0) * randf_range(0.82, 1.0) if l[4] else sqrt(k))
+		best.append([reach / (300.0 + eye.distance_to(l[0])), l[0], reach])
+	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for i in 4:
+		var v := Vector4.ZERO
+		if i < best.size():
+			var p: Vector3 = best[i][1]
+			v = Vector4(p.x, p.y, p.z, best[i][2])
+		RenderingServer.global_shader_parameter_set(["fire_0", "fire_1", "fire_2", "fire_3"][i], v)
+
+
 static func anywhere() -> Vector3:
 	return Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized()
 
 
 func boom(at: Vector3, size: float, vel := Vector3.ZERO) -> void:
+	if size > 5.0:
+		light(at + Vector3.UP * size * 0.3, size * 5.5, 0.45 + size * 0.012)
 	puff(at, vel, size * 1.6, size * 2.6, 0.10, Color.WHITE, 5)
 	puff(at, vel * 0.5, size, size * 4.6, 0.42, Color(1, 0.93, 0.75), 2)
 	for i in 12:
@@ -258,6 +318,14 @@ func burn(at: Vector3, size: float) -> void:
 	puff(at + Vector3(randf_range(-1, 1) * size * 0.5, 0, randf_range(-1, 1) * size * 0.5), Vector3.UP * size * 1.7, size * 0.75, size * 1.25, randf_range(0.5, 0.8), Color.WHITE, 1, size, 1.0)
 	if randf() < 0.55:
 		puff(at + Vector3.UP * size * 1.6, Vector3(2.6, 6.0 + size * 1.3, 1.2) + anywhere() * 1.5, size * 0.9, size * randf_range(3.6, 5.2), randf_range(3.4, 5.2), Color(0.15, 0.14, 0.16), 0, 5.0, 0.5)
+
+
+## A big fire's smoke: a column that climbs, leans with the wind and is seen for miles. One puff of it.
+func column(at: Vector3, size: float) -> void:
+	var o := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * size * 1.2
+	var dark := randf_range(0.10, 0.19)
+	puff(at + o + Vector3.UP * size, Vector3(4.6, randf_range(13.0, 19.0), 2.4) + anywhere() * 1.6, size * 1.6, size * randf_range(9.0, 13.0), randf_range(9.0, 14.0), Color(dark, dark * 0.95, dark * 0.97), 0, 3.0, 0.10)
+	puff(at + o * 0.8, Vector3.UP * size * 2.2 + anywhere() * 2.0, size * 1.0, size * 2.0, randf_range(0.6, 1.0), Color.WHITE, 1, size * 1.2, 1.0)
 
 
 ## A bunker buster: nothing, then the ground stands up.

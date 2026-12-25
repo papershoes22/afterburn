@@ -1,11 +1,11 @@
 # Afterburn
 
-A pixel jet game for Linux PCs: dogfights, bombing raids, takeoffs and landings, eight planes,
-nineteen missions and an Endless mode.
+A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, robots eighty meters tall, dogfights,
+takeoffs and landings. Nine planes, twenty-four missions, and a whole city you can take apart.
 
-### [⬇ Download the game (63 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (64 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
-![The title screen](pictures/title.png)
+![The gunship's thermal camera](pictures/gunship.png)
 
 ## Starting it on a Linux PC
 
@@ -24,82 +24,122 @@ There is nothing to install, and it needs no internet. It wants a normal 64-bit 
 supports Vulkan (most from the last eight years do). It fills the whole screen. **Quit** is on the title screen; in
 flight, press Esc and choose **Leave** first.
 
-## Controls
-
-| | Keyboard | Gamepad (Xbox layout) |
-|---|---|---|
-| Roll left / right | ← → or A D | Left stick |
-| Climb / dive | ↑ ↓ or W S | Left stick |
-| Rudder | Q and E | Right stick, after pressing it in |
-| Look around | Mouse or I J K L | Right stick |
-| More engine; past 100 %: afterburner | Shift | Left trigger |
-| Less engine; keep holding: air brake (on the ground: wheel brakes) | Ctrl | Left bumper |
-| Air brake alone | H | |
-| Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
-| Wheels up / down; rolling after a landing: brake parachute | G | View / Back |
-| Trim | 1 2 nose, 3 4 roll, 5 6 rudder | Hold the stick where you want it, press it in |
-| Trim for level flight | 0 | Hold the left stick pressed in |
-| Gun | Space | Right trigger |
-| Missile, or drop a bomb | X | Right bumper |
-| Next weapon: missiles, then each kind of bomb | T (back: Y) | D-pad right (back: left) |
-| Dodge missiles | Z | A |
-| Change the view | V | Y |
-| Next target | Tab | X |
-| Bomb camera: follow the bomb you just dropped | C (hold) | B (hold) |
-| Look at the target | C (hold) | B (hold) |
-| Pause | Esc or P | Menu / Start |
-
-The game shows the same list under **Controls**.
-
-## Three ways to fly
+## Four ways to fly
 
 The game asks the first time, and you can change it any time under Options → **Steering**.
 
 | | |
 |---|---|
-| **Simple** | Push the stick where you want to go. The plane banks, trims, sets its flaps and keeps its speed by itself. Hold the throttle for power. |
-| **Assisted** | You roll and pull, and the throttle, flaps, rudder and air brake are yours. A computer keeps the path when you let go, and stops you from pulling too hard. |
-| **Full real** | Nobody helps. The plane has to be trimmed, and every change of speed or flaps upsets the trim. Pull harder than it was built for and the wings come off; fly too fast and the flaps and wheels do. It stalls, and then it spins. |
+| **Aim** (start with this one) | Like mouse aim in War Thunder. You move a circle about the sky, and the plane rolls, pulls and flies to it by itself. Throttle, flaps and wheels are yours. |
+| **Assisted** | You roll and pull with the stick or the arrow keys. A computer keeps the path when you let go, and stops you from pulling too hard. |
+| **Full real** | Nobody helps. It stalls, and it spins. Pull far too hard for too long and the wings come off; fly far too fast and the flaps and wheels do. |
+| **Simple** | Push the stick where you want to go. The plane banks, sets its flaps and keeps its speed by itself. |
 
-- **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up.
+## Controls
+
+| | Keyboard and mouse | Gamepad (Xbox layout) |
+|---|---|---|
+| **Aim:** move the circle | Mouse | Right stick |
+| **Aim:** more engine, less engine | Shift, Ctrl | Left stick up, down |
+| **Aim:** roll by hand | A D | Left stick sideways |
+| Zoom | Right mouse button | Left trigger (Aim, gunners) |
+| Roll, climb and dive (the other three ways) | A D, W S or the arrow keys | Left stick |
+| More engine, less engine (the other three ways) | Shift, Ctrl | Left trigger, left bumper |
+| Look around | Mouse; in Aim hold C and move it | Right stick; in Aim hold B and move it |
+| Guns | Left mouse button, or B | Right trigger |
+| Drop a bomb, fire a missile | Space | Right bumper |
+| Next weapon: missiles, then each kind of bomb | T (back: Y) | D-pad right (back: left) |
+| Next target | X | X |
+| Dodge missiles: roll, or flares | Z | A |
+| Bomb camera after a drop; look at the target | C (hold) | B (hold) |
+| **Change seats:** pilot, tail gunner, gunship's guns | N | Press the left stick in |
+| Change the view | V | Y |
+| Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
+| Wheels up / down; rolling after a landing: brake parachute | G | View / Back |
+| Air brake; on the ground: wheel brakes | H | Left bumper |
+| Rudder | Q and E | Right stick, after pressing it in (Assisted, Full real) |
+| Pause | Esc or P | Menu / Start |
+
+The game shows the same list under **Controls**. How fast the circle moves is under Options → **Aim speed**.
+
+- **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up. Keep pushing
+  past 100 % for the afterburner.
 - **Flaps** have three steps: combat (tighter turns at low speed), take-off and landing. Each has a top speed, shown in the hangar.
-- **Trim** moves the stick's middle, so you don't have to hold it. In full real, trim again whenever the speed changes.
-- **Out of a spin:** let go of the stick, push the rudder against the turn, wait for speed, then pull gently.
+- **Out of a spin** (Full real): let go of the stick and wait. The opposite rudder makes it quicker.
 
 ## Your first flight
 
 ![On the runway](pictures/runway.png)
 
-1. Choose **Campaign**, then **First Light**, then a plane. **Merlin** is the easiest one to learn.
-2. **Taking off:** hold Shift until the game tells you to pull up, then hold ↑. Press G to put the wheels away and R twice for the
-   flaps.
-3. **Turning:** this is a real plane, so roll to one side first, then hold ↑ to pull through the turn. The plane stays
-   tilted when you let go: roll back the other way to fly straight again.
-4. **Shooting:** hold Space and aim at the gold ring in front of the enemy. Let the gun cool now and then, or it jams.
-5. **Missiles:** keep the enemy in front of you until it locks, then press X.
+1. Choose **Air Campaign**, then **First Light**, then a plane. **Merlin** is the easiest one to learn.
+2. **Taking off:** hold Shift until the game tells you to raise the circle, then move the mouse up a little. Press G to put the
+   wheels away and R twice for the flaps.
+3. **Turning:** put the circle where you want to go. The plane rolls and pulls by itself.
+4. **Shooting:** hold the left mouse button and aim at the gold ring in front of the enemy. Let the gun cool now and then, or it jams.
+5. **Missiles:** keep the enemy in front of you until it locks, then press Space.
 6. When an enemy missile comes at you, press Z.
 7. **Landing:** slow down with Ctrl, wheels down (G), flaps down (F, three times), fly through the green gates down to the runway,
-   then hold Ctrl to brake. If you'd rather not, hold C to skip the landing.
+   then hold H to brake. If you'd rather not, hold C to skip the landing.
 
-In the campaign, finishing a mission opens the next one. The six bombing missions and Endless are open from the start. You have three jets in every mission. Hitting the
-ground, the sea or another aircraft costs you one.
+In the air campaign, finishing a mission opens the next one. Everything else is open from the start. You have three jets in every
+mission. Hitting the ground, a building, the sea or another aircraft costs you one.
 
-- **Too hard to steer?** Options → **Steering: Simple**. Then the plane banks and turns by itself wherever you point.
-- **Up and down feel the wrong way round?** Options → **Stick up**.
+## The war
+
+![A street in Port Vesper](pictures/robots.png)
+
+**The War** on the title screen: eleven missions, all open from the start. The first eight take the enemy's columns, runways, power
+stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
+
+- **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
+  the boats. Everything hot is a target. The stadium is not.
+- **Street by Street:** the city is empty, and the machines turn it into a factory. Take the streets away from them. Small robots need
+  the bridges; without them they wade through the river, slowly.
+- **Colossus:** eighty meters tall. Bullets and small shells don't hurt it: bring bunker busters or the 105 millimeter gun. When its
+  eye lights up, turn away.
+
+**Free Fire** is the same city with nobody in it, and bombs that never run out.
+
+Nearly everything can be destroyed: all 625 buildings of the city, the camps, truck parks and fuel dumps around every enemy base, and
+every house in every village. Towers fall over and take their neighbors with them. Fire spreads. Fuel and gas blow up whatever stands
+beside them. What is burnt stays burnt.
+
+### The gunship
+
+The **AC-130** circles its target by itself, and you sit at the guns.
+
+| | |
+|---|---|
+| Move the sight | Mouse or right stick. It stays on the spot when you let go. |
+| Fire | Left mouse button or right trigger |
+| The three guns | 1, 2, 3 on the keyboard; D-pad or X on a gamepad |
+| Zoom | Right mouse button or left trigger |
+| Thermal picture or plain | V or Y |
+| Move the circle it flies | A D W S, the arrow keys or the left stick |
+| Flares | Z or A |
+| Fly it yourself | N, or press the left stick in. The crew keeps shooting. |
+
+The **25 mm** is for single robots, the **40 mm** for groups and vehicles, the **105 mm** for hives, striders and anything built of
+concrete. It takes four seconds to load.
+
+### The tail gunner
+
+![The tail gunner's seat](pictures/tailgunner.png)
+
+In the **Albatross** press N (or the left stick) to climb into the tail. The plane keeps flying by itself; the arrow keys or the left
+stick still turn it and make it climb. Aim at the gold ring in front of a fighter, not at the fighter. **Long Way Home** is a whole
+mission from back there.
 
 ## Bombing
 
 ![Through the bomb sight](pictures/sight.png)
 
-Choose **Bombing Missions** on the title screen: an airstrip, a power station, an arsenal, a harbor, a rocket base and the enemy's
-headquarters. The hangar suggests the **Albatross**.
-
 1. Press T until you have the bomb you want.
 2. Press V for the **bomb sight** (Albatross and Condor). The cross lies where a bomb dropped now would land. The plane keeps level and
    holds its height by itself: ← → steers it, ↑ ↓ changes the height. With the other planes, aim with the ring on the ground.
-3. Fly so that the target runs down the line to the cross. When it turns red, press X.
-4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Your plane flies on by itself. Let go, and
-   you're back in it.
+3. Fly so that the target runs down the line to the cross. When it turns red, press Space.
+4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the right stick) to look
+   round it, and use the wheel (or the left stick) to get nearer. Your plane flies on by itself. Let go, and you're back in it.
 
 Out of bombs? Land at Haven, stop on the runway, and the ground crew loads you up again.
 
@@ -108,14 +148,13 @@ Out of bombs? Land at Haven, stop on the runway, and the ground crew loads you u
 | Bomb | Good for |
 |---|---|
 | **Iron** | Everything ordinary. Drop a row of them. |
-| **Cluster** | Opens in the air and lets out eighteen small ones: parked planes, guns, launchers. Useless against concrete. |
-| **Fire** | A wall of flame that keeps burning: fuel, huts, anything that isn't concrete. |
-| **Buster** | Digs itself in before it goes off. Thick concrete: submarine pens, bunkers, headquarters. It has to hit the roof. |
+| **Cluster** | Opens in the air and lets out eighteen small ones: parked planes, guns, trucks, robots. Useless against concrete. |
+| **Fire** | A wall of flame that keeps burning and sets houses alight: fuel, huts, old streets. |
+| **Buster** | Digs itself in before it goes off. Thick concrete and Colossus. It has to hit the roof. |
 | **Guided** | Steers itself to the target marked in blue. |
 | **The Big One** | The Albatross carries one. Drop it from high up. |
 
-A runway only counts when the bomb hits it. Ammunition and fuel blow up whatever stands beside them. Without electricity the
-launchers of a base are dead.
+A runway only counts when the bomb hits it. Without electricity the launchers of a base are dead.
 
 ## The planes
 
@@ -127,7 +166,8 @@ launchers of a base are dead.
 | **Swift** | Small and quick to turn, but can't take many hits. |
 | **Peregrine** | The fastest and the highest: more than twice the speed of sound, and up to the edge of space. |
 | **Condor** | Heavy and armored, with a big cannon, 10 bombs and a bomb sight. |
-| **Albatross** | The bomber: 22 bombs, a bomb sight, a tail gunner, and flares against missiles. Too heavy to pass the speed of sound in level flight. |
+| **Albatross** | The bomber: 22 bombs, a bomb sight, a tail gunner's seat, and flares against missiles. Too heavy to pass the speed of sound in level flight. |
+| **AC-130** | The gunship: four propellers, three guns on its left side, and a thermal camera. |
 | **Shrike** | An old one: no afterburner, an engine that takes its time, six guns, and the tightest turn of all once it gets slow. It only breaks the sound barrier in a dive. |
 | **Gannet** | Wings that swing: spread for turning and landing, swept back for speed. A computer does it, as in the real ones. |
 | **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |

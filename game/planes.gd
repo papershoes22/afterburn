@@ -5,6 +5,7 @@ class_name Planes
 ## flaps: the speeds (km/h, as the wing feels them) above which combat, take-off and landing flaps tear off (0 = it hasn't got that step),
 ## wheels: the same for the wheels, vne: for the whole plane (full real). lag: how slowly the engine follows the throttle. burner: has an
 ## afterburner. para: has a brake parachute. swings: its wings sweep back. jump: its nozzles turn down.
+## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
 const LIST := [
 	{
@@ -46,7 +47,16 @@ const LIST := [
 		"gun": {"gap": 0.085, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(-3.6, -0.55, 3.6), Vector3(3.6, -0.55, 3.6), Vector3(-6.6, -0.35, 5.2), Vector3(6.6, -0.35, 5.2)], "wide": 0.42,
 		"tips": Vector3(13.6, 0.55, 7.0), "eye": Vector3(0, 1.75, -11.6), "nose": 14.6, "tail": 13.6, "leg": 3.7, "legs": [Vector3(0, -1.1, -9.6), Vector3(2.6, -0.9, 1.6)], "load": {"iron": 12, "cluster": 3, "fire": 3, "deep": 3, "giant": 1}, "blast": 380.0,
 		"flaps": [0, 620, 440], "wheels": 520, "vne": 1190, "lag": 2.4, "para": true,
-		"tail_gun": true, "cut": Vector3(1.75, 4.4, 2.6),
+		"tail_gun": true, "flares": true, "seats": ["tail"], "tail_seat": Vector3(0, 1.5, 14.9), "cut": Vector3(1.75, 4.4, 2.6),
+	},
+	{
+		"id": "ac130", "name": "AC-130", "role": "GUNSHIP", "size": 1.6, "hull": 420.0, "rack": 0, "reload": 9.0,
+		"text": "Circles a target and never lets go of it. Three guns on its left side: 25, 40 and 105 millimeters.",
+		"gmax": 3.6, "corner": 104.0, "mil": 4.6, "burn": 4.6, "top": 172.0, "ram": 0.05, "pk": 3.0, "roll": 0.95, "cruise": 84.0,
+		"gun": {"gap": 0.36, "dmg": 9.0, "heat": 0.0}, "flames": [], "wide": 0.3,
+		"tips": Vector3(12.6, 1.64, -1.4), "eye": Vector3(0, 1.02, -7.4), "nose": 9.7, "tail": 9.6, "leg": 2.5, "legs": [Vector3(0, -1.0, -6.6), Vector3(1.4, -1.0, 0.4)], "load": {}, "blast": 100.0,
+		"flaps": [0, 420, 330], "wheels": 400, "vne": 760, "lag": 2.0, "para": false, "burner": false,
+		"flares": true, "seats": ["guns"], "gunship": true, "props": true, "cut": Vector3(1.6, 3.4, 2.2),
 	},
 	{
 		"id": "shrike", "name": "SHRIKE", "role": "GUNFIGHTER", "size": 1.6, "hull": 96.0, "rack": 2, "reload": 9.0,
@@ -93,4 +103,4 @@ static func bombs(p: Dictionary) -> int:
 ## 0..1 for the bars in the hangar.
 static func bars(p: Dictionary) -> Array:
 	return [["SPEED", inverse_lerp(285.0, 445.0, p.top)], ["CLIMB", inverse_lerp(5.5, 19.0, p.burn)], ["TURN", inverse_lerp(3.5, 14.8, p.gmax)], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
-		["ARMOR", inverse_lerp(30.0, 330.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap)], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", bombs(p) * float(p.blast) / 8360.0]]
+		["ARMOR", inverse_lerp(30.0, 420.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") else 1.0], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", bombs(p) * float(p.blast) / 8360.0]]

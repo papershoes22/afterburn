@@ -4,11 +4,13 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 
 #include "res://air.gdshaderinc"
-
+#include "res://war.gdshaderinc"
 
 varying vec4 col;
 varying flat vec4 info;              // age 0..1, seed, kind, fog
 varying vec2 uvv;
+varying flat vec3 lit_by;            // light from fires nearby
+varying flat float close;            // smoke right before the camera thins out, or it would blind us
 
 float h2(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -40,9 +42,12 @@ void vertex() {
 		float s = mix(size.x, size.y, 1.0 - (1.0 - k) * (1.0 - k));
 		float px = 1.0 / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) * 0.5) * abs(v.z);
 		s = max(s, px * (more.z > 2.5 && more.z < 3.5 ? 1.0 : 1.4));
+		close = smoothstep(0.25, 1.5, -v.z / s);
 		v.xy += VERTEX.xy * s;
 		POSITION = PROJECTION_MATRIX * v;
 		info = vec4(k, INSTANCE_CUSTOM.y, more.z, haze(CAMERA_POSITION_WORLD, at, length(v.xyz)));
+		lit_by = more.z < 0.5 || more.z > 3.5 ? fire_glow(at, vec3(0.0, -0.4, 0.0)) : vec3(0.0);
+		if (more.z < 0.5 && COLOR.r < 0.25) lit_by += vec3(0.95, 0.40, 0.12) * exp(-k * 7.0) * (0.35 + 0.9 * night);      // black smoke still over its fire
 	}
 }
 
@@ -59,7 +64,7 @@ void fragment() {
 	if (kind == 0 || kind == 4) {                 // smoke; spray: a ball with a rough skin, lit by the sun
 		float n1 = n2(uvv * 4.3 + info.y * 17.0 + k * 0.8);
 		float edge = 1.0 - (1.0 - n) * 0.40;
-		float a = smoothstep(edge, edge - 0.30, r) * (1.0 - smoothstep(0.30, 1.0, k + (n1 - 0.5) * 0.55)) * 1.35;
+		float a = smoothstep(edge, edge - 0.30, r) * (1.0 - smoothstep(0.30, 1.0, k + (n1 - 0.5) * 0.55)) * 1.35 * close;
 		if (a < dith) discard;
 		vec3 nn = normalize(vec3(uvv + (vec2(n, n1) - 0.5) * 0.9, sqrt(max(1.0 - min(r * r, 1.0), 0.0)) + 0.15));
 		vec3 sv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
@@ -68,8 +73,12 @@ void fragment() {
 		l = floor(l * 6.0 + dith) / 6.0;
 		float u = dot(nn, uv3) * 0.5 + 0.5;
 		float back = pow(max(-sv.z, 0.0), 3.0) * (1.0 - a * 0.6);
-		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) + flash * 0.5);
+		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) + flash * 0.5) + (c + 0.10) * lit_by * (1.35 - 0.7 * u);
 		c = mix(c, sky_hor, info.w);
+		if (thermal > 0.5) {
+			if (a * 0.45 < dith) discard;
+			c = vec3(kind == 4 ? 0.10 : mix(0.46, 0.17, k));
+		}
 	} else if (kind == 1) {                       // fire
 		float edge = 1.0 - (1.0 - n) * 0.5;
 		if (r > edge) discard;
@@ -85,5 +94,6 @@ void fragment() {
 		if (r > 0.45 + 0.5 * abs(cos(a * 2.0 + info.y * 6.0)) * (1.0 - k)) discard;
 		c = r < 0.4 ? vec3(1.0) : c;
 	}
-	ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? 1.9 : (kind == 3 || kind == 5 ? 2.2 : 1.0));
+	if (thermal > 0.5 && kind != 0 && kind != 4) c = vec3(kind == 1 ? mix(1.0, 0.55, k) : 1.0);
+	ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? 1.9 : (kind == 3 || kind == 5 ? 2.2 : 1.0)) * (thermal > 0.5 ? 0.6 : 1.0);
 }

@@ -109,6 +109,40 @@ const LINES := {
 	"s6b": ["BISHOP", "Their radar is blind! Now the big one in the middle. It's going to take everything you've got."],
 	"s6c": ["HAVEN", "They're calling for help on every channel. Fighters on the way!"],
 	"s6d": ["BISHOP", "No more orders from that place. That was the big one, kid."],
+	"w1a": ["HAVEN", "Kestrel, a supply column left their airbase an hour ago. Fourteen vehicles, heading west on the coast road. None of them gets there."],
+	"w1b": ["BISHOP", "There's the dust. Take the fuel trucks first. They'll do half the work for you."],
+	"w1c": ["BISHOP", "They're running! Stay on them. Don't let them reach the city."],
+	"w1d": ["HAVEN", "Nothing moves on that road anymore. Odd thing, Kestrel. We listened in the whole time, and nobody in that column ever said a word."],
+	"l1a": ["BISHOP", "Good bombs, Kestrel. Half of their radar park is burning. Now we just have to get home. Leave the stick, get to the tail gun."],
+	"l1b": ["BISHOP", "Vipers, six o'clock! Short bursts, and lead them!"],
+	"l1c": ["HAVEN", "Kestrel, more of them are climbing up behind you. Keep them off that tail."],
+	"l1d": ["BISHOP", "Hornets! They'll hang back and send missiles. Flares, Kestrel, use the flares!"],
+	"l1e": ["HAVEN", "We see you, Kestrel, and nobody is following you anymore. Take the stick back and put her down."],
+	"v1a": ["HAVEN", "Every light in Port Vesper went out at nine. The last people in the city are in the stadium, four thousand of them. What is walking towards it isn't people."],
+	"v1b": ["HAMMER", "Hammer is on station. I load, you shoot. Anything hot that moves in those streets is a machine. The stadium is ours. Keep your fire away from it."],
+	"v1c": ["HAMMER", "They come out of the hives. Give the hives the one-oh-five."],
+	"v1d": ["HAMMER", "Good hit! That hive is finished!"],
+	"v1e": ["HAVEN", "The boats are in. Give us a few more minutes and everybody is out."],
+	"v1f": ["HAMMER", "Striders! The tall ones. Those shoot back, so watch for missiles."],
+	"v1g": ["HAVEN", "The last boat is away. The stadium is empty. That's four thousand people, Kestrel. The city can be built again."],
+	"t1a": ["HAVEN", "The people are out, and now the machines are digging in. They're turning whole streets into factories. So the order is simple. Take the streets away from them."],
+	"t1b": ["BISHOP", "Never thought I'd hear that order. Bombs, guns, whatever you've got, Kestrel. Nobody lives here anymore."],
+	"t1c": ["BISHOP", "Drop the bridges, and they have to walk through the river."],
+	"t1d": ["HAVEN", "Striders on the main street! Don't fly straight at them."],
+	"t1e": ["HAVEN", "Their factories are rubble and nothing down there is moving. That's the job, Kestrel. Come home."],
+	"k1a": ["HAVEN", "Kestrel, something is standing up in Port Vesper. We thought it was a crane."],
+	"k1b": ["BISHOP", "That is not a crane! That thing is eighty meters tall!"],
+	"k1c": ["HAMMER", "Its back glows hot. That's where it hurts. Bunker busters, the one-oh-five, the biggest thing you carry. Nothing smaller will even wake it up."],
+	"k1d": ["BISHOP", "The eye lights up before it fires! When it charges, turn!"],
+	"k1e": ["BISHOP", "It's burning! Keep going, kid, keep going!"],
+	"k1f": ["BISHOP", "It's coming down! Look at that. Look at that!"],
+	"k1g": ["HAVEN", "It's down, and every machine in the city just stopped where it stood. It's over, Kestrel. Come home."],
+	"f1a": ["BISHOP", "Nobody down there, nobody shooting, and somebody loaded every bomb we own. Enjoy yourself, kid."],
+	"f1b": ["HAVEN", "That was the last of it. Remind me never to lend you a city."],
+	"own": ["HAMMER", "Check your fire! That's the shelter!"],
+	"losts": ["HAVEN", "The stadium is gone. We couldn't get them out. All units, pull back."],
+	"losto": ["HAVEN", "Cease fire! Cease fire! Kestrel, that was the stadium. That was you."],
+	"lostc": ["HAVEN", "Too many of them got through. That column just reached the city, Kestrel."],
 	"lostr": ["HAVEN", "It's away. The rocket is away. All stations, take cover."],
 }
 
@@ -117,8 +151,13 @@ const LINES := {
 ## targets: what stands on an enemy base (bases.gd), at: where, yard: the ground under it. out: how far off we start. clouds: how high they
 ## hang (over a base they must not lie at the height bombs are dropped from).
 ## scramble / most / every / spare: fighters take off from it until no more than so many pieces of the runway are left. timer: seconds.
-## The first STRIKES of the list are the campaign, one after another; the rest are the bombing missions, open from the start.
+## back: so many metres from Haven, flying home. only: the planes it can be flown with. wide: burnt ground and roads over 8 km instead of 4.
+## Steps of the war: convoy (trucks on a road), town (the city), hives, bots, shelter (must not fall), seat, raze (so much of the city),
+## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end).
+## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
+## city with nobody in it (FREE).
 const STRIKES := 13
+const FREE := 24
 
 const LIST := [
 	{
@@ -248,6 +287,15 @@ const LIST := [
 		],
 	},
 	{
+		"id": "supply", "music": "chase", "name": "SUPPLY LINE", "day": "afternoon", "start": "air", "out": 2300.0, "wide": true, "clouds": 860.0, "par": 170, "near": ["mid", "airbase", "city"], "skill": 0.30, "wing": true, "best": "condor",
+		"brief": "Fourteen trucks and tanks on the coast road, on their way to a city that nobody has heard from in days. Stop the column before it gets there.",
+		"steps": [
+			{"goal": "DESTROY THE COLUMN"}, {"convoy": ["crawler", "lorry", "tanker", "lorry", "lorry", "crawler", "tanker", "lorry", "lorry", "tanker", "crawler", "lorry", "tanker", "crawler"], "from": "airbase", "to": "city", "away": 0.38}, {"say": "w1a"},
+			{"clear": 0, "of": "column", "near": 1700}, {"say": "w1b"}, {"hint": "bomb"}, {"clear": 9, "of": "column"}, {"say": "w1c"}, {"foes": {"viper": 2}, "side": "around", "far": 2600}, {"heal": 20}, {"clear": 0, "of": "column"},
+			{"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"}, {"wait": 1.0}, {"say": "w1d"}, {"win": true},
+		],
+	},
+	{
 		"id": "runway", "music": "chase", "name": "CUT THE RUNWAY", "day": "noon", "start": "air", "out": 4600.0, "clouds": 860.0, "par": 210, "near": "airstrip", "skill": 0.34, "wing": true, "best": "albatross",
 		"brief": "An enemy airstrip in the south, with a fighter taking off every half a minute. Put bombs on the runway itself, in three places.",
 		"steps": [
@@ -255,6 +303,15 @@ const LIST := [
 			{"clear": 5, "of": "runway", "spare": 2, "near": 3000}, {"hint": "bomb"}, {"say": "s1b"}, {"clear": 0, "of": "runway", "spare": 2},
 			{"heal": 30}, {"say": "s1c"}, {"goal": "DESTROY THE CONTROL TOWER"}, {"clear": 0, "of": "tower"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
 			{"wait": 1.0}, {"say": "s1d"}, {"win": true},
+		],
+	},
+	{
+		"id": "arsenal", "music": "chase", "name": "POWDER KEG", "day": "afternoon", "start": "air", "out": 4600.0, "clouds": 860.0, "par": 150, "near": "arsenal", "skill": 0.46, "wing": true, "best": "albatross",
+		"brief": "Twelve munitions bunkers in three rows. Every one that goes up shakes the ones beside it. Start in the middle and stay high.",
+		"steps": [
+			{"goal": "BLOW UP THE MUNITIONS"}, {"targets": Bases.ARSENAL, "at": "arsenal", "yard": "arsenal"}, {"say": "s4a"}, {"clear": 0, "of": "ammo", "near": 3000}, {"hint": "bomb"}, {"clear": 9, "of": "ammo"},
+			{"say": "s4b"}, {"heal": 30}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"clear": 0, "of": "ammo"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
+			{"wait": 1.0}, {"say": "s4c"}, {"win": true},
 		],
 	},
 	{
@@ -267,12 +324,12 @@ const LIST := [
 		],
 	},
 	{
-		"id": "arsenal", "music": "chase", "name": "POWDER KEG", "day": "afternoon", "start": "air", "out": 4600.0, "clouds": 860.0, "par": 150, "near": "arsenal", "skill": 0.46, "wing": true, "best": "albatross",
-		"brief": "Twelve munitions bunkers in three rows. Every one that goes up shakes the ones beside it. Start in the middle and stay high.",
+		"id": "longway", "music": "chase", "name": "LONG WAY HOME", "day": "dawn", "start": "air", "back": 23000.0, "par": 230, "near": "field", "skill": 0.55, "wing": false, "only": ["albatross"],
+		"brief": "The raid is done, and they are angry. Twenty kilometers to Haven in a slow, heavy bomber. It flies itself for a while. You have the tail gun.",
 		"steps": [
-			{"goal": "BLOW UP THE MUNITIONS"}, {"targets": Bases.ARSENAL, "at": "arsenal", "yard": "arsenal"}, {"say": "s4a"}, {"clear": 0, "of": "ammo", "near": 3000}, {"hint": "bomb"}, {"clear": 9, "of": "ammo"},
-			{"say": "s4b"}, {"heal": 30}, {"foes": {"viper": 2, "hornet": 1}, "side": "around", "far": 2800}, {"clear": 0, "of": "ammo"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"clear": 0, "of": "viper"},
-			{"wait": 1.0}, {"say": "s4c"}, {"win": true},
+			{"empty": true}, {"goal": "GET HOME"}, {"seat": "tail"}, {"say": "l1a"}, {"wait": 5.0}, {"hint": "tail"}, {"foes": {"viper": 4}, "side": "behind", "far": 1700}, {"say": "l1b"}, {"goal": "SHOOT DOWN THE FIGHTERS"}, {"until": "viper", "secs": 48.0},
+			{"say": "l1c"}, {"foes": {"viper": 5}, "side": "behind", "far": 1800}, {"heal": 15}, {"until": "viper", "secs": 50.0}, {"say": "l1d"}, {"hint": "roll"}, {"foes": {"hornet": 3, "viper": 3}, "side": "behind", "far": 1900}, {"heal": 15}, {"clear": 0},
+			{"goal": "GET HOME"}, {"home": 5200}, {"say": "l1e"}, {"seat": "pilot"}, {"land": true}, {"win": true},
 		],
 	},
 	{
@@ -300,6 +357,40 @@ const LIST := [
 			{"goal": "TAKE OFF"}, {"targets": Bases.COMMAND, "at": "command", "yard": "command"}, {"say": "s6a"}, {"air": true}, {"goal": "DESTROY THE RADAR DOMES"}, {"clear": 0, "of": "radome", "near": 3000}, {"hint": "bomb"}, {"clear": 0, "of": "radome"},
 			{"say": "s6b"}, {"heal": 30}, {"goal": "BOMB THE HEADQUARTERS"}, {"half": "hq", "at": 0.55}, {"say": "s6c"}, {"foes": {"hornet": 1, "viper": 2}, "side": "around", "far": 2800}, {"clear": 0, "of": "hq"},
 			{"wait": 1.0}, {"say": "s6d"}, {"land": true}, {"win": true},
+		],
+	},
+	{
+		"id": "vesper", "music": "night", "name": "FIRE MISSION", "day": "burning", "start": "air", "clouds": 1500.0, "par": 330, "near": "city", "skill": 0.40, "wing": false, "only": ["ac130"],
+		"brief": "Port Vesper, midnight. Machines are walking to the stadium, where the last four thousand people are waiting for the boats. You have a gunship and three guns.",
+		"steps": [
+			{"town": "city"}, {"shelter": true}, {"hives": [[-10, -276], [-265, -276], [265, -380], [395, -172], [-395, -380]], "every": 21.0, "squad": 6}, {"goal": "DESTROY THE HIVES"}, {"seat": "guns"}, {"say": "v1a"}, {"wait": 4.0}, {"hint": "gunship"}, {"say": "v1b"},
+			{"clear": 4, "of": "hive"}, {"say": "v1d"}, {"say": "v1c"}, {"clear": 2, "of": "hive"}, {"bots": {"strider": 1, "crawler": 3}, "at": [[70, -520], [-70, -520], [200, -520], [-200, -520]]}, {"say": "v1f"}, {"clear": 0, "of": "hive"},
+			{"heal": 25}, {"say": "v1e"}, {"goal": "HOLD THEM OFF THE STADIUM"}, {"bots": {"marcher": 14, "strider": 2, "crawler": 4}, "at": [[-460, -520], [70, -520], [-200, -432], [330, -432]]}, {"until": "machine", "secs": 45.0},
+			{"bots": {"marcher": 16, "strider": 2, "crawler": 3}, "at": [[-590, -120], [-330, -520], [200, -520], [460, -120]]}, {"goal": "DESTROY THE ROBOTS"}, {"clear": 1, "of": "machine"}, {"wait": 1.0}, {"say": "v1g"}, {"win": true},
+		],
+	},
+	{
+		"id": "streets", "music": "boss", "name": "STREET BY STREET", "day": "ash", "start": "air", "out": 3600.0, "clouds": 1100.0, "par": 330, "near": "city", "skill": 0.50, "wing": true, "best": "albatross",
+		"brief": "Port Vesper is empty, and the machines are turning it into one big factory. Destroy the hives and take the streets around them down.",
+		"steps": [
+			{"town": "city"}, {"hives": [[135, -276], [-265, 283], [395, 388]], "every": 34.0, "squad": 4}, {"goal": "DESTROY THE HIVES"}, {"say": "t1a"}, {"clear": 0, "of": "hive", "near": 2600}, {"hint": "bomb"}, {"say": "t1b"}, {"clear": 1, "of": "hive"},
+			{"heal": 30}, {"say": "t1c"}, {"foes": {"viper": 3}, "side": "around", "far": 2600}, {"clear": 0, "of": "hive"}, {"bots": {"strider": 2}, "at": [[-70, -520], [200, -520]]}, {"say": "t1d"}, {"goal": "DESTROY THE STRIDERS"}, {"clear": 0, "of": "strider"},
+			{"heal": 30}, {"goal": "LEVEL THE FACTORY STREETS"}, {"raze": 0.16}, {"wait": 1.0}, {"say": "t1e"}, {"win": true},
+		],
+	},
+	{
+		"id": "colossus", "music": "boss", "name": "COLOSSUS", "day": "sunset", "start": "air", "out": 3600.0, "clouds": 1100.0, "par": 300, "near": "city", "skill": 0.55, "wing": true, "best": "ac130",
+		"brief": "Eighty meters tall, and it walks. It burns down a street every time it looks at one. Bring everything you have.",
+		"steps": [
+			{"town": "city"}, {"goal": "DESTROY COLOSSUS"}, {"bots": {"colossus": 1}, "at": [[70, -330]]}, {"say": "k1a"}, {"clear": 0, "of": "colossus", "near": 2300}, {"say": "k1b"}, {"wait": 8.0}, {"say": "k1c"}, {"half": "colossus", "at": 0.75}, {"say": "k1d"}, {"heal": 30},
+			{"bots": {"crawler": 4}, "at": [[200, -432], [-200, -432]]}, {"half": "colossus", "at": 0.35}, {"say": "k1e"}, {"heal": 35}, {"clear": 0, "of": "colossus"}, {"say": "k1f"}, {"wait": 6.0}, {"say": "k1g"}, {"win": true},
+		],
+	},
+	{
+		"id": "free", "music": "day", "name": "FREE FIRE", "day": "afternoon", "start": "air", "out": 3000.0, "clouds": 1100.0, "par": 0, "near": "city", "skill": 0.10, "wing": false, "best": "albatross",
+		"brief": "The whole city, no enemies, and bombs that never run out. How much of it can you bring down?",
+		"steps": [
+			{"town": "city"}, {"plenty": true}, {"goal": "LEVEL THE CITY"}, {"say": "f1a"}, {"hint": "bomb"}, {"raze": 0.90}, {"wait": 2.0}, {"say": "f1b"}, {"win": true},
 		],
 	},
 ]

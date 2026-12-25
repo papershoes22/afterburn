@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_always, fog_disabled;
 
 #include "res://air.gdshaderinc"
+#include "res://war.gdshaderinc"
 
 uniform sampler2D world_map : filter_linear_mipmap, repeat_enable;    // height, forest, rock, coast
 uniform sampler2D cloud_map : filter_linear_mipmap, repeat_enable;    // tall, far
@@ -89,7 +90,25 @@ vec3 house(vec2 p) {
 	vec2 half_s = vec2(5.0 + 2.0 * fract(r * 19.0), 7.0 + 4.0 * fract(r * 53.0));
 	if (abs(q.x) > half_s.x || abs(q.y) > half_s.y) return vec3(0.0);
 	float z = q.x / half_s.x;
+	if (texelFetch(gone_map, ivec2(c) & ivec2(1023), 0).r > 0.5) {      // bombed: stumps of walls round a heap (z = 9 says so)
+		vec2 e = half_s - abs(q);
+		float n = hash(floor(p / 1.6) + 77.0);
+		return vec3(min(e.x, e.y) < 1.1 ? 0.7 + 3.0 * n * n : 0.5 + 0.9 * n, r, 9.0);
+	}
 	return vec3(4.4 + 3.4 * (1.0 - abs(z)), r, z);
+}
+
+// How much of the sun reaches a place among trees and houses: a few steps towards it, over what stands there.
+float among(vec3 p, float base, float dens, bool in_woods, float dith) {
+	float k = 1.0;
+	vec2 way = sun_dir.xz / max(sun_dir.y, 0.24);
+	for (int i = 0; i < 4; i++) {
+		float up = (float(i) + 0.6 + dith * 0.5) * 1.9;
+		vec2 q = p.xz + way * up;
+		float h = in_woods ? tree(q, dens) : house(q).x;
+		if (h > p.y - base + up + 0.4) k = min(k, 0.30);
+	}
+	return k;
 }
 
 // (the bases are a little rocky on the map, .32: no houses and no fields there)
@@ -335,7 +354,9 @@ void fragment() {
 		vec4 n1 = texture(noise_map, p.xz / 512.0);
 		vec4 n2 = texture(noise_map, p.xz / 128.0);
 		vec4 n3 = texture(noise_map, p.xz / 2048.0);
-		float sun = under_cloud(pw, w) * clear_sun(pw, sink);
+		float sun = under_cloud(pw, w) * clear_sun(pw, sink) * cast_sun(pw + vec3(0.0, 0.3, 0.0), dith);
+		float warm = 0.10;
+		vec3 fires = vec3(0.0);
 		if (m.r <= 0.05) {
 			// ---- the sea
 			float off = (sink > 0.5 ? min(-m.r * 3.0, 900.0) : -m.a) + (n1.r - 0.5) * 46.0;
@@ -396,6 +417,9 @@ void fragment() {
 				foam = foam || (wave < 46.0 && roll > 0.86 && n2.b > 0.40 + wave * 0.007);
 				if (foam) col = lit(vec3(0.94, 0.98, 1.0), 0.8 * sun, 1.0);
 			}
+			fires = fire_glow(pw, vec3(0.0, 0.7, 0.0)) * (0.25 + 0.5 * fr);
+			col += floor(fires * 6.0 + 0.5 + dith * 0.8) / 6.0 * 0.6;
+			warm = 0.06 + 0.10 * (a1.r - 0.5) * calm;
 			// the sun on the water
 			vec3 rs = reflect(d, normalize(vec3((a1.b - 0.5) * 0.16 + (a2.b - 0.5) * 0.10, 1.0, (a1.g - 0.5) * 0.16 + (a2.a - 0.5) * 0.10)));
 			float gl = pow(max(dot(rs, sun_dir), 0.0), 130.0);
@@ -448,6 +472,13 @@ void fragment() {
 					}
 				}
 			}
+			vec2 marks = painted(p.xz);
+			if (marks.g > 0.02) {                                                               // a dirt road, with ruts
+				float road = smoothstep(0.25, 0.60, marks.g + (n2.g - 0.5) * 0.30);
+				col = mix(col, vec3(0.50, 0.42, 0.29) * (0.86 + 0.28 * hash(floor(p.xz / 2.0))), road);
+				warm += 0.10 * road;
+			}
+			warm += 0.12 + 0.10 * (n2.r - 0.5);
 			if (m.g > 0.42 && m.r > 5.0) {                                                      // woods
 				vec3 dark = vec3(0.040, 0.165, 0.095), mid = vec3(0.075, 0.300, 0.130), lite = vec3(0.185, 0.460, 0.160);
 				if (woods) {
@@ -467,10 +498,21 @@ void fragment() {
 					vec3 a = mix(mid, r > 0.70 ? lite : (r > 0.25 ? mid : dark), 1.0 - smoothstep(5.0, 22.0, w));
 					col = mix(col, mix(a, a * vec3(1.35, 1.12, 0.75), step(0.62, n1.b)), 0.92);
 				}
+				warm += 0.05;
 			}
+			if (marks.r > 0.02) {                                                               // burnt ground
+				float b = smoothstep(0.10, 0.70, marks.r + (n2.r - 0.5) * 0.50 + (n1.b - 0.5) * 0.25);
+				col = mix(col, mix(vec3(0.105, 0.085, 0.070), vec3(0.045, 0.042, 0.045), step(0.45, n2.g)), b * 0.92);
+				warm += 0.14 * b;
+			}
+			if ((woods || town) && t < 1100.0) sun *= mix(among(vec3(p.x, py, p.z), m.r, m.g, woods, dith), 1.0, smoothstep(700.0, 1100.0, t));
 			if (town) {
 				vec3 hs = house(p.xz);
-				if (hs.x > 0.0 && py > m.r + 0.5) {
+				if (hs.z > 8.0) {                                                                // rubble
+					col = mix(vec3(0.115, 0.10, 0.095), vec3(0.42, 0.35, 0.30), step(0.55, hash(floor(p.xz / 1.6) + 77.0)));
+					ao = 0.85;
+				} else if (hs.x > 0.0 && py > m.r + 0.5) {
+					warm += 0.12;
 					float over = py - m.r;
 					if (over < 4.2) {
 						col = fract(hs.y * 41.0) > 0.5 ? vec3(0.93, 0.90, 0.82) : vec3(0.86, 0.80, 0.70);
@@ -484,7 +526,9 @@ void fragment() {
 					ao = 1.0;
 				}
 			}
-			col = lit(col, steps((k + d2) * sun, 9.0, dith), ao);
+			fires = fire_glow(pw, n);
+			col = lit(col, steps((k + d2) * sun, 9.0, dith), ao) + col * floor(fires * 7.0 + 0.5 + dith * 0.8) / 7.0 * 1.2;
+			warm += 0.05 * k;
 			// lamps along the coast at night
 			if (night > 0.5 && m.r > 4.0 && m.r < 62.0 && n3.g > 0.60) {
 				vec2 ci = floor(p.xz / 32.0);
@@ -492,8 +536,11 @@ void fragment() {
 				if (hash(ci + 333.0) > 0.80 && max(abs(f.x), abs(f.y)) < max(1.6, w * 0.6)) col = vec3(1.9, 1.25, 0.55);
 			}
 		}
-		col = mix(col, haze_col(d, o.y) + flash * 0.4, haze(o, pw, t));
+		float veil = haze(o, pw, t);
+		if (thermal > 0.5) col = vec3(mix(warm + dot(fires, vec3(0.10)), 0.20, veil * 0.6)); else
+		col = mix(col, haze_col(d, o.y) + flash * 0.4, veil);
 	}
+	if (thermal > 0.5 && hit == 0) col = vec3(0.05);
 	// ---- clouds in front of all that
 	float at;
 	vec4 c = clouds(o, d, hl, min(solid_t, 60000.0), dith, at);
@@ -502,7 +549,8 @@ void fragment() {
 		if (ct > 59000.0) ct = o.y > cloud_y ? (o.y - cloud_y) / max(-d.y, 0.001) : (cloud_y - o.y) / max(d.y, 0.001);
 		vec3 cp = o + d * ct;
 		float f = haze(o, cp, ct);
-		col = col * (1.0 - c.a) + mix(c.rgb, haze_col(d, o.y) * c.a, f);
+		if (thermal > 0.5) c = vec4(vec3(0.17 * c.a * 0.4), c.a * 0.4);
+		col = col * (1.0 - c.a) + (thermal > 0.5 ? c.rgb : mix(c.rgb, haze_col(d, o.y) * c.a, f));
 		if (c.a > 0.5 + dith * 0.8) solid_t = ct;
 	}
 	if (o.y > VEIL_Y && d.y < -0.02) {                    // the ice clouds from above

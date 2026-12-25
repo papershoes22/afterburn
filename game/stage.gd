@@ -11,6 +11,27 @@ const BIG_VIEWS: Array[String] = ["chase", "sight", "cockpit", "top"]
 
 var world: World
 var fx: Fx
+var town: Town                    # the buildings that are many
+var ground: Ground                # what is burnt, and what has fallen in the villages
+var aim: Aim                      # the circle the player points with
+var seats: Seats                  # pilot, tail gunner, the gunship's gunner
+var sun_cam: SunCam
+var war: War
+var shaded: Array = []            # places whose buildings throw shadows: [middle, half their size]
+var razed := 0                    # buildings the player has brought down
+var damage := 0.0                 # ... in millions
+var broken := 0                   # robots and trucks
+var bot_line := []
+var guard := false                # the shelter in the city must not fall
+var own_t := -9.0
+var plenty := false               # bombs without end
+var refill_t := 0.0
+var goal_share := 0.0             # so much of the city has to come down
+var hold_left := -1.0             # seconds to hold out
+var hold_word := "TIME LEFT"
+var machines: Machines
+var strike: Strike
+var hands: Hands
 var cam: Camera3D
 var player: Craft
 var shade: MeshInstance3D
@@ -22,7 +43,7 @@ var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
 var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
-	"more": 0.0, "less": 0.0, "rudder": 0.0, "flaps": 0, "trim": Vector3.ZERO, "trim_hold": false, "trim_level": false}
+	"more": 0.0, "less": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "gun_1": false, "gun_2": false, "gun_3": false}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo
@@ -167,7 +188,16 @@ func _ready() -> void:
 	var strip := Models.make("airfield", 1.0, 0.0, false)
 	strip.position = field + Vector3(0, 0.3, 0)
 	add_child(strip)
+	shaded.append([field, 560.0])
+	aim = Aim.new(self)
+	seats = Seats.new(self)
+	add_child(seats)
 	player = _new_jet()
+	aim.reset()
+	sun_cam = SunCam.new(self)
+	add_child(sun_cam)
+	war = War.new(self)
+	add_child(war)
 	shade = MeshInstance3D.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shadow.gdshader")
@@ -205,7 +235,8 @@ func _new_jet() -> Craft:
 	rack = plane.rack
 	load_now = (plane.load as Dictionary).duplicate()
 	arm = "bomb" if big_plane() else "missile"
-	kind = plane.load.keys()[0]
+	kind = plane.load.keys()[0] if not (plane.load as Dictionary).is_empty() else "iron"
+	seats.reset()
 	_wheels_on(c)
 	vapor = MeshInstance3D.new()
 	vapor.mesh = Fx.cone_mesh()
@@ -245,6 +276,9 @@ func place_of(near: Variant) -> Vector3:
 	if near is String:
 		var b: Array = World.sites[near]
 		return World.near(Vector3(b[0], b[2], b[1]), field)
+	if near[0] is String and near[0] == "mid":        # halfway between two places
+		var from := place_of(near[1])
+		return from.lerp(World.near(place_of(near[2]), from), 0.5)
 	var p: Array = World.sites[near[0]][int(near[1])]
 	return World.near(Vector3(p[0], maxf(p[2], 0.0), p[1]), field)
 
@@ -366,9 +400,14 @@ func flying() -> bool:
 func count(type: String) -> int:
 	var n := 0
 	for f in foes:
-		if f.type == type and f.alive():
+		if f.meant(type) and f.alive():
 			n += 1
 	return n
+
+
+## The highest solid thing here: ground, trees or a roof.
+func solid(x: float, z: float) -> float:
+	return maxf(World.solid_y(x, z), town.roof_at(x, z))
 
 
 func hostiles() -> int:
@@ -482,6 +521,24 @@ func _like_new() -> void:
 	load_now = (plane.load as Dictionary).duplicate()
 
 
+## Whoever is not the pilot shoots along his own line of sight.
+func sight_dir() -> Vector3:
+	if seats.at == "tail":
+		return seats.tail_dir()
+	if seats.at == "guns":
+		return -seats.look.z
+	return player.ahead()
+
+
+## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.
+func grip() -> String:
+	if state != "fly":
+		return "stick"
+	if strike.watching or seats.gunning():
+		return "gun"
+	return "point" if Snd.aims() and view in ["chase", "cockpit"] else "stick"
+
+
 ## The two that are made for bombing.
 func big_plane() -> bool:
 	return Planes.bombs(plane) > 6
@@ -520,9 +577,18 @@ func drop(f: Foe) -> void:
 	f.queue_free()
 
 
+## Something heavy comes down here: whoever stands under it.
+func crush(at: Vector3, wide: float) -> void:
+	for f in foes.duplicate():
+		if f.kind == "bot" and f.alive() and Vector2(f.position.x - at.x, f.position.z - at.z).length() < wide + 2.0:
+			call("harm", f, 500.0, at)
+
+
 func bang(at: Vector3, big: float) -> void:
 	Snd.at("boom%d" % randi_range(1, 3), at, cam, linear_to_db(big))
 	var d := at.distance_to(cam.position)
+	if big >= 1.25:
+		war.ring(at, minf(big, 3.0) / 1.5)
 	shake = maxf(shake, clampf(1.0 - d / 420.0, 0.0, 1.0) * 0.8 * big)
 
 

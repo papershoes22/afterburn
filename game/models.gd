@@ -50,4 +50,6 @@ static func make(part: String, size := 1.0, camo := 1.0, edge := true) -> MeshIn
 	mi.material_override = m
 	mi.scale = Vector3.ONE * size
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not (part.begins_with("yard_") or part.begins_with("crater") or part == "scorch"):
+		mi.layers = 1 | SunCam.LAYER                  # it throws a shadow
 	return mi

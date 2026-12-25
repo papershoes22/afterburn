@@ -37,3 +37,72 @@ const ROCKETS := [["rocket", -112, -70], ["rocket", 0, -136], ["rocket", 112, -7
 
 const ARSENAL := [["ammo", -132, -122], ["ammo", -44, -122], ["ammo", 44, -122], ["ammo", 132, -122], ["ammo", -132, -42], ["ammo", -44, -42], ["ammo", 44, -42], ["ammo", 132, -42], ["ammo", -132, 36], ["ammo", -44, 36], ["ammo", 44, 36], ["ammo", 132, 36],
 	["store", -120, 146, 1.57], ["store", -46, 146, 1.57], ["barracks", 150, 146], ["tower", 26, 140], ["flak", -204, -190], ["flak", 204, -190], ["flak", -204, 120], ["flak", 204, 120], ["flak", 0, -196], ["sam", -200, -40], ["sam", 206, -40]]
+
+
+## What has grown up around a base since it was built: camps, truck parks, fuel dumps, workers' houses. For town.gd: [kind, metres east,
+## metres south, turned by]. Always the same for the same base. targets: what stands on it, so that nothing lands on top of that.
+static func around(name_of: String, c: Vector3, targets: Array) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(name_of)
+	var strip := name_of in ["airbase", "airstrip"]
+	var half := Vector2(168, 470) if strip else Vector2(236, 236)
+	var out := []
+	var taken := []                                   # [middle, half its size]
+	for q: Array in targets:
+		taken.append([Vector2(q[1], q[2]), 40.0])
+	var kinds := ["huts", "tents", "trucks", "dump", "houses", "sheds", "huts", "tents", "trucks", "radars", "tanks"]
+	for n in 1500:
+		if taken.size() - targets.size() >= 30:
+			break
+		var what: String = kinds[(taken.size() - targets.size()) % kinds.size()]
+		var way := r.randf() * TAU
+		var out_to := 38.0 + r.randf() * (150.0 + n * 0.28)      # near the fence first, then further and further out
+		var p := Vector2(cos(way) * (half.x + out_to), sin(way) * (half.y + out_to))
+		if absf(p.x) < half.x + 34 and absf(p.y) < half.y + 34:
+			continue
+		var size: float = {"huts": 34.0, "tents": 32.0, "trucks": 24.0, "dump": 24.0, "houses": 40.0, "sheds": 34.0, "radars": 12.0, "tanks": 22.0}[what]
+		if not _good_ground(c.x + p.x, c.z + p.y, size):
+			continue
+		var free := true
+		for t: Array in taken:
+			free = free and (t[0] as Vector2).distance_to(p) > float(t[1]) + size
+		if not free:
+			continue
+		taken.append([p, size])
+		var turned := r.randf() < 0.5
+		match what:
+			"huts": _rows(out, r, "c_hut", p, 3, 3, Vector2(17, 15), turned)
+			"tents": _rows(out, r, "c_tent", p, 3, 3, Vector2(18, 13), turned)
+			"trucks": _rows(out, r, "c_lorry", p, 5, 2, Vector2(6, 15), turned)
+			"dump": _rows(out, r, "c_drums", p, 2, 2, Vector2(17, 15), turned)
+			"houses": _rows(out, r, "c_house" if r.randf() < 0.5 else "c_house2", p, 3, 2, Vector2(24, 26), turned)
+			"sheds": out.append_array([["c_store", p.x, p.y, EAST if turned else 0.0], ["c_guard", p.x + 30, p.y, 0.0]])
+			"radars": out.append(["c_radar", p.x, p.y, 0.0])
+			"tanks": _rows(out, r, "c_tank", p, 2, 2, Vector2(16, 16), false)
+	return out
+
+
+static func _rows(out: Array, r: RandomNumberGenerator, kind: String, mid: Vector2, n: int, m: int, gap: Vector2, turned: bool) -> void:
+	for i in n:
+		for j in m:
+			if r.randf() < 0.08:
+				continue
+			var q := Vector2((i - (n - 1) * 0.5) * gap.x, (j - (m - 1) * 0.5) * gap.y)
+			if turned:
+				q = Vector2(q.y, q.x)
+			out.append([kind, mid.x + q.x, mid.y + q.y, EAST if turned else 0.0])
+
+
+## Dry, nearly flat, no forest, no village.
+static func _good_ground(x: float, z: float, size: float) -> bool:
+	var low := 1e9
+	var high := -1e9
+	for i in 9:
+		var qx := x + (i % 3 - 1) * size * 0.8
+		var qz := z + (i / 3 - 1) * size * 0.8
+		var y := World.land(qx, qz)
+		low = minf(low, y)
+		high = maxf(high, y)
+		if World.solid_y(qx, qz) > maxf(y, 0.0) + 1.0 or World.village(qx, qz):
+			return false
+	return low > 5.0 and high - low < size * 0.24

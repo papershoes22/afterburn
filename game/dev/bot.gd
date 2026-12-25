@@ -1,6 +1,7 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 campaign, 13-18 bombing missions, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S  --fast N  --secs S  --lose  --god  --easy  --full (full real)
+##   --sortie N (0-12 air campaign, 13-23 the war, 24 free fire, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 
 var m: Main
 var started := false
@@ -31,6 +32,10 @@ var want_push := 0.0
 var want_brake := false
 var want_speed := 0.0
 var flap_t := 0.0
+var heading := Vector3.FORWARD
+var shell_t := 0.0
+var prey: Foe
+var block: Town.Block
 
 
 func _init(main: Main) -> void:
@@ -40,7 +45,7 @@ func _init(main: Main) -> void:
 		if a[i].begins_with("--"):
 			o[a[i].substr(2)] = a[i + 1] if i + 1 < a.size() and not a[i + 1].begins_with("--") else "1"
 	fast = int(o.get("fast", "1"))
-	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else 1)
+	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else (1 if o.has("stick") else 3))
 	m.save.plane = o.get("plane", "merlin")
 	seed(int(o.get("seed", "7")))
 	if o.has("vol"):
@@ -64,11 +69,28 @@ func right_stick() -> Vector2:
 	return Vector2.ZERO
 
 
+func left_stick() -> Vector2:
+	return Vector2.ZERO
+
+
+## Everything he steers by goes through here: with the circle that is where it has to lie, otherwise it becomes the stick (_raw).
+func _to(g: Game, dir: Vector3, sharp := 2.4) -> void:
+	heading = dir.normalized()
+	g.player.aim_at(dir, sharp)
+
+
+## Moves a sight like a mouse does, no faster than a hand can.
+func _mouse(g: Game, now_yaw: float, now_pitch: float, want: Vector3, fine: float, quick := 0.16) -> void:
+	var y := wrapf(now_yaw - atan2(-want.x, -want.z), -PI, PI)
+	var p := asin(clampf(want.normalized().y, -1.0, 1.0)) - now_pitch
+	g.pad.aim_mouse = Vector2(clampf(y, -quick, quick), clampf(p, -quick, quick)) / fine / fast      # (each picture counts for so many moments)
+
+
 func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching:
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning():
 		_give(g, dt * fast)
 
 
@@ -163,6 +185,18 @@ func _play(g: Game, dt: float) -> void:
 		return
 	if g.state != "fly" or o.has("lose"):
 		return
+	if g.seats.at == "guns":
+		_gunner(g, dt * fast)
+		return
+	if g.seats.at == "tail":
+		_tail(g)
+		return
+	if g.plane.has("gunship") and not g.player.wheels and g.player.air_t > 6.0 and not o.has("pilot") and g.seats.since > 3.0:
+		p.seat = true
+		return
+	if g.goal_of == "raze":
+		_raze(g, dt * fast)
+		return
 	if o.has("up"):                                   # --up 20000: as fast and as high as it goes
 		var want_h := float(o.up)
 		want_push = 1.0
@@ -170,26 +204,26 @@ func _play(g: Game, dt: float) -> void:
 		var y := 0.0 if g.player.mach < 0.93 and not low else (0.75 if g.player.position.y < want_h - 1500.0 else clampf((want_h - g.player.position.y) * 0.0004 - g.player.vel.y * 0.002, -0.3, 0.3))
 		if low:
 			y = 0.2
-		g.player.aim_at(Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized() + Vector3.UP * y, 2.0)
+		_to(g, Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized() + Vector3.UP * y, 2.0)
 		_raw(g)
 		return
 	if o.has("dive"):                                 # --dive: straight into the ground
-		g.player.aim_at(Vector3(g.player.ahead().x, -0.5, g.player.ahead().z), 2.0)
+		_to(g, Vector3(g.player.ahead().x, -0.5, g.player.ahead().z), 2.0)
 		_raw(g)
 		return
 	# pick somebody and go after them
 	var who: Foe = null
 	var far := 1e9
 	for f in g.foes:
-		if f.side == 1 and f.alive() and not f.shut and f.kind != "boss":
+		if f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and not (f.type == "marcher" and not f.meant(g.goal_of)):
 			var d := f.position.distance_to(g.player.position)
-			if f.type == g.goal_of:
+			if f.meant(g.goal_of):
 				d *= 0.45
 			if f == g.mark:
 				d *= 0.7
 			if g.plane.has("tail_gun") and f.kind == "air":
 				d += 6000.0
-			if f.kind in ["site", "sea"] and f.type != g.goal_of and g.goal_of != "":
+			if f.kind in Foe.GROUND and f.type != g.goal_of and g.goal_of != "":
 				d += 1500.0
 			if f.type == "lev_gun":
 				d *= 1.3
@@ -205,7 +239,7 @@ func _play(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
-	if who and (who.kind == "site" or who.type == "dock") and not o.has("nobombs") and who.type != "mast":
+	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler"]) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and g.bombs <= 0):
 		if g.bombs <= 0 and who.t.has("armor"):
 			home = true
 			print("AB %6.1f out of bombs, going home" % g.clock)
@@ -215,7 +249,7 @@ func _play(g: Game, dt: float) -> void:
 	if g.arm == "bomb":
 		p.swap = true
 	if who == null:
-		me.aim_at(Vector3(me.ahead().x, 0.06 if me.position.y < 520 else -0.05, me.ahead().z), 1.5)
+		_to(g, Vector3(me.ahead().x, 0.06 if me.position.y < 520 else -0.05, me.ahead().z), 1.5)
 		_hands(g)
 		return
 	var lead := g.lead_to(who)
@@ -230,15 +264,15 @@ func _play(g: Game, dt: float) -> void:
 			dodge = 1.2
 	dodge -= dt * fast
 	out -= dt * fast
-	var flat := who.kind in ["sea", "site", "part"]
+	var flat := who.kind in ["sea", "site", "part", "bot"]
 	if me.ahead().angle_to(lead) > (0.9 if flat else 1.3) and dist < (1200.0 if flat else 240.0) and out < (-5.0 if flat else -4.0):
 		out = (8.5 if who.type in ["mast", "destroyer"] else 5.5) if flat else 3.2                                     # too close to turn on: fly out and come back
 	if out > 0.0:
-		me.aim_at(Vector3(me.ahead().x, 0.10 if me.position.y < 420.0 else 0.0, me.ahead().z), 1.5)
+		_to(g, Vector3(me.ahead().x, 0.10 if me.position.y < 420.0 else 0.0, me.ahead().z), 1.5)
 	elif dodge > 0.0:
-		me.aim_at(Vector3(me.ahead().x, 0.55, me.ahead().z).normalized() + me.frame.x * 0.6, 2.0)
+		_to(g, Vector3(me.ahead().x, 0.55, me.ahead().z).normalized() + me.frame.x * 0.6, 2.0)
 	else:
-		me.aim_at(lead, 3.2)
+		_to(g, lead, 3.2)
 	if g.view == "top":
 		p.steer = Vector2(lead.x, -lead.z).normalized()
 	else:
@@ -281,7 +315,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 		print("AB  bomb t%4d %s d%5d turn %4d h%4d %3d m/s away %d bombs %d in %d of %d hull %d miss %d" % [int(clock), who.type, int(flat.length()),
 			int(rad_to_deg(f.signed_angle_to(flat.normalized(), Vector3.UP))), int(me.position.y), int(me.speed), int(away), g.bombs, g.bombs_in, g.bombs_out, int(g.hull), miss_by])
 	var high := 460.0 + World.floor_y(me.position.x + f.x * 900.0, me.position.z + f.z * 900.0)
-	me.aim_at((dir * 900.0 + Vector3.UP * clampf(high - me.position.y, -260.0, 330.0)).normalized(), 3.0)
+	_to(g, (dir * 900.0 + Vector3.UP * clampf(high - me.position.y, -260.0, 330.0)).normalized(), 3.0)
 	_hands(g)
 	if g.view == "sight":                             # through the sight the stick only nudges
 		p.steer = Vector2(clampf(-f.signed_angle_to(dir, Vector3.UP) * 9.0, -1.0, 1.0), clampf((high - g.strike.hold) / 80.0, -1.0, 1.0))
@@ -290,7 +324,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 		var hit: Vector3 = g.drop_at[0]
 		var on := false
 		for f2 in g.foes:                             # whichever of them the sight is on
-			if f2.side == 1 and f2.alive() and f2.kind in ["site", "sea"] and (f2.type == g.goal_of or f2 == who):
+			if f2.side == 1 and f2.alive() and f2.kind in Foe.GROUND and (f2.type == g.goal_of or f2 == who):
 				var room := 1.0 if f2.t.has("flat") or kind == "deep" else (90.0 if kind == "smart" else 14.0)
 				on = on or f2.gap_to(hit) < room
 		for b in g.strike.drops:                      # one is on its way there already: see what it does first
@@ -298,6 +332,109 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 				on = false
 		p.release = on
 		p.rocket = on
+
+
+## At the gunship's guns: the sight on the worst of them, the gun that fits.
+func _gunner(g: Game, dt: float) -> void:
+	var s := g.seats
+	var p := g.pad
+	shell_t -= dt
+	if o.has("tv") and s.white:
+		p.view = true
+	if not is_instance_valid(prey) or not prey.alive() or shell_t <= 0.0:
+		shell_t = 4.0
+		prey = null
+		var best := 1e9
+		for f in g.foes:
+			if f.side == 1 and f.alive() and f.kind in Foe.GROUND and not f.t.has("flat"):
+				var d: float = f.position.distance_to(s.spot) * (0.5 if f.meant(g.goal_of) else 1.0) * (0.6 if f.type in ["strider", "hive"] else 1.0)
+				if d < best:
+					best = d
+					prey = f
+	if g.rockets_at_me() > 0 and randf() < 0.05:
+		p.roll = true
+	if prey == null:
+		if g.goal_of == "raze":                       # houses, then: the tallest near the sight
+			if block == null or block.hp <= 0.0:
+				var most := 0.0
+				for q in g.town.around(s.spot, 260.0):
+					if q.tall > most and not q.ours and q.kind != "c_trees":
+						most = q.tall
+						block = q
+				if block == null or block.hp <= 0.0:
+					block = g.town.blocks.pick_random()
+			_lay(g, block.at + Vector3.UP * minf(block.tall * 0.3, 20.0), 2 if s.left[2] > 0 else 1)
+		return
+	var gun := 1
+	if prey.type in ["hive", "strider", "colossus", "crawler"] or prey.kind == "sea" or float(prey.t.get("armor", 1.0)) < 0.5:
+		gun = 2 if s.left[2] > 0 or s.wait[2] < 0.8 else 1
+	elif prey.type == "marcher" and s.left[1] == 0:
+		gun = 0
+	var far := prey.position.distance_to(s.eye)
+	_lay(g, prey.position + prey.vel * (far / float(Seats.GUNS[gun].fast)) + Vector3.UP * minf(prey.box.size.y * 0.25, 8.0), gun)
+
+
+func _lay(g: Game, at: Vector3, gun: int) -> void:
+	var s := g.seats
+	if s.gun != gun:
+		g.pad["gun_%d" % (gun + 1)] = true
+	var to := at - s.eye
+	var now := s.spot - s.eye
+	var fine: float = lerpf(1.0, 0.34, g.aim.zoom) * (0.35 + 0.13 * float(Snd.opt.aim_speed))
+	_mouse(g, atan2(-now.x, -now.z), asin(clampf(now.normalized().y, -1.0, 1.0)), to, fine, 0.05)
+	g.pad.zoom = now.angle_to(to) < 0.05
+	g.pad.fire = now.angle_to(to) < (0.006 if gun != 0 else 0.009)
+
+
+func _tail(g: Game) -> void:
+	var s := g.seats
+	var best: Foe = null
+	var far := 1500.0
+	for f in g.foes:
+		if f.side == 1 and f.alive() and f.kind == "air":
+			var to := f.position - s.eye
+			if to.length() < far and to.normalized().dot(g.player.att.z) > 0.35:
+				far = to.length()
+				best = f
+	for r in g.rockets:
+		if not r.mine and not r.lost and r.target == g.player and r.position.distance_to(g.player.position) < 700.0:
+			g.pad.roll = true
+	if best == null:
+		return
+	var lead := g.lead_to(best)
+	_mouse(g, s.yaw, s.pitch, lead, 0.35 + 0.13 * float(Snd.opt.aim_speed), 0.06)
+	g.pad.fire = s.tail_dir().angle_to(lead) < 0.05 and far < 1100.0 and not g.jammed and g.heat < 0.85
+
+
+## Level over the city, a bomb on whatever still stands under the sight.
+func _raze(g: Game, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	if g.bombs <= 0 and not g.plenty:
+		home = true
+		return
+	if g.arm != "bomb" and swap_t <= 0.0 or (int(g.load_now.get(g.kind, 0)) == 0 and g.bombs > 0 and swap_t <= 0.0):
+		p.swap = true
+		swap_t = 0.3
+	swap_t -= dt
+	if block == null or block.hp <= 0.0 or block.ours:
+		block = g.town.blocks.pick_random()
+	var to := (block.at - me.position) * Vector3(1, 0, 1)
+	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
+	var dir := to.normalized()
+	if away <= 0.0 and to.length() < 1500.0 and f.dot(dir) < 0.90:
+		away = 1.0
+	elif away > 0.0 and to.length() > 2400.0:
+		away = 0.0
+	if away > 0.0:
+		dir = f
+	_to(g, (dir * 900.0 + Vector3.UP * clampf(560.0 - me.position.y, -260.0, 330.0)).normalized(), 3.0)
+	_hands(g)
+	want_push = 1.0 if me.speed < 150.0 else 0.0
+	if not g.drop_at.is_empty() and g.arm == "bomb":
+		var under := g.town.around(g.drop_at[0], 25.0).filter(func(q: Town.Block) -> bool: return q.kind != "c_trees" and not q.ours)
+		p.release = not under.is_empty() and (g.kind != "giant" or under.size() > 0)
+		p.rocket = p.release
 
 
 ## Which bomb for which target.
@@ -342,7 +479,7 @@ func _land(g: Game, dt: float) -> void:
 		var start := g.field + Vector3(0, 330, lane * (470.0 + 4300.0))
 		var to := start - me.position
 		to.y = clampf(to.y, -350.0, 350.0)
-		me.aim_at(to, 2.5)
+		_to(g, to, 2.5)
 		want_brake = to.length() < 2500.0 and me.position.y > start.y - 70.0
 		want_push = 0.8 if me.position.y < start.y - 70.0 else 0.0
 		want_speed = 150.0
@@ -364,7 +501,7 @@ func _land(g: Game, dt: float) -> void:
 		var path := maxf(d + 60.0, 0.0) * 0.0612
 		var sink := clampf(5.0 + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
 		dir = Vector3(goal.x - me.position.x, 0, goal.z - me.position.z).normalized() + Vector3.UP * (me.aoa * 0.97 - sink / maxf(me.speed, 50.0))
-	me.aim_at(dir, 4.0)
+	_to(g, dir, 4.0)
 	if d < -700.0 or (d < 900.0 and absf(x) > 90.0):            # missed it: round again
 		final = false
 		lane = 0.0
@@ -377,24 +514,29 @@ func _hands(g: Game) -> void:
 	var low := 0.0
 	for i in range(0, 7):
 		var q := me.position + me.vel * i * 0.6
-		low = maxf(low, World.solid_y(q.x, q.z))
+		low = maxf(low, g.solid(q.x, q.z))
 	var soon := me.position + me.vel * 1.3
 	var danger := low + 85.0 - minf(me.position.y, soon.y)
 	if danger > 0.0:
 		var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized() + Vector3.UP * clampf(0.3 + danger / 110.0, 0.3, 2.2)
-		me.aim_at(f, 3.2)
+		_to(g, f, 3.2)
 	_raw(g)
 
 
 func _raw(g: Game) -> void:
 	var me := g.player
+	if Snd.aims() and g.view in ["chase", "cockpit"]:
+		if me.wheels:
+			return
+		_mouse(g, g.aim.yaw, g.aim.pitch, heading, 0.35 + 0.13 * float(Snd.opt.aim_speed), 0.3)
+		return
 	if is_instance_valid(g.boss) and g.boss.alive():             # not through the airship
 		var b := g.boss.body.global_transform.orthonormalized()
 		for i in range(1, 9):
 			var q := b.affine_inverse() * (me.position + me.vel * i * 0.28)
 			if Vector2(q.x, q.y).length() < 62.0 and absf(q.z) < 165.0:
 				var out_dir := b.basis * (Vector3(q.x, q.y + 12.0, 0).normalized())
-				me.aim_at(me.ahead() * 0.5 + out_dir, 3.2)
+				_to(g, me.ahead() * 0.5 + out_dir, 3.2)
 				break
 	var w := me.want.limit_length(1.0)
 	if Snd.easy():
@@ -405,13 +547,12 @@ func _raw(g: Game) -> void:
 	var c := me._autopilot(most, me.vel.normalized())
 	if me.bare:                                       # by hand: the wing's angle that gives this pull at this speed
 		var carry := maxf(most, 1.0)
-		var hi := minf(1.25, me.gmax * 1.35 * Craft.G / carry)
-		var lo := maxf(-0.62, me.gmin * 1.35 * Craft.G / carry)
-		var mid := clampf(me.trim.x * 0.5 + me._off_trim(), lo, hi)
+		var span := me.reach_of(most)
+		var mid := me.middle_of(most)
 		var x := clampf(c.y * Craft.G / carry, -0.5, 0.92)
-		var k := (x - mid) / maxf(hi - mid, 0.01) if x > mid else (x - mid) / maxf(mid - lo, 0.01)
-		var r := c.x - me.trim.z * 0.35 - me.lopsided * 0.16
-		g.pad.steer = Vector2(signf(r) * pow(minf(absf(r), 1.0), 1.0 / 1.4), signf(k) * pow(clampf(absf(k), 0.0, 1.0), 1.0 / 1.3))
+		var k := (x - mid) / maxf(span.y - mid, 0.01) if x > mid else (x - mid) / maxf(mid - span.x, 0.01)
+		var r := c.x - me.lopsided * 0.10
+		g.pad.steer = Vector2(signf(r) * pow(minf(absf(r), 1.0), 1.0 / 1.4), signf(k) * pow(clampf(absf(k), 0.0, 1.0), 1.0 / 1.45))
 		return
 	var tilt := atan2(me.att.x.y, me.att.y.y)
 	var flat := sqrt(maxf(1.0 - me.att.z.y * me.att.z.y, 0.0))

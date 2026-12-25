@@ -139,8 +139,8 @@ def girders(p, x, y, w, ln, h, seed=1, n=7, col=(.33, .30, .30)):
         bar(p, a, b, r.uniform(.16, .34), col)
 
 
-def shell(p, x, y, w, ln, h, col, seed=1, step=3.4, thick=1.0, high=.85, holes=.12, open_row=None):
-    """What is left of four walls: broken off at any height, holes in them."""
+def shell(p, x, y, w, ln, h, col, seed=1, step=3.4, thick=1.0, high=.85, holes=.12, open_row=None, a_code=.75):
+    """What is left of four walls: broken off at any height, holes in them. a_code: .75 bare, or one of city.py's fronts with windows."""
     r = Random(seed)
     corner = [(x - w / 2, y - ln / 2), (x + w / 2, y - ln / 2), (x + w / 2, y + ln / 2), (x - w / 2, y + ln / 2)]
     tall = [r.uniform(.45, high) for _ in range(4)]
@@ -161,7 +161,7 @@ def shell(p, x, y, w, ln, h, col, seed=1, step=3.4, thick=1.0, high=.85, holes=.
             z0, z1 = hs[i] * r.uniform(.86, 1.08), hs[i + 1] * r.uniform(.86, 1.08)
             pts = [(x0 + ux * q - uy * o, y0 + uy * q + ux * o, z) for q, z in ((a, -3), (b, -3), (b, z1), (a, z0)) for o in (0, thick)]
             c = mix(col, SOOT, min(.18 + .5 * r.random() * (1.2 - z0 / h), .7))
-            p.solid(pts, [[0, 2, 4, 6], [1, 3, 5, 7], [0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 7, 6], [6, 7, 1, 0]], c, .75)
+            p.solid(pts, [[0, 2, 4, 6], [1, 3, 5, 7], [0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 7, 6], [6, 7, 1, 0]], c, a_code)
             if open_row and open_row < min(z0, z1) - 1.4 and i % 2:     # an empty window
                 q = (a + b) / 2
                 for o in (-.06, thick + .06):

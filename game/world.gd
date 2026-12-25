@@ -38,6 +38,16 @@ const DAYS := {
 		"top": Color(0.02, 0.03, 0.10), "mid": Color(0.05, 0.08, 0.20), "hor": Color(0.13, 0.18, 0.33),
 		"fog": 5200.0, "night": 1.0, "swell": 0.8, "tall": 1.0, "cloud_y": 430.0,
 	},
+	"ash": {                                          # the morning after: smoke over everything
+		"sun": [235.0, 33.0], "sun_col": Color(0.72, 0.53, 0.36), "amb": Color(0.43, 0.41, 0.43),
+		"top": Color(0.30, 0.30, 0.34), "mid": Color(0.52, 0.46, 0.43), "hor": Color(0.80, 0.60, 0.42),
+		"fog": 4200.0, "night": 0.0, "swell": 0.9, "tall": 1.3, "cloud_y": 620.0, "shade": "afternoon",
+	},
+	"burning": {                                      # night over a city on fire
+		"sun": [130.0, 38.0], "sun_col": Color(0.32, 0.38, 0.52), "amb": Color(0.25, 0.26, 0.38),
+		"top": Color(0.03, 0.03, 0.08), "mid": Color(0.13, 0.08, 0.13), "hor": Color(0.42, 0.20, 0.12),
+		"fog": 4800.0, "night": 1.0, "swell": 0.7, "tall": 1.0, "cloud_y": 430.0, "shade": "night",
+	},
 }
 
 static var ground := PackedFloat32Array()      # heights in metres, N x N (kept between scenes)
@@ -52,6 +62,7 @@ static var noise_img: Image
 static var cloud_img: Image
 static var shade_img := {}
 static var sites := {}
+static var fallen := {}                       # houses that are gone (ground.gd), by the square they stood in
 
 var mat: ShaderMaterial
 var day := "noon"
@@ -133,7 +144,7 @@ func set_day(which: String) -> void:
 	mat.set_shader_parameter("swell", d.swell)
 	if not shades.has(which):
 		var im := Image.new()
-		im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/shade_%s.pix" % which))
+		im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/shade_%s.pix" % d.get("shade", which)))
 		shades[which] = ImageTexture.create_from_image(im)
 		shade_img[which] = im
 	mat.set_shader_parameter("shade_map", shades[which])
@@ -262,15 +273,12 @@ static func roof_y(x: float, z: float) -> float:
 	var y := solid_y(x, z)
 	if y < 7.0 or y > 62.0:
 		return y
-	var i := (posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 3 + 1
-	if woods[i] > 64 or woods[i + 1] > 76:            # forest, or rock (the bases count as a little rocky: world_gen.py)
-		return y
-	if noise_img.get_pixel(posmod(int(floorf(x / 8.0)), 256), posmod(int(floorf(z / 8.0)), 256)).g < 0.60:
+	if not village(x, z):
 		return y
 	var cx := floori(x / 30.0)
 	var cz := floori(z / 30.0)
 	var r := _hash(cx + 1200, cz + 1200)
-	if r < 0.52:
+	if r < 0.52 or fallen.has(Vector2i(posmod(cx, 1024), posmod(cz, 1024))):
 		return y
 	var q := Vector2(x, z) - Vector2(cx + 0.5 + 0.2 * (fposmod(r * 31.0, 1.0) - 0.5), cz + 0.5 + 0.2 * (fposmod(r * 77.0, 1.0) - 0.5)) * 30.0
 	if fposmod(r * 13.0, 1.0) > 0.5:
@@ -279,6 +287,26 @@ static func roof_y(x: float, z: float) -> float:
 	if absf(q.x) > half.x or absf(q.y) > half.y:
 		return y
 	return y + 4.4 + 3.4 * (1.0 - absf(q.x) / half.x)
+
+
+## Is this where the shader builds villages? (Its function of the same name.)
+static func village(x: float, z: float) -> bool:
+	var i := (posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 3 + 1
+	if woods[i] > 64 or woods[i + 1] > 76:            # forest, or rock (the bases count as a little rocky: world_gen.py)
+		return false
+	var y := floor_y(x, z)
+	return y > 7.0 and y < 62.0 and noise_img.get_pixel(posmod(int(floorf(x / 8.0)), 256), posmod(int(floorf(z / 8.0)), 256)).g > 0.60
+
+
+## The house in this square of 30 m: where its middle is and how big it is (half), or nothing.
+static func house(cx: int, cz: int) -> Array:
+	var r := _hash(cx + 1200, cz + 1200)
+	if r < 0.52 or fallen.has(Vector2i(posmod(cx, 1024), posmod(cz, 1024))):
+		return []
+	var c := Vector2(cx + 0.5 + 0.2 * (fposmod(r * 31.0, 1.0) - 0.5), cz + 0.5 + 0.2 * (fposmod(r * 77.0, 1.0) - 0.5)) * 30.0
+	if not village(c.x, c.y):
+		return []
+	return [Vector3(c.x, floor_y(c.x, c.y), c.y), 8.5]
 
 
 ## The nearest copy of a place to where we are (the world repeats every 16,384 m).

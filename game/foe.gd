@@ -48,6 +48,17 @@ const TYPES := {
 	"crane": {"part": "crane", "size": 1.3, "hp": 100, "grow": 1.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 18.0, "title": "CRANE", "armor": 0.6, "ruin": "ruin_crane", "fall": "over", "foot": [-9.0, 9.0]},
 	"store": {"part": "store", "size": 1.3, "hp": 260, "grow": 2.0, "pts": 400, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 34.0, "title": "WAREHOUSE", "armor": 0.5, "ruin": "ruin_store"},
 	"pump": {"part": "pump", "size": 1.3, "hp": 140, "grow": 2.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 28.0, "title": "PUMP HOUSE", "armor": 0.8, "chain": 120.0, "ruin": "ruin_pump"},
+	"marcher": {"part": "marcher", "size": 1.0, "hp": 26, "grow": 1.4, "pts": 25, "go": [0.0, 5.2, 7.0], "turn": 1.0, "kind": "bot", "boom": 5.0, "title": "ROBOT", "camo": 0.0, "heat": 0.95, "ruin": "ruin_marcher",
+		"gait": Vector4(2.5, 1.5, 1.0, 4.2), "step": 1.7},
+	"crawler": {"part": "crawler", "size": 1.0, "hp": 150, "grow": 1.6, "pts": 150, "go": [0.0, 7.0, 11.0], "turn": 1.0, "kind": "bot", "boom": 14.0, "title": "CRAWLER", "camo": 0.0, "heat": 0.80, "ruin": "ruin_crawler",
+		"guns": [Vector3(0, 2.7, 0.6)], "gun_size": 0.85, "sting": 0.5, "armor": 0.45},
+	"strider": {"part": "strider", "size": 1.0, "hp": 900, "grow": 2.0, "pts": 800, "go": [0.0, 7.5, 9.0], "turn": 0.6, "kind": "bot", "boom": 34.0, "title": "STRIDER", "camo": 0.0, "heat": 0.78, "ruin": "ruin_strider",
+		"gait": Vector4(19.0, 6.5, 2.0, 0.0), "step": 0.42, "sting": 0.6, "armor": 0.5},
+	"colossus": {"part": "colossus", "size": 1.0, "hp": 9000, "grow": 0.0, "pts": 8000, "go": [0.0, 7.0, 8.0], "turn": 0.25, "kind": "bot", "boom": 80.0, "title": "COLOSSUS", "camo": 0.0, "heat": 0.72, "ruin": "ruin_colossus",
+		"gait": Vector4(34.0, 13.0, 1.0, 58.0), "step": 0.20, "sting": 0.8, "armor": 0.20},      # (only what breaks concrete hurts it)
+	"hive": {"part": "hive", "size": 1.0, "hp": 1700, "grow": 1.0, "pts": 1500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "HIVE", "camo": 0.0, "heat": 0.85, "armor": 0.30, "ruin": "ruin_hive"},
+	"lorry": {"part": "lorry", "size": 1.15, "hp": 40, "grow": 2.0, "pts": 100, "go": [0.0, 15.0, 21.0], "turn": 1.0, "kind": "bot", "boom": 14.0, "title": "TRUCK", "heat": 0.60, "ruin": "ruin_truck", "chain": 70.0, "spread": 16.0},
+	"tanker": {"part": "tanker", "size": 1.15, "hp": 34, "grow": 2.0, "pts": 180, "go": [0.0, 15.0, 21.0], "turn": 1.0, "kind": "bot", "boom": 30.0, "title": "FUEL TRUCK", "heat": 0.60, "ruin": "ruin_truck", "chain": 200.0, "spread": 40.0},
 	"dock": {"part": "destroyer", "size": 1.6, "hp": 320, "grow": 4.0, "pts": 800, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
 		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
@@ -56,7 +67,16 @@ const TYPES := {
 	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},
 }
 
+const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for
+
 var type := ""
+var tag := ""                     # which group it belongs to, for the sortie's goals
+var route: Array[Vector3] = []    # robots and trucks: the corners still ahead of them
+var pace := 0.0                   # where in the step its legs are
+var halt := 0.0                   # it stands still for so long
+var beam_t := 6.0
+var beam_at := Vector3.ZERO
+var beam_way := Vector3.ZERO
 var t: Dictionary
 var kind := "air"
 var hp := 40.0
@@ -115,6 +135,11 @@ func set_up(what: String, how_good: float) -> void:
 	var m := dress(t.part, t.size, t.get("camo", 1.0))
 	if t.has("tint"):
 		mats[0].set_shader_parameter("tint", t.tint)
+	mats[0].set_shader_parameter("heat", t.get("heat", 0.34 if kind == "site" else 0.55))
+	if t.has("gait"):
+		for w: ShaderMaterial in [mats[0], mats[0].next_pass]:
+			w.set_shader_parameter("gait", t.gait)
+	pace = randf() * TAU
 	box = m.mesh.get_aabb()
 	foot = AABB(box.position * float(t.size), box.size * float(t.size))
 	if t.has("foot"):                                 # what sticks out over the water does not count
@@ -194,8 +219,13 @@ func alive() -> bool:
 	return dying < 0.0 and not gone and not fled
 
 
+## Is it what the sortie is about? (Its type, or the group it came with.)
+func meant(what: String) -> bool:
+	return what != "" and (type == what or tag == what)
+
+
 func big() -> bool:
-	return kind in ["path", "sea", "site", "part", "boss"]
+	return kind in ["path", "sea", "site", "part", "boss"] or type in ["strider", "colossus"]
 
 
 ## Where a line from a to b touches us, or null.
@@ -234,7 +264,8 @@ func think(g: Game, dt: float) -> void:
 		"site": _site(g, dt)
 		"boss": _boss(g, dt)
 		"part": _part(g, dt)
-	if hp < full * 0.5 and kind != "part":
+		"bot": g.machines.think(self, dt)
+	if hp < full * 0.5 and kind != "part" and type != "marcher":
 		smoke_t -= dt
 		if smoke_t <= 0.0:
 			smoke_t = 0.05 if not big() else 0.11
@@ -540,6 +571,10 @@ func _part(g: Game, dt: float) -> void:
 
 
 func show_foe(dt: float, now: float) -> void:
+	if kind == "bot":
+		blink = maxf(blink - dt * 7.0, 0.0)
+		mats[0].set_shader_parameter("hurt", 0.6 if blink > 0.35 else 0.0)
+		return
 	if type == "lev_gun":
 		blink = maxf(blink - dt * 7.0, 0.0)
 		mats[0].set_shader_parameter("hurt", 0.75 if blink > 0.35 else 0.0)

@@ -2,24 +2,32 @@ class_name Main
 extends Node
 ## Starts the game, scales its small picture to the screen, reads the sticks and keys, and moves between screens.
 
-## The keys lie where War Thunder has them, as far as we know its defaults: F flaps, G wheels, SHIFT and CTRL throttle, Q and E rudder.
+## The keys lie where War Thunder has them on a PC: the mouse aims, its left button fires, SPACE drops, X locks, C looks around, F flaps,
+## G wheels, H air brake, SHIFT and CTRL throttle, Q and E rudder. On a Steam Deck too, with AIM: right stick the circle, left stick
+## throttle and roll. (Looked up in its own presets, 12-24.)
+## [keys, pad buttons, pad axis, what the key is called, what the button is called]
 const KEYS := {
-	"fire": [[KEY_SPACE], [], JOY_AXIS_TRIGGER_RIGHT, "SPACE", "R2"],
-	"rocket": [[KEY_X], [JOY_BUTTON_RIGHT_SHOULDER], -1, "X", "R1"],
-	"boost": [[KEY_SHIFT], [], JOY_AXIS_TRIGGER_LEFT, "SHIFT", "L2"],
-	"less": [[KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], -1, "CTRL", "L1"],
+	"fire": [[KEY_B], [], JOY_AXIS_TRIGGER_RIGHT, "LEFT MOUSE", "R2"],
+	"rocket": [[KEY_SPACE], [JOY_BUTTON_RIGHT_SHOULDER], -1, "SPACE", "R1"],
+	"boost": [[KEY_SHIFT], [], -1, "SHIFT", "L2"],
+	"less": [[KEY_CTRL], [], -1, "CTRL", "L1"],
+	"left_trigger": [[], [], JOY_AXIS_TRIGGER_LEFT, "", "L2"],
+	"left_bumper": [[], [JOY_BUTTON_LEFT_SHOULDER], -1, "", "L1"],
+	"zoom": [[], [], -1, "RIGHT MOUSE", "L2"],
 	"brake": [[KEY_H], [], -1, "H", "L1"],
+	"seat": [[KEY_N, KEY_F6], [JOY_BUTTON_LEFT_STICK], -1, "N", "L3"],
+	"gun_1": [[KEY_1], [], -1, "1", ""],
+	"gun_2": [[KEY_2], [], -1, "2", ""],
+	"gun_3": [[KEY_3], [], -1, "3", ""],
 	"rud_left": [[KEY_Q], [], -1, "Q", "R STICK LEFT"],
 	"rud_right": [[KEY_E], [], -1, "E", "R STICK RIGHT"],
 	"flap_down": [[KEY_F], [JOY_BUTTON_DPAD_DOWN], -1, "F", "DPAD DOWN"],
 	"flap_up": [[KEY_R], [JOY_BUTTON_DPAD_UP], -1, "R", "DPAD UP"],
 	"gear": [[KEY_G], [JOY_BUTTON_BACK], -1, "G", "VIEW BUTTON"],
-	"trim": [[], [JOY_BUTTON_LEFT_STICK], -1, "1 TO 6", "L3"],
-	"trim_level": [[KEY_0], [], -1, "0", "HOLD L3"],
 	"stick": [[], [JOY_BUTTON_RIGHT_STICK], -1, "Q  E", "R3"],
 	"roll": [[KEY_Z], [JOY_BUTTON_A], -1, "Z", "A"],
 	"view": [[KEY_V], [JOY_BUTTON_Y], -1, "V", "Y"],
-	"next": [[KEY_TAB], [JOY_BUTTON_X], -1, "TAB", "X"],
+	"next": [[KEY_X, KEY_TAB], [JOY_BUTTON_X], -1, "X", "X"],
 	"look": [[KEY_C], [JOY_BUTTON_B], -1, "C", "B"],
 	"swap": [[KEY_T], [JOY_BUTTON_DPAD_RIGHT], -1, "T", "DPAD RIGHT"],
 	"swap_back": [[KEY_Y], [JOY_BUTTON_DPAD_LEFT], -1, "Y", "DPAD LEFT"],
@@ -34,8 +42,9 @@ const KEYS := {
 const SAVE := "user://save.json"
 ## Steering keys of their own: in the air the d-pad works the wheels and the weapons.
 const HANDS := {"fly_up": [KEY_UP, KEY_W], "fly_down": [KEY_DOWN, KEY_S], "fly_left": [KEY_LEFT, KEY_A], "fly_right": [KEY_RIGHT, KEY_D],
-	"head_up": [KEY_I], "head_down": [KEY_K], "head_left": [KEY_J], "head_right": [KEY_L],
-	"trim_down": [KEY_1], "trim_up": [KEY_2], "trim_left": [KEY_3], "trim_right": [KEY_4], "trim_yaw_left": [KEY_5], "trim_yaw_right": [KEY_6]}
+	"head_up": [KEY_I], "head_down": [KEY_K], "head_left": [KEY_J], "head_right": [KEY_L]}
+const MOUSE := {"fire": MOUSE_BUTTON_LEFT, "zoom": MOUSE_BUTTON_RIGHT, "next": MOUSE_BUTTON_MIDDLE}
+const PER_PX := 0.0016            # how far one step of the mouse turns, in radians
 
 static var by_pad := false
 static var args := PackedStringArray()
@@ -54,6 +63,7 @@ var fade := 1.0
 var fade_to := 0.0
 var fade_then := Callable()
 var curtain: ColorRect
+var use_given := false
 var save := {"done": {}, "best": 0, "best_wave": 0, "opt": {}, "seen_end": false, "plane": "merlin"}
 var stick_was := Vector2.ZERO
 var stick_rep := 0.0
@@ -63,12 +73,20 @@ var slow_t := 0.0
 var think_ms := 0.0               # how long the last moment of the game took to work out
 var mouse := Vector2.ZERO          # where the mouse has turned the head
 var mouse_t := 0.0
+var mouse_now := Vector2.ZERO      # how far it has moved since the last frame
+var wheel := 0.0                   # ... and its wheel
 var foot := 0.0                   # the rudder pedals: keys are all or nothing, feet are not
 
 
 static func key(what: String) -> String:
 	if what == "head":
+		return ("B + R STICK" if by_pad else "C + MOUSE") if Snd.aims() else ("RIGHT STICK" if by_pad else "MOUSE")
+	if what == "aim":
 		return "RIGHT STICK" if by_pad else "MOUSE"
+	if what == "bank":
+		return "L STICK < >" if by_pad else "A  D"
+	if by_pad and Snd.aims() and what in ["boost", "less"]:
+		return "L STICK UP" if what == "boost" else "L STICK DOWN"
 	if what in ["climb", "dive"]:
 		var up: bool = (what == "climb") != bool(Snd.opt.invert)
 		return ("STICK UP" if up else "STICK DOWN") if by_pad else ("UP" if up else "DOWN")
@@ -79,7 +97,9 @@ static func key(what: String) -> String:
 	if what == "rudder":
 		return "R3, R STICK" if by_pad else "Q  E"
 	if what == "power":
-		return "L2  L1" if by_pad else "SHIFT  CTRL"
+		return ("L STICK UP DOWN" if Snd.aims() else "L2  L1") if by_pad else "SHIFT  CTRL"
+	if what == "guns":
+		return "DPAD, OR X" if by_pad else "1 2 3"
 	return KEYS[what][4] if by_pad else KEYS[what][3]
 
 
@@ -102,6 +122,11 @@ func _ready() -> void:
 			var e := InputEventJoypadMotion.new()
 			e.axis = KEYS[a][2]
 			e.axis_value = 1.0
+			e.device = -1
+			InputMap.action_add_event(a, e)
+		if MOUSE.has(a):
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE[a]
 			e.device = -1
 			InputMap.action_add_event(a, e)
 	for a: String in HANDS:
@@ -146,9 +171,9 @@ func _ready() -> void:
 	screens = Screens.new(self)
 	fresh()
 	game.demo()
-	if save.opt.has("steer") or args.has("--bot"):
+	if int(save.opt.get("asked", 0)) >= 2 or args.has("--bot"):
 		screens.show_title()
-	else:                                             # the first time (and the first time since there are three ways to fly)
+	else:                                             # the first time (and the first time since there is AIM)
 		screens.show_ways()
 	Snd.music("title")
 	if args.has("--keys"):
@@ -199,9 +224,11 @@ func fresh() -> void:
 		hud.get_parent().queue_free()
 		game.queue_free()
 		Snd.hush()
+	var given := game.plane if game else {}           # what the hangar has just handed out
 	game = Game.new()
 	game.tall_px = sv.size.y
-	game.plane = Planes.find(save.get("plane", "merlin"))
+	game.plane = given if use_given else Planes.find(save.get("plane", "merlin"))
+	use_given = false
 	sv.add_child(game)
 	game.over.connect(_done)
 	var layer := CanvasLayer.new()
@@ -211,6 +238,7 @@ func fresh() -> void:
 	layer.add_child(hud)
 	var pane := CanvasLayer.new()                     # rain, cloud and scratches lie on the world's picture, behind the cockpit
 	sv.add_child(pane)
+	pane.add_child(game.war.grade)
 	pane.add_child(hud.glass)
 	cabin = Cabin.new(game, hud)
 	add_child(cabin)
@@ -237,6 +265,7 @@ func go(then: Callable) -> void:
 
 func fly(which: int) -> void:
 	go(func() -> void:
+		use_given = not (bot != null and args.has("--bot"))
 		fresh()
 		game.begin(which)
 		screens.off()
@@ -298,9 +327,13 @@ func store() -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and not paused and not screens.up:
-		mouse = (mouse + Vector2(e.relative.x, -e.relative.y) * 0.0016).limit_length(1.0)
+		var d := Vector2(e.relative.x, -e.relative.y) * PER_PX
+		mouse = (mouse + d).limit_length(1.0)
 		mouse_t = 1.3
-	if e is InputEventKey:                            # (on a Deck the grips on the back can be set to keys: its labels stay)
+		mouse_now += d
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		wheel += 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+	if e is InputEventKey or e is InputEventMouseButton:      # (on a Deck the grips on the back can be set to keys: its labels stay)
 		by_pad = OS.get_environment("SteamDeck") == "1"
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.4):
 		by_pad = true
@@ -320,30 +353,45 @@ func pause(on: bool) -> void:
 		screens.off()
 
 
-func _stick() -> Vector2:
+## The left stick of a pad, without the slack in its middle.
+func _left() -> Vector2:
 	var s := Vector2.ZERO
 	for j in Input.get_connected_joypads():
 		var v := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), -Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
 		if v.length() > s.length():
 			s = v
+	if bot and s == Vector2.ZERO:                     # (the control test has no real sticks)
+		s = bot.left_stick()
 	var l := s.length()
-	s = s.normalized() * pow(clampf((l - 0.13) / 0.82, 0.0, 1.0), 1.25) if l > 0.13 else Vector2.ZERO
+	return s.normalized() * pow(clampf((l - 0.13) / 0.82, 0.0, 1.0), 1.25) if l > 0.13 else Vector2.ZERO
+
+
+func _keys() -> Vector2:
 	var d := Vector2(Input.get_axis("left", "right"), Input.get_axis("down", "up")) if screens.up else Vector2(Input.get_axis("fly_left", "fly_right"), Input.get_axis("fly_down", "fly_up"))
-	return s if s.length() > d.length() else d.limit_length(1.0)
+	return d.limit_length(1.0)
+
+
+func _right() -> Vector2:
+	var stick := Vector2.ZERO
+	for j in Input.get_connected_joypads():
+		var v := Vector2(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
+		if v.length() > 0.12 and v.length() > stick.length():
+			stick = v * ((v.length() - 0.12) / 0.88 / v.length())
+	if bot and stick == Vector2.ZERO:
+		stick = bot.right_stick()
+	return stick.limit_length(1.0)
 
 
 ## Looking around: the right stick, the mouse, or I J K L.
 func _head(dt: float) -> Vector2:
 	var s := Vector2(Input.get_axis("head_left", "head_right"), Input.get_axis("head_down", "head_up"))
-	var stick := Vector2.ZERO
-	for j in Input.get_connected_joypads():
-		var v := Vector2(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
-		if v.length() > 0.16 and v.length() > stick.length():
-			stick = v * ((v.length() - 0.16) / 0.84 / v.length())
-	if bot and stick == Vector2.ZERO:                 # (the control test has no real stick: it ties one to the keys)
-		stick = bot.right_stick()
+	var stick := _right()
 	var feet := Input.get_axis("rud_left", "rud_right")
-	if Snd.opt.rudder and not Snd.easy():             # the right stick works the pedals; up and down still look
+	var aims := Snd.aims() and game.grip() != "stick"
+	if aims and not Input.is_action_pressed("look"):  # the circle has the stick and the mouse
+		stick = Vector2.ZERO
+		mouse_t = 0.0
+	if Snd.opt.rudder and not Snd.easy() and not aims:             # the right stick works the pedals; up and down still look
 		if absf(stick.x) > absf(feet):
 			feet = signf(stick.x) * pow(absf(stick.x), 1.3)
 		stick.x = 0.0
@@ -368,7 +416,9 @@ func _process(dt: float) -> void:
 		fade_to = 0.0
 	curtain.color.a = fade
 	curtain.visible = fade > 0.0
-	var s := _stick()
+	var hand := _left()
+	var keys := _keys()
+	var s := hand if hand.length() > keys.length() else keys
 	stick_rep -= dt
 	var step := Vector2i.ZERO                          # the stick as menu arrows
 	if s.length() > 0.55:
@@ -382,22 +432,49 @@ func _process(dt: float) -> void:
 		pause(true)
 	if not paused:
 		var p := game.pad
-		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" else s
 		var live := not screens.up
-		for a: String in ["fire", "brake", "look"]:
+		for a: String in ["fire", "brake", "look", "zoom"]:
 			p[a] = live and Input.is_action_pressed(a)
 		p.more = Input.get_action_strength("boost") if live else 0.0
 		p.less = Input.get_action_strength("less") if live else 0.0
-		for a: String in ["rocket", "roll", "view", "next", "swap", "swap_back", "gear", "trim_level"]:
+		var trigger := Input.get_action_strength("left_trigger") if live else 0.0
+		var bumper := live and Input.is_action_pressed("left_bumper")
+		var how := game.grip()
+		if how == "stick":                            # both sticks as ever, the engine on the left trigger and bumper
+			p.more = maxf(p.more, trigger)
+			p.less = maxf(p.less, 1.0 if bumper else 0.0)
+		else:                                         # War Thunder's way, and all gunners: left trigger zooms, left bumper brakes
+			p.zoom = p.zoom or trigger > 0.35
+			p.brake = p.brake or bumper
+			if how == "point":                        # and the left stick is the throttle, up and down
+				if live:
+					p.more = maxf(p.more, clampf((hand.y - 0.40) / 0.55, 0.0, 1.0))
+					p.less = maxf(p.less, clampf((-hand.y - 0.40) / 0.55, 0.0, 1.0))
+				hand.y = 0.0
+				s = hand if hand.length() > keys.length() else keys
+		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" else s
+		p.aim = _right() if live else Vector2.ZERO
+		p.aim = (p.aim as Vector2).normalized() * pow((p.aim as Vector2).length(), 1.7)
+		p.aim_mouse = mouse_now if live else Vector2.ZERO
+		if Snd.opt.aim_invert:
+			p.aim.y = -p.aim.y
+			p.aim_mouse.y = -p.aim_mouse.y
+		p.wheel = wheel if live else 0.0
+		mouse_now = Vector2.ZERO
+		wheel = 0.0
+		for a: String in ["rocket", "roll", "view", "next", "swap", "swap_back", "gear", "seat", "gun_1", "gun_2", "gun_3"]:
 			p[a] = live and Input.is_action_just_pressed(a)
 		p.flaps = (int(Input.is_action_just_pressed("flap_down")) - int(Input.is_action_just_pressed("flap_up"))) if live else 0
 		p.release = live and Input.is_action_pressed("rocket")
 		p.head = _head(dt) if live else Vector2.ZERO
 		p.rudder = foot if live else 0.0
-		p.trim_hold = live and Input.is_action_pressed("trim")
-		p.trim = Vector3(Input.get_axis("trim_down", "trim_up"), Input.get_axis("trim_yaw_left", "trim_yaw_right"), Input.get_axis("trim_left", "trim_right")) if live else Vector3.ZERO
 		if live and Input.is_action_just_pressed("stick") and game.state == "fly":
-			if Snd.easy():
+			if how == "point":
+				game.aim.look_at_dir(-game.player.att.z)      # the circle back on the nose
+				Snd.play("tick", -6.0)
+			elif how == "gun":
+				pass
+			elif Snd.easy():
 				game.hands.say("SIMPLE STEERING WORKS THE RUDDER", Pix.DIM)
 			else:
 				Snd.opt.rudder = not Snd.opt.rudder

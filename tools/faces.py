@@ -1,4 +1,4 @@
-"""The four voices on the radio, modelled in Blender and shot at 26 x 26 pixels: game/art/face_*.png."""
+"""The five voices on the radio, modelled in Blender and shot at 26 x 26 pixels: game/art/face_*.png."""
 import os
 import sys
 
@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cockpit as c  # noqa: E402  (mat, shoot, prism)
 
-SKIN = {'haven': ('sk1', (.80, .55, .40)), 'bishop': ('sk2', (.47, .30, .21)), 'sable': ('sk3', (.92, .76, .66)), 'ferry': ('sk4', (.86, .62, .46))}
+SKIN = {'haven': ('sk1', (.80, .55, .40)), 'bishop': ('sk2', (.47, .30, .21)), 'sable': ('sk3', (.92, .76, .66)), 'ferry': ('sk4', (.86, .62, .46)), 'hammer': ('sk5', (.70, .47, .34))}
 
 
 def ball(x, y, z, rx, ry, rz, m, cut=None):
@@ -108,7 +108,27 @@ def ferry():
     bust(('navy', (.13, .20, .36)), ('white', (.95, .95, .95)))
 
 
-for f in (haven, bishop, sable, ferry):
+def hammer():
+    """The gunship's fire control officer: headset, no helmet, a red lamp behind him."""
+    c.reset()
+    back(('bg5', (.26, .09, .07)))
+    face('hammer', SKIN['hammer'])
+    hair = ('hair5', (.07, .06, .06))
+    ball(0, 15.2, -1.6, 7.6, 6.6, 7.2, hair)
+    c.prism([(-6.0, 16.4), (6.0, 16.4), (5.4, 19.0), (0, 20.2), (-5.4, 19.0)], 2.0, 6.0, hair, 1.0)
+    for s in (-1, 1):
+        c.box(s * 2.6, 14.4, 2.9, 1.0, 6.8, 7.7, hair, 0)
+        ball(s * 7.0, 11.4, 0, 2.2, 3.6, 3.4, ('cup', (.30, .33, .30)))
+        c.box(s * 7.6, 11.4, 1.4, 1.4, 1.2, 3.2, c.ORANGE, 0)
+    c.ring(0, 12.4, 8.0, 9.2, -1.2, 1.0, ('band', (.18, .20, .19)), 24)
+    c.prism([(6.6, 9.8), (7.6, 9.6), (3.4, 5.4), (2.4, 5.9)], 6.5, 8, c.DARK, 0)
+    c.box(2.6, 5.9, 2.2, 1.6, 7, 9, c.DARK, .3)
+    c.box(0, 6.6, 3.2, .9, 6.1, 7.1, ('lips5', (.40, .17, .14)), 0)
+    ball(0, 6.2, 3.4, 3.8, 2.4, 3.2, ('stubble', (.44, .30, .24)))
+    bust(('coat5', (.30, .33, .25)), ('strap', (.70, .62, .40)))
+
+
+for f in (haven, bishop, sable, ferry, hammer):
     f()
     c.shoot(os.path.join(c.ART, 'face_%s.png' % f.__name__), 26, 26, -13, -1)
 sys.exit(0)

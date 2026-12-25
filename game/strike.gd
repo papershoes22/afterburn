@@ -3,7 +3,9 @@ extends Node3D
 ## Bombs and what they do: letting them go, the fall, each kind's blast, buildings coming down, fires, craters. Also what an enemy base
 ## does while it still can (fighters taking off, a countdown, its electricity), and the camera that follows a bomb down.
 
-const SCARS := 44                 # so many craters stay; then the oldest go
+const SCARS := 60                 # so many craters stay; then the oldest go
+const TOWN := -7                  # the report's line about ordinary buildings
+const COLUMNS := 26               # so many big fires at once send up a column of smoke
 
 var g: Game
 var drops: Array[Bomb] = []
@@ -22,6 +24,7 @@ var gap_t := 0.0                  # until the next bomb can go
 var stalk_at := Vector3.ZERO      # the big one's cloud is still growing here
 var stalk_t := 9.0
 var crowd := 0.0                  # how many buildings have gone up just now
+var razed_now := 0                # how many of the town the last blast brought down
 
 # ---- the bomb camera
 var watching := false
@@ -36,6 +39,9 @@ var hit_age := 99.0
 var hit_kind := "iron"
 var high := 0.0                   # the plane holds this height meanwhile
 var report: Array = []            # what the bombs did: [text, colour, who]
+var by_hand := false              # the player moves this camera himself: round it (turn), up and down (lift), nearer (far)
+var lift := 0.4
+var focus := Vector3.ZERO
 
 # ---- the bomb sight
 var hold := 500.0                 # the height the plane keeps by itself
@@ -103,12 +109,12 @@ func _best_for_guided(at: Vector3) -> Foe:
 	var best: Foe = null
 	var off := 620.0
 	for f in g.foes:
-		if f.side == 0 or not f.alive() or not f.kind in ["site", "sea"]:
+		if f.side == 0 or not f.alive() or not f.kind in Foe.GROUND:
 			continue
 		var d := Vector2(f.position.x - at.x, f.position.z - at.z).length()
 		if d < 620.0 and f == g.mark:
 			d *= 0.2
-		elif f.type == g.goal_of:
+		elif f.meant(g.goal_of):
 			d *= 0.5
 		if d < off:
 			off = d
@@ -145,9 +151,15 @@ func _fall(dt: float) -> void:
 			continue
 		var at := b.position
 		var house: Foe = null
+		var roofed := false
 		if b.fuse == -1.0:
+			var wall := g.town.struck(was, at)
+			if not wall.is_empty() and (wall[0] as Town.Block).kind != "c_trees":
+				done = true
+				roofed = true
+				at = wall[1]
 			for f in g.foes:                          # a roof in the way
-				if f.side == 1 and f.alive() and f.kind in ["site", "sea", "part"] and not f.t.has("flat") and f.position.distance_squared_to(at) < 32000.0:
+				if f.side == 1 and f.alive() and f.kind in ["site", "sea", "part", "bot"] and not f.t.has("flat") and f.position.distance_squared_to(at) < 32000.0:
 					var hit: Variant = f.struck(was, at)
 					if hit != null:
 						done = true
@@ -159,14 +171,14 @@ func _fall(dt: float) -> void:
 		if b.kind == "deep" and b.fuse == -1.0:       # in it goes; the bang comes a moment later
 			b.fuse = 0.55
 			b.visible = false
-			b.roof = house != null
+			b.roof = house != null or roofed
 			b.position = at
 			g.fx.puff(at + Vector3.UP * 2.0, Vector3.UP * 16.0, 2.0, 9.0, 0.7, Color(0.62, 0.58, 0.52), 0, -8.0, 1.2)
 			g.fx.sparks(at, 8, 34.0)
 			Snd.at("hit", at, g.cam, 4.0)
 			continue
 		drops.erase(b)
-		_burst(b, at, house != null or b.roof)
+		_burst(b, at, house != null or roofed or b.roof)
 		b.queue_free()
 
 
@@ -204,6 +216,10 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 	hit_at = at
 	hit_age = 0.0
 	hit_kind = b.kind
+	if not wet:
+		g.ground.burn(at, {"iron": 24.0, "smart": 22.0, "bomblet": 9.0, "fire": 26.0, "deep": 20.0, "giant": 150.0}[b.kind], 1.0 if b.kind != "bomblet" else 0.7)
+		if b.kind != "bomblet":
+			fx.debris(at + Vector3.UP * 2.0, 14 if b.kind != "giant" else 90, 40.0 if b.kind != "giant" else 95.0, 1.5 if b.kind != "giant" else 2.6, Color(0.40, 0.34, 0.27), Vector3(6, 2, 6))
 	if wet and b.kind != "giant":
 		fx.splash(Vector3(at.x, 1, at.z), 10.0 if b.kind == "bomblet" else 26.0)
 		Snd.at("splash", at, g.cam, 2.0)
@@ -249,10 +265,10 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 						fires.append([q, randf_range(5.0, 9.0), randf_range(30.0, 60.0), 0.0])
 	var hits := blast(at, b.blast * float(k.power), b.blast * float(k.hard), k.wide, b.kind == "giant")
 	var tally: Dictionary = b.get_meta("tally")
-	if not hits.is_empty() and not tally.hit:
+	if (not hits.is_empty() or razed_now > 0) and not tally.hit:
 		tally.hit = true
 		g.bombs_in += 1
-	if hits.is_empty() and b.kind != "bomblet" and b.kind != "fire":
+	if hits.is_empty() and razed_now == 0 and b.kind != "bomblet" and b.kind != "fire":
 		_missed(at)
 	var me := g.player.position.distance_to(at)
 	var reach: float = float(k.wide) * 1.1
@@ -260,9 +276,12 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 		g.hit_me((38.0 if b.kind != "giant" else 120.0) * (1.0 - me / reach) + 6.0, at, false, "own bomb")
 
 
-## Everything of theirs near a blast gets its share: soft things one number, thick concrete the other.
-func blast(at: Vector3, soft: float, hard: float, wide: float, sky := false) -> Array[Foe]:
+## Everything of theirs near a blast gets its share: soft things one number, thick concrete the other. The town takes it as it comes.
+func blast(at: Vector3, soft: float, hard: float, wide: float, sky := false, fire := 0.35) -> Array[Foe]:
 	var out: Array[Foe] = []
+	razed_now = g.town.blast(at, maxf(soft, hard * 0.6), wide, fire)
+	if razed_now > 0:
+		_count_houses(razed_now)
 	for f in g.foes.duplicate():
 		if f.side == 0 or not f.alive() or f.shut or f.kind == "boss":
 			continue
@@ -294,11 +313,23 @@ func _note(f: Foe) -> void:
 		report.pop_front()
 
 
+## One line for all the buildings a run brings down.
+func _count_houses(n: int) -> void:
+	for r: Array in report:
+		if r[2] == TOWN:
+			r[3] += n
+			r[0] = "%d BUILDINGS DESTROYED" % r[3]
+			return
+	report.append(["%d BUILDING%s DESTROYED" % [n, "S" if n > 1 else ""], Pix.GOLD, TOWN, n])
+	if report.size() > 6:
+		report.pop_front()
+
+
 func _missed(at: Vector3) -> void:
 	var best := 420.0
 	var who: Foe = null
 	for f in g.foes:
-		if f.side == 1 and f.alive() and f.kind in ["site", "sea"]:
+		if f.side == 1 and f.alive() and f.kind in Foe.GROUND:
 			var d := f.gap_to(at)
 			if d < best:
 				best = d
@@ -338,24 +369,37 @@ func _flames(dt: float) -> void:
 		z[4] -= dt
 		if z[4] <= 0.0:
 			z[4] = 0.5
+			g.fx.light((z[0] as Vector3) + Vector3.UP * 6.0, 75.0, 0.62, true)
+			for q in g.town.around(z[0], 14.0):
+				g.town.ignite(q, 30.0)
+				g.town.hurt(q, float(z[3]) * 0.8, z[0])
+			g.town.scorch(z[0], 30.0, 14.0)
 			for f in g.foes.duplicate():
-				if f.side == 1 and f.alive() and f.kind in ["site", "sea"] and float(f.t.get("armor", 1.0)) > 0.2 and f.gap_to(z[0]) < 15.0:
+				if f.side == 1 and f.alive() and f.kind in Foe.GROUND and float(f.t.get("armor", 1.0)) > 0.2 and f.gap_to(z[0]) < 15.0:
 					g.harm(f, z[3], z[0])
 					_note(f)
 
 
 ## Whatever has been hit goes on burning for a while.
 func _smoke(dt: float) -> void:
+	var tall := 0                                     # so many of the biggest send up a whole column
 	for s: Array in fires.duplicate():
 		s[2] -= dt
 		s[3] -= dt
+		var climbs := float(s[1]) > 2.7 and tall < COLUMNS and float(s[2]) > 3.0
+		if climbs:
+			tall += 1
+			if randf() < dt * 2.3 and (s[0] as Vector3).distance_squared_to(g.cam.position) < 4.0e7:
+				g.fx.column(s[0], float(s[1]) * clampf(float(s[2]) / 14.0, 0.45, 1.0))
 		if s[2] <= 0.0:
 			fires.erase(s)
 		elif s[3] <= 0.0:
 			var near: bool = (s[0] as Vector3).distance_squared_to(g.cam.position) < 4.0e7
-			s[3] = randf_range(0.22, 0.38) if near else 1.0
+			s[3] = randf_range(0.22, 0.38) * clampf(fires.size() / 30.0, 1.0, 5.0) if near else 1.0      # (a burning city: fewer puffs for each)
 			if near:
 				g.fx.burn(s[0], float(s[1]) * clampf(float(s[2]) / 12.0, 0.4, 1.0))
+				if randf() < 0.22:
+					g.fx.light((s[0] as Vector3) + Vector3.UP * 3.0, 26.0 * float(s[1]), 1.6, true)
 
 
 func _scar(what: String, at: Vector3, big: float) -> void:
@@ -428,10 +472,10 @@ func wreck(f: Foe) -> void:
 	Snd.at("collapse", at, g.cam, 2.0 + minf(wide * 0.06, 4.0))
 
 
-## lean: how far it tips over, secs: how long that takes, sink: how deep it goes.
-func _tumble(n: Node3D, lean: float, secs: float, sink: float, wide: float) -> void:
+## lean: how far it tips over, secs: how long that takes, sink: how deep it goes, about: the line it tips over.
+func _tumble(n: Node3D, lean: float, secs: float, sink: float, wide: float, about := Vector3.ZERO) -> void:
 	var a := randf() * TAU
-	going.append([n, n.global_transform, Vector3(cos(a), 0, sin(a)), lean, secs, sink, 0.0, wide])
+	going.append([n, n.global_transform, Vector3(cos(a), 0, sin(a)) if about == Vector3.ZERO else about.normalized(), lean, secs, sink, 0.0, wide])
 
 
 func _come_down(dt: float) -> void:
@@ -445,7 +489,7 @@ func _come_down(dt: float) -> void:
 		var n: Node3D = d[0]
 		var shiver := Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)) * (1.0 - k)
 		n.global_transform = Transform3D(Basis(d[2] as Vector3, float(d[3]) * k * k) * was.basis, was.origin + Vector3.DOWN * float(d[5]) * k * k + shiver)
-		if randf() < dt * 26.0:
+		if randf() < dt * 26.0 / (1.0 + going.size() * 0.2):
 			var a := randf() * TAU
 			var o := Vector3(cos(a), 0, sin(a))
 			g.fx.puff(was.origin + o * float(d[7]) * 0.8 + Vector3.UP * 2.0, o * randf_range(8, 22) + Vector3.UP * 5.0, 4.0, randf_range(12, 24), randf_range(1.8, 3.4), Color(0.58, 0.54, 0.48), 0, 1.5, 1.1)
@@ -469,9 +513,12 @@ func build(s: Dictionary) -> void:
 	var c := g.place_of(s.at)
 	if s.has("yard"):
 		var y := Models.make("yard_" + str(s.yard), 1.0, 0.0, false)
+		(y.material_override as ShaderMaterial).set_shader_parameter("ground_k", 1.0)
 		y.position = c
 		add_child(y)
 		yards.append(y)
+	g.shaded.push_front([c, 520.0 if s.get("yard", "") == "strip" else 420.0])
+	g.town.raise(Bases.around(str(s.at), c, s.targets), c)
 	for q: Array in s.targets:
 		var way: float = q[3] if q.size() > 3 else 0.0
 		var f := g.spawn(q[0], c + Vector3(q[1], 0, q[2]), Vector3.FORWARD.rotated(Vector3.UP, way))
@@ -556,10 +603,11 @@ func _countdown(dt: float) -> void:
 
 # ---------------------------------------------------------------- the camera that follows a bomb
 
-## Hold the look button after a drop: the picture jumps to the last bomb, follows it down and stays to see what it did.
+## Hold the look button after a drop: the picture jumps to the last bomb, follows it down and stays to see what it did. The right stick (or
+## the mouse) then takes the camera round it, the left stick (or the wheel) nearer and further, the left trigger zooms.
 func _watch(dt: float) -> void:
 	watch_t += dt
-	var on: bool = g.state == "fly" and g.pad.look and not g.pad.release and not g.player.wheels
+	var on: bool = g.state == "fly" and g.pad.look and not g.pad.release and not g.player.wheels and g.seats.at == "pilot"
 	if watching and not on:
 		watching = false
 		g.view_t = 1.0
@@ -572,6 +620,7 @@ func _watch(dt: float) -> void:
 			return
 		watching = true
 		watch_t = 0.0
+		by_hand = false
 		g.used["bombcam"] = true
 		high = g.player.position.y
 		Snd.play("click", -8.0)
@@ -585,6 +634,8 @@ func _watch(dt: float) -> void:
 			turn = atan2(from.z, from.x)
 			place = _round(hit_at)
 			look = hit_at + Vector3.UP * 10.0
+	if _move_by_hand(dt):
+		return
 	if eye and is_instance_valid(eye) and drops.has(eye):
 		var way := eye.vel.normalized()
 		if eye.left() > (2.3 if eye.kind == "giant" else 0.95) and eye.fuse < 0.0:
@@ -605,6 +656,38 @@ func _watch(dt: float) -> void:
 	place.y = maxf(place.y, World.solid_y(place.x, place.z) + 7.0)
 
 
+## True = the player has taken the camera into his own hands.
+func _move_by_hand(dt: float) -> bool:
+	var falls: bool = eye != null and is_instance_valid(eye) and drops.has(eye)
+	if not falls:
+		eye = null
+	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
+	var near: float = float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0) + float(g.pad.more) - float(g.pad.less)
+	var goal := eye.position if falls else hit_at + Vector3.UP * (60.0 if hit_kind == "giant" else 9.0)
+	if not by_hand:
+		if s.length() < 0.004 and absf(near) < 0.25 and g.pad.wheel == 0.0:
+			return false
+		by_hand = true                                # from exactly where it is now
+		focus = goal
+		var off := place - focus
+		far = maxf(off.length(), 14.0)
+		turn = atan2(off.z, off.x)
+		lift = asin(clampf(off.y / far, -0.9, 0.999))
+	turn += s.x
+	lift = clampf(lift - s.y, -0.25, 1.5)
+	far = clampf(far * exp(-near * 1.5 * dt - float(g.pad.wheel) * 0.14), 9.0, 900.0)
+	if falls:
+		focus = goal
+	else:                                             # after the bang: gently over to where it hit
+		focus = focus.lerp(goal, 1.0 - exp(-2.2 * dt))
+		far = maxf(far, 24.0)
+	place = focus + Vector3(cos(turn) * cos(lift), sin(lift), sin(turn) * cos(lift)) * far
+	var low := World.solid_y(place.x, place.z) + 5.0
+	place.y = maxf(place.y, low)
+	look = focus
+	return true
+
+
 func _behind(b: Bomb) -> Vector3:
 	var way := b.vel.normalized()
 	var size: float = Bomb.KINDS[b.kind].size
@@ -622,7 +705,7 @@ func rig() -> Array:
 	var to := look - place
 	if to.length() < 0.5:
 		to = Vector3.DOWN
-	return [place, Basis.looking_at(to, Vector3.UP if absf(to.normalized().y) < 0.985 else Vector3.FORWARD), 58.0]
+	return [place, Basis.looking_at(to, Vector3.UP if absf(to.normalized().y) < 0.985 else Vector3.FORWARD), lerpf(58.0, 22.0, g.aim.zoom)]
 
 
 # ---------------------------------------------------------------- the bomb sight: a view for the planes that carry many bombs
@@ -668,14 +751,14 @@ func on_target() -> int:
 		return 0
 	var k: Dictionary = Bomb.KINDS[g.kind]
 	if pick:
-		return 2 if pick.type == g.goal_of else 1
+		return 2 if pick.meant(g.goal_of) else 1
 	var best := 0
 	for f in g.foes:
-		if f.side == 1 and f.alive() and f.kind in ["site", "sea"]:
+		if f.side == 1 and f.alive() and f.kind in Foe.GROUND:
 			if float(f.t.get("armor", 1.0)) <= 0.2 and float(k.hard) < 0.5:       # it would only scratch that one
 				continue
 			if f.gap_to(g.drop_at[0]) < (1.0 if f.t.has("flat") or g.kind == "deep" else float(k.wide) * 0.45):
-				best = maxi(best, 2 if f.type == g.goal_of else 1)
+				best = maxi(best, 2 if f.meant(g.goal_of) else 1)
 	return best
 
 
@@ -688,7 +771,7 @@ func line_up() -> Array:
 	var best := []
 	var least := 7000.0
 	for t in g.foes:
-		if t.side == 1 and t.alive() and t.kind in ["site", "sea"] and (t.type == g.goal_of or g.goal_of in ["", "home"] or not t.kind in ["site", "sea"]):
+		if t.side == 1 and t.alive() and t.kind in Foe.GROUND and (t.meant(g.goal_of) or g.goal_of in ["", "home"] or not t.kind in Foe.GROUND):
 			var to: Vector3 = t.position - (g.drop_at[0] as Vector3)
 			var on := to.dot(f)
 			var off := to.dot(side)

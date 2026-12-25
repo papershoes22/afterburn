@@ -1,6 +1,6 @@
 class_name Hands
 extends Node
-## The pilot's hands on everything but the stick and the guns: throttle, flaps, nozzles, trim, wheels, brakes, the brake parachute. And what
+## The pilot's hands on everything but the stick and the guns: throttle, flaps, nozzles, wheels, brakes, the brake parachute. And what
 ## the plane says when they ask too much of it: flaps and wheels that tear off, wings that come off (full real), or a computer that
 ## quietly puts them away in time (assisted).
 
@@ -10,14 +10,12 @@ const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and
 var g: Game
 var click_t := 0.0                # the throttle rests at 100% before the afterburner
 var less_t := 0.0
-var hush := false                 # just trimmed: the stick counts again when it has been in the middle
-var held_t := 0.0                 # how long the trim button has been down
 var over_t := 0.0
 var wheel_t := 0.0
 var creak_t := 0.0
 var flaps_gone := false
 var wheels_gone := false
-var line := []                    # the last word about flaps or trim: replaced, not piled up
+var line := []                    # the last word about flaps or nozzles: replaced, not piled up
 var drogue: MeshInstance3D
 var air_time := 0.0
 var wash_t := 0.0
@@ -41,7 +39,7 @@ func fresh_in_the_air() -> void:
 	p.lever = p.lever_for(maxf(p.speed, p.cruise))
 	p.rpm = p.lever
 	p.bare = Snd.full()
-	p.trim_level()
+	g.aim.reset()
 
 
 ## On the runway: engine idling, flaps where they belong for the take-off.
@@ -53,9 +51,8 @@ func fresh_on_the_ground() -> void:
 	p.notch = 0 if p.jump else 2
 	p.flap = Craft.NOTCH[p.notch]
 	p.bare = Snd.full()
-	p.speed = 92.0
-	p.trim_level()
 	p.speed = 0.0
+	g.aim.reset()
 
 
 func _whole(p: Craft) -> void:
@@ -67,7 +64,6 @@ func _whole(p: Craft) -> void:
 	p.para = false
 	over_t = 0.0
 	wheel_t = 0.0
-	hush = false
 
 
 ## Repaired: what was torn off is back on.
@@ -80,26 +76,17 @@ func mended() -> void:
 
 # ---------------------------------------------------------------- every moment
 
-## Returns what is left of the stick for flying.
-func work(dt: float, s: Vector2) -> Vector2:
+func work(dt: float) -> void:
 	var p := g.player
 	air_time = air_time + dt if not p.wheels else 0.0
-	if p.bare != Snd.full():                          # changed in the pause menu
-		p.bare = Snd.full()
-		p.trim_level()
+	p.bare = Snd.full()                               # (it can be changed in the pause menu)
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
 	_power(dt)
 	_flap_keys(dt)
 	_wheel_keys(dt)
-	_trim_keys(dt)
 	_strain(dt)
 	_down_wash(dt)
-	if hush:
-		if s.length() < 0.12:
-			hush = false
-		return Vector2.ZERO
-	return s
 
 
 func say(t: String, c: Color) -> void:
@@ -125,7 +112,7 @@ func _power(dt: float) -> void:
 		var top := 1.0 if was < 1.0 or not p.burner or click_t > 0.0 else 1.1
 		p.lever = minf(was + float(pad.more) * dt * (1.0 if was < 1.0 else 0.4), top)
 		if was < 1.0 and p.lever >= 1.0:              # a notch in the rail: from here on it burns
-			click_t = 0.22
+			click_t = 0.22 if not Snd.aims() else 0.45
 			Snd.play("detent", -7.0)
 			Snd.rumble(0.25, 0.0, 0.05)
 	if pad.less > 0.3:
@@ -140,7 +127,7 @@ func _power(dt: float) -> void:
 		g.used["lit"] = true
 	elif not p.boost:
 		g.used.erase("lit")
-	p.brake = pad.brake or less_t > 0.35 or (p.wheels and pad.less > 0.3)
+	p.brake = pad.brake or (less_t > 0.35 and (not Snd.aims() or p.lever <= 0.0)) or (p.wheels and pad.less > 0.3)
 
 
 ## Down: one step more; up: one step less. The jump jet turns its nozzles with the same lever, its flaps come along by themselves.
@@ -198,13 +185,16 @@ func _flap_keys(dt: float) -> void:
 		return
 	if over_t <= 0.0:
 		say("TOO FAST FOR THESE FLAPS", Pix.RED)
-	over_t += dt * (1.0 + 8.0 * maxf(fast / most - 1.06, 0.0))
+	if fast < most * 1.12:                            # they rattle, and hold
+		g.shake = maxf(g.shake, 0.12)
+		return
+	over_t += dt * (1.0 + 4.0 * maxf(fast / most - 1.25, 0.0))
 	g.shake = maxf(g.shake, 0.25)
-	if over_t > 1.4:
+	if over_t > 3.5:
 		flaps_gone = true
 		p.notch = 0
 		p.flap = 0.0
-		p.lopsided = clampf(p.lopsided + randf_range(0.25, 0.5) * [-1.0, 1.0].pick_random(), -1.0, 1.0)
+		p.lopsided = clampf(p.lopsided + randf_range(0.10, 0.25) * [-1.0, 1.0].pick_random(), -1.0, 1.0)
 		_tear("FLAPS TORN OFF")
 
 
@@ -212,7 +202,7 @@ func _tear(what: String) -> void:
 	say(what, Pix.RED)
 	Snd.play("rip", 0.0)
 	Snd.rumble(0.8, 1.0, 0.3)
-	g.hit_me(float(g.plane.hull) * 0.06, g.player.position, true, what.to_lower())
+	g.hit_me(float(g.plane.hull) * 0.03, g.player.position, true, what.to_lower())
 	for i in 4:
 		var m := Models.make("chunk", randf_range(0.5, 1.1), 0.0)
 		g.add_child(m)
@@ -255,9 +245,9 @@ func _wheel_keys(dt: float) -> void:
 			return
 		if wheel_t <= 0.0:
 			say("TOO FAST FOR THE WHEELS", Pix.RED)
-		wheel_t += dt * (1.0 + 8.0 * maxf(fast / most - 1.06, 0.0)) * p.gear
+		wheel_t += dt * (0.02 if fast < most * 1.12 else 1.0 + 4.0 * maxf(fast / most - 1.25, 0.0)) * p.gear
 		g.shake = maxf(g.shake, 0.25)
-		if wheel_t > 2.2:
+		if wheel_t > 4.5:
 			wheels_gone = true
 			p.gear_out = false
 			p.gear = 0.0
@@ -266,46 +256,8 @@ func _wheel_keys(dt: float) -> void:
 		wheel_t = maxf(wheel_t - dt, 0.0)
 
 
-func _trim_keys(dt: float) -> void:
-	var p := g.player
-	var way: Vector3 = g.pad.trim
-	if Snd.easy():
-		if way != Vector3.ZERO or (g.pad.trim_hold and held_t == 0.0):
-			say("SIMPLE STEERING TRIMS ITSELF", Pix.DIM)
-		p.trim = Vector3.ZERO
-		held_t = 1.0 if g.pad.trim_hold else 0.0
-		return
-	if way != Vector3.ZERO and not p.wheels:
-		p.trim_by(way, dt)
-		g.used["trim"] = true
-	elif way != Vector3.ZERO:
-		p.trim = (p.trim + Vector3(way.x, way.y, way.z) * dt * 0.25).clampf(-1.0, 1.0)
-	if g.pad.trim_hold:
-		var was := held_t
-		held_t += dt
-		if was < 0.6 and held_t >= 0.6:
-			_trim_level()
-	else:
-		if held_t > 0.0 and held_t < 0.6 and not p.wheels:
-			p.trim_here()
-			hush = g.pad.steer.length() > 0.12
-			g.used["trim"] = true
-			Snd.play("detent", -8.0, 1.5)
-			say("TRIMMED HERE", Pix.GREEN)
-		held_t = 0.0
-	if g.pad.trim_level:
-		g.pad.trim_level = false
-		_trim_level()
-
-
-func _trim_level() -> void:
-	g.player.trim_level()
-	g.used["trim"] = true
-	Snd.play("detent", -8.0, 1.25)
-	say("TRIMMED LEVEL" if g.player.bare else "TRIM IN THE MIDDLE", Pix.GREEN)
-
-
-## Full real: pull harder than it was built for, or dive faster, and first it creaks, then the wings are gone.
+## Full real: pull far harder than it was built for, and hold it, or dive far too fast. First it creaks (that is the warning, and it is a long
+## one), then the wings are gone.
 func _strain(dt: float) -> void:
 	var p := g.player
 	creak_t -= dt
@@ -314,15 +266,15 @@ func _strain(dt: float) -> void:
 		return
 	var hard := p.gee / p.gmax if p.gee > 0.0 else p.gee / p.gmin
 	var fast := p.ias * 3.6 / float(g.plane.vne)
-	var add := maxf(hard - 1.08, 0.0) * 5.0 + maxf(fast - 1.0, 0.0) * 9.0
+	var add := maxf(hard - 1.18, 0.0) * 2.2 + maxf(fast - 1.10, 0.0) * 4.0
 	if add > 0.0:
 		p.stress += add * dt
-		g.shake = maxf(g.shake, 0.2 + 0.4 * p.stress)
+		g.shake = maxf(g.shake, 0.12 + 0.4 * p.stress)
 		if creak_t <= 0.0:
-			creak_t = 0.5
-			Snd.play("creak", -8.0 + 6.0 * p.stress, randf_range(0.85, 1.15))
+			creak_t = 0.6
+			Snd.play("creak", -9.0 + 7.0 * p.stress, randf_range(0.85, 1.15))
 	else:
-		p.stress = maxf(p.stress - dt * 0.25, 0.0)
+		p.stress = maxf(p.stress - dt * 0.5, 0.0)
 	if p.stress >= 1.0:
 		g.say_feed("WINGS TORN OFF", Pix.RED)
 		Snd.play("rip", 2.0, 0.8)
@@ -386,11 +338,9 @@ func teach() -> void:
 		now = "power"
 	elif p.jump and not told.has("jump"):
 		now = "jump"
-	elif p.bare and not told.has("trim") and air_time > 16.0:
-		now = "trim"
 	elif not told.has("flaps") and int(g.plane.flaps[0]) > 0 and air_time > 24.0 and p.gee > 3.5 and p.ias * 3.6 < float(g.plane.flaps[0]) and p.hold_now < p.gmax:
 		now = "flaps"
-	elif not told.has("rudder") and air_time > 45.0 and Main.by_pad and not Snd.opt.rudder:
+	elif not told.has("rudder") and air_time > 45.0 and Main.by_pad and not Snd.opt.rudder and not Snd.aims():
 		now = "rudder"
 	if now != "":
 		told[now] = true

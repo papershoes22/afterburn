@@ -10,6 +10,9 @@ func _ready() -> void:
 	Snd.deaf = true
 	add_child(Snd.new())
 	var row := 0
+	var which := 0                                    # over the airstrip
+	while Sorties.LIST[which].id != "runway":
+		which += 1
 	for kind: String in only:
 		seed(5)
 		var sv := SubViewport.new()
@@ -20,10 +23,10 @@ func _ready() -> void:
 		var g := Game.new()
 		g.tall_px = 400
 		sv.add_child(g)
-		g.begin(Sorties.STRIKES)
+		g.begin(which)
 		g.world.set_day(day)
 		var at: Dictionary = {}
-		for q: Dictionary in Sorties.LIST[Sorties.STRIKES].steps:
+		for q: Dictionary in Sorties.LIST[which].steps:
 			if q.has("targets"):
 				at = q
 		g._step(at)

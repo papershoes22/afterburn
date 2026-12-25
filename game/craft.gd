@@ -3,8 +3,9 @@ extends Node3D
 ## Anything that flies. Fighters fly on real forces: lift grows with speed, thick air and the angle to the wind; hard turns cost speed;
 ## too slow and the wing lets go; near the speed of sound the air pushes back. Bombers, drones and the ferry keep to simple paths (glide).
 ##
-## The player's jet has more to hold on to: a throttle that stays where it is put (lever), flaps, trim, a rudder, and on some planes swinging
+## The player's jet has more to hold on to: a throttle that stays where it is put (lever), flaps, a rudder, and on some planes swinging
 ## wings or nozzles that turn down. bare = nobody helps: no computer keeps the path, no limit on the pull, a stall can become a spin.
+## guided = War Thunder's way: the player points (guide), and an instructor rolls and pulls the jet there (_instructor).
 ##
 ## att   = how the machine really lies in the air (nose = -z, right = x, up = y)
 ## frame = the same nose without the bank: "right" and "up" as a person on the ground would say it. For steering by direction and markers.
@@ -33,8 +34,10 @@ var by_lever := false             # the engine follows the lever, not `push`
 var lever := 0.0                  # the throttle: 0 idle .. 1 all of the engine .. 1.1 with the afterburner
 var rpm := 0.0                    # how fast the engine really turns: it needs a while to follow
 var rudder := 0.0                 # -1 left .. 1 right
-var trim := Vector3.ZERO          # where the stick's middle is: pull, yaw, roll (each -1..1)
 var bare := false                 # full real: nobody helps
+var guided := false               # an instructor flies to where `guide` points
+var guide := Vector3.FORWARD
+var pedal := 0.0                  # what the instructor does with the rudder
 var notch := 0                    # the flap lever: 0 up, 1 combat, 2 take-off, 3 landing
 var nozzle_to := 0.0              # where the nozzles should point: 0 back .. 1 down
 
@@ -83,8 +86,6 @@ var lopsided := 0.0               # a shot-up wing pulls to one side (full real 
 var drop_side := 0.0              # a spin: which way, and how far into it
 var low := 999.0                  # the air under our wheels, in metres
 var hold_now := 0.0               # what the wing could pull right now, in G
-var x_now := 0.0                  # the wing's angle and the roll the hands ask for (trim_here)
-var r_now := 0.0
 
 var bank := 0.0
 var spin := 0.0                   # what is left of a barrel roll, in radians
@@ -190,21 +191,25 @@ func _air_step(dt: float) -> void:
 	stalled = (absf(x) > 1.04 or q < 1300.0) and hover < 0.4
 	# ---- the hands
 	var down := att.inverse() * Vector3.DOWN
-	var by_foot := clampf(rudder + trim.y * 0.5, -1.0, 1.0) if not auto else 0.0
+	var by_foot := rudder if not auto else 0.0
 	var cmd: Vector2
 	var x_want: float
 	if bare and not auto:
 		cmd = _full_real(hold)
 		x_want = cmd.y
-		steer = steer.lerp(Vector2(cmd.x, clampf(stick.y + trim.x * 0.5, -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
+		steer = steer.lerp(Vector2(cmd.x, stick.y), 1.0 - exp(-9.0 * dt))
 	else:
-		cmd = _autopilot(hold, way) if auto else _by_hand()
+		if auto:
+			cmd = _autopilot(hold, way)
+		elif guided:
+			cmd = _instructor(hold, way, dt)
+			by_foot = clampf(rudder + pedal, -1.0, 1.0)
+		else:
+			cmd = _by_hand()
 		steer = steer.lerp(Vector2(cmd.x, clampf((cmd.y - 1.0) / (gmax - 1.0), -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
 		var pull := cmd.y - held_up / G                # what the engine carries the wing doesn't have to
 		x_want = clampf(pull * G / maxf(hold, 1.0), -0.62, 1.0 if hold > pull * G * 0.92 or pull < gmax * 0.8 else 1.10)
 	hold_now = hold / G
-	x_now = x_want
-	r_now = cmd.x
 	# the nose follows the path; the tail holds the angle the hands ask for
 	var turn_x := (lift + held_up + down.y * G) / v
 	var turn_y := -(down.x * G) / v
@@ -395,7 +400,7 @@ func _by_hand() -> Vector2:
 	# hands off, the jet keeps its path: a little pull in a bank, so a banked jet turns by itself
 	var ease_in := 1.0 - smoothstep(1.15, 1.5, absf(tilt))
 	var hold := lerpf(c, 1.0 / maxf(c, 0.26), ease_in) * flat
-	var s := (stick + Vector2(trim.z, trim.x)).clampf(-1.0, 1.0)
+	var s := stick
 	var y := s.y
 	var g := lerpf(hold, gmax, pow(y, 1.25)) if y > 0.0 else lerpf(hold, gmin, pow(-y, 1.25))
 	var r := signf(s.x) * pow(absf(s.x), 1.45)
@@ -405,58 +410,73 @@ func _by_hand() -> Vector2:
 
 
 ## Full real. The stick moves the tail, and the tail sets the wing's angle to the wind: how hard that pulls depends on the speed. Let go, and
-## the jet goes back to the angle it is trimmed for, which carries it level at one speed only. (roll -1..1, the angle)
+## the jet carries itself at whatever speed it has, wings where you left them. (roll -1..1, the angle)
 func _full_real(hold: float) -> Vector2:
-	var carry := maxf(hold, 1.0)
-	var hi := minf(1.25, gmax * 1.35 * G / carry)     # past what the wings are built for, if you insist
-	var lo := maxf(-0.62, gmin * 1.35 * G / carry)
-	var mid := clampf(trim.x * 0.5 + _off_trim(), lo, hi)
-	var y := signf(stick.y) * pow(absf(stick.y), 1.3)
+	var span := reach_of(hold)
+	var mid := middle_of(hold)
+	var y := signf(stick.y) * pow(absf(stick.y), 1.45)
 	var r := signf(stick.x) * pow(absf(stick.x), 1.4)
-	return Vector2(clampf(r + trim.z * 0.35 + lopsided * 0.16, -1.0, 1.0), mid + ((hi - mid) * y if y > 0.0 else (mid - lo) * y))
+	return Vector2(clampf(r + lopsided * 0.10, -1.0, 1.0), mid + ((span.y - mid) * y if y > 0.0 else (mid - span.x) * y))
 
 
-## Everything that moves the balance: flaps, wheels and the air near the speed of sound push the nose down, the engine lifts it a little.
-func _off_trim() -> float:
-	return -0.050 * flap - 0.012 * gear + 0.010 * thrust - 0.014 * exp(-pow((mach - 1.0) / 0.10, 2.0))
+## How far the stick moves the wing's angle in full real: a little past what the wings are built for, and past the stall when slow.
+func reach_of(hold: float) -> Vector2:
+	var carry := maxf(hold, 1.0)
+	return Vector2(maxf(-0.62, gmin * 1.25 * G / carry), minf(1.16, gmax * 1.25 * G / carry))
 
 
-## Pulled too far, one wing lets go before the other and the jet turns round that one. Let go of the stick and push the other pedal.
+## The wing's angle with the stick in the middle: whatever carries the jet level at this speed.
+func middle_of(hold: float) -> float:
+	return clampf(clampf(att.y.y, -0.4, 1.0) * G / maxf(hold, 5.0), -0.3, 0.8)
+
+
+## Pulled too far for too long, one wing lets go before the other and the jet turns round that one. Let go of the stick and it comes out;
+## the other pedal makes that quicker.
 func _spin_step(dt: float, x: float, by_foot: float) -> void:
-	if absf(x) > 1.08 and speed > 20.0 and hover < 0.3:
+	if absf(x) > 1.10 and speed > 20.0 and hover < 0.3:
 		if drop_side == 0.0:
-			drop_side = 0.05 * (signf(-by_foot) if absf(by_foot) > 0.1 else (signf(slip) if absf(slip) > 0.02 else [-1.0, 1.0].pick_random()))
-		drop_side = move_toward(drop_side, signf(drop_side), dt * 0.55)
+			drop_side = 0.02 * (signf(-by_foot) if absf(by_foot) > 0.1 else (signf(slip) if absf(slip) > 0.02 else [-1.0, 1.0].pick_random()))
+		drop_side = move_toward(drop_side, signf(drop_side), dt * 0.32)
 	elif drop_side != 0.0:
-		drop_side = move_toward(drop_side, 0.0, dt * (0.16 + (0.44 if by_foot * drop_side > 0.05 else 0.0)))
+		drop_side = move_toward(drop_side, 0.0, dt * (0.42 + (0.60 if by_foot * drop_side > 0.05 else 0.0)))
 
 
-## The stick's place becomes its new middle.
-func trim_here() -> void:
-	if bare:
-		trim.x = clampf((x_now - _off_trim()) * 2.0, -1.0, 1.0)
-		trim.z = clampf((r_now - lopsided * 0.16) / 0.35, -1.0, 1.0)
+## War Thunder's way of flying: the player points at a place in the sky (guide), and this rolls the jet over, pulls it round and stops
+## there. It never pulls past what the wing holds. Close to the mark the rudder does the last bit, so the guns can be laid finely.
+func _instructor(hold: float, way: Vector3, dt: float) -> Vector2:
+	var nose := -att.z
+	var l := att.inverse() * guide
+	var err := nose.angle_to(guide)
+	var most := minf(gmax * G * effort, hold)
+	var tilt := atan2(att.x.y, att.y.y)
+	var up := Vector3.UP - way * way.y
+	var side := guide - nose * guide.dot(nose)
+	if side.length() < 0.02:                          # dead ahead, or dead behind: keep pulling the way we lie
+		side = att.y if err > 1.5 else Vector3.ZERO
+	side = side.normalized()
+	var near := 1.0 - smoothstep(0.02, 0.10, err)     # the last few degrees: flat, by foot
+	var turn := side * minf(err * 2.1 * maxf(speed, 60.0), most)
+	var flat := att.x * turn.dot(att.x)
+	turn -= flat * near * 0.75
+	pedal = lerpf(pedal, clampf(l.x * 9.0, -1.0, 1.0) * near, 1.0 - exp(-9.0 * dt))
+	var b := att.inverse() * (turn + up * G)
+	var r: float
+	var pull: float
+	var push_it := l.y < 0.0 and absf(l.x) < -l.y * 0.9 and err < 0.62 and l.z < 0.0
+	if push_it and att.y.y > 0.3:                     # a little lower: push, wings level, nobody rolls on his back for that
+		r = clampf(tilt * 1.8, -1.0, 1.0)
+		pull = maxf(b.y / G, gmin)
 	else:
-		trim.x = clampf(trim.x + stick.y, -1.0, 1.0)
-		trim.z = clampf(trim.z + stick.x, -1.0, 1.0)
-	trim.y = clampf(trim.y + rudder * 2.0, -1.0, 1.0)
-
-
-## Trimmed so that it flies on level by itself at this speed. (With the computer's help that is no trim at all.)
-func trim_level() -> void:
-	trim = Vector3.ZERO
-	if bare:
-		var q := 0.6125 * air(position.y) * maxf(speed, 45.0) * maxf(speed, 45.0)
-		trim.x = clampf((G / (q * grip * more_lift()) - _off_trim()) * 2.0, -1.0, 1.0)
-		trim.z = clampf(-lopsided * 0.46, -1.0, 1.0)
-
-
-## A little more trim: by how hard it pulls, not by how far the wheel turns, or it would be far too sharp at speed.
-func trim_by(way: Vector3, dt: float) -> void:
-	var carry := maxf(0.6125 * air(position.y) * speed * speed * grip, 4.0)
-	trim.x = clampf(trim.x + way.x * dt * (minf(0.7 * G / carry, 0.25) * 2.0 if bare else 0.16), -1.0, 1.0)
-	trim.y = clampf(trim.y + way.y * dt * 0.35, -1.0, 1.0)
-	trim.z = clampf(trim.z + way.z * dt * 0.20, -1.0, 1.0)
+		var off := atan2(b.x, b.y)
+		var long := Vector2(b.x, b.y).length()
+		r = off * 2.5 * minf(long / 7.0, 1.0)
+		pull = long / G * maxf(cos(off), 0.0)
+	if absf(stick.x) > 0.06:                          # he rolls by hand
+		r = signf(stick.x) * pow(absf(stick.x), 1.3)
+		pedal = 0.0
+	if absf(stick.y) > 0.06:                          # ... or pulls
+		pull = lerpf(1.0, gmax if stick.y > 0.0 else gmin, absf(stick.y))
+	return Vector2(clampf(r + rates.z * 0.16, -1.0, 1.0), clampf(pull, gmin, gmax))
 
 
 ## Where the lever has to stand to keep this speed in level flight.
@@ -600,6 +620,8 @@ func dress_plane(p: Dictionary) -> void:
 	for i in list.size():
 		var m: Dictionary = list[i]
 		var n := wear("%s_m%d" % [p.id, i + 1], Vector3.ZERO)
+		if m.kind == "prop":                          # (a dark edge round its disc would fill it)
+			(n.material_override as ShaderMaterial).next_pass = null
 		moving.append({"node": n, "kind": m.kind, "side": float(m.side), "way": float(m.way), "on": int(m.on), "at": Vector3(m.at[0], m.at[1], m.at[2]), "axis": Vector3(m.axis[0], m.axis[1], m.axis[2]).normalized(), "now": 0.0})
 	var w: Vector3 = p.tips
 	tips_out = w
@@ -617,12 +639,15 @@ func _show_surfaces(dt: float) -> void:
 			"ail": to = -steer.x * 0.42 * m.side + 0.12 * flap
 			"elev": to = -steer.y * 0.30 - steer.x * 0.10 * m.side
 			"canard": to = steer.y * 0.30
-			"rud": to = clampf(rudder + trim.y * 0.5 + steer.x * 0.18, -1.0, 1.0) * 0.45
+			"rud": to = clampf(rudder + (pedal if guided else 0.0) + steer.x * 0.18, -1.0, 1.0) * 0.45
 			"brake": to = m.way * (0.95 if brake else 0.0)
 			"brake_side": to = m.side * (0.95 if brake else 0.0)
 			"sweep": to = -m.side * swing * 0.84
 			"noz": to = nozzle * NOZZLE
-		m.now = to if m.kind in ["sweep", "noz", "flap"] else lerpf(m.now, to, quick)
+			"prop":                                   # they never stand quite still in the air
+				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
+				to = m.now
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved

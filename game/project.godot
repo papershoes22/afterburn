@@ -24,6 +24,9 @@ mouse_cursor/hidden=true
 
 [rendering]
 
+; the land is one ray walk per pixel: the engine's extra depth pass did that walk twice (measured 12-25: the land costs 40 % less without)
+driver/depth_prepass/enable=false
+
 renderer/rendering_method="forward_plus"
 textures/canvas_textures/default_texture_filter=0
 2d/snap/snap_2d_transforms_to_pixel=true
@@ -44,3 +47,15 @@ fog_len={"type": "float", "value": 6500.0}
 night={"type": "float", "value": 0.0}
 now_s={"type": "float", "value": 0.0}
 flash={"type": "float", "value": 0.0}
+sun_map={"type": "sampler2D", "value": ""}
+sun_u={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+sun_v={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+sun_w={"type": "vec4", "value": Vector4(0, 0, 0, -100000)}
+paint_map={"type": "sampler2D", "value": ""}
+paint_at={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+gone_map={"type": "sampler2D", "value": ""}
+fire_0={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+fire_1={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+fire_2={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+fire_3={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+thermal={"type": "float", "value": 0.0}

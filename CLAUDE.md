@@ -1,4 +1,4 @@
-# Afterburn: the pixel jet dogfighter
+# Afterburn: a pixel war game in the air
 
 What to know before changing anything, for people and for their Claudes. How to play and how to set up: README.md.
 The code, models, pictures, sounds, music and words are all made for this game, most of them by the scripts in tools/.
@@ -20,18 +20,31 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser if
   the graphics chip needs over 11.5 ms for 4 s.
 - `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
-  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's eight planes, all their numbers and limits.
-- Three ways to steer (`Snd.opt.steer`): 0 simple (`auto` + `want`, the engine follows `push`), 1 assisted (`_by_hand`: the stick asks for G, a
-  computer keeps the path), 2 full real (`bare`, `_full_real`: the stick sets the wing's angle; trim, spins, no limits). In 1 and 2 the engine follows
-  `lever` (0 to 1, up to 1.1 with the afterburner) while `by_lever` is on. Enemies, Bishop and every autopilot use `push`.
-- `hands.gd` (`game.hands`) = throttle, flaps, nozzles, trim, wheels, brake parachute, what tears off, and the one-line tips a player sees once
-  (`teach`). `HANDS` and `KEYS` in `main.gd` = every key and button. The right stick is head or rudder (`Snd.opt.rudder`, R3).
+  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's nine planes, all their numbers and limits.
+- Four ways to steer (`Snd.opt.steer`): 0 simple (`auto` + `want`, the engine follows `push`), 1 assisted (`_by_hand`: the stick asks for G, a
+  computer keeps the path), 2 full real (`bare`, `_full_real`: the stick sets the wing's angle; stalls, spins, no limits), 3 aim (`guided`, `guide`,
+  `_instructor`: War Thunder's mouse aim; `aim.gd` moves the circle and its camera). There is no trim: it was hard to use, so the plane carries
+  itself. In 1, 2 and 3 the engine follows `lever` (0 to 1, up to 1.1 with the afterburner) while `by_lever` is on. Enemies, Bishop and every
+  autopilot use `push`.
+- `hands.gd` (`game.hands`) = throttle, flaps, nozzles, wheels, brake parachute, what tears off, and the one-line tips a player sees once
+  (`teach`). `HANDS`, `KEYS` and `MOUSE` in `main.gd` = every key and button, laid out like War Thunder's. What the two sticks do depends on
+  `game.grip()`: "stick", "point" (AIM) or "gun" (gunners, bomb camera).
+- `seats.gd` (`game.seats`) = who the player is: "pilot", "tail" (Albatross) or "guns" (AC-130). The plane flies itself meanwhile. Also the
+  gunship's three guns, its circle and its thermal picture (`thermal` in the shaders: every material has a `heat`).
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
   `data/moves.json` with their hinges. `Craft.dress_plane` puts them together, `_show_surfaces` turns them.
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
-  `STRIKES` on they are the bombing missions (their own list on the title, all open from the start).
+  `STRIKES` on they are THE WAR (all open from the start), the last one (`FREE`) is free fire. `only` = the planes a sortie can be flown with.
+- `town.gd` (`game.town`) = buildings by the hundred: the city (`data/city.json`) and the camps round the bases (`Bases.around`). One MultiMesh for
+  each kind, a grid to find them, no thinking. It also fells the villages' houses, which only the land's shader draws (`World.house`). Everything
+  that explodes goes through `strike.blast`, which asks the town as well.
+- `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
+  parts: the shader swings whatever hangs below its hip (`walk.gdshaderinc`, `gait` in `Foe.TYPES`).
+- `ground.gd` = burnt ground, dirt roads and fallen houses as two small pictures for the shader. `sun_cam.gd` = the shadows: a camera on layer 20
+  that looks along the sun and notes distances (`cast_sun` in `war.gdshaderinc`). Whatever should throw a shadow needs that layer
+  (`Models.make` sets it). `war.gd` = flak, far fires, searchlights and the last touch on the picture (`grade.gdshader`).
 - `strike.gd` (`game.strike`) = bombs: letting go, the fall, each kind's blast, buildings coming down into their ruins, fires, craters, the bomb
   camera, the bomb sight; also what a base does while it can (fighters taking off, a countdown, its electricity). `bomb.gd` = the kinds and
   their numbers, `planes.gd` = who carries how many of each (`load`), `bases.gd` = what stands where on the nine enemy bases.
@@ -40,24 +53,30 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `air.gdshaderinc` = haze and the bend of the world, shared by every shader. `terrain.gdshader` draws the whole world in one full-screen square: one
   ray per pixel over the height map, a second through the clouds, then the sky up to space. `world.gd` has the times of day and the same sums
   for the ground (`sunk`, `thin`, `roof_y` must stay equal to the shader's).
+- A face with alpha .62, .65 or .68 is a front with windows: `toon.gdshader` draws them, lit, dark, broken or burning. Never model windows for the
+  city.
 - `cabin.gdshader`: the sun comes through the real openings of the cockpit. `data/cabins.json` tells the game where the screens are.
 - A base = levelled ground on the map (`world_gen.py`, which also marks it .32 "rocky": no houses there) + its yard, one model with the roads and
   fences (`yard_...` in `buildings.py`) + the buildings (`bases.gd`, in the same metres east and south) + for each building a `ruin_...` model.
 - `dev/` = the test pilot and test pictures. Not in the real build.
 
 ## Tools (tools/)
-- Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases), `models.sh` (Blender: `models.py` = machines and cockpits,
-  `buildings.py` = buildings, ruins, yards, craters, bombs, `shapes.py` = what both use), `faces.py`
-  (uses `cockpit.py`), `font.py`, `sfx.py`, `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
+- Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
+  machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `robots.py`,
+  `shapes.py` = what all use), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
-- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 18 = the bombing missions;
-  -1 = Endless). More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 23 = the war, 24 = free
+  fire, -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
-- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_hands.tscn` what throttle, flaps, trim, full real, spins and
-  the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
-  the planes with everything moving. `play.sh ... --full` and `--easy` fly the other two ways of steering. `look.sh world` / `look_models.tscn --only merlin` = pictures;
+- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
+  round; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
+  the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `look_war.tscn --sortie 21 --at marcher`
+  = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
+  (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
+  `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
@@ -77,6 +96,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
 - An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
+- The engine's extra depth pass drew the land twice (its shader walks a ray for every pixel). It is off in `project.godot`; leave it off.
+- `Dictionary` steps in `sorties.gd` are read-only, and a lambda that runs later must not hold a `Foe`: it may be gone by then.
+- After adding a class file, one import; before that every script that names it fails to parse.
 
 ## Making a release
 `tools/build.sh`, then put `build/afterburn`, `game/art/icon.png` and the two files from `release/` in a folder called Afterburn, pack it as

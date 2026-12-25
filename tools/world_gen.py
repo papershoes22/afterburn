@@ -179,6 +179,23 @@ def harbour(h, field, taken):
     return h, (x, z, lvl), np.where(dx >= 32, 1 - k, t)
 
 
+CITY = (5920.0, 6992.0, 9.0)                          # its middle and its height; buildings.py lays its streets out from there
+
+
+def city(h):
+    """Level ground at the bay for a whole city, 1,240 m by 1,100 m, the harbour to the east and a river through it from the west.
+    Returns the new land and where it stayed as it was."""
+    x, z, lvl = CITY
+    h, _, t = shelf(h, x, z, 620, 550, 260, lvl)
+    yy, xx = np.mgrid[0:N, 0:N] * 8.0
+    dx, dz = (xx - x + W / 2) % W - W / 2, (yy - z + W / 2) % W - W / 2
+    k = 1 - smooth(np.hypot(np.maximum(dx - 1050, 0), np.maximum(np.abs(dz) - 560, 0)), 0, 260)
+    h = np.where(dx >= 604, h * (1 - k) + np.minimum(h, -26) * k, h)
+    side = np.abs(dz - 90)                            # the river: 64 m wide, from 540 m west of the middle to the sea
+    k = (1 - smooth(side, 28, 40)) * smooth(dx, -556, -536) * (dx < 640)
+    return h * (1 - k) + np.minimum(h, -9) * k, np.where(dx >= 604, np.minimum(t, .5), t)
+
+
 DAYS = {'dawn': (95, 13), 'noon': (150, 56), 'afternoon': (235, 33), 'sunset': (265, 9), 'storm': (200, 48), 'night': (130, 38)}      # world.gd
 
 
@@ -297,6 +314,10 @@ def main():
     clear = np.minimum(clear, t)
     made['harbor'] = list(at)
     flat_at.append([at[0] - 100, at[1], 190, 290])
+    h, t = city(h)
+    clear = np.minimum(clear, t)
+    made['city'] = list(CITY)
+    flat_at.append([CITY[0], CITY[1], 690, 620])
     h = approach(h, field)
     is_land = h > 0
     coast = np.where(is_land, wrap_dist(~is_land), -wrap_dist(is_land)) * 8.0

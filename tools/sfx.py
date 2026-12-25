@@ -245,4 +245,45 @@ for _ in range(16):
     b = band(noise(.16), 700, 4200) * env(int(.16 * R), .0005, .022) * rng.uniform(.6, 1.6)
     x[a:a + len(b)] += b[:max(n_ - a, 0)]
 save('rip', echo(np.tanh(x * 1.3), .35, .3), .95)
+
+# ---- the fifth round: the gunship, and what it is there for
+save('gun25', echo(shot(.13, 150, 3000, .55), .05, .25, .12), .75)
+x = shot(.5, 82, 2100, .5) * 1.1 + sweep(.5, 190, 48) * env(int(.5 * R), .001, .085) * 1.4
+save('gun40', echo(x, .16, .4, .35), .9)
+n_ = int(1.6 * R)                                         # the big one: the whole plane rings with it
+x = moving(noise(1.6), 4200, 70, .35) * env(n_, .0008, .16) * 1.8 + sweep(1.6, 150, 26, k=.4) * env(n_, .001, .24) * 2.0
+for f, d in ((96, .42), (233, .26), (412, .15), (688, .08)):
+    x += np.sin(2 * np.pi * f * t(1.6)) * env(n_, .002, d) * .26
+save('gun105', echo(np.tanh(x * 1.5), .45, .4, .8), .97)
+x = np.zeros(int(.72 * R))                                # a shell goes in, the breech shuts
+for at, f, g in ((.0, 340, .5), (.16, 210, .8), (.40, 128, 1.4)):
+    k = shot(.2, f * .6, 1700, .3) * g + np.sin(2 * np.pi * f * 3.1 * t(.2)) * env(int(.2 * R), .0005, .05) * .4 * g
+    a = int(at * R)
+    x[a:a + len(k)] += k[:max(len(x) - a, 0)]
+save('loaded', x, .7)
+s = 2.25                                                  # four propellers
+q = t(s)
+beat = .62 + .38 * sg.sawtooth(2 * np.pi * 17 * q, .3)
+x = (sum(np.sin(2 * np.pi * f * q + p_) * a for f, a, p_ in ((68, 1.0, 0), (69.3, .8, 1.1), (136, .55, .4), (138.6, .4, 2.0), (204, .25, .2), (340, .10, 1.7))) * beat + low(noise(s), 520) * .9 * beat + band(noise(s), 900, 1900) * .14)
+save('props', ring(low(x, 2600)), .8)
+x = np.zeros(int(1.3 * R))                                # a robot's foot, or a hive's door
+for at, f in ((0, 96), (.09, 173), (.23, 121), (.42, 88)):
+    k = sum(np.sin(2 * np.pi * f * m * t(.6)) * env(int(.6 * R), .0008, d) for m, d in ((1, .16), (2.76, .09), (5.4, .05))) + low(noise(.6), 1500) * env(int(.6 * R), .001, .03)
+    a = int(at * R)
+    x[a:a + len(k)] += k[:max(len(x) - a, 0)]
+save('clank', echo(x, .5, .4, .6), .8)
+n_ = int(1.9 * R)
+x = sweep(1.9, 74, 21, k=.4) * env(n_, .004, .30) * 2.2 + low(noise(1.9), 150) * env(n_, .003, .24) * 3.0 + moving(noise(1.9), 1800, 140, .4) * env(n_, .02, .35) * .7
+x += np.sin(2 * np.pi * 61 * t(1.9)) * env(n_, .01, .5) * .4
+save('stomp', echo(np.tanh(x * 1.3), .5, .3, .7), .95)
+q = t(1.5)                                                # its eye fills up
+n_ = len(q)
+f = 60 * (22 ** (q / 1.5))
+x = (sg.sawtooth(2 * np.pi * np.cumsum(f) / R) * .35 + np.sin(2 * np.pi * np.cumsum(f * 2.01) / R) * .5) * (q / 1.5) ** 1.3 * (1 + .4 * np.sin(2 * np.pi * (6 + 22 * q) * q))
+save('charge', x + band(noise(1.5), 800, 4200) * (q / 1.5) ** 2.5 * .5, .85)
+q = t(2.7)                                                # and lets go
+n_ = len(q)
+x = sum(sg.sawtooth(2 * np.pi * f * (1 + .012 * np.sin(2 * np.pi * 31 * q)) * q) * a for f, a in ((92, .8), (138.5, .5), (277, .35), (555, .2)))
+x = x * (.7 + .3 * low(rng.uniform(-1, 1, n_), 40) * 4) + low(noise(2.7), 300) * 2.4 + high(noise(2.7), 3000) * .22
+save('beam', echo(np.tanh(x * 1.1) * np.minimum(q / .02, 1) * np.clip((2.5 - q) / .18, 0, 1), .6, .3, .7), .95)
 print()
