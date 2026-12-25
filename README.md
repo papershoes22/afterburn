@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings. Nine planes, twenty-four missions, and a whole city you can take apart.
+takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, twenty-five missions, and a whole city you can take apart.
 
 ### [⬇ Download the game (65 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
@@ -51,8 +51,11 @@ The game asks the first time, and you can change it any time under Options → *
 | Next weapon: missiles, then each kind of bomb | T (back: Y) | D-pad right (back: left) |
 | Next target | X | X |
 | Dodge missiles: roll, or flares | Z | A |
+| X-1B: let go of the bomber, then light one more chamber | Space (or Shift) | Right bumper (or the throttle) |
+| X-1B: one chamber less | Ctrl | Left stick down (Aim), left bumper |
+| X-1B, coasting in space: time runs faster, and back | Z | A |
 | Bomb camera after a drop; look at the target | C (hold) | B (hold) |
-| **Change seats:** pilot, tail gunner, gunship's guns | N | Press the left stick in |
+| **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
 | Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
 | Wheels up / down; rolling after a landing: brake parachute | G | View / Back |
@@ -88,7 +91,7 @@ mission. Hitting the ground, a building, the sea or another aircraft costs you o
 
 ![A street in Port Vesper](pictures/robots.png)
 
-**The War** on the title screen: eleven missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: twelve missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -124,11 +127,12 @@ The **AC-130** circles its target by itself, and you sit at the guns.
 The **25 mm** is for single robots, the **40 mm** for groups and vehicles, the **105 mm** for hives, striders and anything built of
 concrete. It takes four seconds to load.
 
-### The tail gunner
+### The gunners
 
 ![The tail gunner's seat](pictures/tailgunner.png)
 
-In the **Albatross** press N (or the left stick) to climb into the tail. The plane keeps flying by itself; the arrow keys or the left
+In the **Albatross**, the **Vulture** and the **Pelican** press N (or the left stick) to climb into the tail. The Pelican has two more
+seats, on its back and under its belly, with guns that turn all the way round: press again. The plane keeps flying by itself; the arrow keys or the left
 stick still turn it and make it climb. Aim at the gold ring in front of a fighter, not at the fighter. **Long Way Home** is a whole
 mission from back there.
 
@@ -137,7 +141,7 @@ mission from back there.
 ![Through the bomb sight](pictures/sight.png)
 
 1. Press T until you have the bomb you want.
-2. Press V for the **bomb sight** (Albatross and Condor). The cross lies where a bomb dropped now would land. The plane keeps level and
+2. Press V for the **bomb sight** (all bombers, Condor and Nightjar). The cross lies where a bomb dropped now would land. The plane keeps level and
    holds its height by itself: ← → steers it, ↑ ↓ changes the height. With the other planes, aim with the ring on the ground.
 3. Fly so that the target runs down the line to the cross. When it turns red, press Space.
 4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the right stick) to look
@@ -154,7 +158,7 @@ Out of bombs? Land at Haven, stop on the runway, and the ground crew loads you u
 | **Fire** | A wall of flame that keeps burning and sets houses alight: fuel, huts, old streets. |
 | **Buster** | Digs itself in before it goes off. Thick concrete and Colossus. It has to hit the roof. |
 | **Guided** | Steers itself to the target marked in blue. |
-| **The Big One** | The Albatross carries one. Drop it from high up. |
+| **The Big One** | Albatross and Raven carry one, the Vulture two. Drop it from high up. |
 
 A runway only counts when the bomb hits it. Without electricity the launchers of a base are dead.
 
@@ -175,6 +179,43 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |
 
 ![The Kingfisher coming down on its engine](pictures/hover.png)
+
+**Heavy bombers**
+
+| Plane | |
+|---|---|
+| **Vulture** | Eight engines and 60 bombs. Hold the button down and it lays a whole street flat. It needs a lot of sky to turn. |
+| **Skua** | 30 bombs, faster than sound, with wings that sweep back. At its best low over the trees. |
+| **Pelican** | The old one: four propellers, 36 bombs, and gunners in the tail, on the back and under the belly. |
+
+**Stealth planes**
+
+| Plane | |
+|---|---|
+| **Harpy** | The fighter they don't see coming: two engines, six missiles, everything it carries is inside. |
+| **Jackdaw** | One big engine, two bunker busters and two guided bombs. |
+| **Nightjar** | Flat plates, no gun, two very heavy guided bombs. |
+| **Raven** | A flying wing with 21 bombs, most of them guided, and no gun. |
+
+A stealth plane is not invisible. Fighters, missile launchers and flak notice it much later than any other plane, and they aim worse at it.
+**SEEN** at the top left shows how much of it they see, and how many of them know where you are. Open bomb doors, firing, the
+afterburner, wheels and the air brake give you away, and so does coming too close. Stay quiet for a few seconds, and they lose you again.
+
+## To space
+
+![The Earth from the X-1B](pictures/space.png)
+
+**Edge of Space** is a mission of its own (The War, last in the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
+flew from 1954 to 1958 hanging under a bomber, and it was the first to try small jets for steering where the air is too thin. The real one never
+reached space. This one has a stronger rocket.
+
+1. You hang under Pelican, nine kilometers up. Press Space to let go.
+2. Press Space again for each of the four rocket chambers, and raise the nose to about 60 degrees. The fuel lasts 78 seconds.
+3. The panel shows how high you will get (**TOP**). Above 80 kilometers you are in space, and nothing weighs anything. Small jets of gas turn
+   you now. They don't last forever.
+4. On the way down put the nose on the horizon and keep it there. The plane has to fall belly first, high up, so that it slows down before
+   the air gets thick. Watch **SKIN**: above 640 degrees it comes apart.
+5. There is no engine for the landing. Come in steep through the green gates, use the air brake (H), and put the wheels down late.
 
 Things to try: hold Shift in level flight until you break the sound barrier. Or take Peregrine up to 12,000 meters, go flat
 out, and pull up.

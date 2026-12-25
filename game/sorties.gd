@@ -144,6 +144,18 @@ const LINES := {
 	"losto": ["HAVEN", "Cease fire! Cease fire! Kestrel, that was the stadium. That was you."],
 	"lostc": ["HAVEN", "Too many of them got through. That column just reached the city, Kestrel."],
 	"lostr": ["HAVEN", "It's away. The rocket is away. All stations, take cover."],
+	"xa": ["HAVEN", "Nine thousand meters. Kestrel, you are hanging under an old bomber, in a plane with four rockets and no second try. How do you feel?"],
+	"xb": ["BISHOP", "This is Pelican. Dropping you is my part, and it's the easy one. You fall, you light the first chamber. Then the next. Say when."],
+	"xc": ["HAVEN", "Light them one after the other. Then raise the nose, two thirds of the way up, and hold it there."],
+	"xd": ["HAVEN", "Twenty thousand meters. Look up. The sky is running out."],
+	"xe": ["HAVEN", "That was the last of the fuel. From here you coast. There's no air for the rudder, so the small jets turn you now. Easy with them, they don't last."],
+	"xf": ["HAVEN", "Eighty kilometers. Kestrel, that is space. Nobody from Haven has ever been up there."],
+	"xg": ["BISHOP", "Turn her over and look down. Go on. We'd all like to know what it looks like."],
+	"xh": ["HAVEN", "And now it wants you back. Nose to the horizon, wings level. The air is coming, and it will be hot."],
+	"xi": ["HAVEN", "Keep the nose up and let her slow down high. If the skin passes six hundred and forty, she comes apart."],
+	"xj": ["HAVEN", "You're through! No engine now, so there's one try at the runway. Wheels late, flaps later."],
+	"xk": ["BISHOP", "Space and back, and you parked it. First round's on me, kid. And the second."],
+	"xs": ["HAVEN", "High, but not space. Ride it down, Kestrel. Pelican takes you up again."],
 }
 
 ## best: the jet the hangar suggests; targets: what stands on an enemy base; land: come home (or hold the look button to skip it).
@@ -154,10 +166,11 @@ const LINES := {
 ## back: so many metres from Haven, flying home. only: the planes it can be flown with. wide: burnt ground and roads over 8 km instead of 4.
 ## Steps of the war: convoy (trucks on a road), town (the city), hives, bots, shelter (must not fall), seat, raze (so much of the city),
 ## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end).
+## x: the X-1B's own steps (xplane.gd): hang, ready, dropped, lit, above, spent, space, face, below.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city with nobody in it (FREE).
 const STRIKES := 13
-const FREE := 24
+const FREE := 25
 
 const LIST := [
 	{
@@ -384,6 +397,16 @@ const LIST := [
 		"steps": [
 			{"town": "city"}, {"goal": "DESTROY COLOSSUS"}, {"bots": {"colossus": 1}, "at": [[70, -330]]}, {"say": "k1a"}, {"clear": 0, "of": "colossus", "near": 2300}, {"say": "k1b"}, {"wait": 8.0}, {"say": "k1c"}, {"half": "colossus", "at": 0.75}, {"say": "k1d"}, {"heal": 30},
 			{"bots": {"crawler": 4}, "at": [[200, -432], [-200, -432]]}, {"half": "colossus", "at": 0.35}, {"say": "k1e"}, {"heal": 35}, {"clear": 0, "of": "colossus"}, {"say": "k1f"}, {"wait": 6.0}, {"say": "k1g"}, {"win": true},
+		],
+	},
+	{
+		"id": "space", "music": "night", "name": "EDGE OF SPACE", "day": "afternoon", "start": "air", "clouds": 700.0, "par": 560, "near": "field", "skill": 0.10, "wing": false, "only": ["x1b"],
+		"brief": "Pelican carries you up and lets you go. Four rocket chambers, 78 seconds of fuel, and after that nothing but a stick. Get above 80 kilometers and bring it home.",
+		"steps": [
+			{"x": "hang", "m": 9200.0}, {"goal": "UNDER PELICAN"}, {"wait": 1.5}, {"say": "xa"}, {"say": "xb"}, {"wait": 9.0}, {"x": "ready"}, {"goal": "LET GO"}, {"hint": "drop"}, {"x": "dropped"},
+			{"goal": "LIGHT THE CHAMBERS AND CLIMB"}, {"hint": "chamber"}, {"wait": 1.5}, {"say": "xc"}, {"x": "above", "m": 20000.0}, {"say": "xd"}, {"goal": "GET ABOVE 80 KILOMETERS"}, {"x": "spent"}, {"say": "xe"}, {"hint": "smalljets"},
+			{"x": "space"}, {"say": "xf"}, {"goal": "TURN THE NOSE DOWN: LOOK AT THE EARTH"}, {"wait": 4.0}, {"say": "xg"}, {"x": "face", "to": "earth", "secs": 2.5}, {"goal": "NOW FIND THE SUN"}, {"x": "face", "to": "sun", "secs": 1.5, "until": 75000.0},
+			{"say": "xh"}, {"goal": "NOSE TO THE HORIZON, WINGS LEVEL"}, {"x": "face", "to": "horizon", "secs": 1.5}, {"hint": "quick"}, {"goal": "KEEP THE NOSE UP. WATCH THE SKIN"}, {"x": "below", "m": 48000.0}, {"say": "xi"}, {"x": "below", "m": 20000.0, "slow": 600.0}, {"say": "xj"}, {"land": true}, {"say": "xk"}, {"win": true},
 		],
 	},
 	{

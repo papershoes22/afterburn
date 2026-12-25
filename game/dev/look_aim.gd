@@ -10,7 +10,7 @@ func _ready() -> void:
 	Snd.deaf = true
 	Snd.opt.steer = 3
 	add_child(Snd.new())
-	for p: Dictionary in Planes.LIST:
+	for p: Dictionary in Planes.fleet([]):
 		if only != "" and p.id != only:
 			continue
 		seed(4)

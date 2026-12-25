@@ -21,7 +21,7 @@ var res := {}
 var back_to := ""
 var map: ColorRect
 var pick := 0
-var fleet: Array = Planes.LIST    # the planes this sortie can be flown with
+var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
 var sheet := 0                    # which page of the controls
 var first := 0                    # which sortie the list on the screen starts with
 
@@ -50,7 +50,7 @@ func _ready() -> void:
 ## The hangar: pick a plane for the sortie. It stands in for the title's jet behind the screen.
 func show_hangar(which: int) -> void:
 	pick = which
-	fleet = Planes.LIST.filter(func(p: Dictionary) -> bool: return which < 0 or not Sorties.LIST[which].has("only") or p.id in Sorties.LIST[which].only)
+	fleet = Planes.fleet(Sorties.LIST[which].get("only", []) if which >= 0 else [])
 	var names := []
 	for p: Dictionary in fleet:
 		names.append(p.name)
@@ -444,6 +444,8 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(x, y + 82), "BEST FOR THIS SORTIE", Pix.GREEN)
 	elif pick >= 0 and Sorties.LIST[pick].has("best") and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT HAVEN FOR MORE" % Planes.bombs(p), Pix.GOLD)
+	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not Sorties.LIST[pick].has("best") and pick != Sorties.FREE:
+		Pix.text(self, Vector2(x, y + 82), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	var lines := Pix.wrap(p.text, 33)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
@@ -460,8 +462,12 @@ func _hangar(w: float, h: float) -> void:
 		parts.append([k, int(p.load[k])])
 	if p.has("gunship"):
 		Pix.text(self, Vector2(bx0, y + 74.0), "25 MM   40 MM   105 MM", Pix.GOLD)
+	elif p.has("rocket"):
+		Pix.text(self, Vector2(bx0, y + 74.0), "FOUR CHAMBERS, %d SECONDS OF FUEL" % int(p.burn_s), Pix.GOLD)
+	elif p.has("stealth"):
+		Pix.text(self, Vector2(bx0, y + 94.0), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
 	elif p.has("seats"):
-		Pix.text(self, Vector2(bx0, y + 94.0), "TWO SEATS: PILOT, TAIL GUNNER", Pix.DIM)
+		Pix.text(self, Vector2(bx0, y + 94.0), "TWO SEATS: PILOT, TAIL GUNNER" if (p.seats as Array).size() == 1 else "SEATS: PILOT, TAIL, TOP, BELLY", Pix.DIM)
 	for i in parts.size():
 		var col: Color = Bomb.KINDS[parts[i][0]].col
 		var at := Vector2(bx0 + (i % 3) * 62.0, y + 74.0 + (i / 3) * 10.0)
@@ -484,10 +490,10 @@ func _controls(w: float, h: float) -> void:
 	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
 	var flying := [["aim", "The circle: the jet flies to it"], ["bank", "Roll by hand"], ["boost", "More engine. It stays there. Hold it up: afterburner"], ["less", "Less engine"], ["brake", "Air brake. On the ground: wheel brakes"],
 		["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"], ["gear", "Wheels. Rolling after a landing: brake parachute"], ["zoom", "Zoom in, for a careful shot"],
-		["head", "Look around. After a drop: bomb camera"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["seat", "Change seats: tail gunner, gunship's guns"], ["pause", "Pause"]] if Snd.aims() else [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
+		["head", "Look around. After a drop: bomb camera"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]] if Snd.aims() else [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
 		["less", "Less. Keep holding: air brake. On the ground: brakes"], ["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"],
 		["gear", "Wheels. Rolling after a landing: brake parachute"], ["rudder", "Rudder. R3 changes the right stick over"],
-		["head", "Look around"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["seat", "Change seats: tail gunner, gunship's guns"], ["pause", "Pause"]]
+		["head", "Look around"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]]
 	if not Main.by_pad:
 		if Snd.aims():
 			flying.insert(8, ["rudder", "Rudder"])
@@ -495,10 +501,11 @@ func _controls(w: float, h: float) -> void:
 		else:
 			flying[6][1] = "Rudder"
 			flying.insert(3, ["brake", "Air brake"])
-	var guns := [["aim", "Aim: the tail guns, the gunship's sight"], ["fire", "Fire"], ["zoom", "Zoom in"], ["guns", "Gunship: 25, 40 or 105 millimeters"], ["view", "Gunship: thermal picture or plain"], ["steer", "The plane flies itself. This nudges it"], ["roll", "Flares"],
+	var guns := [["aim", "Aim: tail, top and belly guns, the gunship's sight"], ["fire", "Fire"], ["zoom", "Zoom in"], ["guns", "Gunship: 25, 40 or 105 millimeters"], ["view", "Gunship: thermal picture or plain"], ["steer", "The plane flies itself. This nudges it"], ["roll", "Flares"],
 		["seat", "Back to the pilot's seat"], ["look", "Pilot, after a drop: hold for the bomb camera"], ["aim", "Bomb camera: look round the bomb"], ["steer", "Bomb camera: nearer and further"]]
 	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Lock on to the next target"],
-		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"]]
+		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"],
+		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"]]
 	if Snd.easy():
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
@@ -526,6 +533,9 @@ func _debrief(w: float, h: float) -> void:
 	var long := "%d:%02d" % [int(res.time) / 60, int(res.time) % 60]
 	var ruins := [["BUILDINGS DESTROYED", str(int(res.get("razed", 0)))], ["MACHINES DESTROYED", str(int(res.kills))], ["TIME", long], ["DAMAGE", "%.1f MILLION" % float(res.get("damage", 0.0))], ["SCORE", str(int(res.score))]]
 	var rows := ruins if war else [["SHOT DOWN", str(int(res.kills))], ["ACCURACY", "%d%%" % int(res.accuracy * 100.0)], ["TIME", long], ["JETS LOST", str(int(res.jets_lost))] if int(res.get("bombs_out", 0)) == 0 else ["BOMBS ON TARGET", "%d OF %d" % [int(res.bombs_in), int(res.bombs_out)]], ["SCORE", str(int(res.score))]]
+	if not (res.get("rocket", []) as Array).is_empty():
+		var x: Array = res.rocket
+		rows = [["HIGHEST POINT", "%.1f KM" % (x[0] / 1000.0)], ["TOP SPEED", "%d KM/H" % int(x[1] * 3.6)], ["HOTTEST SKIN", "%d C" % int(x[2])], ["TIME", long], ["SCORE", str(int(res.score))]]
 	for i in rows.size():
 		if t < 0.25 + i * 0.16:
 			break

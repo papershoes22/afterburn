@@ -14,7 +14,7 @@ func fresh(p: Dictionary, h: float, v: float, dir := Vector3.FORWARD) -> Craft:
 
 func _ready() -> void:
 	const DT := 1.0 / 60.0
-	for p: Dictionary in Planes.LIST:
+	for p: Dictionary in Planes.fleet([]):
 		var out: String = p.name + ": "
 		# hands off
 		var c := fresh(p, 1000, p.cruise)

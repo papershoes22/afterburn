@@ -15,6 +15,8 @@ var town: Town                    # the buildings that are many
 var ground: Ground                # what is burnt, and what has fallen in the villages
 var aim: Aim                      # the circle the player points with
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
+var veil: Veil                    # how well they see us
+var xplane: XPlane                # the rocket plane's own rules
 var sun_cam: SunCam
 var war: War
 var shaded: Array = []            # places whose buildings throw shadows: [middle, half their size]
@@ -192,6 +194,9 @@ func _ready() -> void:
 	aim = Aim.new(self)
 	seats = Seats.new(self)
 	add_child(seats)
+	veil = Veil.new(self)
+	xplane = XPlane.new(self)
+	add_child(xplane)
 	player = _new_jet()
 	aim.reset()
 	sun_cam = SunCam.new(self)
@@ -251,13 +256,15 @@ func _new_jet() -> Craft:
 
 
 func _wheels_on(c: Craft) -> void:
-	for i in 3:
-		var at: Vector3 = plane.legs[0 if i == 0 else 1]
-		if i == 2:
+	var list: Array = plane.legs                      # the nose wheel, then the right side's: each has a twin on the left
+	var fat := 1.35 if big_plane() else (0.62 if plane.has("rocket") else 1.0)
+	for i in list.size() * 2 - 1:
+		var at: Vector3 = list[(i + 1) >> 1]
+		if i > 0 and i % 2 == 0:
 			at.x = -at.x
-		var m := c.wear("leg_nose" if i == 0 else "leg_main", at, 1.0, 0.0)
+		var m := c.wear("leg_nose" if i == 0 or i > 2 else "leg_main", at, 1.0, 0.0)
 		m.set_meta("tall", float(plane.leg) + at.y)
-		m.scale = Vector3.ONE * (1.35 if big_plane() else 1.0)
+		m.scale = Vector3.ONE * fat
 		m.add_to_group("legs")
 
 
@@ -393,6 +400,11 @@ func raise_boss() -> void:
 		f.shut = p[0] == "lev_core"
 
 
+## How steep the way down to the runway is, as the gates show it: metres down for each metre on. A rocket without fuel comes down steeper.
+func slope() -> float:
+	return 0.0612 if not player.rocket else 0.14
+
+
 func flying() -> bool:
 	return state == "fly" and not player.wheels
 
@@ -523,7 +535,7 @@ func _like_new() -> void:
 
 ## Whoever is not the pilot shoots along his own line of sight.
 func sight_dir() -> Vector3:
-	if seats.at == "tail":
+	if seats.dome():
 		return seats.tail_dir()
 	if seats.at == "guns":
 		return -seats.look.z
@@ -544,14 +556,14 @@ func big_plane() -> bool:
 	return Planes.bombs(plane) > 6
 
 
-## The views this plane has: the two that carry many bombs also have a bomb sight.
+## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.
 func views() -> Array[String]:
-	return BIG_VIEWS if big_plane() else VIEWS
+	return BIG_VIEWS if big_plane() or plane.has("sight") else VIEWS
 
 
 ## On to the next weapon: missiles, then each kind of bomb that is left.
 func next_arm(way: int) -> void:
-	var all := ["missile"] if view != "sight" or bombs == 0 else []       # (through the bomb sight there are only bombs)
+	var all := ["missile"] if (view != "sight" and int(plane.rack) > 0) or bombs == 0 else []       # (through the bomb sight there are only bombs)
 	for k: String in load_now:
 		if int(load_now[k]) > 0:
 			all.append(k)

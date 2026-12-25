@@ -116,6 +116,81 @@ bool village(vec4 m, vec2 p) {
 	return m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.3 && textureLod(noise_map, p / 2048.0, 0.0).g > 0.60;
 }
 
+// ---- space: from far up the map must not repeat itself. Above GLOBE_LO a second, much wider world shows through: continents, coasts,
+// weather. Only the islands round Haven stay what they are. (Only looked at up there: low down none of this costs anything.)
+const float GLOBE_LO = 9000.0;           // from here ...
+const float GLOBE_HI = 26000.0;          // ... to here the far ground turns into it
+const float SPACE_LO = 24000.0;          // the sky shrinks to a thin blue line between these two
+const float SPACE_HI = 70000.0;
+
+// How high the wide world is here (m, roughly). Five sizes of noise, each turned another way, so that no pattern comes back in sight.
+float wide_land(vec2 p, float w) {
+	vec2 a = vec2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80);
+	vec2 b = vec2(p.x * 0.28 + p.y * 0.96, p.y * 0.28 - p.x * 0.96);
+	vec2 far = p / 2.30e6;
+	float v = textureLod(noise_map, far + 0.31, 0.0).r * 0.34 + textureLod(noise_map, a / 9.10e5 + 0.17, 0.0).g * 0.24;
+	v += textureLod(noise_map, b / 3.70e5, clamp(log2(w / 700.0), 0.0, 6.0)).r * 0.19 + textureLod(noise_map, a.yx / 1.33e5, clamp(log2(w / 260.0), 0.0, 6.0)).g * 0.13;
+	v += textureLod(noise_map, b.yx / 4.10e4, clamp(log2(w / 80.0), 0.0, 6.0)).r * 0.10;
+	float near = distance(p, home);
+	v -= 0.13 * (1.0 - smoothstep(40000.0, 190000.0, near));              // an ocean round Haven, as its maps say
+	return (v - 0.505) * 9000.0;
+}
+
+// The weather, seen from outside: bands and curls. 0 = clear, 1 = thick.
+float wide_cloud(vec2 p, float w) {
+	vec2 q = p + 60000.0 * (textureLod(noise_map, p / 7.7e5, 0.0).rg - 0.5) + 14000.0 * (textureLod(noise_map, p.yx / 1.9e5, 0.0).gr - 0.5);
+	vec2 a = vec2(q.x * 0.94 - q.y * 0.34, q.x * 0.34 + q.y * 0.94);
+	float v = textureLod(noise_map, a * vec2(0.55, 1.6) / 6.10e5, 0.0).r * 0.44 + textureLod(noise_map, a.yx / 1.70e5, clamp(log2(w / 330.0), 0.0, 6.0)).g * 0.28;
+	v += textureLod(noise_map, q / 4.90e4, clamp(log2(w / 95.0), 0.0, 6.0)).r * 0.18 + textureLod(noise_map, a / 1.30e4, clamp(log2(w / 26.0), 0.0, 6.0)).b * 0.10;
+	return smoothstep(0.52, 0.72, v);
+}
+
+// What the ground far below looks like. w = how wide one pixel is there. m = the island map's own values there.
+vec3 globe(vec2 p, float w, float high, vec3 d, float dith) {
+	vec4 m = textureLod(world_map, p / W, clamp(log2(w / 8.0), 0.0, 8.0));
+	float mine = m.r - sunk(p) - (m.a < 0.0 ? 2.0 : 0.0);
+	float wide = wide_land(p, w);
+	float k = smoothstep(15000.0, 30000.0, high) * smoothstep(12000.0, 30000.0, distance(p, home));
+	float h = mix(clamp(mine * 4.6, -900.0, 4000.0), wide, k);
+	vec4 n = textureLod(noise_map, p / 2.6e4, clamp(log2(w / 50.0), 0.0, 6.0));
+	vec4 n5 = textureLod(noise_map, p.yx / 6.3e5 + 0.4, 0.0);
+	vec3 c;
+	if (h < 0.0) {
+		c = mix(vec3(0.035, 0.150, 0.40), vec3(0.020, 0.085, 0.27), smoothstep(200.0, 1100.0, -h + 300.0 * (n5.r - 0.5)));
+		c = mix(c, vec3(0.10, 0.44, 0.62), smoothstep(-170.0, -10.0, h));
+		vec3 r = reflect(d, vec3(0.0, 1.0, 0.0));     // the sun lies on the water as one broad shine
+		c += sun_col * pow(max(dot(r, sun_dir), 0.0), 26.0) * 0.55 * (1.0 - night * 0.6);
+	} else {
+		float dry = smoothstep(0.44, 0.60, n5.g + (n.r - 0.5) * 0.18);
+		c = mix(vec3(0.17, 0.36, 0.13), vec3(0.72, 0.58, 0.34), dry);
+		c = mix(c, c * vec3(0.62, 0.74, 0.62), smoothstep(0.50, 0.66, n.g) * (1.0 - dry));
+		c = mix(c, vec3(0.47, 0.40, 0.35), smoothstep(700.0, 1500.0, h + 700.0 * (n.b - 0.5)));
+		c = mix(c, vec3(0.94, 0.96, 1.0), smoothstep(1500.0, 1900.0, h + 900.0 * (n.r - 0.5)));
+		c = mix(vec3(0.86, 0.78, 0.56), c, smoothstep(0.0, 34.0, h));
+	}
+	vec2 to = normalize(sun_dir.xz) * max(w * 2.0, 2600.0);
+	float rise = h > 0.0 ? clamp((h - mix(h, wide_land(p + to, w), k)) / 900.0, -0.35, 0.35) : 0.0;
+	float shade = wide_cloud(p + to * 1.6, w);
+	float cl = wide_cloud(p, w) * smoothstep(14000.0, GLOBE_HI, high);
+	float lit_k = (0.80 + rise) * (1.0 - 0.38 * shade * smoothstep(14000.0, GLOBE_HI, high));
+	c = c * (amb_col + sun_col * steps(lit_k, 12.0, dith));
+	float thick = cl - wide_cloud(p + to, w) * 0.55;
+	vec3 white = mix(vec3(0.70, 0.76, 0.86), vec3(1.0), clamp(0.55 + thick, 0.0, 1.0)) * (amb_col * 0.95 + sun_col * 0.72);
+	return mix(c, white, steps(cl * 0.96, 16.0, dith));
+}
+
+// Out there the air is only a thin line of blue over the edge of the world, and above it is nothing.
+vec3 limb(vec3 c, vec3 o, vec3 d) {
+	float k = smoothstep(SPACE_LO, SPACE_HI, o.y);
+	if (k <= 0.0) return c;
+	float a = max(d.y / max(length(d.xz), 0.02) + sqrt(4.0 * BEND * o.y), 0.0);
+	float warm = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(sun_dir.x, 0.0, sun_dir.z))), 0.0), 5.0) * (1.0 - smoothstep(0.15, 0.55, sun_dir.y));
+	vec3 low = mix(vec3(0.74, 0.88, 1.0), sky_hor, 0.35 + 0.65 * warm);
+	vec3 v = low * exp(-a * 85.0) * 1.05 + vec3(0.16, 0.42, 0.95) * exp(-a * 34.0) * 0.80 + vec3(0.04, 0.10, 0.30) * exp(-a * 11.0) * 0.45 + vec3(0.004, 0.006, 0.016);
+	v *= 1.0 - 0.75 * night;
+	return mix(c, v, k);
+}
+
 // ---- the sky, from the beach to the edge of space
 vec3 sky(vec3 o, vec3 d, float dith) {
 	float up = height_k(o.y);
@@ -140,6 +215,7 @@ vec3 sky(vec3 o, vec3 d, float dith) {
 	float glow = steps(pow(max(sd, 0.0), 7.0), 14.0, dith);
 	c += sun_col * glow * mix(0.20, 0.32, low) * (1.0 - night * 0.75) * (1.0 - up * 0.8);
 	c += sun_col * pow(max(sd, 0.0), 90.0) * 0.35 * (1.0 - night * 0.85);
+	c = limb(c, o, d);
 	float stars = max(night, smoothstep(0.35, 0.95, up));
 	if (stars > 0.02 && d.y > -dip) {
 		vec3 a = abs(d);
@@ -203,6 +279,8 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 	else if (d.y < -0.0002) t1 = min(t1, (o.y - lo) / -d.y);
 	if (t0 >= t1) return vec4(0.0);
 	float flat_k = smoothstep(11.0, 19.0, t0 * px_ang);
+	float gone = smoothstep(14000.0, GLOBE_HI, o.y);     // higher up globe() draws the weather
+	if (gone >= 1.0) return vec4(0.0);
 	vec4 sum = vec4(0.0);
 	if (flat_k < 1.0) {
 		float t = t0 + (dith + 0.5) * min(5.0, 0.3 + t0 * 0.01);
@@ -261,7 +339,7 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 			float a = 1.0 - exp(-h * 0.20);
 			float h2 = cloud_top(p.xz + normalize(sun_dir.xz) * max(w * 1.5, 50.0), lod);
 			float k = clamp(0.80 + (h - h2) * 0.05, 0.25, 1.0);
-			vec4 f = vec4(cloud_light(steps(k, 9.0, dith), 0.9, d) * a, a);
+			vec4 f = vec4(cloud_light(steps(k, 9.0, dith), 0.9, d) * a, a) * (1.0 - gone);
 			sum = mix(sum, f, flat_k);
 			if (flat_k > 0.5) at = f.a > 0.5 ? tt : t_end;
 		}
@@ -536,9 +614,13 @@ void fragment() {
 				if (hash(ci + 333.0) > 0.80 && max(abs(f.x), abs(f.y)) < max(1.6, w * 0.6)) col = vec3(1.9, 1.25, 0.55);
 			}
 		}
+		if (o.y > GLOBE_LO) {                         // from high up: the wide world
+			float k = hit == 3 ? smoothstep(GLOBE_LO, 13000.0, o.y) : smoothstep(GLOBE_LO, GLOBE_HI, o.y) * smoothstep(9000.0, 21000.0, t);
+			if (k > 0.0) col = mix(col, globe(p.xz, w / max(-d.y, 0.05), o.y, d, dith), k);
+		}
 		float veil = haze(o, pw, t);
 		if (thermal > 0.5) col = vec3(mix(warm + dot(fires, vec3(0.10)), 0.20, veil * 0.6)); else
-		col = mix(col, haze_col(d, o.y) + flash * 0.4, veil);
+		col = mix(col, mix(haze_col(d, o.y), vec3(0.42, 0.62, 0.92) * (0.35 + 0.9 * dot(amb_col, vec3(0.33)) + 0.2 * dot(sun_col, vec3(0.33))), 0.85 * smoothstep(SPACE_LO, SPACE_HI, o.y)) + flash * 0.4, veil);
 	}
 	if (thermal > 0.5 && hit == 0) col = vec3(0.05);
 	// ---- clouds in front of all that
@@ -556,7 +638,7 @@ void fragment() {
 	if (o.y > VEIL_Y && d.y < -0.02) {                    // the ice clouds from above
 		vec2 q = (o.xz + d.xz / -d.y * (o.y - VEIL_Y)) * 4.9e-6 * 9.0 + now_s * 0.0004;
 		float s = texture(noise_map, q * vec2(0.35, 1.5)).r * 0.65 + texture(noise_map, q * vec2(1.3, 4.1)).g * 0.35;
-		col = mix(col, mix(sky_hor, vec3(1.0), 0.5) * (amb_col + sun_col * 0.7), smoothstep(0.58, 0.95, s) * 0.28 * smoothstep(0.02, 0.2, -d.y) * smoothstep(0.0, 1500.0, o.y - VEIL_Y));
+		col = mix(col, mix(sky_hor, vec3(1.0), 0.5) * (amb_col + sun_col * 0.7), smoothstep(0.58, 0.95, s) * 0.28 * smoothstep(0.02, 0.2, -d.y) * smoothstep(0.0, 1500.0, o.y - VEIL_Y) * (1.0 - smoothstep(14000.0, 22000.0, o.y)));
 	}
 	if (solid_t > 58000.0) {
 		DEPTH = 0.0;

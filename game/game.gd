@@ -221,7 +221,7 @@ func _fly(dt: float) -> void:
 	flare_t -= dt
 	if pad.roll and plane.has("flares"):
 		_flares()
-	elif pad.roll and player.spin <= 0.0:
+	elif pad.roll and player.spin <= 0.0 and not plane.has("rocket"):
 		used["roll"] = true
 		var way := signf(s.x) if absf(s.x) > 0.1 else (1.0 if randf() > 0.5 else -1.0)
 		player.roll_over(way)
@@ -230,13 +230,18 @@ func _fly(dt: float) -> void:
 			if not m.mine and m.target == player and m.position.distance_to(player.position) < 330.0:
 				m.lost = true
 				say_feed("MISSILE DODGED", Pix.BLUE)
-	player.fly(dt)
+	if xplane.held:                                   # still hanging under the bomber
+		xplane.carry(dt)
+	else:
+		player.fly(dt)
+	xplane.tick(dt)
+	veil.tick(dt)
 	_look_ahead()
 	_mach(dt)
-	if not strike.watching and not seats.gunning():
+	if not strike.watching and not seats.gunning() and not plane.has("rocket"):
 		_guns(dt)
 	_locks(dt)
-	if plane.has("tail_gun") and seats.at != "tail":
+	if plane.has("tail_gun") and not seats.dome():
 		_tail_gunner(dt)
 	strike.hands(dt)
 	_refill(dt)
@@ -324,7 +329,7 @@ func _look_ahead() -> void:
 	# what the jet needs to get out of it
 	var turn := minf(player.gmax * Craft.G, 0.6125 * Craft.air(p.y) * player.speed * player.speed * player.grip)
 	var down := asin(clampf(-player.vel.y / maxf(player.speed, 1.0), 0.0, 1.0))
-	pull_up = impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0)
+	pull_up = impact < 98.0 and impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0)
 
 
 ## Crossing the speed of sound, and what the air does near it.
@@ -532,15 +537,18 @@ func _tail_gunner(dt: float) -> void:
 	tail_t = 0.11
 	var best: Foe = null
 	var far := 760.0
+	var domes := 2.0 if plane.has("top_seat") else 0.1            # (guns on the back and the belly see all round)
 	for f in foes:
 		if f.kind == "air" and f.side == 1 and f.alive():
 			var to := f.position - player.position
-			if to.length() < far and player.ahead().dot(to.normalized()) < 0.1:
+			if to.length() < far and player.ahead().dot(to.normalized()) < domes:
 				far = to.length()
 				best = f
 	if best == null or fmod(clock, 1.9) > 1.1:
 		return
 	var from := player.position + player.att.z * float(plane.tail) * 1.5 + player.att.y * 2.0
+	if plane.has("top_seat") and player.ahead().dot((best.position - player.position).normalized()) > -0.5:
+		from = player.position + player.att * ((plane.top_seat if best.position.y > player.position.y else plane.belly_seat) as Vector3) * float(plane.size)
 	var lead := best.position - from + (best.vel - player.vel) * (far / 800.0)
 	var s := Shot.new()
 	s.pos = from
@@ -668,6 +676,7 @@ func _fresh_jet() -> void:
 	b_lag = player.frame
 	view_t = 1.0
 	say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
+	xplane.again()
 
 
 func _guns(dt: float) -> void:
@@ -680,6 +689,11 @@ func _guns(dt: float) -> void:
 		if gun_t <= 0.0:
 			gun_t = 3.0
 			say_feed("ITS GUNS ARE ON THE LEFT.  %s: GUNNER" % Main.key("seat"), Pix.GOLD)
+	elif pad.fire and plane.gun.has("none"):
+		used["gun"] = true
+		if gun_t <= 0.0:
+			gun_t = 3.0
+			say_feed("NO GUN FOR THE PILOT." + ("  %s: TAIL GUNNER" % Main.key("seat") if plane.has("seats") else "  MISSILES AND BOMBS ONLY"), Pix.GOLD)
 	elif pad.fire and not jammed and not player.wheels:
 		used["gun"] = true
 		if gun_t <= 0.0:
@@ -701,6 +715,7 @@ func _guns(dt: float) -> void:
 			s.dmg = plane.gun.dmg
 			s.fat = 0.5 + 0.05 * (s.dmg - 4.0)
 			shots.append(s)
+			veil.noise()
 			fx.puff(s.pos + player.vel * dt, player.vel, 1.6, 2.4, 0.05, Color(1.0, 0.86, 0.4), 5, 0.0, 0.01)
 			Snd.play("gun", -9.0, randf_range(0.94, 1.06) * (0.72 if s.dmg > 8.0 else 1.0))
 			shake = maxf(shake, 0.13)
@@ -722,6 +737,8 @@ func _guns(dt: float) -> void:
 				m.target = mark
 			add_child(m)
 			rockets.append(m)
+			player.doors_t = 1.3                      # (if it has a bay, they come out of it)
+			veil.noise(1.6)
 			Snd.play("missile", -3.0)
 		else:
 			Snd.play("empty", -8.0)
@@ -767,7 +784,7 @@ func _locks(dt: float) -> void:
 		var to := f.position - player.position
 		return to.length() < 1900.0 and nose.dot(to.normalized()) > wide
 	var choose := pad.next as bool
-	if choose or not ok.call(mark) or (seats.at == "tail" and fmod(clock, 0.5) < dt):      # (the tail gunner's mark is whoever is nearest his sight)
+	if choose or not ok.call(mark) or (seats.dome() and fmod(clock, 0.5) < dt):      # (the tail gunner's mark is whoever is nearest his sight)
 		var best: Foe = null
 		var far := 1e9
 		for f in foes:
@@ -848,7 +865,7 @@ func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false
 	s.mine = f.side == 0
 	s.credit = false
 	s.by = f.type
-	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) if f.side == 1 else 0.02
+	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() if f.side == 1 else 0.02
 	s.vel = (dir + Fx.anywhere() * loose).normalized() * fast
 	s.life = 1.9 if heavy else 1.4
 	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else 2.0
@@ -866,7 +883,7 @@ func foe_rocket(f: Foe, who: Craft, from := Vector3.INF, dir := Vector3.ZERO) ->
 	m.target = who
 	m.position = f.position + f.ahead() * 12.0 if from == Vector3.INF else from
 	m.vel = (f.ahead() if dir == Vector3.ZERO else dir) * 150.0
-	m.turn = 0.95 + skill * 0.30
+	m.turn = (0.95 + skill * 0.30) * (veil.grip() if who == player else 1.0)
 	m.life = 8.0
 	add_child(m)
 	rockets.append(m)
@@ -1151,6 +1168,9 @@ func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
 # ---------------------------------------------------------------- down, and up again
 
 func _go_down() -> void:
+	if player.rocket:                                 # up there nobody gets out
+		_smash(player.position, false, "came apart")
+		return
 	hull = 0.0
 	jets -= 1
 	lost_jets += 1
@@ -1297,6 +1317,7 @@ func _pickup(dt: float) -> void:
 		tw.tween_property(s, "position:y", s.position.y - 60.0, 4.0)
 		tw.tween_callback(s.queue_free)
 		seat = null
+		xplane.again()
 
 
 func _drift(dt: float) -> void:
@@ -1340,6 +1361,9 @@ func _cruise(dt: float) -> void:
 	player.want = Vector2(sin(state_t * 0.31) * (0.16 if not showing else 0.012), clampf(up, -0.3, 0.7))
 	player.push = 1.0 if state == "won" and state_t < 2.5 else 0.0
 	player.brake = false
+	if player.rocket and state == "demo":             # behind the hangar's screen it needs no fuel
+		player.glide(dt)
+		return
 	if player.hover > 0.1:                            # we won standing still in the air: stay there
 		player.want = Vector2.ZERO
 		player.push = 0.0
@@ -1376,7 +1400,7 @@ func result(won: bool) -> Dictionary:
 	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
 	if landed_ok:
 		g += 5.0
-	return {"won": won, "razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in, "sortie": sortie, "kills": kills, "score": score, "time": clock, "accuracy": acc, "jets_lost": lost_jets, "wave": wave, "grade": Sorties.grade(g) if won else "-"}
+	return {"rocket": [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else [], "won": won, "razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in, "sortie": sortie, "kills": kills, "score": score, "time": clock, "accuracy": acc, "jets_lost": lost_jets, "wave": wave, "grade": Sorties.grade(g) if won else "-"}
 
 
 ## Free fire: the bomb bay fills itself up again.
@@ -1456,6 +1480,8 @@ func _step(s: Dictionary) -> bool:
 		raise_boss()
 	elif s.has("targets"):
 		strike.build(s)
+	elif s.has("x"):
+		return xplane.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
 	elif s.has("scramble"):                           # their fighters take off, one after another, until the runway is cut
@@ -1804,6 +1830,8 @@ func _sounds(dt: float) -> void:
 		Snd.loop("props", -11.0 if near else (-20.0 if state == "fly" else -60.0), 0.85 + 0.25 * player.rpm)
 	Snd.loop("burner", -9.0 if near and player.boost else -60.0, 0.9 + push * 0.2)
 	var rush := clampf(0.6125 * Craft.air(player.position.y) * player.speed * player.speed / 60000.0, 0.0, 1.0)
+	if plane.has("rocket"):
+		xplane.sounds()
 	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
 	var falling_one: bool = strike.watching and strike.eye != null and strike.eye.fuse < 0.0
 	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)

@@ -84,6 +84,13 @@ var para := false                 # the brake parachute
 var stress := 0.0                 # how close the wings are to coming off: 1 = gone (full real only)
 var lopsided := 0.0               # a shot-up wing pulls to one side (full real only)
 var drop_side := 0.0              # a spin: which way, and how far into it
+var doors := 0.0                  # the bomb bay: 0 shut .. 1 open, and how many seconds more it stays open
+var doors_t := 0.0
+var rocket := false               # an engine that needs no air: so many chambers (0..4) burn, for as long as there is fuel (xplane.gd)
+var lit := 0
+var fuel := 1.0
+var gas := 1.0                    # what is left for the small jets that turn it where the air is too thin for a rudder
+var firm := 1.0                   # how firmly the air holds the tail: 0 = there is none
 var low := 999.0                  # the air under our wheels, in metres
 var hold_now := 0.0               # what the wing could pull right now, in G
 
@@ -134,8 +141,9 @@ func set_wings(d: Dictionary) -> void:
 	burner = d.get("burner", true)
 	swings = d.get("swings", false)
 	jump = d.get("jump", false)
+	rocket = d.get("rocket", false)
 	var m: float = float(d.top) / 340.0
-	cd0 = burn * (1.0 + ram * m) / (0.6125 * float(d.top) * float(d.top) * wave(m, pk))
+	cd0 = d.get("slim", burn * (1.0 + ram * m) / (0.6125 * float(d.top) * float(d.top) * wave(m, pk)))
 
 
 func ahead() -> Vector3:
@@ -187,8 +195,8 @@ func _air_step(dt: float) -> void:
 	var held_up := thrust * burn * breath(thick) * sin(tilt)
 	gee = (lift + held_up) / G
 	hover = smoothstep(0.30, 0.75, nozzle) * (1.0 - smoothstep(45.0, 95.0, speed)) * clampf(thrust * 1.8, 0.0, 1.0)
-	var firm := clampf(q / 3000.0, 0.0, 1.0)          # how firmly the air holds the tail
-	stalled = (absf(x) > 1.04 or q < 1300.0) and hover < 0.4
+	firm = clampf(q / 3000.0, 0.0, 1.0)               # how firmly the air holds the tail
+	stalled = (absf(x) > 1.04 or q < 1300.0) and hover < 0.4 and not (rocket and h > 15000.0)
 	# ---- the hands
 	var down := att.inverse() * Vector3.DOWN
 	var by_foot := rudder if not auto else 0.0
@@ -208,7 +216,14 @@ func _air_step(dt: float) -> void:
 			cmd = _by_hand()
 		steer = steer.lerp(Vector2(cmd.x, clampf((cmd.y - 1.0) / (gmax - 1.0), -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
 		var pull := cmd.y - held_up / G                # what the engine carries the wing doesn't have to
-		x_want = clampf(pull * G / maxf(hold, 1.0), -0.62, 1.0 if hold > pull * G * 0.92 or pull < gmax * 0.8 else 1.10)
+		x_want = clampf(pull * G / maxf(hold, 1.0), -0.62, 1.0 if hold > pull * G * 0.92 or pull < gmax * 0.8 else _steepest())
+		if rocket and mach > 1.4 and hold < gmax * G * 1.5 and not (stick.y != 0.0 and not auto):       # so little air: the nose goes where it is pointed, not along the path
+			var up_there := _steepest()
+			if guided:
+				var l := att.inverse() * guide
+				x_want = clampf((aoa + atan2(l.y, maxf(-l.z, 0.05))) / STALL, -0.62, up_there)
+			elif auto and want.y > 0.05:
+				x_want = maxf(x_want, up_there * minf(want.y * 1.6, 1.0))
 	hold_now = hold / G
 	# the nose follows the path; the tail holds the angle the hands ask for
 	var turn_x := (lift + held_up + down.y * G) / v
@@ -225,15 +240,18 @@ func _air_step(dt: float) -> void:
 		ask += Vector3(-0.25 * absf(drop_side), drop_side * 1.1, drop_side * 2.9)
 	else:
 		drop_side = 0.0
-	if firm < 1.0:                                    # hardly any air: the heavy nose drops
+	if rocket and firm < 1.0 and gas > 0.0:           # hardly any air: small jets of gas turn it
+		ask = ask.lerp(_small_jets(), 1.0 - firm)
+	elif firm < 1.0:                                  # hardly any air: the heavy nose drops
 		var loose := (1.0 - firm) * (1.0 - hover)
 		ask.x += clampf(down.y, -1.0, 1.0) * loose * 0.75
 		ask.y += -clampf(down.x, -1.0, 1.0) * loose * 0.75
 	if hover > 0.0:
 		ask = ask.lerp(_on_the_jet(by_foot), hover)
-	rates.x = lerpf(rates.x, ask.x, 1.0 - exp(-11.0 * dt))
-	rates.y = lerpf(rates.y, ask.y, 1.0 - exp(-8.0 * dt))
-	rates.z = lerpf(rates.z, ask.z, 1.0 - exp(-10.0 * dt))
+	var brisk := 1.0 if not rocket else lerpf(0.22, 1.0, firm)
+	rates.x = lerpf(rates.x, ask.x, 1.0 - exp(-11.0 * brisk * dt))
+	rates.y = lerpf(rates.y, ask.y, 1.0 - exp(-8.0 * brisk * dt))
+	rates.z = lerpf(rates.z, ask.z, 1.0 - exp(-10.0 * brisk * dt))
 	att = (att * Basis(Vector3.RIGHT, rates.x * dt) * Basis(Vector3.UP, rates.y * dt) * Basis(Vector3.BACK, rates.z * dt)).orthonormalized()
 	# ---- the engine
 	var drag := q * cd0 * _draggy() * wave(mach, pk + (1.6 * (1.0 - swing) if swings else 0.0)) + 16.0 * lift * lift / maxf(q, 900.0) + q * grip * 0.55 * maxf(absf(x) - 1.0, 0.0)
@@ -251,7 +269,27 @@ func _air_step(dt: float) -> void:
 
 ## How much the engine makes of this air: less high up, more with the speed.
 func breath(thick: float) -> float:
-	return pow(thick, 0.72) * (1.0 + ram * minf(mach, 3.0))
+	return 1.0 if rocket else pow(thick, 0.72) * (1.0 + ram * minf(mach, 3.0))
+
+
+## Out where no air holds the tail: how fast the small jets should turn us. Full real: they only push, and it is up to the pilot to stop
+## the turn again. Otherwise a computer stops it.
+func _small_jets() -> Vector3:
+	var s := want if auto else stick
+	var foot := rudder if not auto else 0.0
+	if bare and not auto:
+		return rates + Vector3(s.y, -foot, -s.x) * 0.30
+	var flat := Vector3(-att.z.x, 0, -att.z.z).length()
+	var tilt := atan2(att.x.y, att.y.y) if flat > 0.25 else 0.0
+	if guided:
+		var l := att.inverse() * guide
+		var off := Vector2(l.x, l.y)
+		var err := (-att.z).angle_to(guide)
+		off = off.normalized() * err if off.length() > 0.0001 else Vector2(0, err)
+		return Vector3(clampf(off.y * 1.5, -0.7, 0.7), clampf(-off.x * 1.5, -0.7, 0.7), -s.x * 1.2 if absf(s.x) > 0.06 else clampf(-tilt * 0.8, -0.5, 0.5))
+	if auto:
+		return Vector3(s.y * 0.6, -s.x * 0.6, clampf(-tilt * 0.8, -0.5, 0.5))
+	return Vector3(s.y * 0.6, -foot * 0.6, -s.x * 1.2)
 
 
 ## Wheels, flaps, wings and nozzles need time to get where the levers say.
@@ -263,6 +301,8 @@ func _surfaces(dt: float) -> void:
 		flap = clampf(nozzle * 1.6, 0.0, 1.0)
 	else:
 		flap = move_toward(flap, NOTCH[notch], dt * 0.38)
+	doors_t = maxf(doors_t - dt, 0.0)
+	doors = move_toward(doors, 1.0 if doors_t > 0.0 else 0.0, dt * (4.5 if doors_t > 0.0 else 1.4))
 	if swings:                                        # a computer sweeps them with the speed; flaps and wheels only work with the wings spread
 		var to := smoothstep(0.55, 0.92, mach) if flap < 0.3 and gear < 0.1 else 0.0
 		swing = move_toward(swing, to, dt * 0.55)
@@ -280,6 +320,10 @@ func _draggy() -> float:
 
 ## What the engine gives now. thrust = its share of everything it has here.
 func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) -> void:
+	if rocket:                                        # the emptier, the lighter, the harder it pushes
+		boost = lit > 0
+		thrust = move_toward(thrust, 0.25 * lit * (0.58 + 0.42 * (1.0 - fuel)), dt * 3.0)
+		return
 	var b := breath(thick)
 	var give := 0.0
 	if by_lever:
@@ -385,6 +429,11 @@ func _engine_on_the_ground(dt: float, b: float) -> void:
 	thrust = lerpf(thrust, give / (burn * b), 1.0 - exp(-5.0 * dt))
 
 
+## How far past the wing's best angle the hands may pull. Coming back from space it falls belly first: that is what slows it down up there.
+func _steepest() -> float:
+	return 1.10 if not rocket else lerpf(1.10, 2.3, smoothstep(1.4, 2.4, mach))
+
+
 ## How well the wing works at x times its best angle.
 func _wing(x: float) -> float:
 	var a := absf(x)
@@ -422,7 +471,7 @@ func _full_real(hold: float) -> Vector2:
 ## How far the stick moves the wing's angle in full real: a little past what the wings are built for, and past the stall when slow.
 func reach_of(hold: float) -> Vector2:
 	var carry := maxf(hold, 1.0)
-	return Vector2(maxf(-0.62, gmin * 1.25 * G / carry), minf(1.16, gmax * 1.25 * G / carry))
+	return Vector2(maxf(-0.62, gmin * 1.25 * G / carry), minf(maxf(1.16, _steepest()), gmax * 1.25 * G / carry))
 
 
 ## The wing's angle with the stick in the middle: whatever carries the jet level at this speed.
@@ -433,7 +482,7 @@ func middle_of(hold: float) -> float:
 ## Pulled too far for too long, one wing lets go before the other and the jet turns round that one. Let go of the stick and it comes out;
 ## the other pedal makes that quicker.
 func _spin_step(dt: float, x: float, by_foot: float) -> void:
-	if absf(x) > 1.10 and speed > 20.0 and hover < 0.3:
+	if absf(x) > 1.10 and speed > 20.0 and hover < 0.3 and not (rocket and mach > 1.2):
 		if drop_side == 0.0:
 			drop_side = 0.02 * (signf(-by_foot) if absf(by_foot) > 0.1 else (signf(slip) if absf(slip) > 0.02 else [-1.0, 1.0].pick_random()))
 		drop_side = move_toward(drop_side, signf(drop_side), dt * 0.32)
@@ -569,7 +618,9 @@ func show_body(dt: float, now: float) -> void:
 	blink = maxf(blink - dt * 7.0, 0.0)
 	for m in mats:
 		m.set_shader_parameter("hurt", 0.75 if blink > 0.35 else 0.0)
-	for f in flames:
+	if rocket:
+		_show_chambers(dt)
+	for f in flames if not rocket else []:
 		var k := (0.42 + 0.34 * thrust) if boost else (0.08 if brake and not by_lever else 0.11 + 0.24 * thrust)
 		var wide: float = f.get_meta("wide")
 		if by_lever and not boost:                    # without the afterburner only a glow, and that grows with the throttle
@@ -590,6 +641,18 @@ func show_body(dt: float, now: float) -> void:
 			trail_a[i].append([body.global_transform * (tips[i] as Vector3), now, trail_on])
 			while trail_a[i].size() > 58:
 				trail_a[i].pop_front()
+
+
+## Four small flames, one for each chamber. Where the air is thin nothing holds them together: they spread out.
+func _show_chambers(dt: float) -> void:
+	var loose := 1.0 - air(position.y)
+	for i in flames.size():
+		var f := flames[i]
+		var on := 1.0 if i < lit and thrust > 0.01 else 0.0
+		var wide: float = f.get_meta("wide")
+		f.scale.x = lerpf(f.scale.x, maxf(wide * on * (1.0 + 2.6 * pow(loose, 3.0)), 0.001), 1.0 - exp(-12.0 * dt))
+		f.scale.y = f.scale.x
+		f.scale.z = lerpf(f.scale.z, maxf((0.42 + 0.30 * loose) * on, 0.001), 1.0 - exp(-12.0 * dt))
 
 
 ## Steer towards a direction. sharp: how eagerly.
@@ -643,11 +706,12 @@ func _show_surfaces(dt: float) -> void:
 			"brake": to = m.way * (0.95 if brake else 0.0)
 			"brake_side": to = m.side * (0.95 if brake else 0.0)
 			"sweep": to = -m.side * swing * 0.84
+			"door": to = -m.side * 1.42 * doors
 			"noz": to = nozzle * NOZZLE
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved

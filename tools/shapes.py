@@ -149,3 +149,50 @@ def bar(p, a, b, r, col, al=.75):
     q.loft([(0, r, r, r), (n, r, r, r)], col, al, 8)
     q.turn(Matrix.Translation(a) @ Vector((0, 1, 0)).rotation_difference(b - a).to_matrix().to_4x4())
     merge(p, q)
+
+
+# ---- what every plane has: stores under the wings, marks, engines, lamps, air brakes, rudders
+def stores(p, spots, col=WHITE, tip=ORANGE):
+    for x, y, z in spots:
+        for s in (-1, 1):
+            p.loft([(y + 1.5, .03, .03, .03, s * x, z), (y + 1.1, .13, .13, .13, s * x, z), (y - 1.2, .13, .13, .13, s * x, z)],
+                   col, .75, 6, cols=[tip, col])
+
+
+def roundel(p, x, y, z, r, up=1):
+    """Haven's mark: an orange disc in a white ring."""
+    for rr, c, dz in ((r, WHITE, .035), (r * .62, ORANGE, .06)):
+        n = 12
+        pts = [(x + rr * math.cos(2 * math.pi * k / n), y + rr * math.sin(2 * math.pi * k / n), z + dz * up) for k in range(n)]
+        p.face([p.bm.verts.new(q) for q in (pts if up > 0 else pts[::-1])], c, .75)       # (its front has to point outwards, and a lone face can't be asked)
+
+
+def nozzle(p, x, z, y0, r, glow=GLOW):
+    """An engine's end: petals round a glowing throat."""
+    p.tube(x, z, y0 - .1, y0 + 1.5, r * .86, r, STEEL, .75, 14, glow)
+    for k in range(14):
+        a = 2 * math.pi * k / 14
+        c, s = math.cos(a), math.sin(a)
+        p.solid([(x + c * r * 1.03 - s * r * .17, y0 + 1.1, z + s * r * 1.03 + c * r * .17), (x + c * r * 1.03 + s * r * .17, y0 + 1.1, z + s * r * 1.03 - c * r * .17),
+                 (x + c * r * .90 + s * r * .13, y0 - .28, z + s * r * .90 - c * r * .13), (x + c * r * .90 - s * r * .13, y0 - .28, z + s * r * .90 + c * r * .13)], [[0, 1, 2, 3]], SMOKE, .75)
+
+
+def lamps(p, x, y, z):
+    p.box(x, y, z, .14, .34, .10, (.25, 1.6, .55), 0.0)
+    p.box(-x, y, z, .14, .34, .10, (1.9, .22, .18), 0.0)
+
+
+def lid(p, y0, y1, wide, z0, z1, col, way=-1):
+    """The air brake: a plate on the back (way -1) or under the belly (way 1) that opens at its rear end."""
+    with p.moving('brake', ((-wide, y0, z0), (wide, y0, z0)), 0, way):
+        p.slab([(-wide, y0, z0, .07), (wide, y0, z0, .07), (wide, y1, z1, .06), (-wide, y1, z1, .06)], col, .75)
+
+
+def fin_rudder(p, pts, col):
+    """The rudder of a single fin: it stands in the middle and turns about its first two points."""
+    with p.moving('rud', (pts[0][:3], pts[1][:3])):
+        p.slab(pts, col, 1.0, (1, 0, 0))
+
+
+def lamps_one(p, s, x, y, z):
+    p.box(s * x, y, z, .14, .34, .10, (.25, 1.6, .55) if s > 0 else (1.9, .22, .18), 0.0)

@@ -98,6 +98,9 @@ func say(t: String, c: Color) -> void:
 func _power(dt: float) -> void:
 	var p := g.player
 	var pad := g.pad
+	if p.rocket:
+		g.xplane.power(dt)
+		return
 	if Snd.easy():                                    # simple: hold the trigger for power, let go to cruise
 		p.by_lever = false
 		p.push = pad.more
@@ -330,7 +333,7 @@ func show_drogue(dt: float) -> void:
 ## A new control gets one line the first time it would help. told: what this player has read before (saved with the options).
 func teach() -> void:
 	var p := g.player
-	if g.hint_t > 0.0 or p.wheels or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0:
+	if g.hint_t > 0.0 or p.wheels or p.rocket or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0:
 		return
 	var told: Dictionary = Snd.opt.told
 	var now := ""

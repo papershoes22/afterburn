@@ -15,7 +15,8 @@ var room: Node3D
 var hud: Hud
 var g: Game
 var plan := {}
-var big := false                  # a flight deck with a yoke
+var big := false                  # a flight deck: a room with a roof
+var yoke := false
 var mats: Array[ShaderMaterial] = []
 var hand: MeshInstance3D          # stick or yoke
 var power: MeshInstance3D
@@ -25,6 +26,7 @@ var map: ColorRect
 var head := Vector2.ZERO          # where the pilot looks: right, up (radians)
 var sway := Vector3.ZERO          # how the turns push the head about
 var tick_t := 0.0
+var loose: Array = []             # the pencil and the card: they float up when nothing weighs anything: [node, place, speed, turn, way]
 
 
 func _init(game: Game, h: Hud) -> void:
@@ -49,9 +51,13 @@ func _ready() -> void:
 	room = Node3D.new()
 	sv.add_child(room)
 	_part("cab_" + str(g.plane.id))
-	big = g.plane.id == "albatross"
-	hand = _part("cab_yoke" if big else "cab_stick")
+	big = plan.get("deck", false)
+	yoke = g.plane.id in ["albatross", "vulture8", "pelican", "ac130"]
+	hand = _part("cab_yoke" if yoke else "cab_stick")
 	power = _part("cab_throttle")
+	if g.player.rocket:
+		for q: Array in [["cab_pencil", Vector3(0.10, -0.33, -0.36)], ["cab_card", Vector3(-0.10, -0.33, -0.34)]]:
+			loose.append([_part(q[0]), q[1], Vector3.ZERO, Basis.from_euler(Vector3(1.4, 0.4, 0.2)), Fx.anywhere() * 0.25, q[1]])
 	board = SubViewport.new()
 	board.disable_3d = true
 	board.transparent_bg = true
@@ -59,11 +65,11 @@ func _ready() -> void:
 	board.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	board.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(board)
-	var draws := [_map, _state, _ball, _engines, _bombs]
+	var draws := [_map, _state, _ball, _engines, _bombs] if not g.player.rocket else [_chambers, _ball]
 	for i in (plan.screens as Array).size():
 		var q: Array = plan.screens[i]
 		var c := _page(Rect2(i * S.x, 0, S.x, S.y), draws[i])
-		if i == 0:
+		if draws[i] == _map:
 			map = ColorRect.new()
 			var m := ShaderMaterial.new()
 			m.shader = preload("res://radar.gdshader")
@@ -156,7 +162,7 @@ func tick(dt: float, k: float) -> void:
 	var d: Dictionary = World.DAYS[g.world.day]
 	var dark := clampf(1.0 - (d.sun_col as Color).get_luminance() * 1.6 * lit, 0.0, 1.0)
 	var s := p.steer
-	if big:
+	if yoke:
 		hand.transform = Transform3D(Basis(Vector3.BACK, -s.x * 0.85), Vector3(0, -0.46, -0.50 + s.y * 0.06))
 	else:
 		hand.transform = Transform3D(Basis(Vector3.RIGHT, s.y * 0.20) * Basis(Vector3.BACK, -s.x * 0.24), Vector3(0.0, -0.80, -0.335))
@@ -169,6 +175,7 @@ func tick(dt: float, k: float) -> void:
 		m.set_shader_parameter("shade", lit * (1.0 - g.mist * 0.8))
 		m.set_shader_parameter("mist", g.mist)
 		m.set_shader_parameter("lamp", 0.55 * dark if g.world.day == "night" else 0.10 * dark)
+	_float_about(dt)
 	mats[1].set_shader_parameter("place", Projection(hand.transform))
 	mats[2].set_shader_parameter("place", Projection(power.transform))
 	if g.hull < float(g.plane.hull) * 0.25 and fmod(g.clock, 0.7) < 0.35:
@@ -176,6 +183,11 @@ func tick(dt: float, k: float) -> void:
 		mats[0].set_shader_parameter("lamp_col", Vector3(1.0, 0.12, 0.06))
 	else:
 		mats[0].set_shader_parameter("lamp_col", Vector3(0.35, 0.60, 0.50))
+	if g.xplane.fire > 0.03:                           # the fire outside shines in
+		var fire := g.xplane.fire * (0.7 + 0.3 * sin(tick_t * 31.0) * sin(tick_t * 17.0))
+		for m in mats:
+			m.set_shader_parameter("lamp", maxf(0.55 * fire, 0.10 * dark))
+			m.set_shader_parameter("lamp_col", Vector3(1.0, 0.42, 0.14))
 	if map:
 		var mm := map.material as ShaderMaterial
 		mm.set_shader_parameter("at", Vector2(p.position.x, p.position.z))
@@ -184,6 +196,32 @@ func tick(dt: float, k: float) -> void:
 	tick_t += dt
 	for c in pages:
 		c.queue_redraw()
+
+
+## Things that lie about in the cockpit: with no weight they rise and wander, and they come down again when the pull is back.
+func _float_about(dt: float) -> void:
+	for i in loose.size():
+		var q: Array = loose[i]
+		var at: Vector3 = q[1]
+		var v: Vector3 = q[2]
+		var gee := g.player.gee
+		if absf(gee) < 0.16 and not g.xplane.held and g.xplane.since > 3.0:
+			v += Vector3(sin(tick_t * 0.31 + i * 2.0) * 0.012, 0.016 if at.y < -0.14 else -0.010, sin(tick_t * 0.23 + i) * 0.008) * dt
+			v -= Vector3(g.player.rates.y, g.player.rates.x, 0) * 0.02 * dt      # the plane turns, they do not
+			for a in 3:                               # the walls are soft
+				var lo: float = [-0.20, -0.34, -0.44][a]
+				var hi: float = [0.20, 0.06, -0.26][a]
+				if at[a] < lo and v[a] < 0.0 or at[a] > hi and v[a] > 0.0:
+					v[a] = -v[a] * 0.5
+			q[3] = ((q[3] as Basis) * Basis((q[4] as Vector3).normalized(), (q[4] as Vector3).length() * dt)).orthonormalized()
+		else:
+			v = (((q[5] as Vector3) - at) * 5.0).limit_length(0.9 * maxf(absf(gee), 0.3))
+			q[3] = (q[3] as Basis).slerp(Basis.from_euler(Vector3(1.4, 0.4 + i, 0.2)), 1.0 - exp(-3.0 * dt)).orthonormalized()
+		q[1] = at + v * dt
+		q[2] = v
+		var n: MeshInstance3D = q[0]
+		n.transform = Transform3D(q[3] as Basis, q[1] as Vector3)
+		(n.material_override as ShaderMaterial).set_shader_parameter("place", Projection(n.transform))
 
 
 # ---------------------------------------------------------------- what the screens show
@@ -228,9 +266,10 @@ func _state(c: Control) -> void:
 		c.draw_rect(Rect2(q + Vector2(0, roundf(16.0 * (1.0 - full))), Vector2(4, roundf(16.0 * full))), LED if full >= 1.0 else Color(0.2, 0.55, 0.32))
 	var left: int = g.load_now.get(g.kind, 0) if g.arm == "bomb" else g.bombs
 	Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
-	Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)
-	c.draw_rect(Rect2(x, 52, 32, 4), Color(0.05, 0.20, 0.14))
-	c.draw_rect(Rect2(x, 52, roundf(32.0 * g.heat), 4), Pix.RED if g.jammed else Pix.FIRE)
+	if not g.plane.gun.has("none"):
+		Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)
+		c.draw_rect(Rect2(x, 52, 32, 4), Color(0.05, 0.20, 0.14))
+		c.draw_rect(Rect2(x, 52, roundf(32.0 * g.heat), 4), Pix.RED if g.jammed else Pix.FIRE)
 	for i in 3:
 		c.draw_rect(Rect2(x + i * 9, 62, 6, 9), Pix.FIRE if i < g.jets else Color(0.05, 0.20, 0.14))
 
@@ -262,33 +301,61 @@ func _ball(c: Control) -> void:
 
 func _engines(c: Control) -> void:
 	_back(c, "ENGINES")
-	for i in 4:
-		var x := 6.0 + i * 19.0
+	var n := maxi((g.plane.flames as Array).size(), 4)
+	var wide := 13.0 if n <= 4 else 7.0
+	for i in n:
+		var x := roundf(6.0 + i * 76.0 / n)
 		var v := clampf(g.player.thrust + 0.012 * sin(tick_t * 7.0 + i * 2.0), 0.0, 1.0)
-		c.draw_rect(Rect2(x, 14, 13, 48), Color(0.05, 0.20, 0.14))
-		c.draw_rect(Rect2(x, 14 + 48.0 * (1.0 - v), 13, 48.0 * v), Pix.FIRE if v > 0.85 else LED)
-		Pix.text(c, Vector2(x + 7, 66), str(int(v * 100.0)), LED, 1, 1, false)
+		c.draw_rect(Rect2(x, 14, wide, 48), Color(0.05, 0.20, 0.14))
+		c.draw_rect(Rect2(x, 14 + 48.0 * (1.0 - v), wide, 48.0 * v), Pix.FIRE if v > 0.85 else LED)
+		if n <= 4:
+			Pix.text(c, Vector2(x + 7, 66), str(int(v * 100.0)), LED, 1, 1, false)
+	if n > 4:
+		Pix.text(c, Vector2(42, 66), "ALL %d: %d" % [n, int(g.player.thrust * 100.0)], LED, 1, 1, false)
+
+
+## The rocket: which of the four chambers burn, the fuel, the gas for the small jets, how hot the skin is.
+func _chambers(c: Control) -> void:
+	_back(c, "ROCKET")
+	var p := g.player
+	for i in 4:
+		var on := i < p.lit
+		var q := Vector2(16 + (i % 2) * 20, 13 + (i / 2) * 14)
+		c.draw_rect(Rect2(q, Vector2(16, 11)), Color(0.05, 0.20, 0.14))
+		if on:
+			c.draw_rect(Rect2(q + Vector2(2, 2), Vector2(12, 7)), Pix.FIRE if fmod(tick_t * 9.0 + i, 1.0) < 0.7 else Pix.GOLD)
+	var rows := [["FUEL", p.fuel, LED if p.fuel > 0.15 else Pix.RED], ["GAS", p.gas, CYAN if p.gas > 0.2 else Pix.RED], ["SKIN", g.xplane.skin / 800.0, Pix.RED if g.xplane.skin > XPlane.HOT * 0.85 else Pix.GOLD]]
+	for i in rows.size():
+		var y := 43.0 + i * 11.0
+		Pix.text(c, Vector2(3, y), rows[i][0], Pix.DIM, 1, 0, false)
+		c.draw_rect(Rect2(30, y + 1, 50, 5), Color(0.05, 0.20, 0.14))
+		c.draw_rect(Rect2(30, y + 1, roundf(50.0 * clampf(rows[i][1], 0.0, 1.0)), 5), rows[i][2])
 
 
 func _bombs(c: Control) -> void:
 	_back(c, "BOMB BAY")
 	var i := 0
+	var all := Planes.bombs(g.plane)
+	var row := 12 if all <= 24 else (18 if all <= 36 else 20)           # many bombs: smaller, in more rows
+	var tall := 17.0 if all <= 24 else (17.0 if all <= 36 else 12.0)
+	var wide := 4.0 if all <= 24 else 3.0
 	for k: String in g.plane.load:                    # each kind in its own colour, the one in hand framed
 		for n in int(g.plane.load[k]):
-			var q := Vector2(4 + (i % 12) * 6.6, 14 + (i / 12) * 25).round()
+			var q := Vector2(4 + (i % row) * (79.0 / row), 14 + (i / row) * (tall + (8.0 if all <= 24 else 5.0))).round()
 			if k == g.kind and g.arm == "bomb":
-				c.draw_rect(Rect2(q + Vector2(0, 19), Vector2(4, 1)), Color.WHITE)
-			c.draw_rect(Rect2(q, Vector2(4, 17)), (Bomb.KINDS[k].col as Color) if n < int(g.load_now[k]) else Color(0.05, 0.20, 0.14))
+				c.draw_rect(Rect2(q + Vector2(0, tall + 2.0), Vector2(wide, 1)), Color.WHITE)
+			c.draw_rect(Rect2(q, Vector2(wide, tall)), (Bomb.KINDS[k].col as Color) if n < int(g.load_now[k]) else Color(0.05, 0.20, 0.14))
 			i += 1
-	Pix.text(c, Vector2(42, 66), "OPEN" if g.arm == "bomb" else "SHUT", Pix.GOLD if g.arm == "bomb" else LED, 1, 1, false)
+	var open := g.player.doors > 0.5 if g.veil.hides() else g.arm == "bomb"
+	Pix.text(c, Vector2(42, 67), "OPEN" if open else "SHUT", Pix.GOLD if open else LED, 1, 1, false)
 
 
 func _dial(c: Control, which: int) -> void:
 	var o := Vector2(24, 24)
 	var p := g.player
 	c.draw_circle(o, 23.5, Color(0.02, 0.02, 0.025))
-	var name_of: String = ["KM/H", "KM", "MACH", "G", "FT/S", "THR"][which]
-	var share: float = [clampf(p.speed * 3.6 / 2600.0, 0, 1), clampf(p.position.y / 24000.0, 0, 1), clampf(p.mach / 3.0, 0, 1), clampf((p.gee + 4.0) / 20.0, 0, 1), clampf(0.5 + p.vel.y / 500.0, 0, 1), p.thrust][which]
+	var name_of: String = ["KM/H", "KM", "MACH", "G", "FT/S", "THR" if not p.rocket else "SKIN"][which]
+	var share: float = [clampf(p.speed * 3.6 / (2600.0 if not p.rocket else 6000.0), 0, 1), clampf(p.position.y / (24000.0 if not p.rocket else 150000.0), 0, 1), clampf(p.mach / (3.0 if not p.rocket else 6.0), 0, 1), clampf((p.gee + 4.0) / 20.0, 0, 1), clampf(0.5 + p.vel.y / (500.0 if not p.rocket else 3000.0), 0, 1), p.thrust if not p.rocket else clampf(g.xplane.skin / 800.0, 0.0, 1.0)][which]
 	for t in 11:
 		var a := deg_to_rad(-225.0 + 27.0 * t)
 		var e := Vector2.from_angle(a)

@@ -1,8 +1,9 @@
 AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
-a robot eighty meters tall, dogfights, takeoffs and landings. Nine planes,
-twenty-four missions, and a whole city you can take apart.
+a robot eighty meters tall, dogfights, takeoffs and landings, and a rocket
+plane that goes to space. Seventeen planes, twenty-five missions, and a
+whole city you can take apart.
 
 
 STARTING IT (Linux PC)
@@ -108,7 +109,7 @@ the ground, a building, the sea or another aircraft costs you one.
 
 THE WAR
 -------
-Eleven missions, all open from the start. The first eight take the
+Twelve missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -131,6 +132,32 @@ Towers fall over and take their neighbors with them. Fire spreads. Fuel and
 gas blow up whatever stands beside them.
 
 
+STEALTH
+-------
+HARPY, JACKDAW, NIGHTJAR and RAVEN are hard to see. Fighters, missile
+launchers and flak notice them late, and aim worse. SEEN (top left) shows
+how much of you they see and how many know where you are. Open bomb doors,
+firing, the afterburner, wheels and the air brake give you away, and so
+does coming too close.
+
+
+EDGE OF SPACE
+-------------
+The last mission of THE WAR, flown with the X-1B, a real rocket plane of
+the 1950s. The real one never reached space; this one has a stronger
+rocket.
+
+1. You hang under PELICAN. Space (right bumper): let go.
+2. Space again for each of the four chambers. Raise the nose to about 60
+   degrees. The fuel lasts 78 seconds.
+3. TOP shows how high you will get. Above 80 km you are in space. Small
+   jets of gas turn you there.  Z (A): time runs faster.
+4. On the way down keep the nose on the horizon: it has to fall belly
+   first and slow down high up. Watch SKIN: above 640 C it comes apart.
+5. No engine for the landing. Come in steep through the green gates, use
+   the air brake (H, left bumper), wheels down late.
+
+
 THE GUNSHIP
 -----------
 The AC-130 circles its target by itself, and you sit at the guns.
@@ -148,18 +175,20 @@ Fly it yourself           N, or press the left stick in
 striders and concrete. The 105 takes four seconds to load.
 
 
-THE TAIL GUNNER
----------------
-In the ALBATROSS press N (or the left stick) to climb into the tail. The
-plane keeps flying by itself; the arrow keys or the left stick still turn
-it and make it climb. Aim at the gold ring in front of a fighter, not at
-the fighter. LONG WAY HOME is a whole mission from back there.
+THE GUNNERS
+-----------
+In the ALBATROSS, the VULTURE and the PELICAN press N (or the left stick)
+to climb into the tail. The PELICAN has two more seats, on its back and
+under its belly: press again. The plane keeps flying by itself; the arrow
+keys or the left stick still turn it and make it climb. Aim at the gold
+ring in front of a fighter, not at the fighter. LONG WAY HOME is a whole
+mission from back there.
 
 
 BOMBING
 -------
 1. Press T until you have the bomb you want.
-2. Press V for the bomb sight (ALBATROSS and CONDOR). The cross lies
+2. Press V for the bomb sight (bombers, CONDOR, NIGHTJAR). The cross lies
    where a bomb dropped now would land. The plane keeps level and holds
    its height by itself: Left and Right steer it, Up and Down change the
    height. With the other planes, aim with the ring on the ground.
@@ -180,7 +209,8 @@ FIRE      A wall of flame that keeps burning and sets houses alight.
 BUSTER    Digs itself in before it goes off. Thick concrete and COLOSSUS.
           It has to hit the roof.
 GUIDED    Steers itself to the target marked in blue.
-BIG ONE   The ALBATROSS carries one. Drop it from high up.
+BIG ONE   ALBATROSS and RAVEN carry one, the VULTURE two. Drop it from
+          high up.
 
 A runway only counts when the bomb hits it. Without electricity the
 launchers of a base are dead.
@@ -198,6 +228,16 @@ ALBATROSS   The bomber: 22 bombs, a bomb sight, a tail gunner's seat, and
             flares against missiles.
 AC-130      The gunship: four propellers, three guns on its left side,
             and a thermal camera.
+VULTURE     Heavy bomber: eight engines, 60 bombs. Hold the button and it
+            lays a whole street flat.
+SKUA        Fast bomber: 30 bombs, faster than sound, wings that sweep.
+PELICAN     Old bomber: four propellers, 36 bombs, three gunners' seats.
+HARPY       Stealth fighter: two engines, six missiles.
+JACKDAW     Stealth strike: one engine, two bunker busters, two guided
+            bombs.
+NIGHTJAR    Stealth attack: no gun, two very heavy guided bombs.
+RAVEN       Stealth bomber: a flying wing, 21 bombs, no gun.
+X-1B        The rocket plane. Only for EDGE OF SPACE.
 SHRIKE      An old one: no afterburner, an engine that takes its time,
             six guns, and the tightest turn of all once it gets slow.
 GANNET      Wings that swing: spread for turning and landing, swept back

@@ -4,7 +4,7 @@ extends Node
 
 func _ready() -> void:
 	const DT := 1.0 / 60.0
-	for p: Dictionary in Planes.LIST:
+	for p: Dictionary in Planes.fleet([]):
 		var out: String = p.name + ": "
 		for v: float in [75.0, float(p.cruise)]:
 			var c := Craft.new()

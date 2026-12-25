@@ -114,6 +114,7 @@ var twirl := 0.0
 var lead_k := 1.0                 # how well this burst is led
 var corner_v := 150.0
 var dizzy := 0.0                  # how long we have been going round in circles
+var knows := 0.0                  # so many seconds more it knows where the player is (veil.gd)
 
 
 func set_up(what: String, how_good: float) -> void:
@@ -253,6 +254,7 @@ func gap_to(at: Vector3) -> float:
 
 
 func think(g: Game, dt: float) -> void:
+	knows = maxf(knows - dt, 0.0)
 	if mode == "takeoff":
 		_take_off(dt)
 		return
@@ -317,7 +319,7 @@ func _fighter(g: Game, dt: float) -> void:
 		burn = 40.0
 		fly(dt)
 		return
-	if who == null or (who == g.player and not g.flying()):
+	if who == null or (who == g.player and (not g.flying() or (side == 1 and not g.veil.sees(self)))):
 		who = null
 	var tail: Craft = g.player if side == 1 else null
 	if tail and g.flying():
@@ -436,7 +438,7 @@ func settle() -> void:
 func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float) -> void:
 	## A crew with a gun that swings: bombers, boats, the boss's turrets.
 	rest -= dt
-	if not g.flying():
+	if not g.flying() or not g.veil.sees(self, reach * 1.25):
 		return
 	var from := body.global_position + Vector3.UP * (box.size.y * 0.3 if kind != "part" else 0.0)
 	var to := g.player.position - from
@@ -505,7 +507,7 @@ func _site(g: Game, dt: float) -> void:
 		return
 	if type != "sam" or dark:
 		return
-	if not g.flying():
+	if not g.flying() or not g.veil.sees(self, 2600.0):
 		return
 	var to := g.player.position - position
 	var yaw := atan2(-to.x, -to.z)

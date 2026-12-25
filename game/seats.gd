@@ -10,6 +10,12 @@ const GUNS: Array[Dictionary] = [
 	{"id": "105", "name": "105 MM", "gap": 0.6, "fast": 620.0, "soft": 520.0, "hard": 420.0, "wide": 52.0, "clip": 1, "reload": 4.0, "loose": 0.0, "shake": 0.75, "say": "GUN105"},
 ]
 const FOV := 25.0
+## The gunners' domes: how far each can turn from straight back (tail) or all round, and up and down from the plane's own level (radians).
+const DOMES := {
+	"tail": {"name": "TAIL GUNNER", "side": 1.25, "low": -0.75, "high": 1.05, "ahead": false},
+	"top": {"name": "TOP GUNNER", "side": 9.0, "low": -0.10, "high": 1.42, "ahead": true},
+	"belly": {"name": "BELLY GUNNER", "side": 9.0, "low": -1.42, "high": 0.12, "ahead": true},
+}
 
 var g: Game
 var at := "pilot"
@@ -50,6 +56,11 @@ func gunning() -> bool:
 	return at != "pilot"
 
 
+## In one of the domes with two machine guns: tail, top or belly.
+func dome() -> bool:
+	return DOMES.has(at)
+
+
 func reset() -> void:
 	at = "pilot"
 	since = 9.0
@@ -68,15 +79,15 @@ func sit(where: String) -> void:
 	g.view_was = g.view
 	hold = g.player.position.y
 	course = Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized()
-	if at == "tail":
-		yaw = atan2(-g.player.att.z.x, -g.player.att.z.z)
-		pitch = 0.0
+	if dome():
+		yaw = atan2(-g.player.att.z.x, -g.player.att.z.z) + (PI if DOMES[at].ahead else 0.0)
+		pitch = {"tail": 0.0, "top": 0.25, "belly": -0.35}[at]
 	elif at == "guns":
 		_find_hub()
 	else:
 		g.aim.reset()
 	Snd.play("whoosh", -12.0, 1.2)
-	g.say_feed({"pilot": "PILOT'S SEAT", "tail": "TAIL GUNNER", "guns": "GUNNER"}[at], Pix.PAPER)
+	g.say_feed("PILOT'S SEAT" if at == "pilot" else ("GUNNER" if at == "guns" else str(DOMES[at].name)), Pix.PAPER)
 
 
 ## The next seat this plane has.
@@ -187,14 +198,14 @@ func tick(dt: float) -> void:
 		g.pad.seat = false
 		if not g.strike.watching:
 			swap()
-	if at == "tail":
+	if dome():
 		_tail(dt)
 	elif at == "guns":
 		_gunship(dt)
 	elif g.plane.has("gunship") and g.state == "fly" and not g.player.wheels:
 		_mate(dt)
 	if view:
-		view.visible = at == "tail" and g.state == "fly" and since > 0.25
+		view.visible = dome() and g.state == "fly" and since > 0.25
 		view.position = Vector3(0, 0, kick * 0.05)
 	var hot := 1.0 if at == "guns" and white and since > 0.35 and g.state == "fly" and not g.strike.watching else 0.0
 	RenderingServer.global_shader_parameter_set("thermal", hot)
@@ -220,9 +231,11 @@ func _tail(dt: float) -> void:
 	var d := _turn(dt, Vector2(1.7, 1.2), lerpf(1.0, 0.45, g.aim.zoom))
 	yaw = wrapf(yaw - d.x, -PI, PI)
 	pitch = clampf(pitch + d.y, -1.1, 1.3)
+	var k: Dictionary = DOMES[at]
 	var back := atan2(-p.att.z.x, -p.att.z.z)         # he can turn his guns so far, and no further
-	yaw = wrapf(back + clampf(wrapf(yaw - back, -PI, PI), -1.25, 1.25), -PI, PI)
-	pitch = clampf(pitch, asin(clampf(p.att.z.y, -1.0, 1.0)) - 0.75, asin(clampf(p.att.z.y, -1.0, 1.0)) + 1.05)
+	yaw = wrapf(back + clampf(wrapf(yaw - back, -PI, PI), -float(k.side), float(k.side)), -PI, PI)
+	var flat := asin(clampf(p.att.z.y, -1.0, 1.0)) * cos(wrapf(yaw - back, -PI, PI))       # how the plane itself is tilted that way
+	pitch = clampf(pitch, flat + float(k.low), flat + float(k.high))
 	if view == null:
 		view = Models.make("tail_guns", 1.0, 0.0, false)
 		view.layers = 1
@@ -426,18 +439,19 @@ func _mate(dt: float) -> void:
 
 func rig() -> Array:
 	var p := g.player
-	if at == "tail":
-		var seat: Vector3 = g.plane.tail_seat
+	if dome():
+		var seat: Vector3 = g.plane[at + "_seat"]
 		eye = p.position + p.pose() * (seat * float(g.plane.size))
 		var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 		var lean := atan2(p.att.x.y, p.att.y.y)       # the horizon tilts with the plane, seen backwards
+		lean *= cos(wrapf(yaw - atan2(-p.att.z.x, -p.att.z.z), -PI, PI))
 		return [eye, b * Basis(Vector3.BACK, lean * 0.85), lerpf(62.0, 30.0, g.aim.zoom)]
 	return [eye, look, lerpf(FOV, 7.5, g.aim.zoom)]
 
 
 ## Nothing of our own plane before the gunner's eyes.
 func hides_plane() -> bool:
-	return at != "pilot" and since > 0.2 and g.state == "fly" and not g.strike.watching
+	return at != "pilot" and since > 0.2 and g.state == "fly" and not g.strike.watching and (at != "top" or pitch > 0.6)
 
 
 func _exit_tree() -> void:

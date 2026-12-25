@@ -20,7 +20,13 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser if
   the graphics chip needs over 11.5 ms for 4 s.
 - `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
-  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's nine planes, all their numbers and limits.
+  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's planes, all their numbers and limits (`SHOW` = their order in
+  the hangar, `special` = only for the sorties that ask for it).
+- `veil.gd` (`game.veil`) = how well the enemy sees the player. The only place that decides it: whoever shoots, chases or locks on asks
+  `veil.sees(foe, reach)` first; `blur()` and `grip()` say how badly they aim. Ordinary planes are always seen. A stealth plane shows only its
+  `stealth` share until bomb doors, guns, the afterburner, wheels, the air brake or being close give it away.
+- `xplane.gd` (`game.xplane`) = the X-1B: hanging under PELICAN, four chambers, fuel, small jets, heat, and its sortie's steps (`{"x": ...}`). The
+  flying is in `craft.gd` (`rocket`: an engine without air, `_small_jets`, `_steepest` = falling belly first).
 - Four ways to steer (`Snd.opt.steer`): 0 simple (`auto` + `want`, the engine follows `push`), 1 assisted (`_by_hand`: the stick asks for G, a
   computer keeps the path), 2 full real (`bare`, `_full_real`: the stick sets the wing's angle; stalls, spins, no limits), 3 aim (`guided`, `guide`,
   `_instructor`: War Thunder's mouse aim; `aim.gd` moves the circle and its camera). There is no trim: it was hard to use, so the plane carries
@@ -29,7 +35,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `hands.gd` (`game.hands`) = throttle, flaps, nozzles, wheels, brake parachute, what tears off, and the one-line tips a player sees once
   (`teach`). `HANDS`, `KEYS` and `MOUSE` in `main.gd` = every key and button, laid out like War Thunder's. What the two sticks do depends on
   `game.grip()`: "stick", "point" (AIM) or "gun" (gunners, bomb camera).
-- `seats.gd` (`game.seats`) = who the player is: "pilot", "tail" (Albatross) or "guns" (AC-130). The plane flies itself meanwhile. Also the
+- `seats.gd` (`game.seats`) = who the player is: "pilot", a gunner in one of the `DOMES` ("tail", "top", "belly") or "guns" (AC-130). The plane flies itself meanwhile. Also the
   gunship's three guns, its circle and its thermal picture (`thermal` in the shaders: every material has a `heat`).
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
@@ -51,7 +57,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `foe.gd` = everybody else and the ground targets (the TYPES table has all their numbers). `hud.gd` = sights, markers, radio, the bomb camera's
   and the bomb sight's picture (`scope.gdshader` = its eyepiece). `screens.gd` = menus.
 - `air.gdshaderinc` = haze and the bend of the world, shared by every shader. `terrain.gdshader` draws the whole world in one full-screen square: one
-  ray per pixel over the height map, a second through the clouds, then the sky up to space. `world.gd` has the times of day and the same sums
+  ray per pixel over the height map, a second through the clouds, then the sky up to space. Above `GLOBE_LO` the far ground turns into `globe`:
+  continents and weather from five sizes of noise, because the map repeats; `limb` = the thin blue air seen from outside. `world.gd` has the times of day and the same sums
   for the ground (`sunk`, `thin`, `roof_y` must stay equal to the shader's).
 - A face with alpha .62, .65 or .68 is a front with windows: `toon.gdshader` draws them, lit, dark, broken or burning. Never model windows for the
   city.
@@ -63,16 +70,16 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 ## Tools (tools/)
 - Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `robots.py`,
-  `shapes.py` = what all use), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `shapes.py` = what all use), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
-- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 23 = the war, 24 = free
+- `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 24 = the war, 25 = free
   fire, -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
-  round; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
+  round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `look_war.tscn --sortie 21 --at marcher`
   = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
@@ -98,6 +105,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
 - The engine's extra depth pass drew the land twice (its shader walks a ray for every pixel). It is off in `project.godot`; leave it off.
 - `Dictionary` steps in `sorties.gd` are read-only, and a lambda that runs later must not hold a `Foe`: it may be gone by then.
+- The player's VULTURE is `vulture8` in the code: the enemy's ace was `vulture` first. Two models must not share a name.
+- A plane that has to be asked for (`special`) is not in `Planes.fleet([])`. Loops over the hangar go through `Screens.fleet`, not `Planes.LIST`.
 - After adding a class file, one import; before that every script that names it fails to parse.
 
 ## Making a release

@@ -28,7 +28,7 @@ func level(c: Craft, h: float) -> void:
 
 
 func _ready() -> void:
-	for p: Dictionary in Planes.LIST:
+	for p: Dictionary in Planes.fleet([]):
 		var out: String = p.name + ": level at "
 		for l: float in [0.3, 0.5, 0.7, 1.0, 1.1]:
 			var c := fresh(p, 300, p.cruise)

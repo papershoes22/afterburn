@@ -287,10 +287,11 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	for i in Planes.LIST.size():
-		check("the hangar shows %s" % Planes.LIST[s.sel].name, m.game.plane.id == Planes.LIST[s.sel].id)
+	check("the hangar has every plane but the rocket", s.fleet.size() == Planes.LIST.size() - 1)
+	for i in s.fleet.size():
+		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
 		await wait(0.7)
-		await shot("hangar_" + str(Planes.LIST[s.sel].id))
+		await shot("hangar_" + str(s.fleet[s.sel].id))
 		await tap("right")
 	await tap("left")
 	await tap("right")
@@ -621,6 +622,9 @@ func run() -> void:
 	await _seats()
 	await _hover()
 	await _drogue()
+	await _domes()
+	await _unseen()
+	await _rocket()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
 
@@ -962,6 +966,137 @@ func _seats() -> void:
 	await tap("seat")
 	await wait(0.4)
 	check("and back to the guns", g.seats.at == "guns")
+
+
+## PELICAN's three gunners: tail, top, belly, and back to the pilot.
+func _domes() -> void:
+	m.save.plane = "pelican"
+	m.game.plane = Planes.find("pelican")
+	m.fly(Sorties.STRIKES + 1)
+	await wait(1.8)
+	var g := m.game
+	g.safe = 9999.0
+	for id: String in ["tail", "top", "belly"]:
+		await tap("seat")
+		await wait(0.6)
+		check("into PELICAN's seat: %s" % id, g.seats.at == id and g.grip() == "gun")
+		var y := g.seats.yaw
+		await sight("left", 0.4)
+		check("the %s guns turn" % id, wrapf(g.seats.yaw - y, -PI, PI) > 0.1)
+		if id != "tail":
+			var p := g.seats.pitch
+			await sight("up" if id == "top" else "down", 0.4)
+			check("the %s guns go %s" % [id, "up" if id == "top" else "down"], (g.seats.pitch - p) * (1.0 if id == "top" else -1.0) > 0.08)
+		var f := g.fired
+		put("fire", true)
+		await wait(0.5)
+		await shot("dome_" + id)
+		put("fire", false)
+		check("the %s guns fire" % id, g.fired > f + 6)
+	await tap("seat")
+	await wait(0.5)
+	check("and round to the pilot", g.seats.at == "pilot")
+	await shot("pelican")
+
+
+## A stealth plane: unseen until its doors open.
+func _unseen() -> void:
+	m.save.plane = "raven"
+	m.game.plane = Planes.find("raven")
+	m.fly(Sorties.STRIKES + 1)
+	await wait(2.4)
+	var g := m.game
+	g.safe = 9999.0
+	check("RAVEN is hard to see", g.veil.hides() and g.veil.now < 0.2)
+	await shot("unseen")
+	var f := g.fired
+	await tap("fire")
+	check("it has no gun, and says so", g.fired == f and g.feed.any(func(e: Array) -> bool: return String(e[0]).begins_with("NO GUN")))
+	var n := g.bombs
+	await tap("rocket", 0.05)
+	await wait(0.3)
+	check("a bomb drops, and the doors give it away", g.bombs == n - 1 and g.player.doors > 0.6 and g.veil.now > 0.5 and g.veil.why == "DOORS")
+	await shot("doors")
+	await wait(5.0)
+	check("the doors shut, and it fades again", g.player.doors < 0.05 and g.veil.now < 0.3)
+
+
+## The X-1B: let go, chambers one by one, back off, the small jets, faster time, and the results.
+func _rocket() -> void:
+	var which := 0
+	while Sorties.LIST[which].id != "space":
+		which += 1
+	var s := m.screens
+	m.title(func() -> void: s.show_hangar(which))
+	await wait(1.6)
+	check("the space mission has only the X-1B", s.page == "hangar" and s.fleet.size() == 1 and m.game.plane.id == "x1b")
+	await wait(0.6)
+	await shot("hangar_x1b")
+	await tap("ok")
+	await wait(1.8)
+	var g := m.game
+	var p := g.player
+	check("it hangs under PELICAN", g.xplane.held and p.rocket and g.sortie == which)
+	await shot("carried")
+	await tap("view")
+	await wait(1.2)
+	await shot("carried_cockpit")
+	await tap("view")
+	await tap("view")
+	await wait(1.0)
+	await tap("rocket")
+	await wait(0.4)
+	check("the bomb button lets go", not g.xplane.held and p.lit == 0)
+	await wait(1.2)
+	await tap("rocket")
+	check("again: the first chamber", p.lit == 1)
+	await wait(0.4)
+	put("boost", true)
+	await wait(1.8)
+	put("boost", false)
+	check("the throttle lights the others one by one", p.lit == 4 and is_equal_approx(p.lever, 1.0))
+	await shot("chambers")
+	await wait(0.5)
+	put("less", true)
+	await wait(0.2)
+	put("less", false)
+	check("and less puts one out", p.lit == 3)
+	check("it burns fuel", p.fuel < 1.0)
+	p.fuel = 0.0
+	p.position.y = 90000.0
+	p.vel = Vector3(0, 300, -600)
+	p.rates = Vector3.ZERO
+	p.face(Vector3(0, 0.1, -1).normalized())
+	p.vel = Vector3(0, 300, -600)
+	await wait(0.6)
+	check("no fuel, no fire", p.lit == 0)
+	var gas := p.gas
+	var a := p.att
+	lean("up", true)
+	await wait(1.2)
+	lean("up", false)
+	check("in space the small jets turn it, and cost gas", p.firm < 0.05 and (-a.z).angle_to(-p.att.z) > 0.15 and p.gas < gas)
+	await wait(0.6)
+	check("nothing weighs anything", absf(p.gee) < 0.05)
+	await shot("in_space")
+	await tap("roll")
+	check("the roll button makes time run faster", g.xplane.quick)
+	await tap("roll")
+	check("and as usual again", not g.xplane.quick)
+	await tap("view")
+	await wait(4.0)
+	await shot("floating")
+	await tap("view")
+	await tap("view")
+	p.vel = Vector3(0, -900, -700)
+	p.position.y = 42000.0
+	await wait(2.5)
+	check("coming back, the skin gets hot", g.xplane.skin > 60.0 and g.xplane.fire > 0.05)
+	await shot("fire")
+	s.show_debrief({"won": true, "sortie": which, "rocket": [124500.0, 1398.0, 455.0], "kills": 0, "score": 5000, "time": 520.0, "accuracy": 0.0, "jets_lost": 0, "grade": "S", "wave": 0})
+	await wait(1.9)
+	check("the results speak of height and heat", s.page == "debrief")
+	await shot("space_results")
 
 
 ## The jump jet: nozzles down, standing still, up, down, and off again.

@@ -303,7 +303,7 @@ func _march(f: Foe, dt: float) -> void:
 	if not g.flying():
 		return
 	var me := g.player.position - from
-	if me.length() < 1500.0 and randf() < 0.30:       # up at us: it looks worse than it is
+	if me.length() < 1500.0 and randf() < 0.30 and g.veil.sees(f, 1500.0):       # up at us: it looks worse than it is
 		var lead := me + g.player.vel * (me.length() / 520.0)
 		for i in 3:
 			g.foe_shoots(f, from, (lead.normalized() + Fx.anywhere() * 0.035).normalized(), 520.0)
@@ -377,7 +377,7 @@ func _stride(f: Foe, dt: float) -> void:
 	f.position = keep
 	if g.flying() and f.rocket_t <= 0.0 and g.rockets_at_me() < 2:
 		var to := g.player.position - f.position
-		if to.length() < 2200.0 and to.length() > 300.0:
+		if to.length() < 2200.0 and to.length() > 300.0 and g.veil.sees(f, 2600.0):
 			f.rocket_t = randf_range(22.0, 32.0) - g.skill * 4.0
 			g.foe_rocket(f, g.player, f.position + Vector3.UP * 26.0, (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 1.1).normalized())
 
@@ -407,7 +407,7 @@ func _tower_over(f: Foe, dt: float) -> void:
 	_legs(f, dt, 0.0 if busy or there else 1.0)
 	if int(was / PI) != int(f.pace / PI):
 		_foot(f, 5.0, 26.0, 1400.0)
-	if g.flying() and f.rocket_t <= 0.0 and g.rockets_at_me() < 2:
+	if g.flying() and f.rocket_t <= 0.0 and g.rockets_at_me() < 2 and g.veil.sees(f, 3000.0):
 		f.rocket_t = randf_range(9.0, 14.0)
 		for s: float in [-1.0, 1.0]:
 			g.foe_rocket(f, g.player, f.position + Vector3.UP * 66.0 + f.frame.x * s * 17.0, (f.frame.x * s * 0.5 + Vector3.UP).normalized())
@@ -431,7 +431,7 @@ func _beam(f: Foe, dt: float) -> void:
 		return
 	if f.beam_t + dt >= 0.0:                          # it begins: from where to where
 		var me := g.player.position - f.position
-		var at_us: bool = g.flying() and me.length() < 1500.0 and randf() < 0.45
+		var at_us: bool = g.flying() and me.length() < 1500.0 and randf() < 0.45 and g.veil.sees(f, 1500.0)
 		var side: Vector3 = f.frame.x * [-1.0, 1.0].pick_random()
 		if at_us:
 			f.beam_at = g.player.position + g.player.vel * 0.9 - side * 240.0

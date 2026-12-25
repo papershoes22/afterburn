@@ -84,7 +84,8 @@ func hands(dt: float) -> void:
 		return
 	gap_t = 0.45
 	if g.kind == "iron" and g.big_plane():
-		gap_t = 0.20
+		gap_t = g.plane.get("stick", 0.20)
+	g.player.doors_t = maxf(g.player.doors_t, 2.6)      # they open for the bomb, and shut again
 	g.load_now[g.kind] -= 1
 	g.bombs_out += 1
 	g.used["bomb"] = true

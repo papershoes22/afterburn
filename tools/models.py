@@ -18,53 +18,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import buildings
 import city
+import fleet
 import robots
 from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
-                    Part, bar, merge)
+                    Part, bar, fin_rudder, lamps, lamps_one, lid, merge, nozzle, roundel, stores)
 
 OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
-
-
-def stores(p, spots, col=WHITE, tip=ORANGE):
-    for x, y, z in spots:
-        for s in (-1, 1):
-            p.loft([(y + 1.5, .03, .03, .03, s * x, z), (y + 1.1, .13, .13, .13, s * x, z), (y - 1.2, .13, .13, .13, s * x, z)],
-                   col, .75, 6, cols=[tip, col])
-
-
-def roundel(p, x, y, z, r, up=1):
-    """Haven's mark: an orange disc in a white ring."""
-    for rr, c, dz in ((r, WHITE, .035), (r * .62, ORANGE, .06)):
-        n = 12
-        pts = [(x + rr * math.cos(2 * math.pi * k / n), y + rr * math.sin(2 * math.pi * k / n), z + dz * up) for k in range(n)]
-        p.face([p.bm.verts.new(q) for q in (pts if up > 0 else pts[::-1])], c, .75)       # (its front has to point outwards, and a lone face can't be asked)
-
-
-def nozzle(p, x, z, y0, r, glow=GLOW):
-    """An engine's end: petals round a glowing throat."""
-    p.tube(x, z, y0 - .1, y0 + 1.5, r * .86, r, STEEL, .75, 14, glow)
-    for k in range(14):
-        a = 2 * math.pi * k / 14
-        c, s = math.cos(a), math.sin(a)
-        p.solid([(x + c * r * 1.03 - s * r * .17, y0 + 1.1, z + s * r * 1.03 + c * r * .17), (x + c * r * 1.03 + s * r * .17, y0 + 1.1, z + s * r * 1.03 - c * r * .17),
-                 (x + c * r * .90 + s * r * .13, y0 - .28, z + s * r * .90 - c * r * .13), (x + c * r * .90 - s * r * .13, y0 - .28, z + s * r * .90 + c * r * .13)], [[0, 1, 2, 3]], SMOKE, .75)
-
-
-def lamps(p, x, y, z):
-    p.box(x, y, z, .14, .34, .10, (.25, 1.6, .55), 0.0)
-    p.box(-x, y, z, .14, .34, .10, (1.9, .22, .18), 0.0)
-
-
-def lid(p, y0, y1, wide, z0, z1, col, way=-1):
-    """The air brake: a plate on the back (way -1) or under the belly (way 1) that opens at its rear end."""
-    with p.moving('brake', ((-wide, y0, z0), (wide, y0, z0)), 0, way):
-        p.slab([(-wide, y0, z0, .07), (wide, y0, z0, .07), (wide, y1, z1, .06), (-wide, y1, z1, .06)], col, .75)
-
-
-def fin_rudder(p, pts, col):
-    """The rudder of a single fin: it stands in the middle and turns about its first two points."""
-    with p.moving('rud', (pts[0][:3], pts[1][:3])):
-        p.slab(pts, col, 1.0, (1, 0, 0))
 
 
 def merlin():
@@ -360,10 +319,6 @@ def gannet():
     p.hinged('rud', [([(1.53, -7.5, .80, .24), (1.71, -8.0, 2.68, .17), (1.71, -8.98, 2.68, .06), (1.53, -8.62, .80, .08)], INKY, (.995, 0, -.096))])
     lid(p, -5.2, -7.5, .55, .50, .30, FOG)
     stores(p, [(2.6, 1.6, -.42), (.5, 1.0, -.92), (.5, -2.4, -.80)])
-
-
-def lamps_one(p, s, x, y, z):
-    p.box(s * x, y, z, .14, .34, .10, (.25, 1.6, .55) if s > 0 else (1.9, .22, .18), 0.0)
 
 
 def kingfisher():
@@ -765,7 +720,7 @@ def cabin(name, wide=.46, bow=.62, top=.40, sill=-.235, thick=.030, deep=.055, i
             fs.append([i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j])
     p.solid(pts, fs, black, .75)
     # ---- screens' frames with their buttons (the pictures themselves are put in by the game)
-    info = {'screens': [], 'dials': [], 'wide': wide, 'bow': bow, 'top': top, 'sill': sill, 'thick': thick, 'rear': rear, 'dash': dash}
+    info = {'screens': [], 'dials': [], 'wide': wide, 'bow': bow, 'top': top, 'sill': sill, 'thick': thick, 'rear': rear, 'dash': dash, 'deck': flight_deck}
     for x, z, w, h in mfds:
         y = face(z)
         p.box(x, y - .006, z, w + .042, .022, h + .042, black)
@@ -886,6 +841,31 @@ def cabins():
           mfds=((-.215, -.340, .180, .165), (.215, -.340, .180, .165), (0, -.355, .165, .170)), dials=((-.365, -.290, .040), (.365, -.290, .040), (-.365, -.385, .040), (.365, -.385, .040), (-.075, -.505, .034), (.075, -.505, .034)))
     cabin('kingfisher', wide=.47, bow=.60, top=.43, sill=-.255, thick=.028, deep=.05, inside=(.33, .40, .39), trim=(.48, .56, .55), dash=-.200,
           mfds=((-.200, -.345, .182, .170), (.200, -.345, .182, .170), (0, -.490, .150, .140)), dials=((-.352, -.310, .038), (.352, -.310, .038), (-.352, -.400, .038), (.352, -.400, .038)))
+    # ---- the second half of the fleet (fleet.py has the planes themselves)
+    cabin('vulture8', wide=.94, bow=.70, top=.47, sill=-.215, inside=(.35, .38, .37), trim=(.45, .48, .48), dash=-.185, flight_deck=True,
+          mfds=((-.300, -.330, .210, .170), (.300, -.330, .210, .170), (0, -.330, .210, .170), (-.600, -.330, .175, .155), (.600, -.330, .175, .155)), dials=((-.790, -.300, .038), (.790, -.300, .038), (-.790, -.395, .038), (.790, -.395, .038)))
+    cabin('skua', wide=.74, bow=.70, top=.44, sill=-.205, inside=(.33, .37, .42), trim=(.46, .52, .58), dash=-.180, flight_deck=True,
+          mfds=((-.250, -.330, .190, .160), (.250, -.330, .190, .160), (0, -.330, .190, .160), (-.475, -.330, .150, .145), (.475, -.330, .150, .145)), dials=((-.620, -.300, .036), (.620, -.300, .036), (-.620, -.390, .036), (.620, -.390, .036)))
+    cabin('pelican', wide=.88, bow=.70, top=.50, sill=-.240, inside=(.36, .38, .30), trim=(.56, .58, .56), dash=-.210, flight_deck=True, old=True,
+          mfds=((-.420, -.345, .150, .140), (.420, -.345, .150, .140), (0, -.500, .160, .140)),
+          dials=((-.200, -.310, .046), (.200, -.310, .046), (-.070, -.330, .044), (.070, -.330, .044), (-.235, -.425, .040), (.235, -.425, .040)))
+    cabin('raven', wide=.80, bow=.70, top=.42, sill=-.200, inside=(.27, .29, .32), trim=(.38, .41, .45), dash=-.175, flight_deck=True,
+          mfds=((-.265, -.330, .215, .185), (.265, -.330, .215, .185), (0, -.330, .215, .185), (-.520, -.330, .180, .165), (.520, -.330, .180, .165)), dials=((-.700, -.330, .034), (.700, -.330, .034)))
+    cabin('nightjar', wide=.44, bow=.58, top=.370, sill=-.215, thick=.050, deep=.10, inside=(.26, .27, .30), trim=(.33, .35, .39), dash=-.185, posts=((.30, 0),),
+          mfds=((-.205, -.345, .170, .160), (.205, -.345, .170, .160), (0, -.405, .185, .170)), dials=((-.352, -.305, .036), (.352, -.305, .036), (-.352, -.395, .036), (.352, -.395, .036)))
+    cabin('harpy', wide=.46, bow=0, top=.43, sill=-.270, inside=(.31, .34, .38), trim=(.45, .49, .54), dash=-.205, rear=-.38,
+          mfds=((-.220, -.350, .200, .185), (.220, -.350, .200, .185), (0, -.425, .205, .190)), dials=((-.385, -.315, .034), (.385, -.315, .034)))
+    cabin('jackdaw', wide=.46, bow=.60, top=.42, sill=-.260, thick=.032, deep=.06, inside=(.34, .35, .36), trim=(.50, .52, .54), dash=-.200, rear=-.36,
+          mfds=((-.232, -.355, .218, .205), (.232, -.355, .218, .205), (0, -.420, .218, .190)), dials=((-.395, -.320, .030), (.395, -.320, .030)))
+    cabin('x1b', wide=.36, bow=.50, top=.300, sill=-.150, thick=.060, deep=.10, inside=(.30, .34, .32), trim=(.62, .64, .65), dash=-.165, posts=((.20, 0),), old=True,
+          mfds=((0, -.400, .150, .150), (.165, -.420, .120, .115)),
+          dials=((-.205, -.285, .046), (-.085, -.275, .046), (.085, -.275, .046), (.205, -.285, .046), (-.215, -.400, .042), (-.140, -.500, .036)))
+    p = Part('cab_pencil')                              # what floats up when nothing weighs anything any more
+    p.loft([(.075, .001, .001, .001), (.062, .0045, .0045, .0045), (-.060, .0045, .0045, .0045), (-.072, .0045, .0045, .0045)], AMBER, .75, 8, cols=[SMOKE, AMBER, CRIMSON])
+    p = Part('cab_card')
+    p.box(0, 0, 0, .070, .100, .0016, WHITE)
+    for k in range(6):
+        p.box(-.004, .034 - k * .013, .0011, .050 - .006 * (k % 3), .0028, .0010, (.30, .32, .36))
     glove, sleeve = (.20, .22, .17), (.27, .31, .22)
     p = Part('cab_stick')                               # turns about its foot
     p.post(0, 0, 0, .25, .017, .014, SMOKE, .75, 8)
@@ -1004,7 +984,7 @@ def write():
     for name, p in PARTS.items():
         bmesh.ops.triangulate(p.bm, faces=p.bm.faces[:])
         p.bm.normal_update()
-        big = {'leviathan': .75, 'chute': 1.2}.get(name, .62)      # faces closer than this many radians share light
+        big = {'leviathan': .75, 'chute': 1.2, 'nightjar': .10}.get(name, .62)      # faces closer than this many radians share light
         # one normal per place, for the outline
         at = {}
         for f in p.bm.faces:
@@ -1043,6 +1023,6 @@ def write():
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, bits, buildings.make_all, city.make_all, robots.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, robots.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
     make()
 write()

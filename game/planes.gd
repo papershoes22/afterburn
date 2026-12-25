@@ -5,6 +5,7 @@ class_name Planes
 ## flaps: the speeds (km/h, as the wing feels them) above which combat, take-off and landing flaps tear off (0 = it hasn't got that step),
 ## wheels: the same for the wheels, vne: for the whole plane (full real). lag: how slowly the engine follows the throttle. burner: has an
 ## afterburner. para: has a brake parachute. swings: its wings sweep back. jump: its nozzles turn down.
+## stealth, stick, special, burn_s, sight: see there. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
 const LIST := [
@@ -82,7 +83,81 @@ const LIST := [
 		"tips": Vector3(5.3, 0.34, 3.1), "eye": Vector3(0, 1.25, -4.5), "nose": 8.2, "tail": 8.0, "leg": 2.6, "legs": [Vector3(0, -0.9, -3.6), Vector3(0.35, -0.9, 2.2)], "load": {"iron": 2, "smart": 1, "cluster": 1}, "blast": 240.0,
 		"flaps": [0, 830, 555], "wheels": 650, "vne": 1140, "lag": 0.9, "para": false, "burner": false, "jump": true,
 	},
+	# ---- hard to see (veil.gd). stealth: how much of an ordinary plane an enemy sees of it, doors shut and guns quiet
+	{
+		"id": "harpy", "name": "HARPY", "role": "STEALTH FIGHTER", "size": 1.6, "hull": 96.0, "rack": 6, "reload": 5.5,
+		"text": "They look right at it and see nothing, until it opens its doors. Fast, and it can turn.",
+		"gmax": 13.2, "corner": 162.0, "mil": 10.2, "burn": 16.8, "top": 398.0, "ram": 0.44, "pk": 1.05, "roll": 3.9, "cruise": 215.0,
+		"gun": {"gap": 0.058, "dmg": 4.2, "heat": 0.0165}, "flames": [Vector3(-0.92, 0.02, 8.7), Vector3(0.92, 0.02, 8.7)], "wide": 0.56,
+		"tips": Vector3(6.9, 0.02, 3.5), "eye": Vector3(0, 1.08, -5.55), "nose": 10.6, "tail": 9.6, "leg": 3.0, "legs": [Vector3(0, -0.7, -5.6), Vector3(1.9, -0.6, 1.6)], "load": {"smart": 2}, "blast": 250.0,
+		"flaps": [1000, 640, 465], "wheels": 540, "vne": 1580, "lag": 1.5, "para": false, "stealth": 0.20,
+	},
+	{
+		"id": "jackdaw", "name": "JACKDAW", "role": "STEALTH STRIKE", "size": 1.6, "hull": 108.0, "rack": 4, "reload": 6.0,
+		"text": "One big engine, and two bunker busters where nobody can see them. Slips in, knocks, slips out.",
+		"gmax": 10.4, "corner": 160.0, "mil": 8.6, "burn": 14.4, "top": 364.0, "ram": 0.34, "pk": 1.20, "roll": 3.4, "cruise": 198.0,
+		"gun": {"gap": 0.062, "dmg": 4.4, "heat": 0.0175}, "flames": [Vector3(0, 0.02, 8.1)], "wide": 0.72,
+		"tips": Vector3(5.6, 0.04, 2.3), "eye": Vector3(0, 1.14, -4.40), "nose": 8.6, "tail": 8.2, "leg": 2.8, "legs": [Vector3(0, -0.7, -4.4), Vector3(1.6, -0.6, 1.2)], "load": {"deep": 2, "smart": 2}, "blast": 330.0,
+		"flaps": [980, 610, 460], "wheels": 520, "vne": 1500, "lag": 1.8, "para": false, "stealth": 0.26,
+	},
+	{
+		"id": "nightjar", "name": "NIGHTJAR", "role": "STEALTH ATTACK", "size": 1.6, "hull": 88.0, "rack": 2, "reload": 9.0,
+		"text": "Flat plates, no gun, two very heavy guided bombs. Fly in alone, hit two things, go home.",
+		"gmax": 6.2, "corner": 150.0, "mil": 6.8, "burn": 6.8, "top": 296.0, "ram": 0.15, "pk": 2.4, "roll": 2.4, "cruise": 188.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(-1.3, 0.18, 6.1), Vector3(1.3, 0.18, 6.1)], "wide": 0.20,
+		"tips": Vector3(6.5, 0.02, 4.9), "eye": Vector3(0, 1.28, -3.85), "nose": 8.4, "tail": 8.0, "leg": 2.6, "legs": [Vector3(0, -0.6, -4.8), Vector3(1.7, -0.5, 1.0)], "load": {"smart": 2}, "blast": 640.0,
+		"flaps": [0, 540, 430], "wheels": 520, "vne": 1100, "lag": 1.6, "para": true, "burner": false, "stealth": 0.15, "sight": true, "flares": true, "cut": Vector3(0.75, 1.5, 1.0),
+	},
+	{
+		"id": "raven", "name": "RAVEN", "role": "STEALTH BOMBER", "size": 1.6, "hull": 215.0, "rack": 2, "reload": 9.0,
+		"text": "A wing and nothing else. 21 bombs, most of them guided, and no gun: it is not supposed to be seen.",
+		"gmax": 4.6, "corner": 122.0, "mil": 6.2, "burn": 6.2, "top": 290.0, "ram": 0.15, "pk": 2.6, "roll": 1.45, "cruise": 172.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.3,
+		"tips": Vector3(15.4, 0.10, 3.2), "eye": Vector3(0, 1.26, -4.75), "nose": 8.3, "tail": 3.8, "leg": 2.7, "legs": [Vector3(0, -0.5, -5.0), Vector3(2.6, -0.4, 0.2)], "load": {"smart": 8, "iron": 8, "deep": 4, "giant": 1}, "blast": 380.0,
+		"flaps": [0, 520, 400], "wheels": 470, "vne": 1080, "lag": 2.3, "para": false, "burner": false, "stealth": 0.12, "flares": true, "cut": Vector3(1.45, 2.2, 1.6),
+	},
+	# ---- heavy bombers. stick: seconds between two bombs of a row
+	{
+		"id": "vulture8", "name": "VULTURE", "role": "HEAVY BOMBER", "size": 1.6, "hull": 520.0, "rack": 4, "reload": 9.0,
+		"text": "Eight engines and 60 bombs. Hold the button and it lays down a whole street. Needs a lot of sky to turn.",
+		"gmax": 3.8, "corner": 128.0, "mil": 5.6, "burn": 5.6, "top": 282.0, "ram": 0.15, "pk": 2.8, "roll": 0.95, "cruise": 160.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "wide": 0.36,
+		"flames": [Vector3(-5.4, -0.30, -0.65), Vector3(5.4, -0.30, -0.65), Vector3(-6.6, -0.30, -0.65), Vector3(6.6, -0.30, -0.65), Vector3(-11.0, -0.42, 3.75), Vector3(11.0, -0.42, 3.75), Vector3(-12.2, -0.42, 3.75), Vector3(12.2, -0.42, 3.75)],
+		"tips": Vector3(19.0, 0.56, 8.0), "eye": Vector3(0, 1.76, -13.75), "nose": 17.2, "tail": 17.4, "leg": 3.7, "legs": [Vector3(0, -1.2, -10.4), Vector3(1.9, -1.1, 4.2), Vector3(13.6, 0.4, 5.6)], "load": {"iron": 36, "cluster": 8, "fire": 8, "deep": 6, "giant": 2}, "blast": 360.0,
+		"flaps": [0, 560, 420], "wheels": 480, "vne": 1080, "lag": 3.0, "para": true, "burner": false, "stick": 0.11,
+		"tail_gun": true, "flares": true, "seats": ["tail"], "tail_seat": Vector3(0, 1.0, 18.4), "cut": Vector3(1.85, 4.8, 4.0),
+	},
+	{
+		"id": "skua", "name": "SKUA", "role": "FAST BOMBER", "size": 1.6, "hull": 300.0, "rack": 4, "reload": 8.0,
+		"text": "30 bombs, faster than sound, best at the height of the treetops. It is gone before they look up.",
+		"gmax": 6.0, "corner": 150.0, "mil": 6.8, "burn": 12.8, "top": 372.0, "ram": 0.40, "pk": 1.30, "roll": 1.9, "cruise": 215.0,
+		"gun": {"gap": 0.080, "dmg": 4.4, "heat": 0.0160}, "flames": [Vector3(-1.76, -0.72, 9.4), Vector3(1.76, -0.72, 9.4), Vector3(-2.84, -0.72, 9.4), Vector3(2.84, -0.72, 9.4)], "wide": 0.46,
+		"tips": Vector3(14.2, 0.16, 2.5), "tips_back": Vector3(9.1, 0.16, 9.8), "eye": Vector3(0, 1.20, -11.7), "nose": 16.6, "tail": 14.8, "leg": 3.3, "legs": [Vector3(0, -1.0, -10.0), Vector3(2.0, -1.0, 2.4)], "load": {"iron": 16, "cluster": 6, "smart": 4, "deep": 4}, "blast": 340.0,
+		"flaps": [0, 700, 480], "wheels": 560, "vne": 1520, "lag": 2.0, "para": false, "swings": true, "stick": 0.14,
+		"flares": true, "cut": Vector3(1.35, 3.6, 2.0),
+	},
+	{
+		"id": "pelican", "name": "PELICAN", "role": "OLD BOMBER", "size": 1.6, "hull": 420.0, "rack": 0, "reload": 9.0,
+		"text": "Four propellers, 36 bombs, and three seats with guns: tail, top and belly. It carried rocket planes once.",
+		"gmax": 3.6, "corner": 104.0, "mil": 5.0, "burn": 5.0, "top": 184.0, "ram": 0.05, "pk": 3.0, "roll": 1.0, "cruise": 112.0,
+		"gun": {"gap": 0.075, "dmg": 3.8, "heat": 0.0130}, "flames": [], "wide": 0.3,
+		"tips": Vector3(17.2, 0.68, -0.7), "eye": Vector3(0, 1.10, -10.75), "nose": 13.9, "tail": 14.6, "leg": 3.4, "legs": [Vector3(0, -1.0, -8.8), Vector3(4.0, -0.7, -0.6)], "load": {"iron": 20, "fire": 12, "cluster": 4}, "blast": 300.0,
+		"flaps": [0, 400, 310], "wheels": 380, "vne": 680, "lag": 1.8, "para": false, "burner": false, "stick": 0.16, "props": true,
+		"tail_gun": true, "flares": true, "seats": ["tail", "top", "belly"], "tail_seat": Vector3(0, 0.9, 15.4), "top_seat": Vector3(0, 2.5, -7.4), "belly_seat": Vector3(0, -2.3, 6.0), "cut": Vector3(1.7, 4.0, 3.6),
+	},
+	# ---- the rocket (xplane.gd). special: only for the sorties that ask for it. burn_s: seconds all four chambers can burn, slim: its drag
+	{
+		"id": "x1b", "name": "X-1B", "role": "ROCKET PLANE", "size": 1.6, "hull": 80.0, "rack": 0, "reload": 9.0,
+		"text": "Bell's test plane of 1954. The real one never reached space. Ours has a stronger rocket, and it will.",
+		"gmax": 8.0, "corner": 178.0, "mil": 34.0, "burn": 34.0, "top": 900.0, "ram": 0.0, "pk": 0.9, "roll": 2.6, "cruise": 150.0, "slim": 0.00012,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(-0.17, 0.17, 5.55), Vector3(0.17, 0.17, 5.55), Vector3(-0.17, -0.17, 5.55), Vector3(0.17, -0.17, 5.55)], "wide": 0.17,
+		"tips": Vector3(4.25, -0.05, 0.0), "eye": Vector3(0, 0.74, -2.55), "nose": 7.1, "tail": 5.6, "leg": 1.9, "legs": [Vector3(0, -0.45, -3.4), Vector3(0.55, -0.45, 1.2)], "load": {}, "blast": 100.0,
+		"flaps": [0, 520, 430], "wheels": 470, "vne": 9000, "lag": 0.4, "para": false, "burner": false, "rocket": true, "special": true, "burn_s": 78.0, "cut": Vector3(0.42, 1.0, 0.62),
+	},
 ]
+
+## The order in the hangar: fighters, the two for the ground, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b"]
 
 
 static func find(id: String) -> Dictionary:
@@ -100,7 +175,17 @@ static func bombs(p: Dictionary) -> int:
 	return n
 
 
+## The planes a sortie can be flown with (only: what it asks for, empty = whatever is not special).
+static func fleet(only: Array) -> Array:
+	var out := []
+	for id in SHOW:
+		var p := find(id)
+		if (id in only) if not only.is_empty() else not p.has("special"):
+			out.append(p)
+	return out
+
+
 ## 0..1 for the bars in the hangar.
 static func bars(p: Dictionary) -> Array:
 	return [["SPEED", inverse_lerp(285.0, 445.0, p.top)], ["CLIMB", inverse_lerp(5.5, 19.0, p.burn)], ["TURN", inverse_lerp(3.5, 14.8, p.gmax)], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
-		["ARMOR", inverse_lerp(30.0, 420.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") else 1.0], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", bombs(p) * float(p.blast) / 8360.0]]
+		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") else 1.0], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]

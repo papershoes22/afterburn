@@ -1,7 +1,7 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-23 the war, 24 free fire, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
-##   --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
+##   --sortie N (0-12 air campaign, 13-24 the war (24 = the X-1B), 25 free fire, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 
 var m: Main
 var started := false
@@ -90,7 +90,7 @@ func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning():
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket:
 		_give(g, dt * fast)
 
 
@@ -180,6 +180,9 @@ func _play(g: Game, dt: float) -> void:
 		home = true
 	if home and not o.has("land") and not g.player.wheels and g.bombs >= Planes.bombs(g.plane):      # a new jet came with new bombs
 		home = false
+	if g.state == "fly" and g.player.rocket:
+		_space(g, dt * fast)
+		return
 	if g.state == "fly" and (g.landing or home):
 		_land(g, dt * fast)
 		return
@@ -188,8 +191,11 @@ func _play(g: Game, dt: float) -> void:
 	if g.seats.at == "guns":
 		_gunner(g, dt * fast)
 		return
-	if g.seats.at == "tail":
+	if g.seats.dome():
 		_tail(g)
+		return
+	if o.has("seat") and g.plane.has("seats") and not g.plane.has("gunship") and g.player.air_t > 6.0 and g.seats.since > 3.0 and not g.player.wheels:      # --seat top: into that one
+		p.seat = true
 		return
 	if g.plane.has("gunship") and not g.player.wheels and g.player.air_t > 6.0 and not o.has("pilot") and g.seats.since > 3.0:
 		p.seat = true
@@ -221,7 +227,7 @@ func _play(g: Game, dt: float) -> void:
 				d *= 0.45
 			if f == g.mark:
 				d *= 0.7
-			if g.plane.has("tail_gun") and f.kind == "air":
+			if (g.plane.has("tail_gun") or g.player.gmax < 6.5) and f.kind == "air":      # (nobody dogfights in a bomber if there is something else to do)
 				d += 6000.0
 			if f.kind in Foe.GROUND and f.type != g.goal_of and g.goal_of != "":
 				d += 1500.0
@@ -489,7 +495,9 @@ func _land(g: Game, dt: float) -> void:
 		return
 	if not me.gear_out and me.ias * 3.6 < float(g.plane.wheels) * 0.96:
 		p.gear = true
-	want_speed = clampf(me.stall_speed() * 1.75, 66.0, 84.0)
+	want_speed = clampf(me.stall_speed() * 1.75, 66.0, maxf(84.0, me.stall_speed() * 1.45))
+	if d < 150.0:                                     # over the threshold: let it slow down, or it floats along the whole runway
+		want_speed = maxf(me.stall_speed() * 1.22, 58.0)
 	want_brake = me.speed > 100.0
 	var look := 650.0
 	var goal := Vector3(g.field.x, g.field.y + 5.0 + maxf(d - look + 180.0, 0.0) * 0.0612, me.position.z - lane * look)
@@ -508,15 +516,124 @@ func _land(g: Game, dt: float) -> void:
 	_raw(g)
 
 
+## The X-1B: lets go, lights all four, climbs, turns where the story asks, keeps the nose up on the way back and glides in.
+func _space(g: Game, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	var x := g.xplane
+	if o.has("log") and int(clock / 4.0) != int((clock - dt) / 4.0):
+		print("AB  t%4d h %6d m  %5d m/s up %5d  nose %3d  lit %d fuel %.2f gas %.2f skin %4d  gee %4.1f firm %.2f  %6d m from home  hull %d  %s" % [int(clock), int(me.position.y), int(me.speed), int(me.vel.y), int(rad_to_deg(asin(clampf(-me.att.z.y, -1.0, 1.0)))),
+			me.lit, me.fuel, me.gas, int(x.skin), me.gee, me.firm, int(Vector2(me.position.x - g.field.x, me.position.z - g.field.z).length()), int(g.hull), g.goal_text])
+	if x.held:
+		p.rocket = g.used.has("ready") and randf() < 0.1
+		return
+	if me.wheels:
+		want_brake = true
+		p.brake = true
+		p.steer = Vector2(clampf((g.field.x - me.position.x) * 0.05 * -signf(me.ahead().z) - me.ahead().x * -signf(me.ahead().z) * 2.0, -0.5, 0.5), 0)
+		return
+	var on := Vector3(me.vel.x, 0, me.vel.z)
+	on = on.normalized() if on.length() > 5.0 else Vector3(-me.frame.z.x, 0, -me.frame.z.z).normalized()
+	if g.landing:
+		_glide_in(g)
+		return
+	p.more = 1.0 if me.fuel > 0.0 and (me.lit < 4 or Snd.easy()) and x.since > 1.0 else 0.0
+	var steep: float = float(o.get("climb", "62"))
+	var way := (on * cos(deg_to_rad(steep)) + Vector3.UP * sin(deg_to_rad(steep)))
+	if me.fuel <= 0.0:
+		way = (on + Vector3.UP * 0.20).normalized()
+	var s: Dictionary = g.steps[g.step_i] if g.step_i >= 0 and g.step_i < g.steps.size() else {}
+	if s.get("x", "") == "face":
+		match String(s.to):
+			"earth": way = (on * 0.12 + Vector3.DOWN).normalized()
+			"sun": way = g.world.sun()
+			_: way = on
+	if me.vel.y < 0.0 and me.position.y < 60000.0:    # belly first
+		way = (on + Vector3.UP * float(o.get("flare", "0.30"))).normalized()
+	_point(g, way)
+
+
+## Points the nose, with air or without.
+func _point(g: Game, way: Vector3) -> void:
+	var me := g.player
+	_to(g, way, 2.6)
+	if (me.firm > 0.6 and me.mach < 1.6) or Snd.easy() and me.firm > 0.6 or (Snd.aims() and g.view in ["chase", "cockpit"]):
+		_raw(g)
+		return
+	if Snd.easy():
+		g.pad.steer = me.want
+		return
+	var l := me.att.inverse() * way.normalized()      # by hand and by foot: pitch and yaw towards it, wings level
+	var err := Vector2(l.x, l.y)
+	err = err.normalized() * (-me.att.z).angle_to(way) if err.length() > 0.001 else Vector2(0.0, (-me.att.z).angle_to(way))
+	var flat := Vector3(-me.att.z.x, 0, -me.att.z.z).length()
+	var tilt := atan2(me.att.x.y, me.att.y.y) if flat > 0.3 else 0.0
+	var k := Vector3(err.y * 1.3, -err.x * 1.3, -tilt * 0.8)            # the turn he wants
+	if me.firm > 0.6:                                 # fast, in real air: roll by hand, and pull as hard as it takes to lift the nose there
+		g.pad.steer = Vector2(clampf(tilt * 0.8 + me.rates.z * 0.2, -1.0, 1.0), clampf(err.y * 2.5, -1.0, 1.0))
+		return
+	if me.bare:                                       # nobody stops the turn for him
+		k = (k.limit_length(0.5) - me.rates) * 2.5
+		g.pad.steer = Vector2(clampf(-k.z, -1.0, 1.0), clampf(k.x, -1.0, 1.0))
+		g.pad.rudder = clampf(-k.y, -1.0, 1.0)
+	else:
+		g.pad.steer = Vector2(clampf(-k.z / 1.2, -1.0, 1.0), clampf(k.x / 0.6, -1.0, 1.0))
+		g.pad.rudder = clampf(-k.y / 0.6, -1.0, 1.0)
+
+
+## No engine: round to a place far out before the runway, then down the steep path. The air brake is the only throttle there is.
+func _glide_in(g: Game) -> void:
+	var me := g.player
+	var p := g.pad
+	if lane == 0.0:
+		lane = 1.0 if me.position.z > g.field.z else -1.0
+		final = false
+	var d := (me.position.z - g.field.z) * lane - 470.0
+	var x := me.position.x - g.field.x
+	var up := me.position.y - me.leg - g.field.y - 0.8
+	if not final:
+		const OUT := 6500.0
+		var start := g.field + Vector3(0, OUT * g.slope() + 260.0, lane * (470.0 + OUT))
+		var to := start - me.position
+		var flat := Vector2(to.x, to.z).length()
+		var drop := clampf(to.y / maxf(flat, 300.0), -0.75, 0.02)
+		_to(g, Vector3(to.x, 0, to.z).normalized() + Vector3.UP * (drop + me.aoa * 0.8), 2.5)
+		p.brake = me.speed > (190.0 if me.position.y < 6000.0 else 420.0)
+		if flat < 1500.0 and to.y > -500.0:
+			final = true
+		_hands(g)
+		return
+	var look := 800.0
+	var path := maxf(d + 150.0, 0.0) * g.slope()
+	var goal := Vector3(g.field.x, 0, me.position.z - lane * look)
+	var sink := me.speed * g.slope() * 0.98 + (up - path) * 0.16
+	if up < 70.0:                                     # catch it before the ground does
+		sink = clampf(up * 0.20, 1.5, 13.0)
+	var dir := Vector3(goal.x - me.position.x, 0, goal.z - me.position.z).normalized() + Vector3.UP * (me.aoa * 0.97 - clampf(sink, 1.0, me.speed * 0.5) / maxf(me.speed, 50.0))
+	_to(g, dir, 4.0)
+	var fastest := clampf(100.0 + d * 0.022, 100.0, 180.0)
+	p.brake = me.speed > fastest and up > 25.0
+	if not me.gear_out and me.ias * 3.6 < float(g.plane.wheels) * 0.98 and d < 1900.0:
+		p.gear = true
+	flap_t -= 1.0 / 60.0
+	if d < 150.0 and me.notch < 2 and me.ias * 3.6 < float(g.plane.flaps[1]) and flap_t <= 0.0:
+		p.flaps = 1
+		flap_t = 0.4
+	if d < -700.0 or (d < 700.0 and absf(x) > 120.0):
+		print("AB        missed the runway: d %d x %d up %d" % [int(d), int(x), int(up)])
+	_raw(g)
+
+
 ## Flies by the same stick a person has: roll and pull (or the easy steering with --easy). Looks where it is going.
 func _hands(g: Game) -> void:
 	var me := g.player
 	var low := 0.0
+	var heavy := clampf(8.0 / me.gmax, 1.0, 2.2) * clampf(2.6 / me.roll_rate, 1.0, 1.5)      # a bomber needs longer to get out of the way: look further ahead
 	for i in range(0, 7):
-		var q := me.position + me.vel * i * 0.6
+		var q := me.position + me.vel * i * 0.6 * heavy
 		low = maxf(low, g.solid(q.x, q.z))
-	var soon := me.position + me.vel * 1.3
-	var danger := low + 85.0 - minf(me.position.y, soon.y)
+	var soon := me.position + me.vel * 1.3 * heavy
+	var danger := low + 85.0 * heavy - minf(me.position.y, soon.y)
 	if danger > 0.0:
 		var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized() + Vector3.UP * clampf(0.3 + danger / 110.0, 0.3, 2.2)
 		_to(g, f, 3.2)

@@ -94,7 +94,7 @@ func tick(dt: float) -> void:
 		for f in g.foes:
 			if f.side == 1 and f.alive() and f.type in ["flak", "crawler", "strider", "dock", "destroyer"]:
 				guns += 1
-		if close and guns > 0:
+		if close and guns > 0 and randf() < g.veil.now * 1.2:         # (at a stealth plane most of them do not even shoot)
 			var at := p + g.player.vel * randf_range(0.5, 2.6) + Fx.anywhere() * randf_range(60.0, 260.0)
 			_burst(at)
 	far_t -= dt
