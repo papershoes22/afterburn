@@ -421,6 +421,10 @@ func _roll(dt: float, _q: float, hold: float) -> void:
 
 
 func _engine_on_the_ground(dt: float, b: float) -> void:
+	if rocket:                                        # it is down: nothing burns any more
+		boost = false
+		thrust = 0.0
+		return
 	rpm = move_toward(rpm, clampf(lever, 0.0, 1.0), dt / lag * (0.35 + 0.9 * rpm))
 	boost = burner and lever > 1.0 and rpm > 0.92
 	var give := mil * (0.05 + 0.95 * pow(rpm, 1.25)) * b

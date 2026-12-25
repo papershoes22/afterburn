@@ -282,7 +282,7 @@ func _heat(dt: float) -> void:
 	var touch := clampf(thick / 0.05, 0.0, 1.0)
 	var out := maxf(15.0 - 0.0065 * p.position.y, -56.0)
 	var to := out + 0.9 * p.speed * p.speed / 2010.0
-	skin = lerpf(skin, to, 1.0 - exp(-0.55 * touch * dt))
+	skin = lerpf(skin, to, 1.0 - exp((-0.55 if p.vel.y < 0.0 else -0.20) * touch * dt))      # (on the way up the cold tanks help)
 	skin = lerpf(skin, -90.0, 1.0 - exp(-0.010 * (1.0 - touch) * dt))      # it glows its heat away into space
 	if glow == null:
 		glow = MeshInstance3D.new()
@@ -302,8 +302,8 @@ func _heat(dt: float) -> void:
 	hot_t -= dt
 	if skin > HOT and hot_t <= 0.0:
 		hot_t = 0.6
-		g.hit_me(float(g.plane.hull) * clampf((skin - HOT) / 500.0, 0.03, 0.20), p.position + p.ahead() * 20.0, true, "heat")
-		g.hands.say("TOO HOT. NOSE UP, SLOW DOWN", Pix.RED)
+		g.hit_me(float(g.plane.hull) * clampf((skin - HOT) / 900.0, 0.03, 0.12), p.position + p.ahead() * 20.0, true, "heat")
+		g.hands.say("TOO HOT. NOSE UP, SLOW DOWN" if p.lit == 0 else "TOO HOT. CLIMB STEEPER, OR LESS ENGINE", Pix.RED)
 
 
 ## The fire stands where the air comes from: under the belly, if he does it right.
