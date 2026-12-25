@@ -23,7 +23,7 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 | Step | What | |
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
-| 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans | next, not started |
+| 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | next, not started |
 | 3 | Two players in one war | later |
 | 4 | One shared war on a server | last |
 
@@ -37,13 +37,15 @@ The missions, Free Fire and Endless stay beside it as they are.
 - Supplies from the islands you hold pay for it. Only three things: **supply routes** you set once and that repeat, **a power grid** that goes dark
   when it's overloaded or bombed, and **short chains** such as oil field, refinery, fuel.
 - Left out on purpose: conveyor belts, recipes, factory floors, and carrying crates by hand.
+- **The big rocket gets a launch site on one of the islands.** Whoever holds it can launch once every few days, flown by the player as in Trident Heavy, or
+  by command, which does it less well.
+  - What goes up is a satellite that shows the enemy's guns and warns of an attack a day earlier, or supplies for an island that is cut off.
+  - **Boosters that come home fly again:** land yours, and the next launch comes sooner; lose it, and it takes longer.
+  - The enemy wants the site too. If he has it, his satellite sees us.
+  - It never takes an island by itself: that is what planes are for.
 
 ### Ideas, not decided
 
-- **The big rocket in the war.** A launch site on one of the islands. Whoever holds it can launch, once every few days. What goes up is a satellite
-  that shows the enemy's guns and warns of an attack a day earlier, or supplies for an island that is cut off. **Boosters that come home fly
-  again:** land yours, and the next launch comes sooner; lose it, and it takes longer. The enemy wants the site too, and if he has it, his satellite sees
-  us. It never takes an island by itself: that is what planes are for.
 - A destroyed base belongs to whoever rebuilds it.
 - Only radar and lookouts see planes, and the nearer they are, the better.
 - Heavy bombers need a better runway than fighters.
