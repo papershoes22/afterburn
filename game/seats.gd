@@ -148,6 +148,8 @@ func _find_hub() -> void:
 
 func _circle(dt: float, s: Vector2) -> void:
 	var p := g.player
+	if Snd.opt.invert:                                # (that is for flying; here up is up)
+		s.y = -s.y
 	if s.length() > 0.12:                             # the circle moves over the ground, the way the picture lies
 		var right := Vector3(look.x.x, 0, look.x.z).normalized()
 		var ahead := Vector3(-look.z.x, 0, -look.z.z).normalized()

@@ -3,9 +3,9 @@
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, robots eighty meters tall, dogfights,
 takeoffs and landings. Nine planes, twenty-four missions, and a whole city you can take apart.
 
-### [⬇ Download the game (64 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (65 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
-![The gunship's thermal camera](pictures/gunship.png)
+![The title screen](pictures/title.png)
 
 ## Starting it on a Linux PC
 
@@ -105,6 +105,8 @@ every house in every village. Towers fall over and take their neighbors with the
 beside them. What is burnt stays burnt.
 
 ### The gunship
+
+![The gunship's thermal camera](pictures/gunship.png)
 
 The **AC-130** circles its target by itself, and you sit at the guns.
 

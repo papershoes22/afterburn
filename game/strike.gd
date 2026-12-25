@@ -682,10 +682,22 @@ func _move_by_hand(dt: float) -> bool:
 		focus = focus.lerp(goal, 1.0 - exp(-2.2 * dt))
 		far = maxf(far, 24.0)
 	place = focus + Vector3(cos(turn) * cos(lift), sin(lift), sin(turn) * cos(lift)) * far
-	var low := World.solid_y(place.x, place.z) + 5.0
-	place.y = maxf(place.y, low)
+	place.y = maxf(place.y, World.solid_y(place.x, place.z) + 5.0)
+	var wall := g.town.inside(place)                  # (never inside a house)
+	if wall != null and wall.kind != "c_trees":
+		place.y = wall.at.y + wall.tall + 4.0
 	look = focus
 	return true
+
+
+## A place for the camera from which nothing stands before `what`: higher and higher until it can see it.
+func _in_sight(from: Vector3, what: Vector3) -> Vector3:
+	for i in 9:
+		var wall := g.town.struck(what, from)
+		if wall.is_empty() or (wall[0] as Town.Block).kind == "c_trees" or what.distance_to(wall[1]) < 14.0:
+			break
+		from.y += 26.0
+	return from
 
 
 func _behind(b: Bomb) -> Vector3:
@@ -698,7 +710,7 @@ func _round(at: Vector3) -> Vector3:
 	var up := 210.0 if hit_kind == "giant" else 78.0
 	var q := at + Vector3(cos(turn) * far, up, sin(turn) * far)
 	q.y = maxf(q.y, World.solid_y(q.x, q.z) + 40.0)
-	return q
+	return _in_sight(q, at + Vector3.UP * 14.0)
 
 
 func rig() -> Array:

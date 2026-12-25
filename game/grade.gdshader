@@ -32,7 +32,7 @@ void fragment() {
 	if (thermal > 0.5) {
 		vec2 px = floor(SCREEN_UV / SCREEN_PIXEL_SIZE);
 		float g = c.g + (hash(px + floor(now_s * 24.0) * 7.0) - 0.5) * 0.055;
-		g = clamp((g - 0.10) * 1.12, 0.0, 1.0) * (1.0 - corner * 0.75);
+		g = clamp((g - 0.08) * 1.22, 0.0, 1.0) * (1.0 - corner * 0.70);
 		c = vec3(0.93, 1.0, 0.95) * g;
 	} else {
 		float l = dot(c, vec3(0.30, 0.59, 0.11));
