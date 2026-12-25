@@ -120,6 +120,8 @@ bool village(vec4 m, vec2 p) {
 // weather. Only the islands round Haven stay what they are. (Only looked at up there: low down none of this costs anything.)
 const float GLOBE_LO = 9000.0;           // from here ...
 const float GLOBE_HI = 26000.0;          // ... to here the far ground turns into it
+const float OURS_IN = 12000.0;           // so far round Haven the map itself is shown, once ...
+const float OURS_OUT = 30000.0;          // ... and from here on only the wide world (a bigger map needs more)
 const float SPACE_LO = 24000.0;          // the sky shrinks to a thin blue line between these two
 const float SPACE_HI = 70000.0;
 
@@ -150,7 +152,7 @@ vec3 globe(vec2 p, float w, float high, vec3 d, float dith) {
 	vec4 m = textureLod(world_map, p / W, clamp(log2(w / 8.0), 0.0, 8.0));
 	float mine = m.r - sunk(p) - (m.a < 0.0 ? 2.0 : 0.0);
 	float wide = wide_land(p, w);
-	float k = smoothstep(15000.0, 30000.0, high) * smoothstep(12000.0, 30000.0, distance(p, home));
+	float k = smoothstep(15000.0, 30000.0, high) * smoothstep(OURS_IN, OURS_OUT, distance(p, home));
 	float h = mix(clamp(mine * 4.6, -900.0, 4000.0), wide, k);
 	vec4 n = textureLod(noise_map, p / 2.6e4, clamp(log2(w / 50.0), 0.0, 6.0));
 	vec4 n5 = textureLod(noise_map, p.yx / 6.3e5 + 0.4, 0.0);

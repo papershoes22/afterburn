@@ -195,7 +195,9 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Harpy** | The fighter they don't see coming: two engines, six missiles, everything it carries is inside. |
 | **Jackdaw** | One big engine, two bunker busters and two guided bombs. |
 | **Nightjar** | Flat plates, no gun, two very heavy guided bombs. |
-| **Raven** | A flying wing with 21 bombs, most of them guided, and no gun. |
+| **Raven** | A flying wing with 21 bombs, more than half of them guided or bunker busters, and no gun. |
+
+![Raven on its way to the power station](pictures/raven.png)
 
 A stealth plane is not invisible. Fighters, missile launchers and flak notice it much later than any other plane, and they aim worse at it.
 **SEEN** at the top left shows how much of it they see, and how many of them know where you are. Open bomb doors, firing, the

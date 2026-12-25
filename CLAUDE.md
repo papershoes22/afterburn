@@ -120,3 +120,5 @@ The war version draws more and needs less: on the same desktop chip, flat out, 0
 camera adds 0.16 every other frame). On a Steam Deck (ten test flights of 45 to 85 s at 1280 x 800, seven of them in the new missions):
 90 frames a second, graphics 3.6 to 4.6 ms a frame on average, 7.3 at worst. One single second fell to 65, and didn't when that flight was
 repeated. The land (`terrain.gdshader`) is still the dearest part.
+The new planes cost nothing extra (same chip, flat out: 0.21 to 0.26 ms, side by side with 1.2: 0.22 to 0.25). Space is the cheapest place there
+is (0.08), because no ray has to walk over any land. Not measured on a Deck.

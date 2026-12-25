@@ -9,6 +9,7 @@ var n := 0
 var bad := 0
 var look_now := Vector2.ZERO      # there are no real sticks here: main.gd asks for these
 var left_now := Vector2.ZERO
+var alone := false                # keep the enemy's fighters away
 const MICE := {"fire": MOUSE_BUTTON_LEFT, "zoom": MOUSE_BUTTON_RIGHT, "wheel_up": MOUSE_BUTTON_WHEEL_UP, "wheel_down": MOUSE_BUTTON_WHEEL_DOWN}
 const PAD := {"ok": JOY_BUTTON_A, "no": JOY_BUTTON_B, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT,
 	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "less": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "swap_back": JOY_BUTTON_DPAD_LEFT,
@@ -50,7 +51,10 @@ func play(_g: Game, _dt: float) -> void:
 
 
 func after(_dt: float) -> void:
-	pass
+	if alone:                                         # (a fighter that flies into us in the middle of a check says nothing about the controls)
+		for f in m.game.foes:
+			if f.kind == "air" and f.side == 1:
+				f.position = m.game.player.position + Vector3(5000, 1500, 0)
 
 
 func put(what: String, down: bool) -> void:
@@ -622,6 +626,7 @@ func run() -> void:
 	await _seats()
 	await _hover()
 	await _drogue()
+	alone = false
 	await _domes()
 	await _unseen()
 	await _rocket()
@@ -689,7 +694,7 @@ func _levers(g: Game) -> void:
 	await wait(3.0)
 	check("a little too fast: the flaps rattle and hold", not g.hands.flaps_gone)
 	_put_up(p, 370.0)
-	p.position.y = 300.0 + World.floor_y(p.position.x, p.position.z)
+	p.position.y = 900.0                              # (over the mountains)
 	p.lever = 1.1
 	var hull := g.hull
 	p.notch = 1
@@ -1109,6 +1114,7 @@ func _hover() -> void:
 	var p := g.player
 	g.skill = 0.0
 	g.safe = 9999.0
+	alone = true
 	_put_up(p, 120.0)
 	p.position.y = maxf(World.solid_y(p.position.x, p.position.z) + 350.0, 700.0)
 	for i in 3:

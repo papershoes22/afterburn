@@ -94,7 +94,7 @@ const LIST := [
 	},
 	{
 		"id": "jackdaw", "name": "JACKDAW", "role": "STEALTH STRIKE", "size": 1.6, "hull": 108.0, "rack": 4, "reload": 6.0,
-		"text": "One big engine, and two bunker busters where nobody can see them. Slips in, knocks, slips out.",
+		"text": "One big engine, and two bunker busters inside. Slips in, knocks, slips out.",
 		"gmax": 10.4, "corner": 160.0, "mil": 8.6, "burn": 14.4, "top": 364.0, "ram": 0.34, "pk": 1.20, "roll": 3.4, "cruise": 198.0,
 		"gun": {"gap": 0.062, "dmg": 4.4, "heat": 0.0175}, "flames": [Vector3(0, 0.02, 8.1)], "wide": 0.72,
 		"tips": Vector3(5.6, 0.04, 2.3), "eye": Vector3(0, 1.14, -4.40), "nose": 8.6, "tail": 8.2, "leg": 2.8, "legs": [Vector3(0, -0.7, -4.4), Vector3(1.6, -0.6, 1.2)], "load": {"deep": 2, "smart": 2}, "blast": 330.0,
@@ -110,7 +110,7 @@ const LIST := [
 	},
 	{
 		"id": "raven", "name": "RAVEN", "role": "STEALTH BOMBER", "size": 1.6, "hull": 215.0, "rack": 2, "reload": 9.0,
-		"text": "A wing and nothing else. 21 bombs, most of them guided, and no gun: it is not supposed to be seen.",
+		"text": "A wing and nothing else. 21 bombs, many of them guided. No gun: nobody should see it.",
 		"gmax": 4.6, "corner": 122.0, "mil": 6.2, "burn": 6.2, "top": 290.0, "ram": 0.15, "pk": 2.6, "roll": 1.45, "cruise": 172.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.3,
 		"tips": Vector3(15.4, 0.10, 3.2), "eye": Vector3(0, 1.26, -4.75), "nose": 8.3, "tail": 3.8, "leg": 2.7, "legs": [Vector3(0, -0.5, -5.0), Vector3(2.6, -0.4, 0.2)], "load": {"smart": 8, "iron": 8, "deep": 4, "giant": 1}, "blast": 380.0,
@@ -119,7 +119,7 @@ const LIST := [
 	# ---- heavy bombers. stick: seconds between two bombs of a row
 	{
 		"id": "vulture8", "name": "VULTURE", "role": "HEAVY BOMBER", "size": 1.6, "hull": 520.0, "rack": 4, "reload": 9.0,
-		"text": "Eight engines and 60 bombs. Hold the button and it lays down a whole street. Needs a lot of sky to turn.",
+		"text": "Eight engines, 60 bombs. Hold the button and a whole street is gone. Turns like a continent.",
 		"gmax": 3.8, "corner": 128.0, "mil": 5.6, "burn": 5.6, "top": 282.0, "ram": 0.15, "pk": 2.8, "roll": 0.95, "cruise": 160.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "wide": 0.36,
 		"flames": [Vector3(-5.4, -0.30, -0.65), Vector3(5.4, -0.30, -0.65), Vector3(-6.6, -0.30, -0.65), Vector3(6.6, -0.30, -0.65), Vector3(-11.0, -0.42, 3.75), Vector3(11.0, -0.42, 3.75), Vector3(-12.2, -0.42, 3.75), Vector3(12.2, -0.42, 3.75)],
@@ -138,7 +138,7 @@ const LIST := [
 	},
 	{
 		"id": "pelican", "name": "PELICAN", "role": "OLD BOMBER", "size": 1.6, "hull": 420.0, "rack": 0, "reload": 9.0,
-		"text": "Four propellers, 36 bombs, and three seats with guns: tail, top and belly. It carried rocket planes once.",
+		"text": "Four propellers, 36 bombs, three gunners: tail, top, belly. It carries rocket planes, too.",
 		"gmax": 3.6, "corner": 104.0, "mil": 5.0, "burn": 5.0, "top": 184.0, "ram": 0.05, "pk": 3.0, "roll": 1.0, "cruise": 112.0,
 		"gun": {"gap": 0.075, "dmg": 3.8, "heat": 0.0130}, "flames": [], "wide": 0.3,
 		"tips": Vector3(17.2, 0.68, -0.7), "eye": Vector3(0, 1.10, -10.75), "nose": 13.9, "tail": 14.6, "leg": 3.4, "legs": [Vector3(0, -1.0, -8.8), Vector3(4.0, -0.7, -0.6)], "load": {"iron": 20, "fire": 12, "cluster": 4}, "blast": 300.0,
@@ -148,7 +148,7 @@ const LIST := [
 	# ---- the rocket (xplane.gd). special: only for the sorties that ask for it. burn_s: seconds all four chambers can burn, slim: its drag
 	{
 		"id": "x1b", "name": "X-1B", "role": "ROCKET PLANE", "size": 1.6, "hull": 80.0, "rack": 0, "reload": 9.0,
-		"text": "Bell's test plane of 1954. The real one never reached space. Ours has a stronger rocket, and it will.",
+		"text": "Bell's test plane of 1954. The real one never reached space. Ours has a stronger rocket.",
 		"gmax": 8.0, "corner": 178.0, "mil": 34.0, "burn": 34.0, "top": 900.0, "ram": 0.0, "pk": 0.9, "roll": 2.6, "cruise": 150.0, "slim": 0.00012,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(-0.17, 0.17, 5.55), Vector3(0.17, 0.17, 5.55), Vector3(-0.17, -0.17, 5.55), Vector3(0.17, -0.17, 5.55)], "wide": 0.17,
 		"tips": Vector3(4.25, -0.05, 0.0), "eye": Vector3(0, 0.74, -2.55), "nose": 7.1, "tail": 5.6, "leg": 1.9, "legs": [Vector3(0, -0.45, -3.4), Vector3(0.55, -0.45, 1.2)], "load": {}, "blast": 100.0,

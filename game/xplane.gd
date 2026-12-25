@@ -108,7 +108,7 @@ func hang(high: float) -> void:
 	fire = 0.0
 	hottest = 0.0
 	fastest = 0.0
-	for k: String in ["ready", "dropped", "chamber", "smalljets", "quick"]:
+	for k: String in ["ready", "drop", "chamber", "smalljets", "quick"]:
 		g.used.erase(k)
 	_hold(0.0)
 	p.att = mother.att
@@ -149,7 +149,7 @@ func _let_go() -> void:
 	held = false
 	since = 0.0
 	tap_t = 1.2
-	g.used["dropped"] = true
+	g.used["drop"] = true
 	p.vel = mother.vel - mother.att.y * 7.0
 	Snd.play("release", 2.0, 0.6)
 	Snd.play("clunk", 0.0, 0.7)

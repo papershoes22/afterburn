@@ -434,7 +434,7 @@ func _hangar(w: float, h: float) -> void:
 	Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
 	for i in items.size():                            # one dot for each
 		draw_rect(Rect2(mid - items.size() * 5 + i * 10 + 2, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
-	var y := h - 111.0
+	var y := h - 121.0
 	draw_rect(Rect2(0, y - 6, w, h - y + 6), Color(0.03, 0.04, 0.09, 0.70))
 	draw_rect(Rect2(0, y - 6, w, 1), Color(Pix.FIRE, 0.9))
 	var x := maxf(mid - 205.0, 8.0)
@@ -463,7 +463,7 @@ func _hangar(w: float, h: float) -> void:
 	if p.has("gunship"):
 		Pix.text(self, Vector2(bx0, y + 74.0), "25 MM   40 MM   105 MM", Pix.GOLD)
 	elif p.has("rocket"):
-		Pix.text(self, Vector2(bx0, y + 74.0), "FOUR CHAMBERS, %d SECONDS OF FUEL" % int(p.burn_s), Pix.GOLD)
+		Pix.text(self, Vector2(bx0, y + 74.0), "4 CHAMBERS, %d S OF FUEL" % int(p.burn_s), Pix.GOLD)
 	elif p.has("stealth"):
 		Pix.text(self, Vector2(bx0, y + 94.0), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
 	elif p.has("seats"):

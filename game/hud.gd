@@ -522,10 +522,10 @@ func _rocket(c: Control, w: float, h: float) -> void:
 func _seen(c: Control, at: Vector2) -> void:
 	var v := g.veil
 	var col := Pix.GREEN if v.now < 0.35 and v.watched == 0 else (Pix.GOLD if v.now < 0.7 else Pix.RED)
-	Pix.panel(c, Rect2(at, Vector2(92, 13)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.panel(c, Rect2(at, Vector2(75, 13)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 	Pix.text(c, at + Vector2(4, 3), "SEEN", Pix.DIM)
-	Pix.bar(c, at + Vector2(32, 4), 6, v.now, col)
-	Pix.text(c, at + Vector2(89, 3), veil_word(), col, 1, 2)
+	Pix.bar(c, at + Vector2(30, 4), 4, v.now, col, Color(0.2, 0.22, 0.28, 0.8), Vector2(3, 5))
+	Pix.text(c, at + Vector2(73, 3), veil_word(), col, 1, 2)
 
 
 func veil_word() -> String:
