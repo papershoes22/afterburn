@@ -84,5 +84,6 @@ Afterburn-Linux.tar.gz (`tar` keeps the file startable) and attach it to a new r
 Unpack the finished file somewhere fresh and start it once before telling anybody.
 
 ## Speed
-On a Steam Deck (five test flights, 1280 x 800): 90 frames a second throughout, graphics 4 to 7 ms a frame on average, 10.5 at worst. Drawing the world
+On a Steam Deck (test flights at 1280 x 800, six of them on 1.1 over the bases and with the new planes): 90 frames a second throughout, graphics
+4 to 8 ms a frame on average, 15 at worst. Drawing the world
 (`terrain.gdshader`) is nearly all of it, so measure after changing that.

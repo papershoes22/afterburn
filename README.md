@@ -3,7 +3,7 @@
 A pixel jet game for Linux PCs: dogfights, bombing raids, takeoffs and landings, eight planes,
 nineteen missions and an Endless mode.
 
-### [⬇ Download the game (60 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (63 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
 ![The title screen](pictures/title.png)
 
