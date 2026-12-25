@@ -1,0 +1,71 @@
+# Where Afterburn is going
+
+For everybody who works on the game, and for their Claudes. Read this before you plan something new. How the code is put together stands in
+[`CLAUDE.md`](CLAUDE.md).
+
+## What the game is about
+
+**Flying, fighting and breaking things.** Everything else has to help that, or it stays out. Four rules follow from it:
+
+1. **Whatever you build or own is either a target or a weapon.** Nothing just stands there and produces.
+2. **A minute on the map is enough.** Then you fly.
+3. **If you'd rather not, command does it alone**, only less well than you.
+4. **It has to run on a Steam Deck.** Bigger machines get more, never something else.
+
+It looks like a pixel game, talks like people on a radio, and explains itself while you play.
+
+## The big idea: the island war
+
+One long war over a chain of islands. Ground changes hands: we take an island, move our gear in, it becomes our airfield, until the enemy
+comes, pushes us off and uses it himself. It can be won, and it can be lost. It stands still while the game is off.
+
+| Step | What | |
+|---|---|---|
+| 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
+| 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans | next, not started |
+| 3 | Two players in one war | later |
+| 4 | One shared war on a server | last |
+
+The missions, Free Fire and Endless stay beside it as they are.
+
+### Decided for step 2
+
+- Placing defenses feels like a tower defense game on a real map: high ground and lines of crossfire count, mountains really block guns and
+  radar, the map shows what a gun covers while you place it, and the enemy looks for the gap.
+- You can sit down at any gun and fire it yourself.
+- Supplies from the islands you hold pay for it. Only three things: **supply routes** you set once and that repeat, **a power grid** that goes dark
+  when it's overloaded or bombed, and **short chains** such as oil field, refinery, fuel.
+- Left out on purpose: conveyor belts, recipes, factory floors, and carrying crates by hand.
+
+### Ideas, not decided
+
+- **The big rocket in the war.** A launch site on one of the islands. Whoever holds it can launch, once every few days. What goes up is a satellite
+  that shows the enemy's guns and warns of an attack a day earlier, or supplies for an island that is cut off. **Boosters that come home fly
+  again:** land yours, and the next launch comes sooner; lose it, and it takes longer. The enemy wants the site too, and if he has it, his satellite sees
+  us. It never takes an island by itself: that is what planes are for.
+- A destroyed base belongs to whoever rebuilds it.
+- Only radar and lookouts see planes, and the nearer they are, the better.
+- Heavy bombers need a better runway than fighters.
+- Defenses use up supplies all the time, so nobody can fortify everything.
+
+### Open questions
+
+- How long should one war last? Now: one or two evenings, eight islands.
+- When two people play, are both pilots, or does one run the map and the guns?
+- What should the islands be called? (`Isles.NAMES`)
+
+## Who decides
+
+The owner of this repository decides what gets built and what goes in. **Decided** means you may build it when its step has been started. **An idea** means
+talk about it, sketch it, but don't build it yet. How planes fly, how hard something is and how the controls work are matters of taste: ask.
+
+## How we keep each other up to date
+
+More than one person works on this, each with a Claude that knows nothing of the other's talks. What isn't written down here is lost.
+
+- **Before something bigger**, open a draft pull request that says what you plan. Then nobody builds the same thing, or two things in the same place.
+- **In every commit:** what changed and why, in words a player understands. The first line says what it does, not which file.
+- **In every pull request:** fill in the form. It asks which part of this page it belongs to, what was tested, what was **not** tested, and what the next
+  one should know.
+- **When something here is decided, built or dropped**, change this page in the same pull request.
+- Learned something the hard way? It goes into "Rules learned here" in `CLAUDE.md`.

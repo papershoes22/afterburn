@@ -1,10 +1,10 @@
 AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
-a robot eighty meters tall, dogfights, takeoffs and landings, and a rocket
-plane that goes to space. Seventeen planes, thirty-one missions, and four
-towns you can take apart: on the islands, in a desert, in the frozen north
-and in a jungle.
+a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
+plane that goes to space, and a rocket whose boosters come home. Seventeen
+planes, thirty-two missions, four towns you can take apart, and one long
+war for eight islands that change hands.
 
 
 STARTING IT (Linux PC)
@@ -142,7 +142,7 @@ yours. The last island is their headquarters: bring something heavy.
 
 THE WAR
 -------
-Eighteen missions, all open from the start. The first eight take the
+Nineteen missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -220,7 +220,7 @@ does coming too close.
 
 EDGE OF SPACE
 -------------
-The last mission of THE WAR, flown with the X-1B, a real rocket plane of
+A mission of THE WAR, flown with the X-1B, a real rocket plane of
 the 1950s. The real one never reached space; this one has a stronger
 rocket.
 
@@ -233,6 +233,23 @@ rocket.
    first and slow down high up. Watch SKIN: above 640 C it comes apart.
 5. No engine for the landing. Come in steep through the green gates, use
    the air brake (H, left bumper), wheels down late.
+
+
+TRIDENT HEAVY
+-------------
+The last mission of THE WAR: a big rocket on a platform in the sea.
+
+1. The countdown holds at three. Space (right bumper): light the engines.
+2. Arrow keys (left stick): bring the dot back into the ring.
+3. When the side boosters are empty, Space drops them.
+4. The left booster flies home by itself, the right one is yours. The
+   computer keeps it upright. Arrow keys (left stick): get over the
+   right-hand platform while it falls.
+5. When the screen says ENGINE, hold Space (right bumper) until it stands.
+   Too early: no fuel left. Too late: it can't stop. With SIMPLE steering
+   the computer lights the engine if you forget.
+
+You have three tries. If the landing goes wrong, you repeat only that.
 
 
 THE GUNSHIP

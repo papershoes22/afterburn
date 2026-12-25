@@ -199,6 +199,20 @@ const LINES := {
 	"xj": ["HAVEN", "You're through! No engine now, so there's one try at the runway. Wheels late, flaps later."],
 	"xk": ["BISHOP", "Space and back, and you parked it. First round's on me, kid. And the second."],
 	"xs": ["HAVEN", "High, but not space. Ride it down, Kestrel. Pelican takes you up again."],
+	"ta": ["HAVEN", "Good morning, Kestrel. No wings today. You are sitting on three boosters and twenty-seven engines. Nobody has ever strapped you to anything this big."],
+	"tb": ["BISHOP", "And two of those boosters come home again. Please bring yours back without a scratch. I promised I'd wash it."],
+	"tc": ["HAVEN", "All stations are go. The clock is holding at three. Light the engines when you are ready."],
+	"td": ["HAVEN", "Liftoff! Trident is flying! The wind will push the nose about. Keep the dot inside the ring."],
+	"te": ["HAVEN", "This is where the air pushes hardest. Small corrections. Hold her steady."],
+	"tf": ["HAVEN", "The side boosters are empty. Let them go."],
+	"tg": ["HAVEN", "Clean separation. The middle one flies on by itself. The left booster knows its way home. The right one is yours, Kestrel."],
+	"th": ["HAVEN", "Steer over the right-hand platform first. Leave the engine alone until I call it. Too early and you run dry, too late and you swim."],
+	"ti": ["HAVEN", "Now! Light the engine, and keep holding it until she stands."],
+	"tj": ["BISHOP", "Both of them! Standing side by side! I've seen it, and I still don't believe it."],
+	"tk": ["HAVEN", "Trident is in orbit. The cover is off, the wings are out, and that satellite can hear the whole world. Beautiful flying, Kestrel."],
+	"tl": ["BISHOP", "That one won't need washing. They're rolling out another booster. Try again, kid."],
+	"tm": ["HAVEN", "That was the last booster we had. Come in, Kestrel. We'll build some more."],
+	"tn": ["HAVEN", "We lost her. There was nobody on board but us and the radio. The next Trident is on its way to the platform."],
 	"rf1": ["HAVEN", "Every bomber they fly drinks from that refinery, Kestrel. The three cracking towers are its heart. Break them, and the rest burns by itself."],
 	"rf2": ["BISHOP", "Look at it go! Careful with the smoke, I can't see a thing in there."],
 	"rf3": ["HAVEN", "That's the towers. Now the gas spheres, over on the west side. Stay high. When those go, you don't want to be near them."],
@@ -258,13 +272,14 @@ static var place := 0             # which of them is chosen
 ## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end), siege (waves that hold a town, until
 ## the player has had enough: siege.gd).
 ## x: the X-1B's own steps (xplane.gd): hang, ready, dropped, lit, above, spent, space, face, below.
+## t: the big rocket's own steps (trident.gd): base, ready, lit, off, above, dry, drop, home, now, down, orbit.
 ## flood (the water has come this far). home (of the sortie itself): the airfield that is ours, if not Haven (HOMES). from: where we come
 ## from, [east, south of it, metres up]. low: flying lower than this over the ground, their launchers can't see us.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city, with waves of enemies in it and bombs without end (FREE).
 const STRIKES := 13
-const FREE := 31
-const ISLE := 32                 # a mission of the island war: orders.gd writes it when it is needed
+const FREE := 32
+const ISLE := 33                 # a mission of the island war: orders.gd writes it when it is needed
 
 const LIST := [
 	{
@@ -555,6 +570,16 @@ const LIST := [
 			{"goal": "LIGHT THE CHAMBERS AND CLIMB"}, {"hint": "chamber"}, {"wait": 1.5}, {"say": "xc"}, {"x": "above", "m": 20000.0}, {"say": "xd"}, {"goal": "GET ABOVE 80 KILOMETERS"}, {"x": "spent"}, {"say": "xe"}, {"hint": "smalljets"},
 			{"x": "space"}, {"say": "xf"}, {"goal": "TURN THE NOSE DOWN: LOOK AT THE EARTH"}, {"wait": 4.0}, {"say": "xg"}, {"x": "face", "to": "earth", "secs": 2.5}, {"goal": "NOW FIND THE SUN"}, {"x": "face", "to": "sun", "secs": 1.5, "until": 75000.0},
 			{"say": "xh"}, {"goal": "NOSE TO THE HORIZON, WINGS LEVEL"}, {"x": "face", "to": "horizon", "secs": 1.5}, {"hint": "quick"}, {"goal": "KEEP THE NOSE UP. WATCH THE SKIN"}, {"x": "below", "m": 48000.0}, {"say": "xi"}, {"x": "below", "m": 20000.0, "slow": 600.0}, {"say": "xj"}, {"land": true}, {"say": "xk"}, {"win": true},
+		],
+	},
+	{
+		"id": "trident", "music": "day", "name": "TRIDENT HEAVY", "day": "dawn", "start": "air", "clouds": 1500.0, "par": 240, "near": "field", "skill": 0.10, "wing": false, "only": ["trident"],
+		"brief": "The biggest rocket Haven ever built, on a platform in the sea. Launch it, drop the two side boosters, and land one of them standing up. The computer keeps it upright: you steer, and you light the engine.",
+		"steps": [
+			{"t": "base"}, {"goal": "TRIDENT HEAVY"}, {"wait": 1.5}, {"say": "ta"}, {"say": "tb"}, {"say": "tc"}, {"wait": 2.0}, {"t": "ready"}, {"goal": "LIGHT THE ENGINES"}, {"hint": "ignite"}, {"t": "lit"}, {"goal": "LIFTOFF"}, {"t": "off"},
+			{"say": "td"}, {"goal": "KEEP THE DOT IN THE RING"}, {"hint": "nose"}, {"t": "above", "m": 9000.0}, {"say": "te"}, {"t": "dry"}, {"goal": "DROP THE SIDE BOOSTERS"}, {"hint": "stage"}, {"say": "tf"}, {"t": "drop"},
+			{"goal": "TRIDENT HEAVY"}, {"say": "tg"}, {"wait": 9.0}, {"t": "home"}, {"goal": "LAND ON THE RIGHT PLATFORM"}, {"hint": "fins"}, {"say": "th"}, {"t": "now"}, {"hint": "burn"}, {"say": "ti"}, {"t": "down"},
+			{"goal": "BOTH ARE HOME"}, {"wait": 1.0}, {"say": "tj"}, {"wait": 7.0}, {"t": "orbit"}, {"goal": "TRIDENT IN ORBIT"}, {"wait": 7.0}, {"say": "tk"}, {"wait": 12.0}, {"win": true},
 		],
 	},
 	{

@@ -171,6 +171,11 @@ func run() -> void:
 	await wait(0.4)
 	await shot("title")
 	check("title is up, the way is ASSISTED", s.up and s.page == "title" and int(Snd.opt.steer) == 1)
+	if Main.args.has("--part"):                       # one piece of all this by itself: --part trident
+		await call("_" + Main.args[Main.args.find("--part") + 1])
+		print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
+		m.get_tree().quit()
+		return
 	await _isles()
 	await tap("down")
 	await tap("ok")
@@ -327,7 +332,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	check("the hangar has every plane but the rocket", s.fleet.size() == Planes.LIST.size() - 1)
+	check("the hangar has every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
 		await wait(0.7)
@@ -666,6 +671,7 @@ func run() -> void:
 	await _domes()
 	await _unseen()
 	await _rocket()
+	await _trident()
 	await _siege()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
@@ -1398,6 +1404,88 @@ func _rocket() -> void:
 	await wait(1.9)
 	check("the results speak of height and heat", s.page == "debrief")
 	await shot("space_results")
+
+
+## The big rocket: lighting it, the dot and the ring, dropping the boosters, moving and braking the one that comes home, a crash, a landing.
+func _trident() -> void:
+	var which := 0
+	while Sorties.LIST[which].id != "trident":
+		which += 1
+	var s := m.screens
+	m.title(func() -> void: s.show_hangar(which))
+	await wait(1.6)
+	check("the big rocket's mission has only the big rocket", s.page == "hangar" and s.fleet.size() == 1 and m.game.plane.id == "trident")
+	await wait(0.6)
+	await shot("hangar_trident")
+	await tap("ok")
+	await wait(2.0)
+	var g := m.game
+	var r := g.trident
+	check("it waits on its platform", r.has() and r.act == "base" and g.sortie == which)
+	await shot("countdown")
+	await tap("rocket")
+	await wait(0.2)
+	check("the bomb button lights it, even while they talk", r.lit_t >= 0.0)
+	await wait(3.4)
+	check("three seconds later it flies", r.act == "climb" and g.player.vel.y > 0.0)
+	r.t = 20.0
+	r.off = Vector2.ZERO
+	lean("right", true)
+	await wait(0.8)
+	lean("right", false)
+	check("right moves the dot to the right", r.off.x > 0.15)
+	r.off = Vector2.ZERO
+	lean("up", true)
+	await wait(0.8)
+	lean("up", false)
+	check("and up moves it up, whatever STICK UP says", r.off.y > 0.15)
+	r.t = Trident.CLIMB_S + 0.5
+	g.player.position.y = 38000.0
+	await wait(0.8)
+	await tap("rocket")
+	await wait(0.2)
+	check("the bomb button drops the side boosters", r.act == "apart" and r.dropped)
+	await wait(1.0)
+	await shot("boosters_off")
+	g.step_t = 60.0
+	await wait(0.4)
+	check("then he has the right one, high up", r.act == "home" and r.height() > 7000.0)
+	var x := g.player.position.x
+	lean("right", true)
+	await wait(1.0)
+	lean("right", false)
+	check("right moves it to the right", g.player.position.x > x + 5.0 and g.player.vel.x > 5.0)
+	g.player.position = r.at(Trident.PADS[0]) + Vector3(0, 1700, 0)
+	r.sink = 200.0
+	await wait(0.1)
+	put("rocket", true)
+	await wait(1.5)
+	check("held, the button brakes it", r.on and r.sink < 185.0 and r.fuel < 1.0)
+	put("rocket", false)
+	await wait(0.3)
+	check("let go, it falls again", not r.on)
+	put("boost", true)
+	await wait(0.4)
+	check("the throttle does the same", r.on)
+	put("boost", false)
+	g.player.position = r.at(Trident.PADS[0]) + Vector3(0, 60, 0)
+	r.sink = 90.0
+	await wait(0.8)
+	check("too fast: it breaks", g.state == "crash" and g.jets == 2)
+	await wait(4.4)
+	check("and he tries the landing again, not the launch", g.state == "fly" and r.act == "home" and r.height() > 7000.0)
+	g.player.position = r.at(Trident.PADS[0]) + Vector3(6, 100, 0)
+	r.sink = 20.0
+	put("rocket", true)
+	await wait(5.0)
+	put("rocket", false)
+	check("held to the end, it stands", r.act == "down" and r.land_v < 4.0 and r.land_off < 12.0)
+	await wait(1.0)
+	await shot("both_home")
+	s.show_debrief({"won": true, "sortie": which, "booster": [142600.0, 2.4, 6.1], "kills": 0, "score": 5000, "time": 190.0, "accuracy": 0.0, "jets_lost": 1, "grade": "A", "wave": 0})
+	await wait(1.9)
+	check("the results speak of the landing", s.page == "debrief")
+	await shot("trident_results")
 
 
 ## The jump jet: nozzles down, standing still, up, down, and off again.

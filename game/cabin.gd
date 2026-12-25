@@ -37,7 +37,7 @@ func _init(game: Game, h: Hud) -> void:
 func _ready() -> void:
 	if plans.is_empty():
 		plans = JSON.parse_string(FileAccess.get_file_as_string("res://data/cabins.json"))
-	plan = plans[g.plane.id]
+	plan = plans[g.plane.get("cabin", g.plane.id)]          # (the big rocket has none: nobody ever sees this one)
 	sv = SubViewport.new()
 	sv.own_world_3d = true
 	sv.transparent_bg = true
@@ -50,7 +50,7 @@ func _ready() -> void:
 	cam.current = true
 	room = Node3D.new()
 	sv.add_child(room)
-	_part("cab_" + str(g.plane.id))
+	_part("cab_" + str(g.plane.get("cabin", g.plane.id)))
 	big = plan.get("deck", false)
 	yoke = g.plane.id in ["albatross", "vulture8", "pelican", "ac130"]
 	hand = _part("cab_yoke" if yoke else "cab_stick")

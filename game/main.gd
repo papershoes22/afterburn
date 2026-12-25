@@ -527,7 +527,7 @@ func _process(dt: float) -> void:
 					p.less = maxf(p.less, clampf((-hand.y - 0.40) / 0.55, 0.0, 1.0))
 				hand.y = 0.0
 				s = hand if hand.length() > keys.length() else keys
-		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" else s
+		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" and not game.trident.has() else s
 		p.aim = _right() if live else Vector2.ZERO
 		p.aim = (p.aim as Vector2).normalized() * pow((p.aim as Vector2).length(), 1.7)
 		p.aim_mouse = mouse_now if live else Vector2.ZERO
