@@ -80,6 +80,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `warmap.gd` = the map on the screen. After a change to the rules: `look_isles.tscn` plays a thousand wars in seconds (`tools/run.sh` or `--headless`).
 - Side 0 is ours, also on the ground and at sea: `Foe._site` lets our flak look for one of theirs, `Foe._sail` steers ships that have somewhere to go
   ("sail", "ashore", "stalk"), `Game._shots` lets their fire hit our ships. Whoever spawns something of ours has to set `side = 0`.
+- `Stage.way_in` = some runways have a mountain at one end (`free_end`). Take-off, the landing gates, the pointer home, enemy fighters and the test pilot
+  ask it; so must whatever else starts or lands somewhere.
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
 - `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
   1 = a big graphics card. The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 1` and `--lines 720`.
@@ -118,7 +120,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
-  a sortie's id; 13 to 30 = the war, 31 = free fire, with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  a sortie's id; 13 to 30 = the war, 31 = free fire, 32 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
@@ -133,9 +135,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill; `look_beach.tscn` = where ships can land
-  and whether every gun finds a place, on all islands (both need no picture); `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
-  outside, with nobody to protect it; `look_navy.tscn` = the ships. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order,
-  `--war 5` = a whole war, order after order (give it `--fast 5 --secs 9000`).
+  and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
+  outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order,
+  `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
 
@@ -160,6 +162,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - A plane that has to be asked for (`special`) is not in `Planes.fleet([])`. Loops over the hangar go through `Screens.fleet`, not `Planes.LIST`.
 - After adding a class file, one import; before that every script that names it fails to parse.
 - Everything a blast sets off at once has to share a budget (`Havoc.BUSY`): wounds wait in `Town.jobs`, the rest of a frame belongs to the game.
+- A `Foe` that dies is freed some seconds later. Lists that keep them (`Beach.ships`, `cargo`) have to notice in time; a typed variable or lambda that
+  gets a freed one is an error every frame, and the mission never ends.
+- What a mission is about can be reached before it is over (the way home comes last). If it counts afterwards, ask what happened (`Beach.reached`), not
+  whether `win` was called.
 - Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.

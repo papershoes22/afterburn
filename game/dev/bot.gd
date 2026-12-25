@@ -246,7 +246,7 @@ func _play(g: Game, dt: float) -> void:
 		_space(g, dt * fast)
 		return
 	if g.landing and g.data.has("isle") and (g.step_t > 240.0 or o.has("hurry") and not g.player.wheels):       # (it has gone round often enough)
-		p.look = true
+		p.look = fmod(g.step_t, 5.0) > 2.0            # (letting go now and then: right after a drop the same button is the bomb camera)
 		return
 	if g.state == "fly" and (g.landing or home):
 		_land(g, dt * fast)
