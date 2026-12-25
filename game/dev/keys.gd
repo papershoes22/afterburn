@@ -171,6 +171,8 @@ func run() -> void:
 	await wait(0.4)
 	await shot("title")
 	check("title is up, the way is ASSISTED", s.up and s.page == "title" and int(Snd.opt.steer) == 1)
+	await _isles()
+	await tap("down")
 	await tap("ok")
 	check("THE WAR opens", s.page == "sorties" and s.first == Sorties.STRIKES and s.items.size() == Sorties.FREE - Sorties.STRIKES)
 	await shot("missions")
@@ -199,6 +201,7 @@ func run() -> void:
 	await tap("no")
 	check("and to the title", s.page == "title")
 	await tap("down")
+	await tap("down")
 	await tap("ok")
 	check("FREE FIRE goes to the hangar", s.page == "hangar" and s.pick == Sorties.FREE)
 	await wait(0.3)
@@ -218,9 +221,9 @@ func run() -> void:
 	await tap("down")
 	await tap("no")
 	check("and back to the title", s.page == "title")
-	for i in 4:
+	for i in 5:
 		await tap("down")
-	check("down moves", s.sel == 4)
+	check("down moves", s.sel == 5)
 	await tap("ok")
 	check("controls open", s.page == "controls")
 	await shot("controls")
@@ -237,7 +240,7 @@ func run() -> void:
 	Snd.opt.steer = 1
 	await tap("no")
 	check("back to title", s.page == "title")
-	for i in 5:
+	for i in 6:
 		await tap("down")
 	await tap("ok")
 	check("options open", s.page == "options")
@@ -293,8 +296,8 @@ func run() -> void:
 	await tap("down")
 	await tap("ok")
 	check("BACK goes to title", s.page == "title")
-	await tap("down")
-	await tap("down")
+	for i in 3:
+		await tap("down")
 	await tap("ok")
 	check("the air campaign opens", s.page == "sorties" and s.first == 0)
 	await shot("sorties")
@@ -635,7 +638,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(1.4)
 	check("ending goes to the title", s.page == "title")
-	for i in 3:
+	for i in 4:
 		await tap("down")
 	await tap("ok")
 	await wait(0.4)
@@ -656,6 +659,197 @@ func run() -> void:
 	await _siege()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
+
+
+## The island war's screens: the map, the orders, waiting, a new war, results, the end, saving. Comes from the title and goes back there.
+func _isles() -> void:
+	var s := m.screens
+	await tap("ok")
+	check("ISLAND WAR opens the map, with a new war", s.page == "isles" and m.isles != null and int(m.isles.d.day) == 1 and m.isles.count(Isles.OURS) == 1)
+	check("it starts on an island we can attack", not m.isles.ours(s.chart.sel) and not m.isles.plans(s.chart.sel).is_empty())
+	await wait(0.4)
+	await shot("isles")
+	var reached := 0
+	for i in Isles.MANY:
+		reached += int(await _walk_to(i))
+	check("the stick reaches all eight islands", reached == Isles.MANY)
+	var far := range(Isles.MANY).filter(func(i: int) -> bool: return m.isles.plans(i).is_empty())
+	await _walk_to(far[0])
+	await tap("ok")
+	check("no orders for an island out of reach", s.page == "isles")
+	await shot("isle_far")
+	var goal := s.chart.likely()
+	await _walk_to(goal)
+	await tap("ok")
+	check("ok shows what can be done", s.page == "orders" and s.items == Array(m.isles.plans(goal)) and s.sel == 0)
+	await tap("down")
+	check("down goes to the next plan", s.sel == 1 and s.chart.plan == 1)
+	await shot("orders")
+	await tap("no")
+	check("back to the map, on the same island", s.page == "isles" and s.chart.sel == goal)
+	await tap("ok")
+	await tap("down")
+	await tap("ok")
+	await wait(0.5)
+	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
+	check("with every plane but the rocket", s.fleet.size() == Planes.LIST.size() - 1)
+	await shot("isle_hangar")
+	var mine: String = m.game.plane.id
+	await tap("right")
+	check("right takes the next plane", m.game.plane.id != mine)
+	await tap("left")
+	await tap("no")
+	check("back to the same plan", s.page == "orders" and s.sel == 1 and s.chart.sel == goal)
+	await tap("ok")
+	await tap("ok")
+	await wait(1.8)
+	check("and it flies", m.game.sortie == Sorties.ISLE and m.game.state == "fly" and not s.up)
+	await tap("pause")
+	check("pause: resume, restart, controls, options, leave", s.page == "pause" and s.items == ["RESUME", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	await tap("down")
+	await tap("ok")
+	await wait(1.6)
+	check("RESTART flies the same order again", m.game.sortie == Sorties.ISLE and m.game.state == "fly" and m.game.clock < 3.0)
+	await tap("pause")
+	for i in 4:
+		await tap("down")
+	await tap("ok")
+	await wait(1.6)
+	check("LEAVE goes back to the map, and no day has passed", s.page == "isles" and s.chart.sel == goal and int(m.isles.d.day) == 1 and int(m.isles.d.flown) == 0)
+	await _walk_to(0)
+	await tap("ok")
+	check("at home: wait, or a new war", s.page == "orders" and s.items == ["wait", Screens.GIVE_UP])
+	await shot("orders_home")
+	await tap("ok")
+	check("waiting lets a day go by", s.page == "isles" and int(m.isles.d.day) == 2 and int(m.isles.d.flown) == 0)
+	await _walk_to(0)
+	await tap("ok")
+	await tap("down")
+	await tap("ok")
+	check("a new war: it asks first", s.page == "sure" and s.sel == 0)
+	await shot("sure")
+	await tap("ok")
+	check("NO goes back", s.page == "orders" and int(m.isles.d.day) == 2)
+	await tap("down")
+	await tap("ok")
+	await tap("down")
+	var seed_was := int(m.isles.d.seed)
+	await tap("ok")
+	check("YES begins another one", s.page == "isles" and int(m.isles.d.seed) != seed_was and int(m.isles.d.day) == 1 and int(m.isles.d.no) == 1)
+	await _isles_flown()
+	await _isles_saved()
+	await tap("no")
+	check("and from the map back to the title", s.page == "title" and s.sel == 0)
+
+
+## Walks over the map to this island, the way the stick would.
+func _walk_to(goal: int) -> bool:
+	var from := m.screens.chart.sel
+	var way := {from: []}
+	var todo := [from]
+	while not todo.is_empty() and not way.has(goal):
+		var i: int = todo.pop_front()
+		for d: Array in [["up", Vector2i.UP], ["down", Vector2i.DOWN], ["left", Vector2i.LEFT], ["right", Vector2i.RIGHT]]:
+			var to := WarMap.toward(m.isles, i, d[1])
+			if not way.has(to):
+				way[to] = way[i] + [d[0]]
+				todo.append(to)
+	for d: String in way.get(goal, []):
+		await tap(d)
+	return m.screens.chart.sel == goal
+
+
+## What comes after a flight, won and lost, and the end of the war.
+func _isles_flown() -> void:
+	var s := m.screens
+	var res := {"sortie": Sorties.ISLE, "won": true, "grade": "A", "time": 300.0, "kills": 20, "jets_lost": 0, "score": 9000}
+	var goal := s.chart.likely()
+	Orders.give(m.isles, {"at": goal, "plan": "blind"})
+	m._done(res.merged({"isle": {"won": true, "ships": 2, "of": 3, "planes": 2, "guns": 0.8}}))
+	await wait(1.8)
+	check("an island taken: results, and it is ours", s.page == "isle_debrief" and m.isles.ours(goal) and int(m.isles.d.day) == 2 and s.items == ["BACK TO THE MAP"])
+	check("it counts as no mission of the list", not m.save.done.has("isle"))
+	await shot("isle_taken")
+	await tap("ok")
+	await wait(1.4)
+	check("back to the map, with the news", s.page == "isles" and not m.news.is_empty())
+	await shot("isles_taken")
+	m.isles.d.raid = goal
+	m.isles.d.force = 3
+	s.show_isles()
+	check("an attack: the map is on that island", s.chart.sel == goal)
+	await wait(0.4)
+	await shot("isles_raid")
+	await tap("ok")
+	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", Screens.GIVE_UP])
+	Orders.give(m.isles, {"at": goal, "plan": "beach"})
+	m._done(res.merged({"won": false, "grade": "-", "isle": {"won": false}}, true))
+	await wait(1.6)
+	check("lost: it is theirs again, and the war goes on", s.page == "isle_debrief" and not m.isles.ours(goal) and not m.isles.over())
+	await shot("isle_lost")
+	await tap("ok")
+	await wait(1.4)
+	for q: Dictionary in m.isles.d.isles:
+		q.own = Isles.OURS
+	m.isles.d.raid = -1
+	m.isles.d.isles[goal].own = Isles.THEIRS
+	Orders.give(m.isles, {"at": goal, "plan": "cut"})
+	m._done(res.merged({"isle": {"won": true, "ships": 3, "of": 3, "cut": true}}))
+	check("the last one: the war is over", m.isles.d.over == "won" and s.items == ["CONTINUE"])
+	await wait(0.4)
+	await tap("ok")
+	await wait(1.4)
+	check("the islands are free", s.page == "isle_end")
+	await wait(2.0)
+	await shot("isles_free")
+	await tap("ok")
+	check("NEW WAR: the second one", s.page == "isles" and int(m.isles.d.no) == 2 and int(m.isles.d.day) == 1)
+	m.isles.d.over = "lost"
+	s.show_isles()
+	await wait(2.4)
+	check("a lost war has its page too", s.page == "isle_end")
+	await shot("isles_lost")
+	await tap("ok")
+	check("after that one it is no harder", s.page == "isles" and int(m.isles.d.no) == 2)
+	m.isles.d.over = "lost"
+	s.show_isles()
+	await wait(0.4)
+	await tap("down")
+	await tap("ok")
+	check("or to the title", s.page == "title")
+	await tap("ok")
+	check("where the war that is over is still over", s.page == "isle_end")
+	await tap("ok")
+	check("until a new one", s.page == "isles")
+
+
+## The war in the save: whole, missing, damaged.
+func _isles_saved() -> void:
+	var was := JSON.stringify(JSON.parse_string(JSON.stringify(m.isles.d)), "", true)
+	m.store()
+	m.isles = null
+	m._load()
+	check("the war is in the save", m.isles != null and JSON.stringify(m.isles.d, "", true) == was)
+	var whole := FileAccess.get_file_as_string(Main.SAVE)
+	for what: String in ["none", "links", "isles", "raid", "word"]:
+		var d: Dictionary = JSON.parse_string(whole)
+		match what:
+			"none":
+				d.erase("isles")
+				d.erase("isles_news")
+			"links": d.isles.erase("links")
+			"isles": (d.isles.isles as Array).pop_back()
+			"raid": d.isles.raid = "x"
+			"word": d.isles = "nothing"
+		var f := FileAccess.open(Main.SAVE, FileAccess.WRITE)
+		f.store_string(JSON.stringify(d))
+		f.close()
+		m.save.erase("isles")
+		m._load()
+		check("a save with the war damaged (%s) still opens" % what, m.isles == null)
+	m.screens.show_isles()
+	check("and there is a new war", m.isles != null and m.screens.page == "isles" and int(m.isles.d.day) == 1)
+	await wait(0.4)
 
 
 ## Free Fire's waves, and what it asks between them.
@@ -1325,6 +1519,7 @@ func _bomber() -> void:
 		await tap("down")
 	await tap("ok")
 	await wait(1.6)
+	await tap("down")
 	await tap("ok")
 	for i in s.items.size():
 		if Sorties.LIST[s.first + s.sel].id == "runway":

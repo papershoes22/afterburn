@@ -65,6 +65,8 @@ var fade_then := Callable()
 var curtain: ColorRect
 var use_given := false
 var save := {"done": {}, "best": 0, "best_wave": 0, "opt": {}, "seen_end": false, "plane": "merlin"}
+var isles: Isles                  # the island war, as it stands (null: none yet)
+var news: Array = []              # ... and what happened there last
 var stick_was := Vector2.ZERO
 var stick_rep := 0.0
 var paused := false
@@ -284,7 +286,8 @@ func fly(which: int) -> void:
 		game.begin(which)
 		screens.off()
 		paused = false
-		Snd.music(Sorties.LIST[which].music if which >= 0 else "chase"))
+		var about: Dictionary = Orders.data if which == Sorties.ISLE else (Sorties.LIST[which] if which >= 0 else {})
+		Snd.music(about.get("music", "chase")))
 
 
 func title(then := Callable()) -> void:
@@ -300,7 +303,10 @@ func title(then := Callable()) -> void:
 
 
 func _done(r: Dictionary) -> void:
-	if r.sortie >= 0 and r.won:
+	if r.sortie == Sorties.ISLE:                      # a day of the island war: it goes on, however this went
+		news = isles.after(Orders.order, r.get("isle", {"won": r.won}))
+		r["news"] = news
+	elif r.sortie >= 0 and r.won:
 		var k: String = Sorties.LIST[r.sortie].id
 		var was: Dictionary = save.done.get(k, {"grade": "-", "score": 0})
 		var order := "-CBAS"
@@ -323,6 +329,8 @@ func _load() -> void:
 			save.done[["first", "patrol", "bombers", "gunboats", "shepherd", "sable", "thunder", "night", "fleet", "leviathan"][i]] = save.done[str(i)]
 			save.done.erase(str(i))
 	Sorties.place = clampi(int(save.get("place", 0)), 0, Sorties.PLACES.size() - 1)
+	isles = _war_of(save.get("isles"))
+	news = _news_of(save.get("isles_news"))
 	for o: String in Snd.opt:
 		if save.opt.has(o):
 			Snd.opt[o] = save.opt[o]
@@ -330,8 +338,51 @@ func _load() -> void:
 		Snd.opt.steer = 0 if save.opt.easy else 1
 
 
+## The island war out of the save, or null if there is none or something is missing: then there will be a new one.
+static func _war_of(v: Variant) -> Isles:
+	if not v is Dictionary:
+		return null
+	var d: Dictionary = v
+	for k: String in ["no", "seed", "day", "anger", "raid", "force", "flown", "taken", "lost", "held"]:
+		if not (d.get(k) is float or d.get(k) is int):
+			return null
+	if not d.get("over") is String or not d.get("isles") is Array or not d.get("links") is Array or (d.isles as Array).size() != Isles.MANY or int(d.raid) >= Isles.MANY:
+		return null
+	var seen := {}
+	for q: Variant in d.isles:
+		if not q is Dictionary or not Isles.NAMES.has(q.get("site")) or not q.get("head") is bool:
+			return null
+		for k: String in ["own", "guns", "strip", "works"]:
+			if not (q.get(k) is float or q.get(k) is int):
+				return null
+		seen[q.site] = true
+	for l: Variant in d.links:
+		if not l is Array or (l as Array).size() != 2:
+			return null
+		for e: Variant in l:
+			if not (e is float or e is int) or int(e) < 0 or int(e) >= Isles.MANY:
+				return null
+	return Isles.new(d) if seen.size() == Isles.MANY and not d.links.is_empty() else null
+
+
+static func _news_of(v: Variant) -> Array:
+	if v is Array:
+		return (v as Array).filter(func(l: Variant) -> bool: return l is Array and (l as Array).size() == 2 and l[0] is String and l[1] is String)
+	return []
+
+
+## Another island war, on other islands.
+func new_isles(no: int) -> void:
+	isles = Isles.fresh(no, randi())
+	news = []
+	store()
+
+
 func store() -> void:
 	save.opt = Snd.opt
+	if isles:
+		save["isles"] = isles.d
+		save["isles_news"] = news
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE)
 	if f == null:
 		return
