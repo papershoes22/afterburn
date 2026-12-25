@@ -96,7 +96,7 @@ static func _attack(w: Isles, plan: String) -> void:
 		steps.append(up)
 	match plan:
 		"blind":
-			data["best"] = "condor"
+			data["best"] = "harpy"
 			if int(isle.masts) > 0:
 				steps.append_array([{"say": "i4"}, {"goal": "DESTROY THE RADAR MASTS"}, {"clear": 0, "of": "mast"}, {"dark": "sam"}, {"heal": 20}])
 		"cut":
