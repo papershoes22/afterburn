@@ -4,7 +4,7 @@ A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burni
 takeoffs and landings. Nine planes, thirty missions, and four towns you can take apart, on the
 islands, in a desert, in the frozen north and in a jungle.
 
-### [⬇ Download the game (65 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (72 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
 ![The title screen](pictures/title.png)
 
@@ -106,10 +106,20 @@ The world is about 33 kilometers across. The islands are a quarter of it. Fly ea
 - **The desert coast:** dunes, a salt lake, and a canyon two hundred meters deep. In **Black Gold** you burn down a refinery at dusk. In
   **Below the Rim** you hunt a convoy at the bottom of the canyon: as long as you fly lower than 200 meters above the ground, the
   launchers on the rim can't see you.
+
+![The canyon](pictures/canyon.png)
+
 - **The frozen north:** mountains, glaciers and ice on the sea. **Under the Ice** goes up a fjord to a submarine base. **Cold Launch** is
   six rocket silos, a snowstorm and seven minutes.
+
+![The fjord](pictures/fjord.png)
+
 - **The jungle:** a volcano, and a river with a dam. In **High Water** you break it, and the water takes the valley with it. In
   **Last Plane Out** you hold robots off three transports from the gunship, at night, in the rain.
+
+![The dam above Mokara](pictures/dam.png)
+
+![... and the water on its way to the town](pictures/flood.png)
 
 Each of them has a runway of ours. When you need bombs there, that's where you land.
 

@@ -308,7 +308,6 @@ func _front() -> void:
 			_sights(c)
 		_marks(c)
 		_way(c, w, h)
-		_seen(c)
 		_bomb_sight(c)
 		_glide(c, h)
 		if k < 0.35:
@@ -409,7 +408,7 @@ func _corner(c: Control, w: float) -> void:
 		Pix.bar(c, Vector2(42, y + 1), 10, g.ferry.hp / g.ferry.full, Pix.BLUE)
 		y += 11
 	for f in g.foes:
-		if (f.type in ["vulture", "cruiser", "lev_core", "colossus"] or (f.type in ["hq", "pens"] and f.meant(g.goal_of))) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
+		if (f.type in ["vulture", "cruiser", "lev_core", "colossus"] or (f.type in ["hq", "pens", "dam"] and f.meant(g.goal_of))) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
 			var top := 0.0 if g.scoped() <= 0.0 else 12.0
 			Pix.text(c, Vector2(w * 0.5, 6 + top), f.t.title, Pix.RED if f.type != "vulture" else Color(0.80, 0.52, 1.0), 1, 1)
 			c.draw_rect(Rect2(w * 0.5 - 61, 16 + top, 122, 5), Pix.INK)
@@ -417,6 +416,8 @@ func _corner(c: Control, w: float) -> void:
 			break
 	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
 		y = maxf(y, 86.0)
+	if _seen(c, y):
+		y += 11
 	for e: Array in g.feed:
 		var a := clampf((3.0 - e[2]) * 1.5, 0.0, 1.0)
 		Pix.text(c, Vector2(8, y), e[0], Color(e[1] as Color, a))
@@ -757,14 +758,15 @@ func _marks(c: Control) -> void:
 				_edge(c, p, Color.WHITE, w, base_y, 7.0)
 
 
-## In sorties where their launchers only see what flies high: are we too high?
-func _seen(c: Control) -> void:
+## In sorties where their launchers only see what flies high: are we too high? Returns whether it said anything.
+func _seen(c: Control, y: float) -> bool:
 	if not g.data.has("low") or g.state != "fly" or not g.foes.any(func(f: Foe) -> bool: return f.type == "sam" and f.alive() and not f.dark):
-		return
+		return false
 	if g.low_enough():
-		Pix.text(c, Vector2(8, 36), "TOO LOW FOR THEIR RADAR", Pix.GREEN)
+		Pix.text(c, Vector2(8, y), "TOO LOW FOR THEIR RADAR", Pix.GREEN)
 	elif fmod(seen, 0.6) < 0.45:
-		Pix.text(c, Vector2(8, 36), "RADAR SEES YOU. GET LOWER", Pix.RED)
+		Pix.text(c, Vector2(8, y), "RADAR SEES YOU. GET LOWER", Pix.RED)
+	return true
 
 
 ## A pointer to where the sortie wants us, when that is far away.

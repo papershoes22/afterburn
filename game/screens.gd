@@ -298,7 +298,7 @@ func _draw() -> void:
 		"debrief": _debrief(w, h)
 		"ending": _ending(w, h)
 	if page == "hangar":
-		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    ^ V: TOWN" if pick == Sorties.FREE else "< >: CHOOSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    UP DOWN: TOWN" if pick == Sorties.FREE else "< >: CHOOSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "ways":
 		Pix.text(self, Vector2(mid, h - 14), "%s: CHOOSE" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "controls":
@@ -438,12 +438,17 @@ func _hangar(w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, 30), Color(0.03, 0.04, 0.09, 0.62))
 	Pix.text(self, Vector2(mid, 9), "CHOOSE YOUR PLANE" if fleet.size() > 1 else "YOUR PLANE FOR THIS ONE", Pix.PAPER, 1, 1)
 	if pick == Sorties.FREE:
-		Pix.text(self, Vector2(mid, 19), "^  %s  V" % Sorties.PLACES[Sorties.place].town_name, Pix.FIRE, 1, 1)
+		var town: String = Sorties.PLACES[Sorties.place].town_name
+		Pix.text(self, Vector2(mid, 19), town, Pix.FIRE, 1, 1)
+		for s: float in [-1.0, 1.0]:                  # up on its left, down on its right
+			var tx := mid + s * (Pix.wide(town) * 0.5 + 12.0)
+			for i in 4:
+				draw_rect(Rect2(tx - i, 21.0 + i if s < 0.0 else 24.0 - i, i * 2 + 1, 1), Pix.GOLD)
 	else:
 		Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
 	for i in items.size():                            # one dot for each
 		draw_rect(Rect2(mid - items.size() * 5 + i * 10 + 2, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
-	var y := h - 111.0
+	var y := h - 121.0
 	draw_rect(Rect2(0, y - 6, w, h - y + 6), Color(0.03, 0.04, 0.09, 0.70))
 	draw_rect(Rect2(0, y - 6, w, 1), Color(Pix.FIRE, 0.9))
 	var x := maxf(mid - 205.0, 8.0)

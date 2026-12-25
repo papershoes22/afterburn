@@ -129,3 +129,5 @@ The war version draws more and needs less: on the same desktop chip, flat out, 0
 camera adds 0.16 every other frame). On a Steam Deck (ten test flights of 45 to 85 s at 1280 x 800, seven of them in the new missions):
 90 frames a second, graphics 3.6 to 4.6 ms a frame on average, 7.3 at worst. One single second fell to 65, and didn't when that flight was
 repeated. The land (`terrain.gdshader`) is still the dearest part.
+The world four times as big: the same chip needs 0.14 to 0.27 ms in the new lands, and the old sorties cost what they did or a little less (the ray
+reads heights alone now). About 83 MB more memory, 0.13 s more loading, 7 MB more to download. Not measured on a Deck.
