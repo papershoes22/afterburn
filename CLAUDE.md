@@ -108,4 +108,6 @@ Unpack the finished file somewhere fresh and start it once before telling anybod
 ## Speed
 Version 1.1 on a Steam Deck (six test flights at 1280 x 800): 90 frames a second throughout, graphics 4 to 8 ms a frame on average, 15 at worst.
 The war version draws more and needs less: on the same desktop chip, flat out, 0.19 to 0.25 ms a frame against 0.35 to 0.38 for 1.1 (the shadow
-camera adds 0.16 every other frame). It has not been measured on a Deck yet. The land (`terrain.gdshader`) is still the dearest part.
+camera adds 0.16 every other frame). On a Steam Deck (ten test flights of 45 to 85 s at 1280 x 800, seven of them in the new missions):
+90 frames a second, graphics 3.6 to 4.6 ms a frame on average, 7.3 at worst. One single second fell to 65, and didn't when that flight was
+repeated. The land (`terrain.gdshader`) is still the dearest part.

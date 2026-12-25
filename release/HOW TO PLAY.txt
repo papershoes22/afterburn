@@ -1,7 +1,7 @@
 AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
-robots eighty meters tall, dogfights, takeoffs and landings. Nine planes,
+a robot eighty meters tall, dogfights, takeoffs and landings. Nine planes,
 twenty-four missions, and a whole city you can take apart.
 
 
