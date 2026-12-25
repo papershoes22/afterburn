@@ -83,11 +83,12 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `Stage.way_in` = some runways have a mountain at one end (`free_end`). Take-off, the landing gates, the pointer home, enemy fighters and the test pilot
   ask it; so must whatever else starts or lands somewhere.
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
-- `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
-  1 = a big graphics card. The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 1` and `--lines 720`.
-  HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at both levels).
-  Shaders ask `lavish`; the land's shader gets other numbers written into it (`LAND`).
-  `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at either level.
+- `look.gd` = how much the picture may cost: three levels, everything that differs between them in one place. 0 = NORMAL, the Steam Deck and
+  ordinary PCs, 1 = HEAVY, a big graphics card, 2 = MEDIUM, in between (last because saves remember the number; `ORDER` = as the menu goes).
+  `rich()` = MEDIUM and HEAVY, `heavy()` = only HEAVY. MEDIUM starts at 720 lines and gets coarser in up to three steps (`COARSER`, `_keep_up`). The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 0`, `1` or `2` and `--lines 720`.
+  HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at every level).
+  Shaders ask `lavish` (1 only for HEAVY); the land's shader gets other numbers written into it (`LAND`).
+  `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at any level.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving

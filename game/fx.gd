@@ -112,7 +112,7 @@ func make_room() -> void:
 		(q[0] as MultiMesh).instance_count = q[1]
 		for i in int(q[1]):
 			(q[0] as MultiMesh).set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	(get_child(0) as MultiMeshInstance3D).layers = 1 | (SunCam.LAYER if Look.rich() else 0)      # smoke throws a shadow, on itself too
+	(get_child(0) as MultiMeshInstance3D).layers = 1 | (SunCam.LAYER if Look.heavy() else 0)      # smoke throws a shadow, on itself too
 
 
 func _add_multi(mm: MultiMesh, m: Material) -> void:
@@ -158,7 +158,7 @@ func debris(at: Vector3, n: int, fast: float, size: float, col: Color, wide := V
 
 ## Something that lights up what is around it. reach: how far, in metres. steady: a fire, which flickers instead of dying down.
 func light(at: Vector3, reach: float, secs: float, steady := false) -> void:
-	if lights.size() > 60 * (1 + Look.level):
+	if lights.size() > (120 if Look.heavy() else 60):
 		lights.pop_front()
 	lights.append([at, reach, secs, secs, steady])
 
@@ -200,7 +200,7 @@ func boom(at: Vector3, size: float, vel := Vector3.ZERO) -> void:
 		puff(at + d * size * 0.4, vel * 0.3 + d * size * randf_range(0.4, 1.3), size * 0.5, size * randf_range(1.1, 1.9), randf_range(1.3, 2.6), Color(0.34, 0.31, 0.34), 0, size * 0.22, 1.7)
 	sparks(at, 14, size * 5.0, vel)
 	if Look.rich() and size > Look.BLAST_FROM:
-		var big := size * Look.BLAST
+		var big := size * float(Look.of(Look.BLAST))
 		fireball(at, big, vel)
 		streamers(at, big, vel)
 		embers(at, int(big * 2.5), big * 1.4)

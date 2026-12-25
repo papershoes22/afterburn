@@ -203,7 +203,7 @@ func _fit() -> void:
 		cabin.sv.size = sv.size
 
 
-## NORMAL or HEAVY (options): at once, also in the middle of a flight.
+## NORMAL, MEDIUM or HEAVY (options): at once, also in the middle of a flight.
 func set_look(n: int) -> void:
 	Look.set_level(n)
 	coarse = 0
@@ -214,14 +214,16 @@ func set_look(n: int) -> void:
 	_fit()
 
 
-## If this machine needs too long for the world's picture, it is drawn one step coarser from then on.
+## If this machine needs too long for the world's picture, it is drawn one step coarser from then on. MEDIUM may take several steps, and
+## hurries when it is far too slow: it has to find what suits very different graphics chips.
 func _keep_up(dt: float) -> void:
-	if coarse > 0:
+	if coarse >= int(Look.of(Look.COARSER)) or sv.size.y < 300:
 		return
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(sv.get_viewport_rid())
-	slow_t = maxf(slow_t + (dt if ms > 11.5 else -dt * 1.5), 0.0)
+	slow_t = maxf(slow_t + (dt * (clampf(ms / 11.5, 1.0, 3.0) if Look.level == 2 else 1.0) if ms > 11.5 else -dt * 1.5), 0.0)
 	if slow_t > 4.0:
-		coarse = 1
+		coarse += 1
+		slow_t = 0.0
 		print("The picture took %.1f ms: one step coarser from here on." % ms)
 		_fit()
 
