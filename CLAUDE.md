@@ -212,7 +212,8 @@ Everything together, same chip, flat out: at 1280 x 800 the same five flights ne
 flights of up to a minute: NORMAL 0.29 to 0.42 ms. HEAVY was 0.58 to 1.22 at 720 lines; as sharp as the monitor and with the bigger blasts it is
 1.8 to 4.2 ms on average, 8.1 at worst, 200 to 425 frames a second.
 On a Steam Deck, NORMAL, five flights of 45 to 60 s (the city twice, the gunship at night, Safran, Koldvik): 90 frames a second, graphics 3.2 to
-4.5 ms on average, 16 at worst. The jungle, the dam, the silos, the canyon and space are not measured there yet.
-The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9. Not measured on
-a Deck.
+4.5 ms on average, 16 at worst. Version 1.4 there: the island war 2.7 to 3.9 ms, Trident Heavy 2.8,
+the jungle, the dam, the silos and the canyon 3.1 to 4.5, space 1.1: 90 frames a second in all of them (space fell to 72 for one second). MEDIUM (`--look 2`): the
+island war 9.5 to 9.7 ms and still 90; over the burning city it got one step coarser by itself.
+The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

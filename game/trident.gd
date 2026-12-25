@@ -103,9 +103,9 @@ func _init(game: Game) -> void:
 	g = game
 
 
-## Is this sortie flown with it?
+## Is this sortie flown with it? (Once it has begun it stays so: the player's own plane has been taken apart by then, and touching that crashes.)
 func has() -> bool:
-	return g.plane.has("trident")
+	return act != "" or g.plane.has("trident")
 
 
 func air() -> float:
