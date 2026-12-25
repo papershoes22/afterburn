@@ -443,6 +443,7 @@ func _corner(c: Control, w: float) -> void:
 		Pix.text(c, Vector2(8, y), "FERRY", Pix.BLUE)
 		Pix.bar(c, Vector2(42, y + 1), 10, g.ferry.hp / g.ferry.full, Pix.BLUE)
 		y += 11
+	y = _landing(c, y)
 	for f in g.foes:
 		if (f.type in ["vulture", "cruiser", "lev_core", "colossus"] or (f.type in ["hq", "pens", "dam"] and f.meant(g.goal_of))) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
 			var top := 0.0 if g.scoped() <= 0.0 else 12.0
@@ -456,6 +457,23 @@ func _corner(c: Control, w: float) -> void:
 		var a := clampf((3.0 - e[2]) * 1.5, 0.0, 1.0)
 		Pix.text(c, Vector2(8, y), e[0], Color(e[1] as Color, a))
 		y += 10
+
+
+## Our landing ships and transports, or how many of theirs have got through. Returns where the next line goes.
+func _landing(c: Control, y: float) -> float:
+	var b := g.beach
+	if b.on == "landing":
+		for i in b.ships.size():
+			Pix.text(c, Vector2(8, y), "SHIP %d" % (i + 1), Pix.BLUE if b.fate[i] != "lost" else Pix.DIM)
+			if b.fate[i] == "":
+				Pix.bar(c, Vector2(48, y + 1), 10, b.ships[i].hp / b.ships[i].full, Pix.BLUE)
+			else:
+				Pix.text(c, Vector2(48, y), "ASHORE" if b.fate[i] == "ashore" else "LOST", Pix.GREEN if b.fate[i] == "ashore" else Pix.RED)
+			y += 10.0
+	elif b.on == "invasion" and b.fate.count("ashore") > 0:
+		Pix.text(c, Vector2(8, y), "ASHORE  %d OF %d" % [b.fate.count("ashore"), Beach.LOSE_AT], Pix.RED)
+		y += 10.0
+	return y
 
 
 func _mini_jet(c: Control, p: Vector2, col: Color) -> void:
@@ -821,7 +839,7 @@ func _marks(c: Control) -> void:
 		var col := Pix.BLUE if f.side == 0 else (Pix.GOLD if f.meant(g.goal_of) or (g.goal_of == "" and f.type == "vulture") else Pix.RED)
 		var is_gun := f.type == "lev_gun"
 		var aim_here: bool = f.meant(g.goal_of) or f == g.mark or f == g.strike.pick
-		if f.kind == "site" and not aim_here and (d > 1500.0 or f.type in ["runway", "barracks", "store", "crane"]):      # a base has too many to frame them all
+		if f.kind == "site" and (f.side == 0 or not aim_here) and (f.side == 0 or d > 1500.0 or f.type in ["runway", "barracks", "store", "crane"]):      # a base has too many to frame them all
 			continue
 		if p.z > 0.0 and p.x > 5 and p.x < w - 5 and p.y > 5 and p.y < base_y - 5:
 			if is_gun and d > 900.0:
@@ -850,7 +868,7 @@ func _marks(c: Control) -> void:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
 			elif d > 60.0:
 				Pix.text(c, q + Vector2(0, -r - 9), f.t.title, Color(col, 0.8), 1, 1)
-		elif not is_gun and (f.side == 1 or f.type == "ferry") and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
+		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.meant(g.goal_of) else 4.0)
 	for m in g.rockets:
 		if not m.mine and not m.lost and m.target == g.player and fmod(seen, 0.2) < 0.13:
@@ -880,6 +898,9 @@ func _way(c: Control, w: float, h: float) -> void:
 	if g.goal_of == "home":
 		to = g.field + Vector3.UP * 20.0
 		what = Sorties.home_name(g.home_at)
+	elif g.goal_of == "trip":
+		to = g.middle + Vector3.UP * 40.0
+		what = g.data.name
 	elif g.goal_of == "raze":
 		to = g.town.centre if not g.town.here.is_empty() else g.middle
 		if g.player.position.distance_to(to) < 1800.0:
@@ -1232,6 +1253,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
+		"trip": "HOLD %s: SKIP THE FLIGHT" % Main.key("look"),
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],

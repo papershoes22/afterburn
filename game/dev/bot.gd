@@ -2,6 +2,8 @@ extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
 ##   --sortie N (0-12 air campaign, 13-30 the war (30 = the X-1B), 31 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
+##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
+##   --war 5 (a whole war with this seed, order after order; --no 2: the second war)  --walk (doesn't skip the way there)
 
 var m: Main
 var started := false
@@ -39,6 +41,7 @@ var shell_t := 0.0
 var prey: Foe
 var block: Town.Block
 var stick_t := 0.0
+var war: Isles
 
 
 func _init(main: Main) -> void:
@@ -55,6 +58,11 @@ func _init(main: Main) -> void:
 	for i in Sorties.LIST.size():
 		if o.get("sortie", "") == Sorties.LIST[i].id:
 			o.sortie = str(i)
+	if o.has("isle"):
+		_one_isle((o.isle as String).replace("+", " ").split(","))
+	elif o.has("war"):
+		war = Isles.fresh(int(o.get("no", "1")), int(o.war))
+		_next_order()
 	if o.has("vol"):
 		var v: PackedStringArray = (o.vol as String).split(",")
 		Snd.opt.music = int(v[0])
@@ -62,6 +70,49 @@ func _init(main: Main) -> void:
 		Snd.opt.voice = int(v[2])
 		Snd.volumes()
 	RenderingServer.viewport_set_measure_render_time(m.sv.get_viewport_rid(), true)
+
+
+## One order against one island, however it lies in the war.
+func _one_isle(a: PackedStringArray) -> void:
+	war = Isles.fresh(1, int(o.get("seed", "7")))
+	var at := 1
+	for i in Isles.MANY:
+		if war.d.isles[i].site == a[0]:
+			at = i
+	var q: Dictionary = war.d.isles[at]
+	var hold: bool = a[1] in ["sea", "beach"]
+	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
+	war.d.raid = at if hold else -1
+	war.d.force = int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 3
+	if at != 0 and war.base_for(at) < 0:
+		war.d.links.append([0, at])
+	if a[0] == Isles.HOME and not hold:               # (somebody else's island has to be ours then)
+		war.d.isles[war.beside(at)[0]].own = 0
+	_fly_order({"at": at, "plan": a[1]})
+
+
+func _next_order() -> void:
+	_fly_order(load("res://dev/look_isles.gd").choose(war))
+
+
+func _fly_order(order: Dictionary) -> void:
+	Orders.give(war, order)
+	o.sortie = str(Sorties.ISLE)
+	m.save.plane = o.get("plane", Orders.data.get("best", "merlin"))
+	print("AB ORDER day %d %s %s guns %.2f from %s with %s, ours %d, raid %s" % [int(war.d.day), order.plan, war.title(int(order.at)), war.d.isles[int(order.at)].guns, Sorties.home_name(Orders.data.home), m.save.plane, war.count(0), war.title(int(war.d.raid)) if int(war.d.raid) >= 0 else "none"])
+
+
+## One mission of a whole war is over: the rules have their turn, then the next one.
+func _war_goes_on(r: Dictionary) -> void:
+	print("AB ISLE %s %s %d s, kills %d, jets lost %d, %s" % ["WON" if r.won else "LOST", r.grade, int(r.time), int(r.kills), int(r.jets_lost), r.isle])
+	for l: Array in war.after(Orders.order, r.isle):
+		print("AB NEWS %s: %s" % [l[1], l[0]])
+	if war.over():
+		print("AB WAR %s after %d days, %d flights, taken %d lost %d held %d" % [war.d.over, int(war.d.day), int(war.d.flown), int(war.d.taken), int(war.d.lost), int(war.d.held)])
+		ended = true
+		return
+	_next_order()
+	started = false
 
 
 func pace(dt: float) -> float:
@@ -226,6 +277,12 @@ func _play(g: Game, dt: float) -> void:
 		_to(g, Vector3(g.player.ahead().x, -0.5, g.player.ahead().z), 2.0)
 		_raw(g)
 		return
+	if g.goal_of == "trip":                           # on the way to an island: skip it
+		p.look = not o.has("walk") and g.player.air_t > 4.0
+		_to(g, Vector3(g.middle.x - g.player.position.x, 0, g.middle.z - g.player.position.z).normalized() + Vector3.UP * clampf((700.0 - g.player.position.y) / 900.0, -0.2, 0.3), 1.6)
+		_hands(g)
+		want_push = 1.0
+		return
 	# pick somebody and go after them
 	var who: Foe = null
 	var far := 1e9
@@ -254,7 +311,10 @@ func _play(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
-	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "marcher" and g.siege.on)) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
+	var bombs_for := who != null and (who.kind == "site" or who.type in ["dock", "lander_x", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "gunboat" and g.plane.gun.has("none")) or (who.type == "marcher" and g.siege.on))
+	if who and who.type == "mast":
+		bombs_for = g.data.has("isle") and g.bombs > 0
+	if bombs_for and not o.has("nobombs") and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
 		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
 			home = true
 			print("AB %6.1f out of bombs, going home" % g.clock)
@@ -268,6 +328,12 @@ func _play(g: Game, dt: float) -> void:
 		p.swap = true
 	if who and (who.kind == "bot" or who.type == "mast") and g.data.has("low"):
 		_strafe(g, who, dt * fast)
+		return
+	if who == null and g.beach.on != "":              # nobody there yet: round and round over the ships
+		var at := g.beach.off(1300.0) - me.position
+		at.y = 0.0
+		_to(g, at.normalized().rotated(Vector3.UP, 1.35 if at.length() < 900.0 else 0.0) + Vector3.UP * clampf((520.0 - me.position.y) / 700.0, -0.2, 0.3), 1.8)
+		_hands(g)
 		return
 	if who == null:
 		_to(g, Vector3(me.ahead().x, 0.06 if me.position.y < 520 else -0.05, me.ahead().z), 1.5)
@@ -351,7 +417,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 		swap_t = 0.2
 	swap_t -= dt
 	var secs: float = float(g.drop_at[1]) if not g.drop_at.is_empty() else 9.0
-	var to := who.position + (who.vel * secs if g.siege.on else Vector3.ZERO) - me.position
+	var to := who.position + (who.vel * secs if g.siege.on or who.kind == "sea" else Vector3.ZERO) - me.position
 	var flat := Vector3(to.x, 0, to.z)
 	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
 	var dir := flat.normalized()
@@ -379,7 +445,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 		for f2 in g.foes:                             # whichever of them the sight is on
 			if f2.side == 1 and f2.alive() and f2.kind in Foe.GROUND and (f2.type == g.goal_of or f2 == who):
 				var room := 1.0 if f2.t.has("flat") or kind == "deep" else (90.0 if kind == "smart" else 14.0)
-				on = on or f2.gap_to(hit) < room
+				on = on or f2.gap_to(hit - (f2.vel * secs if f2.kind == "sea" else Vector3.ZERO)) < room
 			elif f2.side == 1 and f2.alive() and f2.tag == "siege" and f2.kind in Foe.GROUND:
 				on = on or f2.gap_to(hit - f2.vel * secs) < 30.0
 		for b in g.strike.drops:                      # one is on its way there already: see what it does first
@@ -815,7 +881,9 @@ func after(dt: float) -> void:
 			else:
 				m.get_viewport().get_texture().get_image().save_png("%s/s%03d.png" % [s[0], n])
 			n += 1
-	if m.screens.up and m.screens.page == "debrief" and not ended:
+	if o.has("war") and m.screens.up and m.screens.res.has("isle") and started and not ended and m.game.state in ["won", "lost"]:
+		_war_goes_on(m.screens.res)
+	elif m.screens.up and (m.screens.page == "debrief" or m.screens.res.has("isle")) and not ended and not o.has("war"):
 		ended = true
 		m.screens.res["hurt"] = m.game.hurt_by
 		print("AB RESULT ", JSON.stringify(m.screens.res))

@@ -6,6 +6,7 @@ extends Stage
 
 
 const WAR_STEPS: Array[String] = ["siege", "town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home", "flood", "dark"]
+const ISLE_STEPS: Array[String] = ["trip", "ours", "landing", "take", "invasion", "repelled"]
 
 
 # ---------------------------------------------------------------- starting
@@ -14,7 +15,7 @@ func begin(which: int) -> void:
 	sortie = which
 	jets = 3
 	if which >= 0:
-		data = Sorties.LIST[which]
+		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -28,7 +29,7 @@ func begin(which: int) -> void:
 	if data.has("clouds"):
 		world.raise_clouds(data.clouds)
 	middle = place_of(data.near)
-	settle_home(data.get("home", "field"))
+	settle_home(data.get("home", "field"), middle if data.has("isle") else Vector3.INF)
 	_crew_in()
 	if data.start == "runway":
 		state = "fly"
@@ -43,15 +44,19 @@ func begin(which: int) -> void:
 	else:
 		state = "fly"
 		var from := middle + Vector3(0, 0, 2300).rotated(Vector3.UP, randf() * TAU)
+		if data.has("from_sea"):                      # an island of the war: in from the water
+			from = beach.off(float(data.from_sea), randf_range(-500, 500))
 		if data.has("back"):                          # flying home, from the south
 			from = field + Vector3(0, 0, float(data.back)).rotated(Vector3.UP, randf_range(-0.12, 0.12))
-		elif data.has("out"):                         # a long way to a base: we come from Haven's side
+		elif data.has("out") and not data.has("from_sea"):      # a long way to a base: we come from Haven's side
 			from = middle + (Vector3(field.x - middle.x, 0, field.z - middle.z).normalized() * float(data.out)).rotated(Vector3.UP, randf_range(-0.5, 0.5))
 		elif data.has("from"):                        # from this side of it
 			from = middle + Vector3(data.from[0], 0, data.from[1])
 		from.y = maxf(World.floor_y(from.x, from.z) + 260.0, 520.0)
 		if data.has("from"):
 			from.y = World.floor_y(from.x, from.z) + float(data.from[2])
+		elif data.has("low"):
+			from.y = World.floor_y(from.x, from.z) + 120.0
 		player.position = from
 		if data.has("back"):
 			from.y = 1100.0
@@ -76,6 +81,8 @@ func begin(which: int) -> void:
 			wing.position = field + Vector3(-160, 240, 1500)
 	banner = data.name if which != Sorties.FREE else data.town_name
 	banner_t = 3.2
+	if data.has("isle"):
+		beach.begin()
 	war.begin()
 	world.breathe(player.position, 0.0)
 
@@ -92,6 +99,8 @@ func _crew_in() -> void:
 	add_child(machines)
 	siege = Siege.new(self)
 	add_child(siege)
+	beach = Beach.new(self)
+	add_child(beach)
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -167,6 +176,7 @@ func tick(dt: float) -> void:
 	town.tick(dt)
 	machines.tick(dt)
 	siege.tick(dt)
+	beach.tick(dt)
 	war.tick(dt)
 	if flood:
 		flood.tick(dt)
@@ -893,7 +903,7 @@ func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false
 	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() if f.side == 1 else 0.02
 	s.vel = (dir + Fx.anywhere() * loose).normalized() * fast
 	s.life = 1.9 if heavy else 1.4
-	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else 2.0
+	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else (2.0 if f.kind != "site" else 5.0)      # (ours: Bishop, and the flak on our islands)
 	s.col = Color(1.0, 0.42, 0.24) if f.side == 1 else Color(0.6, 0.9, 1.0)
 	s.fat = 0.9 if heavy else 0.55
 	s.tall = 7.0 if heavy else 11.0
@@ -962,6 +972,13 @@ func _shots(dt: float) -> void:
 					spent = true
 					fx.sparks(hit, 3, 40.0, ferry.vel)
 					harm(ferry, s.dmg * 0.75, hit, false)
+			if beach.on == "landing" and not spent:   # our ships and transports
+				for f: Foe in beach.ships + beach.cargo:
+					if is_instance_valid(f) and f.alive() and f.position.distance_squared_to(b) < 6400.0 and f.struck(a, b) != null:
+						spent = true
+						fx.sparks(b, 3, 40.0, f.vel)
+						harm(f, s.dmg * 1.1, b, false)
+						break
 		if not spent and b.y < 700.0:
 			var low := World.land(b.x, b.z)
 			if b.y < maxf(low, 0.0):
@@ -1414,7 +1431,7 @@ func win() -> void:
 		return
 	state = "won"
 	state_t = 0.0
-	banner = "SORTIE COMPLETE"
+	banner = "SORTIE COMPLETE" if not data.has("isle") else ("%s HOLDS" if beach.on == "invasion" else ("%s IS OURS" if beach.taken else "%s: ORDER CARRIED OUT")) % data.name
 	banner_t = 5.0
 	Snd.sting("win")
 
@@ -1440,6 +1457,8 @@ func result(won: bool) -> Dictionary:
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
+	if data.has("isle"):
+		out["isle"] = beach.report(won)
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
 	return out
 
@@ -1462,6 +1481,7 @@ func bombs_away(f: Foe) -> void:
 		return
 	f.fled = true
 	base_hits += 1
+	var isle := data.has("isle")
 	for i in 6:
 		var at := field + Vector3(randf_range(-40, 130), 3, randf_range(-300, 300))
 		var tw := create_tween()
@@ -1469,7 +1489,9 @@ func bombs_away(f: Foe) -> void:
 		tw.tween_callback(func() -> void:
 			fx.boom(at, 26.0)
 			bang(at, 1.0))
-	say_feed("RUNWAY HIT  %d OF 3" % base_hits, Pix.RED)
+	say_feed("RUNWAY HIT  %d OF %d" % [base_hits, 3 if not isle else 2] if base_hits < 3 else "RUNWAY HIT", Pix.RED)
+	if isle:                                          # (the war goes on without it: Beach.report)
+		return
 	if base_hits >= 3:
 		lose("lostb")
 	elif base_hits == 1:
@@ -1525,12 +1547,16 @@ func _step(s: Dictionary) -> bool:
 		return xplane.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
+	elif s.keys()[0] in ISLE_STEPS:
+		return beach.step(s)
 	elif s.has("scramble"):                           # their fighters take off, one after another, until the runway is cut
-		strike.launch = {"type": s.scramble, "most": s.most, "every": s.every, "t": 6.0, "spare": s.spare, "at": s.at}
+		strike.launch = {"type": s.scramble, "most": s.most, "every": s.every, "t": s.get("first", 6.0), "spare": s.spare, "at": s.at}
 	elif s.has("timer"):
 		strike.clock_left = s.timer
 		strike.clock_of = s.of
 	elif s.has("land"):
+		if data.has("isle") and data.home == data.near and beach.runway_gone():      # there is nothing left to land on
+			return true
 		if not landing:
 			landing = true
 			landed_ok = false

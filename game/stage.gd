@@ -34,6 +34,7 @@ var hold_left := -1.0             # seconds to hold out
 var hold_word := "TIME LEFT"
 var machines: Machines
 var siege: Siege                  # the waves of Free Fire
+var beach: Beach                  # the island war's landings
 var strike: Strike
 var hands: Hands
 var cam: Camera3D
@@ -281,21 +282,28 @@ func _show_legs() -> void:
 			(m as Node3D).scale.y = float(m.get_meta("tall")) / 2.0 * maxf(k, 0.05)
 
 
-## Our airfield in this sortie: Haven, or the strip in one of the lands beyond the islands.
-func settle_home(which: String) -> void:
+## Our airfield in this sortie: Haven, or the strip in one of the lands beyond the islands. (In the island war: the copy of it nearest to
+## where we fight.)
+func settle_home(which: String, near := Vector3.INF) -> void:
 	home_at = which
-	var f: Array = World.sites[which]
-	field = Vector3(f[0], f[2], f[1])
+	field = site_at(which)
+	if near != Vector3.INF:
+		field = World.near(field, near)
+	strip.visible = true
 	strip.position = field + Vector3(0, 0.3, 0)
 	strip_shade[0] = field
+
+
+static func site_at(which: String) -> Vector3:
+	var b: Array = World.sites[which]
+	return Vector3(b[0], b[2], b[1])
 
 
 ## A place by its name in data/sites.json, or by its number in one of the two lists there. (They all lie where the sorties need them: the
 ## islands' places round Haven, the others together in their own land.)
 func place_of(near: Variant) -> Vector3:
 	if near is String:
-		var b: Array = World.sites[near]
-		return Vector3(b[0], b[2], b[1])
+		return site_at(near)
 	if near[0] is String and near[0] == "mid":        # halfway between two places
 		var from := place_of(near[1])
 		return from.lerp(World.near(place_of(near[2]), from), 0.5)
@@ -494,7 +502,7 @@ func _corners() -> Array[Vector3]:
 
 func _in_a_building(q: Vector3) -> bool:
 	var d := q - field
-	if absf(d.x) > 200.0 or absf(d.z) > 260.0 or d.y > 40.0 or d.y < 0.0:
+	if absf(d.x) > 200.0 or absf(d.z) > 260.0 or d.y > 40.0 or d.y < 0.0 or not strip.visible:
 		return false
 	for b: Array in [[134, 90, 26, 28, 20], [134, 20, 26, 28, 20], [134, -50, 26, 28, 20], [128, -150, 13, 20, 12], [128, -186, 7, 7, 39], [136, 170, 8, 28, 15]]:
 		if absf(d.x - b[0]) < b[2] and absf(d.z - b[1]) < b[3] and d.y < b[4]:
