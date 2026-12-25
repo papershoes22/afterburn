@@ -18,6 +18,7 @@ var aim: Aim                      # the circle the player points with
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
+var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
 var war: War
 var shaded: Array = []            # places whose buildings throw shadows: [middle, half their size]
@@ -201,6 +202,8 @@ func _ready() -> void:
 	veil = Veil.new(self)
 	xplane = XPlane.new(self)
 	add_child(xplane)
+	trident = Trident.new(self)
+	add_child(trident)
 	player = _new_jet()
 	aim.reset()
 	sun_cam = SunCam.new(self)
@@ -567,7 +570,7 @@ func sight_dir() -> Vector3:
 
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.
 func grip() -> String:
-	if state != "fly":
+	if state != "fly" or trident.has():
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"

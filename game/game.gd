@@ -154,7 +154,11 @@ func tick(dt: float) -> void:
 		"pickup": _pickup(dt)
 		"crash": _crashed(dt)
 		"lost": _drift(dt)
-		"won", "demo": _cruise(dt)
+		"won", "demo":
+			if trident.has() and state == "won":
+				trident.coast(dt)
+			else:
+				_cruise(dt)
 	if player.visible:
 		player.show_body(dt, fx.now)
 		_show_legs()
@@ -200,6 +204,9 @@ func tick(dt: float) -> void:
 
 func _fly(dt: float) -> void:
 	safe = maxf(safe - dt, 0.0)
+	if trident.has():
+		trident.fly(dt)
+		return
 	if not seats.gunning():
 		_view_keys()
 	var s: Vector2 = pad.steer
@@ -641,7 +648,7 @@ func _smash(at: Vector3, wet: bool, into := "ground") -> void:
 	fx.crash(wreck, player.vel, wet)
 	_scatter(at, player.vel, 13)
 	if jets > 0:
-		say(["crash1", "crash2"].pick_random())
+		say(["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn"))
 
 
 ## Pieces of a jet, tumbling and smoking.
@@ -655,7 +662,7 @@ func _crashed(dt: float) -> void:
 	var quick: bool = pad.fire or pad.rocket or pad.roll
 	if state == "crash" and state_t > (4.2 if not quick else 1.5):
 		if jets <= 0:
-			lose("lost")
+			lose("lost" if not trident.has() else "tm")
 		else:
 			_fresh_jet()
 
@@ -695,6 +702,7 @@ func _fresh_jet() -> void:
 	view_t = 1.0
 	say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
 	xplane.again()
+	trident.again()
 
 
 func _guns(dt: float) -> void:
@@ -1437,10 +1445,13 @@ func result(won: bool) -> Dictionary:
 	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
 	if landed_ok:
 		g += 5.0
+	if trident.has():
+		g -= trident.faults()
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
+	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []
 	return out
 
 
@@ -1523,6 +1534,8 @@ func _step(s: Dictionary) -> bool:
 		strike.build(s)
 	elif s.has("x"):
 		return xplane.step(s)
+	elif s.has("t"):
+		return trident.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
 	elif s.has("scramble"):                           # their fighters take off, one after another, until the runway is cut
@@ -1702,6 +1715,8 @@ func _endless() -> void:
 func rig(which: String) -> Array:
 	## Where a camera would be right now: [place, basis, field of view].
 	var p := player.position
+	if trident.has() and state in ["fly", "won"]:
+		return trident.rig()
 	match which:
 		"cockpit":
 			var b := player.pose()
@@ -1887,6 +1902,8 @@ func _sounds(dt: float) -> void:
 	var rush := clampf(0.6125 * Craft.air(player.position.y) * player.speed * player.speed / 60000.0, 0.0, 1.0)
 	if plane.has("rocket"):
 		xplane.sounds()
+	if trident.has():
+		trident.sounds()
 	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
 	var falling_one: bool = strike.watching and strike.eye != null and strike.eye.fuse < 0.0
 	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)

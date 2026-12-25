@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-30 the war (30 = the X-1B), 31 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --sortie N (0-12 air campaign, 13-31 the war (30 = the X-1B, 31 = the big rocket), 32 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 
 var m: Main
@@ -189,6 +189,9 @@ func _play(g: Game, dt: float) -> void:
 		home = true
 	if home and not o.has("land") and not g.player.wheels and g.bombs >= Planes.bombs(g.plane):      # a new jet came with new bombs
 		home = false
+	if g.state == "fly" and g.trident.has():
+		_trident(g, dt * fast)
+		return
 	if g.state == "fly" and g.player.rocket:
 		_space(g, dt * fast)
 		return
@@ -612,6 +615,26 @@ func _land(g: Game, dt: float) -> void:
 		final = false
 		lane = 0.0
 	_raw(g)
+
+
+## TRIDENT: lights it, keeps the dot in the ring, drops the boosters, steers over the platform and burns when it is told to. --lose: never burns.
+func _trident(g: Game, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	var r := g.trident
+	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
+		print("AB  t%4d %-6s h %6d m  %5d m/s  fuel %.2f  off %5.2f %5.2f  sink %5.1f  %4d m from the middle  %s  %s" % [int(clock), r.act, int(me.position.y), int(me.speed), r.fuel, r.off.x, r.off.y, r.sink,
+			int(Vector2(me.position.x - r.at(Trident.PADS[0]).x, me.position.z - r.at(Trident.PADS[0]).z).length()), r.cue() if r.act == "home" else "", g.goal_text])
+	match r.act:
+		"base": p.rocket = r.ready_to and g.step_t > 1.5
+		"climb":
+			p.steer = (r.off * -3.0 - r.turning * 0.8).limit_length(1.0) if not o.has("lose") else Vector2.ZERO
+			p.release = r.t > Trident.CLIMB_S + 3.0
+		"home":
+			var to := r.at(Trident.PADS[0]) - me.position
+			var most := clampf(4.0 + r.height() * 0.045, 4.0, 60.0)
+			p.steer = (Vector2(to.x, -to.z) * 0.22 / most).limit_length(1.0)
+			p.release = (r.on or r.cue() in ["now", "late"]) and not o.has("lose")
 
 
 ## The X-1B: lets go, lights all four, climbs, turns where the story asks, keeps the nose up on the way back and glides in.

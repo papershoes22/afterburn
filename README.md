@@ -1,7 +1,8 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, thirty-one missions, and four towns you can take apart:
+takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Seventeen planes, thirty-two missions, and
+four towns you can take apart:
 on the islands, in a desert, in the frozen north and in a jungle.
 
 ### [⬇ Download the game (71 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -55,6 +56,9 @@ The game asks the first time, and you can change it any time under Options → *
 | X-1B: let go of the bomber, then light one more chamber | Space (or Shift) | Right bumper (or the throttle) |
 | X-1B: one chamber less | Ctrl | Left stick down (Aim), left bumper |
 | X-1B, coasting in space: time runs faster, and back | Z | A |
+| Trident Heavy: light the engines, drop the side boosters | Space | Right bumper |
+| Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
+| Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
 | Bomb camera after a drop; look at the target | C (hold) | B (hold) |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
@@ -96,7 +100,7 @@ mission. Hitting the ground, a building, the sea or another aircraft costs you o
 
 ![A street in Port Vesper](pictures/robots.png)
 
-**The War** on the title screen: eighteen missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: nineteen missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -260,7 +264,7 @@ afterburner, wheels and the air brake give you away, and so does coming too clos
 
 ![The Earth from the X-1B](pictures/space.png)
 
-**Edge of Space** is a mission of its own (The War, last in the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
+**Edge of Space** is a mission of its own (The War, near the end of the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
 flew from 1954 to 1958 hanging under a bomber, and it was the first to try small jets for steering where the air is too thin. The real one never
 reached space. This one has a stronger rocket.
 
@@ -271,6 +275,22 @@ reached space. This one has a stronger rocket.
 4. On the way down put the nose on the horizon and keep it there. The plane has to fall belly first, high up, so that it slows down before
    the air gets thick. Watch **SKIN**: above 640 degrees it comes apart.
 5. There is no engine for the landing. Come in steep through the green gates, use the air brake (H), and put the wheels down late.
+
+## Trident Heavy
+
+![Two boosters, home again](pictures/trident.png)
+
+The last mission of The War, and no plane at all: three boosters side by side on a platform in the sea, and twenty-seven engines.
+
+1. The countdown holds at three. Press Space to light the engines.
+2. The wind pushes the nose about. Bring the dot back into the ring with the arrow keys or the left stick.
+3. After a minute the two side boosters are empty. Press Space to drop them.
+4. The left booster flies home by itself. The right one is yours. The computer keeps it upright, you move it: get over the right-hand platform
+   while it falls.
+5. Wait until the screen says **ENGINE: HOLD SPACE**, then hold Space until the booster stands. Too early and it runs out of fuel, too late and
+   it can't stop. With SIMPLE steering the computer lights the engine if you forget.
+
+Then the middle one carries its satellite to space. You have three tries, and a booster you lose costs only the landing, not the launch.
 
 Things to try: hold Shift in level flight until you break the sound barrier. Or take Peregrine up to 12,000 meters, go flat
 out, and pull up.

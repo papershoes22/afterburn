@@ -506,7 +506,7 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(x, y + 82), "BEST FOR THIS SORTIE", Pix.GREEN)
 	elif pick >= 0 and Sorties.LIST[pick].has("best") and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.HOMES[Sorties.LIST[pick].get("home", "field")]], Pix.GOLD)
-	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not Sorties.LIST[pick].has("best") and pick != Sorties.FREE:
+	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not p.has("trident") and not Sorties.LIST[pick].has("best") and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + 82), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	var lines := Pix.wrap(p.text, 33)
 	for i in lines.size():
@@ -516,7 +516,7 @@ func _hangar(w: float, h: float) -> void:
 	for i in 3:
 		if int(limits[i]) > 0 and not p.get("jump", false):
 			steps.append("%d" % int(limits[i]))
-	Pix.text(self, Vector2(x, y + 60), "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	Pix.text(self, Vector2(x, y + 60), "76 M TALL, 27 ENGINES" if p.has("trident") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
 	Pix.text(self, Vector2(x, y + 70), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []
@@ -526,6 +526,10 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(bx0, y + 74.0), "25 MM   40 MM   105 MM", Pix.GOLD)
 	elif p.has("rocket"):
 		Pix.text(self, Vector2(bx0, y + 74.0), "4 CHAMBERS, %d S OF FUEL" % int(p.burn_s), Pix.GOLD)
+	elif p.has("trident"):
+		Pix.text(self, Vector2(bx0, y), "1. LAUNCH, KEEP THE NOSE STEADY", Pix.GOLD)
+		Pix.text(self, Vector2(bx0, y + 12.0), "2. DROP THE SIDE BOOSTERS", Pix.GOLD)
+		Pix.text(self, Vector2(bx0, y + 24.0), "3. LAND THE RIGHT ONE", Pix.GOLD)
 	elif p.has("stealth"):
 		Pix.text(self, Vector2(bx0, y + 94.0), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
 	elif p.has("seats"):
@@ -534,7 +538,7 @@ func _hangar(w: float, h: float) -> void:
 		var col: Color = Bomb.KINDS[parts[i][0]].col
 		var at := Vector2(bx0 + (i % 3) * 62.0, y + 74.0 + (i / 3) * 10.0)
 		Pix.text(self, at, "%d %s" % [parts[i][1], Bomb.KINDS[parts[i][0]].one], col)
-	var bars := Planes.bars(p)
+	var bars := Planes.bars(p) if not p.has("trident") else []
 	var bx := bx0
 	for i in bars.size():
 		var by := y - 3.0 + i * 9.0
@@ -567,7 +571,8 @@ func _controls(w: float, h: float) -> void:
 		["seat", "Back to the pilot's seat"], ["look", "Pilot, after a drop: hold for the bomb camera"], ["aim", "Bomb camera: look round the bomb"], ["steer", "Bomb camera: nearer and further"]]
 	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Lock on to the next target"],
 		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"],
-		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"]]
+		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"],
+		["rocket", "Trident: light it, drop boosters. Hold: landing engine"]]
 	if Snd.easy():
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
@@ -601,6 +606,9 @@ func _debrief(w: float, h: float) -> void:
 	if not (res.get("rocket", []) as Array).is_empty():
 		var x: Array = res.rocket
 		rows = [["HIGHEST POINT", "%.1f KM" % (x[0] / 1000.0)], ["TOP SPEED", "%d KM/H" % int(x[1] * 3.6)], ["HOTTEST SKIN", "%d C" % int(x[2])], ["TIME", long], ["SCORE", str(int(res.score))]]
+	if not (res.get("booster", []) as Array).is_empty():
+		var x: Array = res.booster
+		rows = [["HIGHEST POINT", "%.0f KM" % (x[0] / 1000.0)], ["TOUCHDOWN", "%.1f M/S" % x[1]], ["FROM THE MIDDLE", "%.1f M" % x[2]], ["TIME", long], ["SCORE", str(int(res.score))]]
 	for i in rows.size():
 		if t < 0.25 + i * 0.16:
 			break

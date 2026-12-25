@@ -27,6 +27,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `stealth` share until bomb doors, guns, the afterburner, wheels, the air brake or being close give it away.
 - `xplane.gd` (`game.xplane`) = the X-1B: hanging under PELICAN, four chambers, fuel, small jets, heat, and its sortie's steps (`{"x": ...}`). The
   flying is in `craft.gd` (`rocket`: an engine without air, `_small_jets`, `_steepest` = falling belly first).
+- `trident.gd` (`game.trident`) = TRIDENT HEAVY, the big rocket, and its sortie's steps (`{"t": ...}`). Nothing of it goes through `craft.gd`: while
+  `trident.has()`, `Game._fly` hands every moment to `Trident.fly`, which moves the player itself (launch platform, climb, boosters off, one
+  booster landing, orbit), with its own camera (`rig`), sounds and panel (`Hud._trident`). The three platforms are placed from Haven's field, not
+  on the map. `PULL_BACK`, `RING`, `ENGINE`, `BURN_S` and `soft` say how hard it is. Its models have a file of their own, `data/trident.bin.gz`
+  (`tools/trident.py`), so that they don't get in the way of `models.bin.gz`.
 - Four ways to steer (`Snd.opt.steer`): 0 simple (`auto` + `want`, the engine follows `push`), 1 assisted (`_by_hand`: the stick asks for G, a
   computer keeps the path), 2 full real (`bare`, `_full_real`: the stick sets the wing's angle; stalls, spins, no limits), 3 aim (`guided`, `guide`,
   `_instructor`: War Thunder's mouse aim; `aim.gd` moves the circle and its camera). There is no trim: it was hard to use, so the plane carries
@@ -105,14 +110,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
-  a sortie's id; 13 to 30 = the war, 31 = free fire, with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  a sortie's id; 13 to 31 = the war, 32 = free fire, with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
-  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
+  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
@@ -121,7 +126,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
   `look_break.tscn --kinds c_tower --gun 2 --hits 4 --same` = shells (0, 1, 2), `bomb` or `rocket` on one building, `--base command` = on a base's;
   `look_guns.tscn --gun 0` = the gunship's fire from five places; `look_siege.tscn --at safran` = do the waves work in another town, or round a base (`--at command`);
-  `look_war.tscn --sortie 31 --theme 1 --at panzer` = one theme's enemies from close up;
+  `look_war.tscn --sortie 32 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
