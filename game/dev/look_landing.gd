@@ -70,9 +70,9 @@ func _shots(called: String) -> void:
 	var b := g.beach
 	var to := Vector3(b.way.x, 0, b.way.y)
 	var ship: Vector3 = b.off(300.0)
-	for f in b.ships:
-		if is_instance_valid(f):
-			ship = f.position
+	for i in b.ships.size():
+		if b.fate[i] != "lost":
+			ship = b.ships[i].position
 			break
 	var views := {"ships": [ship + to * 210.0 + Vector3(b.way.orthogonal().x, 0, b.way.orthogonal().y) * 190.0 + Vector3.UP * 95.0, ship + Vector3.UP * 5.0], "shore": [b.off(-170.0, 260.0) + Vector3.UP * 60.0, ship],
 		"strip": [g.middle + Vector3(-330, 150, 520), g.middle + Vector3(-20, 0, 60)], "flag": [g.beach.pole.position + Vector3(-70, 34, 90), g.beach.pole.position + Vector3.UP * 10.0]}

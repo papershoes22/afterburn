@@ -590,7 +590,7 @@ func _sail(g: Game, dt: float) -> void:
 			var q := position + on * (90.0 + 70.0 * i)
 			if mode == "stalk" and World.land(q.x, q.z) > -9.0:
 				on = on.rotated(Vector3.UP, 0.7)
-		f = f.slerp(on, 1.0 - exp(-0.5 * dt)).normalized() if f.dot(on) > -0.98 else f.rotated(Vector3.UP, 0.05)
+		f = f.rotated(Vector3.UP, f.signed_angle_to(on, Vector3.UP) * (1.0 - exp(-0.5 * dt))).normalized()
 	speed = move_toward(speed, go, 5.0 * dt)
 	frame = Basis.looking_at(f, Vector3.UP)
 	vel = f * speed

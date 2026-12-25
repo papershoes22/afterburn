@@ -973,8 +973,8 @@ func _shots(dt: float) -> void:
 					fx.sparks(hit, 3, 40.0, ferry.vel)
 					harm(ferry, s.dmg * 0.75, hit, false)
 			if beach.on == "landing" and not spent:   # our ships and transports
-				for f: Foe in beach.ships + beach.cargo:
-					if is_instance_valid(f) and f.alive() and f.position.distance_squared_to(b) < 6400.0 and f.struck(a, b) != null:
+				for f in beach.afloat():
+					if f.position.distance_squared_to(b) < 6400.0 and f.struck(a, b) != null:
 						spent = true
 						fx.sparks(b, 3, 40.0, f.vel)
 						harm(f, s.dmg * 1.1, b, false)

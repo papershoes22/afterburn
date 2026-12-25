@@ -18,7 +18,7 @@ var open := 0.0                   # ... and so far out there is nothing but wate
 var found := false
 var ships: Array[Foe] = []        # those that want to land, ours or theirs
 var fate: Array[String] = []      # "", "ashore" or "lost", for each
-var cargo: Array[Foe] = []
+var cargo: Array[Foe] = []        # transports still in the air
 var came := 0                     # transports that got through
 var due: Array = []               # [seconds, what comes then]: the enemy's answer, and the transports
 var skip_t := 0.0
@@ -259,6 +259,9 @@ func tick(dt: float) -> void:
 		if age >= float(d[0]):
 			due.erase(d)
 			_comes(d[1], int(d[2]))
+	for i in range(cargo.size() - 1, -1, -1):         # (in time: whoever is shot down is gone for good a few seconds later)
+		if not cargo[i].alive() or cargo[i].mode in ["parked", "gone"]:
+			cargo.remove_at(i)
 	for i in ships.size():
 		if fate[i] != "":
 			continue
@@ -301,7 +304,19 @@ func _say_once(id: String) -> void:
 
 ## Ships and transports have all arrived, or never will.
 func _landed() -> bool:
-	return fate.count("") == 0 and fate.count("ashore") > 0 and due.is_empty() and cargo.all(func(f: Foe) -> bool: return not is_instance_valid(f) or not f.alive() or f.mode in ["parked", "gone"]) and g.state == "fly"
+	return fate.count("") == 0 and fate.count("ashore") > 0 and due.is_empty() and cargo.is_empty() and g.state == "fly"
+
+
+## Everything of ours that can be shot at.
+func afloat() -> Array[Foe]:
+	var out: Array[Foe] = []
+	for i in ships.size():
+		if fate[i] == "" and ships[i].side == 0 and ships[i].alive():
+			out.append(ships[i])
+	for f in cargo:
+		if f.alive() and f.mode == "cargo":
+			out.append(f)
+	return out
 
 
 func _comes(what: String, n: int) -> void:
@@ -343,14 +358,9 @@ func _comes(what: String, n: int) -> void:
 
 ## One of our ships or transports that is still on its way. For whoever is looking for one.
 func any_of_ours(planes := false) -> Foe:
-	var all: Array[Foe] = []
-	for i in ships.size():
-		if fate[i] == "" and is_instance_valid(ships[i]) and ships[i].side == 0 and ships[i].alive():
-			all.append(ships[i])
-	if planes:
-		for f in cargo:
-			if is_instance_valid(f) and f.alive() and f.mode == "cargo":
-				all.append(f)
+	var all := afloat()
+	if not planes:
+		all = all.filter(func(f: Foe) -> bool: return f.kind == "sea")
 	return all.pick_random() if not all.is_empty() else null
 
 
