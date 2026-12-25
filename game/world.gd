@@ -169,6 +169,9 @@ static func _load() -> void:
 	cone_tex = ImageTexture.create_from_image(ci)
 	sites = JSON.parse_string(FileAccess.get_file_as_string("res://data/sites.json"))
 	home = Vector2(sites.field[0], sites.field[1])
+	for q: Dictionary in sites.grounds:               # (an island of the war is asked for by its name, like every other place)
+		if not sites.has(q.name):
+			sites[q.name] = [q.x, q.z, q.height]
 
 
 func set_day(which: String) -> void:

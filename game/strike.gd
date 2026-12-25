@@ -76,7 +76,7 @@ func hands(dt: float) -> void:
 			gap_t = 0.35
 		elif g.pad.rocket:
 			Snd.play("empty", -8.0)
-			g.say_feed("NO BOMBS. LAND AT %s FOR MORE" % Sorties.HOMES[g.home_at], Pix.RED)
+			g.say_feed("NO BOMBS. LAND AT %s FOR MORE" % Sorties.home_name(g.home_at), Pix.RED)
 			if not g.used.has("nobombs"):
 				g.used["nobombs"] = true
 				g.say("nobombs" if g.home_at == "field" else "nobombs2")

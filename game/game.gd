@@ -1534,7 +1534,7 @@ func _step(s: Dictionary) -> bool:
 		if not landing:
 			landing = true
 			landed_ok = false
-			goal_text = "LAND AT %s" % Sorties.HOMES[home_at]
+			goal_text = "LAND AT %s" % Sorties.home_name(home_at)
 			goal_of = "home"
 			hint = "gear"
 			hint_t = 12.0

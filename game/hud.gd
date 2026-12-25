@@ -879,7 +879,7 @@ func _way(c: Control, w: float, h: float) -> void:
 	var what := ""
 	if g.goal_of == "home":
 		to = g.field + Vector3.UP * 20.0
-		what = Sorties.HOMES[g.home_at]
+		what = Sorties.home_name(g.home_at)
 	elif g.goal_of == "raze":
 		to = g.town.centre if not g.town.here.is_empty() else g.middle
 		if g.player.position.distance_to(to) < 1800.0:
