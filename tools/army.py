@@ -71,10 +71,9 @@ def helicopter():
         p.box(s * 1.0, 2.0, -1.45, .22, .55, .55, SMOKE)
     p.slab([(0, -6.6, .8, .16), (0, -7.5, 2.3, .10), (0, -8.2, 2.3, .08), (0, -7.7, .7, .12)], DRAB, 1.0, (1, 0, 0))
     bar(p, (.12, -7.7, 1.85), (.34, -7.7, 1.85), .07, STEEL)
-    n = 12
-    ring = [(.36, -7.7 + 1.15 * math.cos(2 * math.pi * k / n), 1.85 + 1.15 * math.sin(2 * math.pi * k / n)) for k in range(n)]
-    p.face([p.bm.verts.new(q) for q in ring], (.50, .52, .50), .45)
-    p.face([p.bm.verts.new(q) for q in ring[::-1]], (.50, .52, .50), .45)
+    for k in range(2):                                   # the tail rotor
+        a = .6 + math.pi / 2 * k
+        bar(p, (.36, -7.7 + 1.15 * math.cos(a), 1.85 + 1.15 * math.sin(a)), (.36, -7.7 - 1.15 * math.cos(a), 1.85 - 1.15 * math.sin(a)), .06, (.16, .16, .17))
     p.tube(0, -.86, 4.7, 5.9, .07, .055, SMOKE, .75, 8)
     p.box(0, 4.5, -.78, .38, .6, .3, DARK)
     p.post(0, 5.55, -.95, -.62, .24, .2, DARK, .75, 8)

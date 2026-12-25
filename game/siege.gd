@@ -242,8 +242,10 @@ func _place(buy: Dictionary, from: float) -> void:
 		nests.append(mid)
 	var used := []
 	var first := squads.size()
+	var places: Array[int] = []                       # how many of each squad have theirs already
 	for i in nests.size():
 		squads.append([])
+		places.append(0)
 	for type: String in buy:
 		var u: Dictionary = UNITS[type]
 		for i in int(buy[type]):
@@ -253,7 +255,10 @@ func _place(buy: Dictionary, from: float) -> void:
 			var which: int = (i / int(u.get("pack", 3))) % nests.size()
 			var nest: Vector3 = nests[which]
 			match u.where:
-				"street": _to_the_street(type, nest, i, first + which)
+				"street":
+					_to_the_street(type, nest, places[which], first + which)
+					if type != "marcher" or i % int(u.pack) == int(u.pack) - 1:      # (a whole pack of robots stands where one tank does)
+						places[which] += 1
 				"yard": _hive(nest, i)
 				"roof": _to_the_roof(type, nest, used)
 				"air":
@@ -268,15 +273,20 @@ func _mine(f: Foe) -> Foe:
 	return f
 
 
-func _to_the_street(type: String, nest: Vector3, i: int, squad: int) -> void:
-	var a := i * 2.39996
-	var at := nest + Vector3(cos(a), 0, sin(a)) * (3.0 + sqrt(float(i % 8)) * (4.0 if type == "marcher" else 9.0))
+## place: which one it has at a crossing: along the four streets, the first ones near the middle.
+func _to_the_street(type: String, nest: Vector3, place: int, squad: int) -> void:
+	var stands := Vector3.FORWARD.rotated(Vector3.UP, (place % 4) * PI * 0.5) * (11.0 + 13.0 * (place / 4))
+	stands += stands.cross(Vector3.UP).normalized() * (3.2 if place % 8 < 4 else -3.2)
+	if type == "marcher":
+		stands += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 4.0
+	var at := nest + stands
 	if g.town.inside(at + Vector3.UP * 2.0) != null or World.land(at.x, at.z) < 1.0:
 		at = nest
 	g.machines.goal = mid
 	var f := _mine(g.machines._walker(type, at))
 	f.squad = squad
-	f.aside = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * (3.0 if type == "marcher" else 4.5)
+	f.aside = stands
+	f.lane = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 3.2
 	if not type in ["strider", "colossus"]:
 		f.route.clear()                               # (it asks for its way when it starts)
 
@@ -291,7 +301,11 @@ func march_on(f: Foe) -> Array[Vector3]:
 		legs.append(g.machines._way(f.position, to if to != Vector3.INF else mid))
 	var out: Array[Vector3] = []
 	for p: Vector3 in legs[f.stretch]:
-		out.append(p + f.aside)
+		out.append(p + f.lane)
+	if not out.is_empty():                            # and at the end to its own place
+		var to := out[-1] - f.lane + f.aside
+		if g.town.inside(to + Vector3.UP * 2.0) == null and World.land(to.x, to.z) > 1.0:
+			out.append(to)
 	f.stretch += 1
 	if f.stretch > 1:                                 # they hold the crossing for a while before they go on
 		f.halt = HOLD * (0.6 + 0.8 * fposmod(f.squad * 0.37 + f.stretch * 0.61, 1.0))
@@ -321,7 +335,7 @@ func _to_the_roof(type: String, nest: Vector3, used: Array) -> void:
 			far = d
 			best = q
 	if best == null:                                  # no roof left: down in the street then
-		_to_the_street("gun_truck", nest, used.size(), squads.size() - 1)
+		_to_the_street("gun_truck", nest, used.size() + 4, squads.size() - 1)
 		return
 	used.append(best)
 	var f := _mine(g.spawn(type, best.at + Vector3(0, best.top + 0.2, 0), Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)))
@@ -387,7 +401,7 @@ func who() -> Array:
 			n[name_of] = int(n.get(name_of, 0)) + 1
 	var out := []
 	for k: String in n:
-		out.append([k, n[k]])
+		out.append([k if int(n[k]) > 1 or k == "COLOSSUS" else k.trim_suffix("S"), n[k]])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
 	return out
 

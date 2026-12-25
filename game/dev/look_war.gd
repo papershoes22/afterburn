@@ -20,6 +20,9 @@ func _ready() -> void:
 	g.tall_px = 400
 	sv.add_child(g)
 	g.begin(int(arg.call("--sortie", "13")))
+	if a.has("--theme"):                              # free fire: this theme (Siege.THEMES) comes first
+		g.siege.deck = [Siege.THEMES[int(arg.call("--theme", "0"))]]
+		g.siege.wave = 6
 	var t := 0.0
 	while t < float(arg.call("--secs", "8")):
 		t += 1.0 / 60.0
@@ -27,6 +30,7 @@ func _ready() -> void:
 		g.player.position = g.middle + Vector3(0, 1800, 0)
 		g._run_steps(1.0 / 60.0)
 		_go(g)
+		g.siege.tick(1.0 / 60.0)
 		if int(t * 60.0) % 4 == 0:
 			await get_tree().process_frame
 	var who: Foe = null

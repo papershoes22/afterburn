@@ -639,11 +639,19 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 			c.draw_rect(Rect2(o - Vector2.ONE, Vector2(3, 3)), col)
 	# ---- where the robots are, and the people
 	var shown := 0
+	var packs: Array[Vector2] = []                    # robots walk in packs: one bracket for those that stand close together
 	for f in g.foes:
 		if not f.alive() or f.side != 1 or f.t.has("flat") or shown > 40:
 			continue
 		var p := _see(f.position + Vector3.UP * f.box.size.y * 0.4)
 		if p.z > 0.0 and p.x > 4 and p.x < w - 4 and p.y > 4 and p.y < h - 14:
+			if f.type == "marcher":
+				var near := false
+				for q in packs:
+					near = near or absf(q.x - p.x) + absf(q.y - p.y) < 11.0
+				if near:
+					continue
+				packs.append(Vector2(p.x, p.y))
 			shown += 1
 			var from := g.cam.position.distance_to(f.position)
 			var r := clampf(f.box.size.length() * 0.42 / maxf(from * tan(deg_to_rad(g.cam.fov * 0.5)), 1.0) * h * 0.5, 3.0, 60.0) + 2.0

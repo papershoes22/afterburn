@@ -1403,7 +1403,7 @@ func result(won: bool) -> Dictionary:
 ## Free fire: the bomb bay fills itself up again.
 func _refill(dt: float) -> void:
 	refill_t -= dt
-	if not plenty or refill_t > 0.0 or bombs > 0 and int(load_now.get(kind, 0)) > 0:
+	if not plenty or (plane.load as Dictionary).is_empty() or refill_t > 0.0 or bombs > 0 and int(load_now.get(kind, 0)) > 0:
 		return
 	refill_t = 2.5
 	for k: String in load_now:

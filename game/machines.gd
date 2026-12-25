@@ -353,6 +353,13 @@ func _drive(f: Foe, dt: float) -> void:
 		if g.world.day != "storm" and f.speed > 6.0 and randf() < dt * 7.0:
 			g.fx.puff(f.position + f.frame.z * 5.0 + Vector3.UP, Vector3.UP * 2.0, 2.0, 8.0, 1.6, Color(0.62, 0.54, 0.40), 0, 1.0, 1.0)
 	else:
+		if f.squad >= 0:                              # not into the one before him
+			for o in g.foes:
+				if o != f and o.squad == f.squad and o.type != "marcher" and o.vel.length() > 1.0:
+					var to := o.position - f.position
+					if to.length() < 14.0 and to.dot(-f.frame.z) > to.length() * 0.5:
+						f.halt = maxf(f.halt, 0.2)
+						break
 		_go(f, dt, f.cruise, 5.0)
 		if f.route.is_empty() and g.siege.on:         # on to the next corner
 			f.route = g.siege.march_on(f)

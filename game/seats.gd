@@ -9,11 +9,11 @@ extends Node3D
 ## The 25 mm has none of these: Town.peck. glow, long, thick: what one sees of a round on its way.
 const GUNS: Array[Dictionary] = [
 	{"id": "25", "name": "25 MM", "gap": 0.0333, "fast": 1050.0, "soft": 9.5, "hard": 2.0, "wide": 6.5, "clip": 270, "reload": 2.4, "loose": 0.0048, "shake": 0.10, "say": "GUN25",
-		"glow": Color(1.0, 0.34, 0.12), "long": 27.0, "thick": 0.42},
+		"glow": Color(1.0, 0.34, 0.12), "long": 27.0, "thick": 0.15},
 	{"id": "40", "name": "40 MM", "gap": 0.5, "fast": 800.0, "soft": 130.0, "hard": 36.0, "wide": 19.0, "clip": 8, "reload": 2.4, "loose": 0.0016, "shake": 0.30, "say": "GUN40",
-		"bite": 3.7, "tear": 2.2, "wall": 34.0, "fire": 0.22, "glow": Color(1.0, 0.55, 0.20), "long": 16.0, "thick": 0.95},
+		"bite": 3.7, "tear": 2.2, "wall": 34.0, "fire": 0.22, "glow": Color(1.0, 0.55, 0.20), "long": 16.0, "thick": 0.42},
 	{"id": "105", "name": "105 MM", "gap": 0.6, "fast": 620.0, "soft": 520.0, "hard": 420.0, "wide": 52.0, "clip": 1, "reload": 4.0, "loose": 0.0, "shake": 0.75, "say": "GUN105",
-		"bite": 9.5, "tear": 3.4, "wall": 118.0, "fire": 0.6, "heavy": true, "glow": Color(1.0, 0.78, 0.42), "long": 30.0, "thick": 1.9},
+		"bite": 9.5, "tear": 3.4, "wall": 118.0, "fire": 0.6, "heavy": true, "glow": Color(1.0, 0.78, 0.42), "long": 30.0, "thick": 0.95},
 ]
 const FOV := 25.0
 const BOUNCES := 70               # so many rounds that glance off fly about at the same time

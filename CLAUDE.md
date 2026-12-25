@@ -52,7 +52,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   is new and shoots small rounds has to go through them. `Seats.GUNS` says what the 40 and 105 mm do (`bite`, `tear`, `wall`).
 - `siege.gd` (`game.siege`) = the waves of Free Fire (step `{"siege": "city"}`): `UNITS` = what each enemy costs, `THEMES` = the deck. It works
   round any town centre: `start(middle)`; outside Port Vesper it finds its own way between the houses (`way`). Between waves it asks
-  (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`.
+  (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`. A new kind of building with a flat roof belongs
+  in `Siege.FLAT_ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far). For a heavier or a lighter
   picture start there.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
@@ -94,7 +95,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
   `look_break.tscn --kinds c_tower --gun 2 --hits 4 --same` = shells (0, 1, 2), `bomb` or `rocket` on one building, `--base command` = on a base's;
-  `look_guns.tscn --gun 0` = the gunship's fire from five places;
+  `look_guns.tscn --gun 0` = the gunship's fire from five places; `look_siege.tscn --at command` = do the waves work round another town;
+  `look_war.tscn --sortie 24 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
