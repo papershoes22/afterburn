@@ -42,6 +42,7 @@ var prey: Foe
 var block: Town.Block
 var stick_t := 0.0
 var war: Isles
+var counted: Game                 # the mission of the war whose result has been read
 
 
 func _init(main: Main) -> void:
@@ -882,7 +883,8 @@ func after(dt: float) -> void:
 			else:
 				m.get_viewport().get_texture().get_image().save_png("%s/s%03d.png" % [s[0], n])
 			n += 1
-	if o.has("war") and m.screens.up and m.screens.res.has("isle") and started and not ended and m.game.state in ["won", "lost"]:
+	if o.has("war") and m.screens.up and m.screens.res.has("isle") and m.game != counted and not ended and m.game.state in ["won", "lost"]:
+		counted = m.game
 		_war_goes_on(m.screens.res)
 	elif m.screens.up and (m.screens.page == "debrief" or m.screens.res.has("isle")) and not ended and not o.has("war"):
 		ended = true
