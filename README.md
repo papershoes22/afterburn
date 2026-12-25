@@ -342,6 +342,10 @@ godot --path game
 The third line lets Godot read all the files and is only needed the first time. The last one starts the game. To open it
 in Godot's editor, add `--editor`.
 
+### An idea, but no wish to build it?
+
+Write it down under [Issues](https://github.com/papershoes22/afterburn/issues/new/choose), *An idea for the game*. Or tell your Claude, which knows how to file it.
+
 ### Sending a change back
 
 1. Make a branch: `git switch -c my-change`

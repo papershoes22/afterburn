@@ -12,6 +12,15 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   pull request fills in the form (`.github/pull_request_template.md`), above all "Not tested" and "For whoever goes on from here". Read the open pull requests and the last
   merged ones before you start (`gh pr list --state all`), and open a draft first if you plan something bigger.
 - `git pull` before you start. One branch for each change, then a pull request. Nothing goes straight into `main`, and only the owner merges.
+- **An idea, or something that should be better? Write a request instead of building it**, unless the person you work for says to build it. Most of the
+  building is done on the owner's side. Look first whether it's there already (`gh issue list --state all --search "..."`), read `VISION.md`, ask the person what you
+  don't know (not the code: what they want to see, why, how they'll know it's right), then:
+  `gh issue create --label enhancement --title "Idea: ..." --body-file FILE`, with these headings, short and in their words: *What is it? / What do you want? / What makes it
+  fun, or what bothered you? / How will you know it's right? / How much do you want it? / Your computer and graphics setting / Anything else?*
+  Show them the text before you send it. No code, no plan of how to build it, except where they care about it.
+- Building a request: only when the owner has picked it. Write "Closes #N" in the pull request, and say there how to try it out.
+- New things are measured at all three levels of graphics (`--look 0`, `2`, `1`). MEDIUM is somebody's everyday setting: a chip built into the processor, a
+  4K screen, about 720 lines. A Steam Deck at `--look 2` is a fair stand-in for it.
 - Everything in this repository is public: no names, addresses, passwords or private notes, in files or in commit messages. Your own notes go in
   `CLAUDE.local.md` and your computer's paths in `tools/local.sh`; git ignores both.
 - `tools/lint.sh` says "all clean" and the test pilot has flown what you touched (`tools/play.sh`) before a pull request.
@@ -180,7 +189,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
-- A new sortie goes before the last one (`FREE`); count `FREE` up. In code ask for a sortie by its id, not its number.
+- A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 

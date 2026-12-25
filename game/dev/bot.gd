@@ -59,6 +59,9 @@ func _init(main: Main) -> void:
 	for i in Sorties.LIST.size():
 		if o.get("sortie", "") == Sorties.LIST[i].id:
 			o.sortie = str(i)
+	var given: Array = Sorties.LIST[int(o.sortie)].get("only", []) if o.has("sortie") and int(o.sortie) >= 0 else []
+	if not given.is_empty() and not m.save.plane in given:      # (what only one plane is made for can't be flown with another: the rocket's sortie even crashes)
+		m.save.plane = given[0]
 	if o.has("isle"):
 		_one_isle((o.isle as String).replace("+", " ").split(","))
 	elif o.has("war"):

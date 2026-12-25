@@ -10,7 +10,8 @@ For everybody who works on the game, and for their Claudes. Read this before you
 1. **Whatever you build or own is either a target or a weapon.** Nothing just stands there and produces.
 2. **A minute on the map is enough.** Then you fly.
 3. **If you'd rather not, command does it alone**, only less well than you.
-4. **It has to run on a Steam Deck.** Bigger machines get more, never something else.
+4. **It has to run on all three kinds of machine:** a Steam Deck (Normal), a PC with graphics built into the processor (Medium), and one with a big graphics
+   card (Heavy). Bigger ones get more to look at, never something else to play.
 
 It looks like a pixel game, talks like people on a radio, and explains itself while you play.
 
@@ -58,6 +59,12 @@ The missions, Free Fire and Endless stay beside it as they are.
 
 The owner of this repository decides what gets built and what goes in. **Decided** means you may build it when its step has been started. **An idea** means
 talk about it, sketch it, but don't build it yet. How planes fly, how hard something is and how the controls work are matters of taste: ask.
+
+## Got an idea? You don't have to build it
+
+Whoever plays the game and thinks of something writes a **request**: on the project's page under **Issues**, *New issue*, *An idea for the game*. Or ask your Claude to
+do it: it knows the form from `CLAUDE.md`, asks what it needs to know, and writes it down. That takes a few minutes. The building is mostly done on the
+owner's side, who also picks what comes next. The pull request that builds it closes the request, so you see when it's in.
 
 ## How we keep each other up to date
 
