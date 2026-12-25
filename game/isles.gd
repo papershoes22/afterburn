@@ -342,7 +342,7 @@ func _night(says: Array) -> void:
 	if over():
 		d.raid = -1
 		return
-	d.anger = float(d.anger) + (0.12 + 0.10 * factories(THEIRS) + 0.02 * (int(d.no) - 1)) * (1.0 if count(OURS) > 1 else 0.6)      # (with their back to the wall a player gets some air)
+	d.anger = float(d.anger) + (0.18 + 0.12 * factories(THEIRS) + 0.02 * (int(d.no) - 1)) * (1.0 if count(OURS) > 1 else 0.6)      # (with their back to the wall a player gets some air)
 	if float(d.anger) >= 1.0:
 		_gather(r, says)
 
