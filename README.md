@@ -132,7 +132,7 @@ A whole town, bombs that never run out, and somebody who holds it. Choose the to
 Port Vesper, Safran in the desert, Koldvik in the ice, or Mokara in the jungle.
 They come in waves: robots and tanks in the streets, guns and launchers on the roofs, helicopters, fighters, hives, striders, sooner or
 later a Colossus. Every wave is drawn anew, so no two are alike, and each is bigger than the one before. The list at the top right says
-who is left. When a wave is beaten the game asks: **Next wave**, **Just bomb the city**, or **Head home**.
+who is left. When a wave is beaten the game asks: **Next wave**, **Just bomb the place**, or **Head home**.
 
 - A house with a gun on it is a house too many: bring it down, and the gun comes with it.
 - Tanks shell the buildings around them. They shrug off bullets. Bombs, missiles and the gunship's bigger guns are for them.

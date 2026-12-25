@@ -184,11 +184,11 @@ func _ready() -> void:
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.glow_hdr_threshold = 1.0
 	e.glow_hdr_scale = 1.6
-	e.glow_intensity = 0.55
+	e.glow_intensity = Look.glow(tall_px)
 	e.glow_strength = 1.0
 	e.glow_bloom = 0.0
 	for i in 7:
-		e.set_glow_level(i, [0.6, 0.9, 1.0, 0.7, 0.4, 0.0, 0.0][i])
+		e.set_glow_level(i, ([0.5, 0.8, 1.0, 1.0, 0.8, 0.6, 0.4] if Look.rich() else [0.6, 0.9, 1.0, 0.7, 0.4, 0.0, 0.0])[i])
 	cam.environment = e
 	add_child(cam)
 	cam.current = true

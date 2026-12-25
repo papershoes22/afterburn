@@ -140,9 +140,12 @@ const LINES := {
 	"k1f": ["BISHOP", "It's coming down! Look at that. Look at that!"],
 	"k1g": ["HAVEN", "It's down, and every machine in the city just stopped where it stood. It's over, Kestrel. Come home."],
 	"f1a": ["BISHOP", "The people are out of Port Vesper. What's left in there is theirs: robots, tanks, guns on the roofs. You've got every bomb we own, kid. Bring the house down on them."],
+	"f1s": ["BISHOP", "That's Safran. The people left weeks ago. What's in there now is theirs: robots, tanks, guns on the roofs. You've got every bomb we own, kid. Bring the house down on them."],
+	"f1k": ["BISHOP", "Koldvik. Too cold for people, just right for machines. Robots, tanks, guns on the roofs. You've got every bomb we own, kid. Warm the place up."],
+	"f1m": ["BISHOP", "Mokara, down there in the steam. Nobody left but their machines. Robots, tanks, guns on the roofs. You've got every bomb we own, kid. Bring the house down on them."],
 	"f1b": ["HAVEN", "That was the last of it. Remind me never to lend you a city."],
 	"g1": ["HAVEN", "Movement in the streets, Kestrel. That's the first of them. Find them, and leave nothing that rolls or walks."],
-	"g2": ["HAVEN", "They're coming back into the city, more than last time. You know the way."],
+	"g2": ["HAVEN", "They're coming back into town, more than last time. You know the way."],
 	"g3": ["HAVEN", "Helicopters, low over the roofs. They'll come to you."],
 	"g4": ["BISHOP", "They've got guns up on the roofs. Easy fix. No house, no gun."],
 	"g5": ["HAVEN", "Heads up, Kestrel. More of them, from the other side of town."],
@@ -201,12 +204,12 @@ const LINES := {
 const HOMES := {"field": "HAVEN", "dune_field": "THE DUNE STRIP", "ice_field": "THE ICE STRIP", "green_field": "THE JUNGLE STRIP"}
 
 ## FREE FIRE can be flown over any of these towns. What stands here takes the place of the same thing in its entry below.
-## days: what the light may be when time passes there (siege.gd).
+## days: what the light may be when time passes there (siege.gd). hello: the first radio line.
 const PLACES := [
-	{"near": "city", "town_name": "PORT VESPER", "day": "afternoon", "home": "field", "days": ["afternoon", "sunset", "burning", "dawn", "noon", "ash"]},
-	{"near": "safran", "town_name": "SAFRAN", "day": "heat", "home": "dune_field", "days": ["heat", "dusk", "dawn", "night"]},
-	{"near": "koldvik", "town_name": "KOLDVIK", "day": "polar", "home": "ice_field", "days": ["polar", "dawn", "night"]},
-	{"near": "mokara", "town_name": "MOKARA", "day": "steam", "home": "green_field", "days": ["steam", "sunset", "rain", "dawn"]},
+	{"near": "city", "hello": "f1a", "town_name": "PORT VESPER", "day": "afternoon", "home": "field", "days": ["afternoon", "sunset", "burning", "dawn", "noon", "ash"]},
+	{"near": "safran", "hello": "f1s", "town_name": "SAFRAN", "day": "heat", "home": "dune_field", "days": ["heat", "dusk", "dawn", "night"]},
+	{"near": "koldvik", "hello": "f1k", "town_name": "KOLDVIK", "day": "polar", "home": "ice_field", "days": ["polar", "dawn", "night"]},
+	{"near": "mokara", "hello": "f1m", "town_name": "MOKARA", "day": "steam", "home": "green_field", "days": ["steam", "sunset", "rain", "dawn"]},
 ]
 static var place := 0             # which of them is chosen
 
@@ -522,7 +525,7 @@ const LIST := [
 		"id": "free", "music": "day", "name": "FREE FIRE", "day": "afternoon", "start": "air", "out": 3000.0, "clouds": 1100.0, "par": 0, "near": "city", "skill": 0.10, "wing": false, "best": "albatross",
 		"brief": "A whole town, and bombs that never run out. They hold it, wave after wave, and no wave is like the one before. Hunt them down, or bring the houses down on them.",
 		"steps": [
-			{"town": "here"}, {"plenty": true}, {"goal": "FREE FIRE"}, {"say": "f1a"}, {"hint": "bomb"}, {"siege": "here"},
+			{"town": "here"}, {"plenty": true}, {"goal": "FREE FIRE"}, {"say": "hello"}, {"hint": "bomb"}, {"siege": "here"},
 		],
 	},
 ]

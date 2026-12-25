@@ -11,9 +11,7 @@ const PIECES_SEEN := 2600.0       # further away than this (metres) nobody sees 
 const HEAPS := 260                # so many heaps of rubble stay beside buildings that have lost a part
 const BUSY := 2.4                 # milliseconds a frame for working out what breaks; the rest waits for the next one
 
-# ---- what flies about (fx.gd)
-const PUFFS := 9000               # smoke, fire, dust and sparks at the same time
-const SHARDS := 2600              # bits of wall and metal
+# ---- what flies about (fx.gd). How much of it at the same time: look.gd, because a big graphics card may have more
 const SHARD_STAYS := Vector2(9.0, 22.0)      # and so many seconds they lie there
 const TRACERS := 900
 const RUBBLE := 1.0               # more or fewer bits for every hit

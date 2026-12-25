@@ -1502,7 +1502,7 @@ func _step(s: Dictionary) -> bool:
 		goal_of = ""
 		goal_spare = 0
 	elif s.has("say"):
-		say(s.say)
+		say(data.hello if s.say == "hello" else s.say)
 	elif s.has("hint"):
 		if used.has(s.hint) and s.hint != "view":
 			return true

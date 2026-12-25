@@ -155,7 +155,7 @@ They come in waves: robots and tanks in the streets, guns and launchers on
 the roofs, helicopters, fighters, hives, striders, sooner or later a
 COLOSSUS. Every wave is drawn anew, so no two are alike, and each is bigger
 than the one before. The list at the top right says who is left. When a
-wave is beaten the game asks: NEXT WAVE, JUST BOMB THE CITY, or HEAD HOME.
+wave is beaten the game asks: NEXT WAVE, JUST BOMB THE PLACE, or HEAD HOME.
 
 A house with a gun on it: bring it down, and the gun comes with it. Tanks
 shrug off bullets; bombs, missiles and the bigger guns are for them.

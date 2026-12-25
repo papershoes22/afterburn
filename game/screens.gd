@@ -113,7 +113,7 @@ func show_pause() -> void:
 ## A wave of Free Fire is beaten.
 func show_wave(what: Dictionary) -> void:
 	res = what
-	_open("wave", ["NEXT WAVE", "JUST BOMB THE CITY", "HEAD HOME"])
+	_open("wave", ["NEXT WAVE", "JUST BOMB THE PLACE", "HEAD HOME"])
 
 
 func show_options(from: String) -> void:
@@ -207,7 +207,7 @@ func _ok() -> void:
 		"wave":
 			match it:
 				"NEXT WAVE": m.game.siege.next()
-				"JUST BOMB THE CITY": m.game.siege.rest()
+				"JUST BOMB THE PLACE": m.game.siege.rest()
 				"HEAD HOME": m.game.siege.home()
 			m.pause(false)
 		"pause":

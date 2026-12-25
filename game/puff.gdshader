@@ -10,10 +10,16 @@ varying vec4 col;
 varying flat vec4 info;              // age 0..1, seed, kind, fog
 varying vec2 uvv;
 varying flat vec3 lit_by;            // light from fires nearby
+varying flat float in_sun;           // other smoke and buildings between it and the sun
+varying flat float down;             // how far down the sun's ray (for the shadow picture)
 varying flat float close;            // smoke right before the camera thins out, or it would blind us
 
+// (whole numbers only: with the usual sine the two sides of a cell came out differently, and big clouds had square holes)
 float h2(vec2 p) {
-	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+	uvec2 q = uvec2(ivec2(p) + 32768);
+	uint h = q.x * 374761393u + q.y * 668265263u;
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	return float((h ^ (h >> 16u)) & 65535u) / 65535.0;
 }
 
 float n2(vec2 p) {
@@ -41,8 +47,12 @@ void vertex() {
 		vec4 v = VIEW_MATRIX * vec4(at, 1.0);
 		float s = mix(size.x, size.y, 1.0 - (1.0 - k) * (1.0 - k));
 		float px = 1.0 / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) * 0.5) * abs(v.z);
-		s = max(s, px * (more.z > 2.5 && more.z < 3.5 ? 1.0 : 1.4));
-		close = smoothstep(0.25, 1.5, -v.z / s);
+		bool by_sun = CAMERA_VISIBLE_LAYERS == 524288u;
+		if (by_sun && (more.z > 0.5 || s < 5.0)) s = px = 0.0;
+		if (!by_sun) s = max(s, px * (more.z > 2.5 && more.z < 3.5 ? 1.0 : 1.4));
+		close = by_sun ? 1.0 : smoothstep(0.25, 1.5, -v.z / s);
+		down = dot(at, sun_w.xyz) + sun_w.w;
+		in_sun = lavish > 0.5 && !by_sun && more.z < 0.5 ? 0.25 + 0.75 * soft_sun_at(at + sun_dir * s * 0.8, INSTANCE_CUSTOM.y) : 1.0;
 		v.xy += VERTEX.xy * s;
 		POSITION = PROJECTION_MATRIX * v;
 		info = vec4(k, INSTANCE_CUSTOM.y, more.z, haze(CAMERA_POSITION_WORLD, at, length(v.xyz)));
@@ -53,9 +63,10 @@ void vertex() {
 
 void fragment() {
 	float k = info.x;
-	if (k > 1.0) discard;
+	if (k > 1.0 || max(abs(uvv.x), abs(uvv.y)) > 1.0) discard;
 	float r = length(uvv);
 	float n = n2(uvv * 2.6 + info.y * 40.0 + k * 1.2);
+	if (lavish > 0.5) n = n * 0.62 + n2(uvv * 7.1 + info.y * 23.0 - k * 2.0) * 0.25 + n2(uvv * 15.0 + info.y * 71.0) * 0.13;
 	vec3 c = col.rgb;
 	int kind = int(info.z + 0.5);
 	ivec2 bp = ivec2(FRAGCOORD.xy) & ivec2(3);
@@ -65,7 +76,9 @@ void fragment() {
 		float n1 = n2(uvv * 4.3 + info.y * 17.0 + k * 0.8);
 		float edge = 1.0 - (1.0 - n) * 0.40;
 		float a = smoothstep(edge, edge - 0.30, r) * (1.0 - smoothstep(0.30, 1.0, k + (n1 - 0.5) * 0.55)) * 1.35 * close;
-		if (a < dith) discard;
+		if (CAMERA_VISIBLE_LAYERS == 524288u) {
+			if (a * 0.62 < dith) discard;
+		} else if (a < dith) discard;
 		vec3 nn = normalize(vec3(uvv + (vec2(n, n1) - 0.5) * 0.9, sqrt(max(1.0 - min(r * r, 1.0), 0.0)) + 0.15));
 		vec3 sv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
 		vec3 uv3 = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -73,7 +86,7 @@ void fragment() {
 		l = floor(l * 6.0 + dith) / 6.0;
 		float u = dot(nn, uv3) * 0.5 + 0.5;
 		float back = pow(max(-sv.z, 0.0), 3.0) * (1.0 - a * 0.6);
-		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) + flash * 0.5) + (c + 0.10) * lit_by * (1.35 - 0.7 * u);
+		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) * in_sun + flash * 0.5) + (c + 0.10) * lit_by * (1.35 - 0.7 * u);
 		c = mix(c, sky_hor, info.w);
 		if (thermal > 0.5) {
 			if (a * 0.45 < dith) discard;
@@ -88,12 +101,13 @@ void fragment() {
 			: (heat > 0.06 ? vec3(0.74, 0.20, 0.09) : vec3(0.17, 0.14, 0.17) * (amb_col + sun_col * 0.6 + 0.25))));
 	} else if (kind == 2) {                       // a ring running outwards
 		float w = 0.10 * (1.0 - k) + 0.015;
-		if (abs(r - 0.92 + w) > w || (1.0 - k) * (0.45 + 0.6 * n) < dith) discard;
+		if (abs(r - 0.92 + w) > w || (1.0 - k) * (0.45 + 0.6 * n) * (1.0 - 0.45 * lavish) < dith) discard;
 	} else if (kind == 5) {                       // a flash
 		float a = atan(uvv.y, uvv.x);
 		if (r > 0.45 + 0.5 * abs(cos(a * 2.0 + info.y * 6.0)) * (1.0 - k)) discard;
 		c = r < 0.4 ? vec3(1.0) : c;
 	}
 	if (thermal > 0.5 && kind != 0 && kind != 4) c = vec3(kind == 1 ? mix(1.0, 0.55, k) : 1.0);
-	ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? 1.9 : (kind == 3 || kind == 5 ? 2.2 : 1.0)) * (thermal > 0.5 ? 0.6 : 1.0);
+	if (CAMERA_VISIBLE_LAYERS == 524288u) ALBEDO = vec3(floor(down * 0.5) / 2048.0, fract(down * 0.5), 0.0);
+	else ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? 1.9 : (kind == 3 || kind == 5 ? 2.2 : 1.0)) * (thermal > 0.5 ? 0.6 : 1.0);
 }

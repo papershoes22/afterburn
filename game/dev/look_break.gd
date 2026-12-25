@@ -1,7 +1,7 @@
 extends Node
 ## How buildings break: res://dev/look_break.tscn -- --out DIR [--kinds c_flats3,c_tower] [--gun 0|1|2|bomb|rocket] [--hits 3] [--day noon] [--size 640]
 ## [--thermal] [--same]: that many hits on each kind (--same: all in one place), pictures at once, while it falls, and afterwards from near
-## and far. --proof: 25 mm shells and every plane's bullets at every kind of building for a long time; prints whether any fell.
+## and far. --place 1: in another town (Sorties.PLACES), with --kinds d_palace,d_row. --proof: 25 mm shells and every plane's bullets at every kind of building for a long time; prints whether any fell.
 
 var g: Game
 var sv: SubViewport
@@ -28,13 +28,14 @@ func _ready() -> void:
 	g = Game.new()
 	g.tall_px = w * 10 / 16
 	sv.add_child(g)
+	Sorties.place = int(_arg("--place", "0"))
 	g.begin(Sorties.LIST.find_custom(func(s: Dictionary) -> bool: return s.id == "free"))
 	g.world.set_day(_arg("--day", "afternoon"))
 	g.world.raise_clouds(1500.0)
-	g._step({"town": "city"})
+	g._step({"town": "here"})
 	g.state = "demo"
 	g.player.visible = false
-	g.player.position = g.place_of("city") + Vector3(0, 900, 0)
+	g.player.position = g.town.centre + Vector3(0, 900, 0)
 	for n in 5:
 		await get_tree().process_frame
 	if a.has("--proof"):
@@ -75,7 +76,7 @@ func _shot(called: String) -> void:
 
 
 func _one(kind: String) -> void:
-	var c := g.place_of("city")
+	var c := g.town.centre
 	var q: Town.Block = null
 	var best := INF
 	for b in g.town.blocks:                           # one near the middle that has some air around it
@@ -171,7 +172,7 @@ func _proof() -> void:
 	var n := 0
 	for kind: String in Town.KINDS:
 		var k: Dictionary = Town.KINDS[kind]
-		if k.has("thing") or kind == "c_stadium":
+		if k.has("thing"):
 			continue
 		var t := g.town
 		var at := Vector3(g.middle.x, World.floor_y(g.middle.x, g.middle.z), g.middle.z) + Vector3(3000 + n * 260.0, 0, 0)

@@ -72,8 +72,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   round any town centre: `start(middle)`; in the four towns they keep to the streets, elsewhere they find their own way (`way`). Between waves it asks
   (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`. A new kind of building with a flat roof belongs
   in `Siege.ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
-- `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far). For a heavier or a lighter
-  picture start there.
+- `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
+- `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
+  1 = a big graphics card (a first draft: `--look 1`, with `--lines 720` for smaller pixels; no menu entry yet). Shaders ask `lavish`.
+  `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at either level.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
@@ -131,7 +133,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Two pilots that turn towards each other circle for ever: an enemy that has turned too long flies straight for a moment.
 - A ray that runs out of steps shows sky or sea where a mountain stands. It must speed up near the end, never stop; but hurrying too early
   makes the edges speckle, so save steps first (longer ones well above or below a cloud).
-- Smoke, fire and dust share one ring of particles (`Fx.PUFFS`): too many at once and the newest wipe out the first. A big blast that sets off
+- Smoke, fire and dust share one ring of particles (`Look.PUFFS`): too many at once and the newest wipe out the first. A big blast that sets off
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
 - A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd`.
