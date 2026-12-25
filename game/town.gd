@@ -35,7 +35,7 @@ const KINDS := {
 	"c_crane": {"title": "CRANE", "hp": 110, "pts": 60, "boom": 10.0, "soft": 0.0, "fall": "over", "dust": Color(0.75, 0.55, 0.20)},
 	"c_tv": {"title": "TV TOWER", "hp": 700, "pts": 600, "boom": 26.0, "soft": 0.1, "fall": "over", "dust": Color(0.66, 0.64, 0.60)},
 	"c_water": {"title": "WATER TOWER", "hp": 140, "pts": 60, "boom": 12.0, "soft": 0.0, "fall": "over", "dust": Color(0.40, 0.52, 0.52)},
-	"c_stadium": {"title": "STADIUM", "hp": 2600, "pts": 500, "boom": 40.0, "soft": 0.1, "round": true, "dust": Color(0.6, 0.6, 0.6)},
+	"c_stadium": {"title": "STADIUM", "ours": true, "hp": 2600, "pts": 500, "boom": 40.0, "soft": 0.1, "round": true, "dust": Color(0.6, 0.6, 0.6)},
 	"c_bridge": {"title": "BRIDGE", "hp": 620, "pts": 200, "boom": 26.0, "soft": 0.0, "dust": Color(0.54, 0.52, 0.48)},
 	"c_trees": {"title": "", "thing": true, "hp": 50, "pts": 0, "boom": 0.0, "soft": 1.0, "dust": Color(0.20, 0.30, 0.14)},
 	"c_hut": {"title": "HUT", "hp": 55, "pts": 40, "boom": 9.0, "soft": 1.0, "dust": Color(0.40, 0.36, 0.26)},
@@ -45,6 +45,46 @@ const KINDS := {
 	"c_guard": {"title": "WATCHTOWER", "hp": 40, "pts": 60, "boom": 8.0, "soft": 0.8, "fall": "over", "dust": Color(0.42, 0.38, 0.28)},
 	"c_tank": {"title": "OIL TANK", "thing": true, "hp": 60, "pts": 120, "boom": 28.0, "soft": 1.0, "chain": 220.0, "spread": 46.0, "dust": Color(0.5, 0.5, 0.5)},
 	"c_radar": {"title": "RADAR TRUCK", "thing": true, "hp": 70, "pts": 150, "boom": 14.0, "soft": 0.4, "dust": Color(0.38, 0.40, 0.30)},
+	# ---- the desert (tools/towns.py)
+	"d_house": {"title": "CLAY HOUSE", "hp": 100, "pts": 25, "boom": 9.0, "soft": 0.4, "dust": Color(0.74, 0.58, 0.40)},
+	"d_home": {"title": "HOUSE", "hp": 130, "pts": 30, "boom": 10.0, "soft": 0.4, "dust": Color(0.80, 0.70, 0.54)},
+	"d_row": {"title": "OLD HOUSES", "hp": 200, "pts": 50, "boom": 13.0, "soft": 0.4, "dust": Color(0.76, 0.60, 0.42)},
+	"d_wind": {"title": "WIND TOWER", "hp": 170, "pts": 50, "boom": 12.0, "soft": 0.4, "dust": Color(0.76, 0.62, 0.44)},
+	"d_souk": {"title": "BAZAAR", "hp": 380, "pts": 180, "boom": 20.0, "soft": 0.8, "dust": Color(0.82, 0.72, 0.56)},
+	"d_palace": {"title": "PALACE", "hp": 1100, "pts": 500, "boom": 34.0, "soft": 0.3, "dust": Color(0.80, 0.70, 0.54)},
+	"d_wall": {"title": "OLD WALL", "hp": 160, "pts": 20, "boom": 9.0, "soft": 0.0, "dust": Color(0.72, 0.56, 0.38)},
+	"d_gate": {"title": "TOWN GATE", "hp": 300, "pts": 80, "boom": 14.0, "soft": 0.1, "dust": Color(0.76, 0.60, 0.42)},
+	"d_light": {"title": "BEACON", "hp": 260, "pts": 200, "boom": 14.0, "soft": 0.1, "fall": "over", "round": true, "dust": Color(0.82, 0.74, 0.60)},
+	"r_column": {"title": "OIL COLUMNS", "hp": 260, "pts": 260, "boom": 34.0, "soft": 0.8, "chain": 260.0, "spread": 60.0, "dust": Color(0.46, 0.44, 0.42)},
+	"r_sphere": {"title": "GAS SPHERES", "hp": 190, "pts": 320, "boom": 60.0, "soft": 0.7, "chain": 440.0, "spread": 110.0, "dust": Color(0.70, 0.70, 0.70)},
+	"r_tank": {"title": "OIL TANK", "thing": true, "hp": 150, "pts": 200, "boom": 46.0, "soft": 1.0, "chain": 300.0, "spread": 72.0, "dust": Color(0.30, 0.28, 0.27)},
+	"r_rack": {"title": "PIPES", "hp": 110, "pts": 80, "boom": 18.0, "soft": 1.0, "chain": 90.0, "spread": 26.0, "dust": Color(0.48, 0.42, 0.38)},
+	"r_heater": {"title": "OVENS", "hp": 260, "pts": 160, "boom": 26.0, "soft": 0.7, "chain": 160.0, "spread": 40.0, "dust": Color(0.48, 0.42, 0.38)},
+	"r_flare": {"title": "FLARE STACK", "hp": 90, "pts": 160, "boom": 20.0, "soft": 0.3, "fall": "over", "dust": Color(0.55, 0.30, 0.24)},
+	"r_derrick": {"title": "OIL DERRICK", "hp": 90, "pts": 140, "boom": 22.0, "soft": 0.8, "fall": "over", "chain": 120.0, "spread": 30.0, "dust": Color(0.42, 0.32, 0.26)},
+	"r_pump": {"title": "OIL PUMP", "thing": true, "hp": 40, "pts": 60, "boom": 14.0, "soft": 0.8, "dust": Color(0.42, 0.32, 0.26)},
+	# ---- the north
+	"n_house": {"title": "TIMBER HOUSE", "hp": 80, "pts": 25, "boom": 9.0, "soft": 1.0, "dust": Color(0.80, 0.78, 0.78)},
+	"n_house2": {"title": "TIMBER HOUSE", "hp": 80, "pts": 25, "boom": 9.0, "soft": 1.0, "dust": Color(0.80, 0.80, 0.84)},
+	"n_house3": {"title": "TIMBER HOUSE", "hp": 80, "pts": 25, "boom": 9.0, "soft": 1.0, "dust": Color(0.82, 0.80, 0.76)},
+	"n_row": {"title": "APARTMENTS", "hp": 330, "pts": 70, "boom": 16.0, "soft": 0.5, "dust": Color(0.78, 0.77, 0.74)},
+	"n_block": {"title": "APARTMENTS", "hp": 430, "pts": 90, "boom": 18.0, "soft": 0.4, "fall": "maybe", "dust": Color(0.74, 0.76, 0.78)},
+	"n_hall": {"title": "HALL", "hp": 300, "pts": 160, "boom": 26.0, "soft": 0.7, "dust": Color(0.66, 0.70, 0.74)},
+	"n_plant": {"title": "HEATING PLANT", "hp": 640, "pts": 320, "boom": 34.0, "soft": 0.6, "chain": 160.0, "spread": 50.0, "dust": Color(0.58, 0.52, 0.50)},
+	"n_cabin": {"title": "POLAR STATION", "hp": 110, "pts": 90, "boom": 12.0, "soft": 0.7, "dust": Color(0.84, 0.76, 0.58)},
+	"n_mast": {"title": "RADIO MAST", "hp": 150, "pts": 260, "boom": 14.0, "soft": 0.0, "fall": "over", "dust": Color(0.72, 0.50, 0.46)},
+	"n_breaker": {"title": "ICEBREAKER", "hp": 900, "pts": 700, "boom": 44.0, "soft": 0.5, "chain": 200.0, "spread": 40.0, "dust": Color(0.52, 0.30, 0.24)},
+	# ---- the jungle
+	"j_block": {"title": "WORKERS' FLATS", "hp": 380, "pts": 70, "boom": 17.0, "soft": 0.5, "dust": Color(0.54, 0.54, 0.48)},
+	"j_flats": {"title": "APARTMENTS", "hp": 460, "pts": 90, "boom": 18.0, "soft": 0.4, "fall": "maybe", "dust": Color(0.52, 0.50, 0.44)},
+	"j_shack": {"title": "HUT", "hp": 45, "pts": 20, "boom": 7.0, "soft": 1.0, "dust": Color(0.46, 0.40, 0.34)},
+	"j_shacks": {"title": "HUTS", "hp": 80, "pts": 40, "boom": 10.0, "soft": 1.0, "dust": Color(0.46, 0.40, 0.34)},
+	"j_smelter": {"title": "SMELTER", "hp": 720, "pts": 360, "boom": 40.0, "soft": 0.7, "chain": 200.0, "spread": 60.0, "dust": Color(0.42, 0.34, 0.30)},
+	"j_furnace": {"title": "BLAST FURNACE", "hp": 1200, "pts": 900, "boom": 60.0, "soft": 0.6, "chain": 380.0, "spread": 90.0, "dust": Color(0.42, 0.32, 0.27)},
+	"j_stack": {"title": "CHIMNEY", "hp": 280, "pts": 200, "boom": 16.0, "soft": 0.0, "fall": "over", "round": true, "dust": Color(0.52, 0.36, 0.30)},
+	"j_belt": {"title": "CONVEYOR", "hp": 130, "pts": 90, "boom": 14.0, "soft": 0.4, "dust": Color(0.48, 0.42, 0.36)},
+	"j_heap": {"title": "ORE", "hp": 500, "pts": 20, "boom": 10.0, "soft": 0.0, "dust": Color(0.50, 0.30, 0.20)},
+	"j_planes": {"title": "TRANSPORTS", "ours": true, "hp": 2400, "pts": 0, "boom": 50.0, "soft": 0.3, "dust": Color(0.6, 0.6, 0.6)},
 }
 const CELL := 48.0
 const SMALL := 96                 # bullets never leave less than this of a room (of 255: its front is off, it stands)
@@ -54,6 +94,7 @@ const TONS := 0.34                # what a cubic metre of building weighs
 const TURNS: Array[float] = [0.0, 1.5708, 3.14159, -1.5708]
 
 static var plan := {}             # data/city.json: how big each kind is, and where the city's buildings stand
+static var maps := {}             # the same for the other towns (tools/towns.py)
 
 
 class Block:
@@ -93,6 +134,8 @@ var roofs := 0.0                  # nothing here is higher than this
 var line := []
 var house_hp := {}
 var shelter: Block
+var here := {}                    # the plan of the town that stands in this sortie: its streets (ns, ew), its river
+var centre := Vector3.ZERO        # ... and its middle
 var chain := 0
 var chain_t := 0.0
 var jobs: Array = []              # wounds that wait for their turn: what wound() takes
@@ -139,20 +182,32 @@ func _init(game: Game) -> void:
 
 # ---------------------------------------------------------------- setting it up
 
-## The whole city, its streets included.
-func raise_city(c: Vector3) -> void:
+## Where everything stands in a town: the city, or one of the three beyond the islands.
+static func map_of(which: String) -> Dictionary:
+	if which == "city":
+		return plan
+	if not maps.has(which):
+		maps[which] = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % which))
+	return maps[which]
+
+
+## The whole city, its streets included. (Or another town.)
+func raise_city(c: Vector3, which := "city") -> void:
+	here = map_of(which)
+	centre = c
 	var list := []
-	for q: Array in plan.plots:
+	for q: Array in here.plots:
 		list.append([q[0], q[1], q[2], TURNS[int(q[3])]])
 	raise(list, c)
-	for i in 4:
-		for j in 3:
-			var y := Models.make("yard_city_%d%d" % [i, j], 1.0, 0.0, false)
+	var tiles: Array = here.get("tiles", [4, 3])
+	for i in int(tiles[0]):
+		for j in int(tiles[1]):
+			var y := Models.make("yard_%s_%d%d" % [which, i, j], 1.0, 0.0, false)
 			(y.material_override as ShaderMaterial).set_shader_parameter("ground_k", 1.0)
 			(y.material_override as ShaderMaterial).set_shader_parameter("glow", 1.0 if World.DAYS[g.world.day].night > 0.5 else -0.4)
 			y.position = c
 			add_child(y)
-	g.shaded.push_front([c, 700.0])
+	g.shaded.push_front([c, 700.0 if which == "city" else float((here.half as Array).max()) + 90.0])
 
 
 ## list: [kind, metres east, metres south, turned by]
@@ -175,7 +230,7 @@ func raise(list: Array, c: Vector3) -> void:
 		b.hp = b.full
 		b.seed_of = randf()
 		blocks.append(b)
-		if b.kind == "c_stadium":
+		if b.k.has("ours"):
 			shelter = b                               # (only a building like any other until somebody is in it: guard_shelter)
 		if b.kind != "c_trees":
 			total += 1
@@ -210,7 +265,7 @@ func _stands(b: Block) -> Transform3D:
 ## As high as the ground under it: on a slope the lowest corner, so that nothing floats.
 func _stand(b: Block) -> float:
 	if b.kind == "c_bridge":
-		return g.place_of("city").y
+		return centre.y
 	var y := World.floor_y(b.at.x, b.at.z)
 	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		y = minf(y, World.floor_y(b.at.x + s.x * b.half.x, b.at.z + s.y * b.half.y) + 0.6)

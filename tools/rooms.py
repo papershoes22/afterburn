@@ -24,6 +24,12 @@ WHAT = {
     'c_office': (1, 'rooms'), 'c_office2': (1, 'rooms'), 'c_tower': (1, 'rooms'), 'c_tower2': (1, 'rooms'), 'c_tower3': (1, 'rooms'),
     'c_shops': (1, 'rooms'), 'c_garage': (1, 'box'), 'c_market': (1, 'hall'), 'c_church': (1, 'hall'), 'c_hall': (1, 'rooms'), 'c_station': (1, 'rooms'),
     'c_store': (1, 'hall'), 'c_factory': (1, 'hall'), 'c_silos': (1, 'mass'), 'c_hut': (1, 'rooms'), 'c_tv': (1, 'mass'),
+    # the desert, the north, the jungle (towns.py). All or nothing: steel frames, tanks, spheres, belts, heaps, the ship, the furnace
+    'd_house': (1, 'rooms'), 'd_home': (1, 'rooms'), 'd_row': (1, 'rooms'), 'd_wind': (1, 'rooms'), 'd_souk': (1, 'hall'), 'd_palace': (1, 'rooms'),
+    'd_wall': (1, 'mass'), 'd_gate': (1, 'mass'), 'd_light': (1, 'mass'),
+    'n_house': (1, 'rooms'), 'n_house2': (1, 'rooms'), 'n_house3': (1, 'rooms'), 'n_row': (1, 'rooms'), 'n_block': (1, 'rooms'), 'n_hall': (1, 'hall'),
+    'n_plant': (1, 'hall'), 'n_cabin': (1, 'rooms'),
+    'j_block': (1, 'rooms'), 'j_flats': (1, 'rooms'), 'j_shack': (1, 'rooms'), 'j_shacks': (1, 'rooms'), 'j_smelter': (1, 'hall'), 'j_stack': (1, 'mass'),
     # the enemy's bases: Foe.TYPES[...].part and .size
     'shed': (1.6, 'hall'), 'tower': (1.5, 'rooms'), 'hq': (1.4, 'rooms'), 'barracks': (1.5, 'rooms'), 'turbines': (1.4, 'hall'), 'cooler': (1.25, 'hall'),
     'works': (1.6, 'hall'), 'store': (1.3, 'hall'), 'pump': (1.3, 'rooms'), 'bunker': (1.6, 'mass'), 'pens': (1.2, 'hall'), 'radome': (1.4, 'hall'),
@@ -142,7 +148,7 @@ def main():
         lo, hi = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0)
         if name in sizes:                               # without balconies, chimneys and aerials
             w, ln, h = sizes[name]
-            lo, hi = np.array([-w, 0, -ln]), np.array([w, {'c_tower': 86, 'c_tv': 118, 'c_church': 32, 'c_hall': 26}.get(name, h), ln])
+            lo, hi = np.array([-w, 0, -ln]), np.array([w, {'c_tower': 86, 'c_tv': 118, 'c_church': 32, 'c_hall': 26, 'n_plant': 54}.get(name, h), ln])
         lo[1] = 0.0
         n = np.maximum(np.round((hi - lo) * size / [ACROSS, UP, ACROSS]).astype(int), [2, 1, 2])
         n = np.minimum(n, [40, 44, 40])

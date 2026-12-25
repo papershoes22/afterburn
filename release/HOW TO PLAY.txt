@@ -2,8 +2,9 @@ AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, and a rocket
-plane that goes to space. Seventeen planes, twenty-five missions, and a
-whole city you can take apart.
+plane that goes to space. Seventeen planes, thirty-one missions, and four
+towns you can take apart: on the islands, in a desert, in the frozen north
+and in a jungle.
 
 
 STARTING IT (Linux PC)
@@ -109,7 +110,7 @@ the ground, a building, the sea or another aircraft costs you one.
 
 THE WAR
 -------
-Twelve missions, all open from the start. The first eight take the
+Eighteen missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -123,15 +124,38 @@ COLOSSUS          Eighty meters tall. Bullets and small shells don't hurt
                   it: bring bunker busters or the 105 millimeter gun.
                   When its eye lights up, turn away.
 
+Beyond the islands (in their middle lies Haven) there are three more lands:
+a desert in the east, ice to the north and south, a jungle beyond both.
+
+BLACK GOLD        A refinery on the desert coast, at dusk. Break the three
+                  cracking towers, and the rest burns by itself.
+BELOW THE RIM     A convoy at the bottom of a canyon. Fly lower than 200
+                  meters above the ground, and the launchers on the rim
+                  can't see you.
+UNDER THE ICE     Submarines under a concrete roof, at the end of a fjord
+                  full of flak. Take bunker busters.
+COLD LAUNCH       Six rocket silos in a snowstorm, and seven minutes.
+                  Take out the radar domes first.
+HIGH WATER        A dam in the jungle. Break it, and the water takes the
+                  valley with it.
+LAST PLANE OUT    Three transports on a strip at night, and robots coming
+                  out of the trees. You have the gunship.
+
+Each of these lands has a runway of ours. When you need bombs there,
+that's where you land.
+
 
 FREE FIRE
 ---------
-The same city, bombs that never run out, and somebody who holds it. They
-come in waves: robots and tanks in the streets, guns and launchers on the
-roofs, helicopters, fighters, hives, striders, sooner or later a COLOSSUS.
-Every wave is drawn anew, so no two are alike, and each is bigger than the
-one before. The list at the top right says who is left. When a wave is
-beaten the game asks: NEXT WAVE, JUST BOMB THE CITY, or HEAD HOME.
+A whole town, bombs that never run out, and somebody who holds it. Choose
+the town in the hangar with the up and down keys (or the D-pad): PORT
+VESPER, SAFRAN in the desert, KOLDVIK in the ice, MOKARA in the jungle.
+
+They come in waves: robots and tanks in the streets, guns and launchers on
+the roofs, helicopters, fighters, hives, striders, sooner or later a
+COLOSSUS. Every wave is drawn anew, so no two are alike, and each is bigger
+than the one before. The list at the top right says who is left. When a
+wave is beaten the game asks: NEXT WAVE, JUST BOMB THE CITY, or HEAD HOME.
 
 A house with a gun on it: bring it down, and the gun comes with it. Tanks
 shrug off bullets; bombs, missiles and the bigger guns are for them.
@@ -139,7 +163,7 @@ shrug off bullets; bombs, missiles and the bigger guns are for them.
 
 THINGS BREAK WHERE YOU HIT THEM
 -------------------------------
-Every building of the city, the camps around the enemy's bases, the bases
+Every building of the towns, the camps around the enemy's bases, the bases
 themselves, every house in every village. A hit tears a hole, and whatever
 has lost its hold comes down: a corner, a few floors, the top of a tower.
 
@@ -220,8 +244,8 @@ BOMBING
    and use the wheel (or the left stick) to get nearer. Your plane flies
    on by itself. Let go, and you're back in it.
 
-Out of bombs? Land at Haven, stop on the runway, and the ground crew
-loads you up again.
+Out of bombs? Land at Haven (or at the strip of the land you're in), stop
+on the runway, and the ground crew loads you up again.
 
 IRON      Everything ordinary. Drop a row of them.
 CLUSTER   Opens in the air and lets out eighteen small ones: parked

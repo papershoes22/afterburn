@@ -1,9 +1,10 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, twenty-five missions, and a whole city you can take apart.
+takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, thirty-one missions, and four towns you can take apart:
+on the islands, in a desert, in the frozen north and in a jungle.
 
-### [⬇ Download the game (65 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (72 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
 ![The title screen](pictures/title.png)
 
@@ -91,7 +92,7 @@ mission. Hitting the ground, a building, the sea or another aircraft costs you o
 
 ![A street in Port Vesper](pictures/robots.png)
 
-**The War** on the title screen: twelve missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: eighteen missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -101,12 +102,37 @@ stations and harbors apart. Then nobody answers from the city of Port Vesper any
 - **Colossus:** eighty meters tall. Bullets and small shells don't hurt it: bring bunker busters or the 105 millimeter gun. When its
   eye lights up, turn away.
 
+### Beyond the islands
+
+The world is about 33 kilometers across. The islands are a quarter of it. Fly east, and you reach the desert; north or south, the ice.
+
+- **The desert coast:** dunes, a salt lake, and a canyon two hundred meters deep. In **Black Gold** you burn down a refinery at dusk. In
+  **Below the Rim** you hunt a convoy at the bottom of the canyon: as long as you fly lower than 200 meters above the ground, the
+  launchers on the rim can't see you.
+
+![The canyon](pictures/canyon.png)
+
+- **The frozen north:** mountains, glaciers and ice on the sea. **Under the Ice** goes up a fjord to a submarine base. **Cold Launch** is
+  six rocket silos, a snowstorm and seven minutes.
+
+![The fjord](pictures/fjord.png)
+
+- **The jungle:** a volcano, and a river with a dam. In **High Water** you break it, and the water takes the valley with it. In
+  **Last Plane Out** you hold robots off three transports from the gunship, at night, in the rain.
+
+![The dam above Mokara](pictures/dam.png)
+
+![... and the water on its way to the town](pictures/flood.png)
+
+Each of them has a runway of ours. When you need bombs there, that's where you land.
+
 ### Free Fire
 
-The same city, bombs that never run out, and somebody who holds it. They come in waves: robots and tanks in the streets, guns and
-launchers on the roofs, helicopters, fighters, hives, striders, sooner or later a Colossus. Every wave is drawn anew, so no two are
-alike, and each is bigger than the one before. The list at the top right says who is left. When a wave is beaten the game asks:
-**Next wave**, **Just bomb the city**, or **Head home**.
+A whole town, bombs that never run out, and somebody who holds it. Choose the town in the hangar with the up and down keys: the city of
+Port Vesper, Safran in the desert, Koldvik in the ice, or Mokara in the jungle.
+They come in waves: robots and tanks in the streets, guns and launchers on the roofs, helicopters, fighters, hives, striders, sooner or
+later a Colossus. Every wave is drawn anew, so no two are alike, and each is bigger than the one before. The list at the top right says
+who is left. When a wave is beaten the game asks: **Next wave**, **Just bomb the city**, or **Head home**.
 
 - A house with a gun on it is a house too many: bring it down, and the gun comes with it.
 - Tanks shell the buildings around them. They shrug off bullets. Bombs, missiles and the gunship's bigger guns are for them.
@@ -114,9 +140,10 @@ alike, and each is bigger than the one before. The list at the top right says wh
 
 ### Things break where you hit them
 
-All 625 buildings of the city, the camps, truck parks and fuel dumps around every enemy base, the bases themselves, and every house in
-every village. A hit tears a hole, and you look into the rooms behind it. Whatever has lost its hold comes down: a corner, a few floors,
-the whole top of a tower. Rubble stays, fire eats its way up, fuel and gas blow up whatever stands beside them.
+All 625 buildings of the city, 300 to 600 in each of the other towns, the camps, truck parks and fuel dumps around every enemy base, the
+bases themselves, and every house in every village. A hit tears a hole, and you look into the rooms behind it. Whatever has lost its
+hold comes down: a corner, a few floors, the whole top of a tower. Rubble stays, fire eats its way up, fuel and gas blow up whatever
+stands beside them.
 
 What makes the hole matters, as in real life:
 
@@ -169,7 +196,7 @@ mission from back there.
 4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the right stick) to look
    round it, and use the wheel (or the left stick) to get nearer. Your plane flies on by itself. Let go, and you're back in it.
 
-Out of bombs? Land at Haven, stop on the runway, and the ground crew loads you up again.
+Out of bombs? Land at Haven (or at the strip of the land you're in), stop on the runway, and the ground crew loads you up again.
 
 ![The bomb camera](pictures/bombcam.png)
 

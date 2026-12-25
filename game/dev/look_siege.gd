@@ -1,5 +1,5 @@
 extends Node
-## Do the waves work round another town than Port Vesper? res://dev/look_siege.tscn -- [--at command] [--waves 4]: raises that base, starts a
+## Do the waves work in another town than Port Vesper, or round a base? res://dev/look_siege.tscn -- [--at command] [--waves 4]: raises that base, starts a
 ## siege in its middle without a pilot, and says who came, whether they move, and whether anybody got stuck in a house or in the sea.
 
 
@@ -15,9 +15,12 @@ func _ready() -> void:
 	g.steps = []
 	var where: String = arg.call("--at", "command")
 	var c := g.place_of(where)
-	g.town.raise(Bases.around(where, c, []), c)
+	if FileAccess.file_exists("res://data/%s.json" % where):
+		g.town.raise_city(c, where)
+	else:
+		g.town.raise(Bases.around(where, c, []), c)
 	g.siege.start(c)
-	print("AB %s: %d buildings, its own way through: %s" % [where, g.town.blocks.size(), not g.siege.city])
+	print("AB %s: %d buildings, its own way through: %s" % [where, g.town.blocks.size(), not g.siege.streets])
 	for n in int(arg.call("--waves", "4")):
 		g.siege.next()
 		var was := {}

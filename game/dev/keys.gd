@@ -201,6 +201,21 @@ func run() -> void:
 	await tap("down")
 	await tap("ok")
 	check("FREE FIRE goes to the hangar", s.page == "hangar" and s.pick == Sorties.FREE)
+	await wait(0.3)
+	await shot("free_fire")
+	var mine: String = m.game.plane.id
+	await tap("down")
+	check("there, down takes the next town and keeps the plane", s.page == "hangar" and Sorties.place == 1 and m.game.plane.id == mine)
+	await tap("right")
+	check("and right the next plane", m.game.plane.id != mine and Sorties.place == 1)
+	await tap("left")
+	for i in Sorties.PLACES.size() - 1:
+		await tap("down")
+	check("the towns go round", Sorties.place == 0)
+	await tap("up")
+	check("and backwards", Sorties.place == Sorties.PLACES.size() - 1)
+	await shot("free_fire_town")
+	await tap("down")
 	await tap("no")
 	check("and back to the title", s.page == "title")
 	for i in 4:

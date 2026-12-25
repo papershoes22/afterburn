@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-24 the war (24 = the X-1B), 25 free fire, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --sortie N (0-12 air campaign, 13-30 the war (30 = the X-1B), 31 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 
 var m: Main
@@ -23,6 +23,8 @@ var end_t := 0.0
 var dodge := 0.0
 var out := 0.0
 var away := 0.0
+var diving := false
+var dive_t := 0.0
 var home := false
 var lane := 0.0
 var final := false
@@ -49,6 +51,10 @@ func _init(main: Main) -> void:
 	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else (1 if o.has("stick") else 3))
 	m.save.plane = o.get("plane", "merlin")
 	seed(int(o.get("seed", "7")))
+	Sorties.place = int(o.get("place", str(Sorties.place)))
+	for i in Sorties.LIST.size():
+		if o.get("sortie", "") == Sorties.LIST[i].id:
+			o.sortie = str(i)
 	if o.has("vol"):
 		var v: PackedStringArray = (o.vol as String).split(",")
 		Snd.opt.music = int(v[0])
@@ -248,7 +254,7 @@ func _play(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
-	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "marcher" and g.siege.on)) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and g.bombs <= 0):
+	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "marcher" and g.siege.on)) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
 		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
 			home = true
 			print("AB %6.1f out of bombs, going home" % g.clock)
@@ -260,6 +266,9 @@ func _play(g: Game, dt: float) -> void:
 			return
 	if g.arm == "bomb":
 		p.swap = true
+	if who and (who.kind == "bot" or who.type == "mast") and g.data.has("low"):
+		_strafe(g, who, dt * fast)
+		return
 	if who == null:
 		_to(g, Vector3(me.ahead().x, 0.06 if me.position.y < 520 else -0.05, me.ahead().z), 1.5)
 		_hands(g)
@@ -299,6 +308,37 @@ func _play(g: Game, dt: float) -> void:
 	for r in g.rockets:
 		if not r.mine and not r.lost and r.target == me and r.position.distance_to(me.position) < 200.0 and randf() < 0.25:
 			p.roll = true
+
+
+## Trucks between high walls: down at them steeply, a burst, and up again before the ground comes.
+func _strafe(g: Game, who: Foe, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	var lead := g.lead_to(who)
+	var flat := Vector3(lead.x, 0, lead.z)
+	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
+	var up := me.position.y - who.position.y
+	dive_t += dt
+	if diving:
+		_to(g, lead, 3.2)
+		_raw(g)
+		want_brake = me.speed > 190.0
+		p.fire = me.ahead().angle_to(lead) < 0.05 and lead.length() < 950.0 and not g.jammed and g.heat < 0.9
+		if up < 260.0 or lead.length() < 380.0 or me.ahead().angle_to(lead) > 0.9 or dive_t > 9.0:
+			diving = false
+			away = 1.0
+		return
+	if away <= 0.0 and flat.length() < 1000.0 and (up < 430.0 or f.dot(flat.normalized()) < 0.93):
+		away = 1.0
+	elif away > 0.0 and flat.length() > 2000.0 and up > 500.0:
+		away = 0.0
+	var dir := f if away > 0.0 else flat.normalized()
+	_to(g, (dir * 900.0 + Vector3.UP * clampf(who.position.y + 640.0 - me.position.y, -260.0, 420.0)).normalized(), 3.0)
+	_hands(g)
+	want_push = 1.0 if me.speed < 170.0 or up < 400.0 else 0.0
+	if away <= 0.0 and flat.length() < 1050.0 and up > 430.0 and f.dot(flat.normalized()) > 0.93:
+		diving = true
+		dive_t = 0.0
 
 
 ## Level over the target, and let go when the sight is on it.

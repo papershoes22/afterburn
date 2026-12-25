@@ -1,5 +1,6 @@
 extends Node
-## Test pictures of the city: res://dev/look_city.tscn -- --out DIR [--day ash] [--hurt 12] [--thermal] [--tall 400] [--bots]
+## Test pictures of the city: res://dev/look_city.tscn -- --out DIR [--place 1] [--day ash] [--hurt 12] [--thermal] [--tall 400] [--bots]
+## --place N: another town (Sorties.PLACES).
 ## --hurt N: N big shells and bombs fall on it first. --bots: hives, robots, striders and the colossus stand in it.
 
 
@@ -19,16 +20,18 @@ func _ready() -> void:
 	var g := Game.new()
 	g.tall_px = tall
 	sv.add_child(g)
+	Sorties.place = int(a[a.find("--place") + 1]) if a.has("--place") else 0
 	g.begin(Sorties.FREE)
-	g.world.set_day(a[a.find("--day") + 1] if a.has("--day") else "afternoon")
+	if a.has("--day"):
+		g.world.set_day(a[a.find("--day") + 1])
 	g.world.raise_clouds(1500.0)
-	g._step({"town": "city"})
+	g._step({"town": "here"})
 	if a.has("--bots"):
 		g._step({"hives": [[-10, -276], [-265, -276]], "every": 999.0})
 		g._step({"bots": {"marcher": 14, "crawler": 3, "strider": 2, "colossus": 1}, "at": [[70, -120], [70, -30], [-70, 134], [200, -224]]})
 	g.state = "demo"
 	g.player.visible = false
-	var c := g.place_of("city")
+	var c := g.town.centre
 	g.player.position = c + Vector3(0, 900, 0)
 	for n in 5:
 		await get_tree().process_frame

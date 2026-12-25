@@ -3,8 +3,13 @@ extends Node3D
 ## The sea of islands: the maps, the one full-screen square that draws them, the time of day, and how high the
 ## ground is anywhere (for flying into it).
 
-const W := 16384.0
-const N := 2048
+const W := 32768.0                # the world repeats after so many metres
+const N := 4096                   # spots of 8 m along one side of it
+const CLOUDS_W := 16384.0         # ... and the clouds after so many
+const LEFT := 1656.0              # the islands' quarter of it: its west and north edge. Haven lies in its middle
+const TOP := -3904.0
+## The three lands beyond the islands, as climate() counts them.
+const LANDS: Array[String] = ["desert", "north", "jungle"]
 
 ## Times of day. sun = compass angle and height in degrees; the colours are what the light does to white.
 const DAYS := {
@@ -31,7 +36,7 @@ const DAYS := {
 	"storm": {
 		"sun": [200.0, 48.0], "sun_col": Color(0.30, 0.34, 0.40), "amb": Color(0.42, 0.47, 0.54),
 		"top": Color(0.17, 0.21, 0.28), "mid": Color(0.29, 0.35, 0.42), "hor": Color(0.44, 0.51, 0.57),
-		"fog": 3300.0, "night": 0.0, "swell": 2.6, "tall": 1.7, "cloud_y": 520.0,
+		"fog": 3300.0, "night": 0.0, "swell": 2.6, "tall": 1.7, "cloud_y": 520.0, "rain": 1.0,
 	},
 	"night": {
 		"sun": [130.0, 38.0], "sun_col": Color(0.30, 0.38, 0.52), "amb": Color(0.22, 0.27, 0.42),
@@ -48,11 +53,44 @@ const DAYS := {
 		"top": Color(0.03, 0.03, 0.08), "mid": Color(0.13, 0.08, 0.13), "hor": Color(0.42, 0.20, 0.12),
 		"fog": 4800.0, "night": 1.0, "swell": 0.7, "tall": 1.0, "cloud_y": 430.0, "shade": "night",
 	},
+	"dusk": {                                         # the desert, just before the sun is gone
+		"sun": [265.0, 11.0], "sun_col": Color(1.0, 0.56, 0.26), "amb": Color(0.50, 0.38, 0.46),
+		"top": Color(0.16, 0.20, 0.46), "mid": Color(0.80, 0.46, 0.44), "hor": Color(1.0, 0.66, 0.36),
+		"fog": 6400.0, "night": 0.0, "swell": 0.6, "tall": 0.8, "cloud_y": 900.0, "shade": "sunset",
+	},
+	"heat": {                                         # the desert at noon: white sky, dust in the air
+		"sun": [150.0, 56.0], "sun_col": Color(0.84, 0.77, 0.62), "amb": Color(0.46, 0.46, 0.49),
+		"top": Color(0.18, 0.40, 0.72), "mid": Color(0.58, 0.72, 0.84), "hor": Color(0.96, 0.89, 0.74),
+		"fog": 6200.0, "night": 0.0, "swell": 0.6, "tall": 0.8, "cloud_y": 900.0, "shade": "noon",
+	},
+	"polar": {                                        # the north: the sun never climbs, everything is blue and rose
+		"sun": [95.0, 13.0], "sun_col": Color(0.98, 0.74, 0.58), "amb": Color(0.44, 0.52, 0.68),
+		"top": Color(0.16, 0.30, 0.58), "mid": Color(0.56, 0.66, 0.84), "hor": Color(0.98, 0.82, 0.76),
+		"fog": 6600.0, "night": 0.0, "swell": 0.7, "tall": 0.9, "cloud_y": 860.0, "shade": "dawn",
+	},
+	"whiteout": {                                     # the north in a snowstorm
+		"sun": [200.0, 48.0], "sun_col": Color(0.36, 0.38, 0.42), "amb": Color(0.54, 0.58, 0.64),
+		"top": Color(0.38, 0.43, 0.50), "mid": Color(0.54, 0.59, 0.66), "hor": Color(0.70, 0.74, 0.79),
+		"fog": 2900.0, "night": 0.0, "swell": 1.8, "tall": 1.3, "cloud_y": 900.0, "shade": "storm", "snow": 1.0,
+	},
+	"steam": {                                        # the jungle after the rain
+		"sun": [235.0, 33.0], "sun_col": Color(0.96, 0.84, 0.56), "amb": Color(0.40, 0.48, 0.48),
+		"top": Color(0.16, 0.38, 0.62), "mid": Color(0.52, 0.72, 0.78), "hor": Color(0.86, 0.92, 0.84),
+		"fog": 5000.0, "night": 0.0, "swell": 0.8, "tall": 1.5, "cloud_y": 900.0, "shade": "afternoon",
+	},
+	"rain": {                                         # the jungle at night, in the monsoon
+		"sun": [130.0, 38.0], "sun_col": Color(0.26, 0.34, 0.42), "amb": Color(0.22, 0.30, 0.36),
+		"top": Color(0.04, 0.06, 0.09), "mid": Color(0.08, 0.12, 0.15), "hor": Color(0.17, 0.24, 0.26),
+		"fog": 3900.0, "night": 1.0, "swell": 1.4, "tall": 1.5, "cloud_y": 1100.0, "shade": "night", "rain": 1.0,
+	},
 }
+## What the air over each land does to a day: how the horizon's colour shifts, and how far one sees.
+const AIR := [[Color(1.05, 0.98, 0.86), 0.95], [Color(0.95, 0.99, 1.05), 1.12], [Color(0.95, 1.02, 0.95), 0.84]]
 
 static var ground := PackedFloat32Array()      # heights in metres, N x N (kept between scenes)
-static var woods := PackedByteArray()          # three bytes a spot; the second is how thick the forest is, the third how rocky it is
-static var world_tex: ImageTexture
+static var woods := PackedByteArray()          # two bytes a spot: how thick the forest is, and how rocky it is
+static var world_tex: ImageTexture             # heights
+static var cover_tex: ImageTexture             # forest, rock, coast, ground of a kind of its own
 static var cloud_tex: ImageTexture
 static var noise_tex: ImageTexture
 static var cone_tex: ImageTexture
@@ -73,6 +111,8 @@ var cloud_off := Vector2.ZERO
 var flash := 0.0
 var lightning := false
 var strike_in := 4.0
+var air := Vector3.ZERO           # which land's air we are in
+var lake_low := 0.0               # how far the water behind the dam has run out (metres)
 
 
 func _ready() -> void:
@@ -81,10 +121,12 @@ func _ready() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://terrain.gdshader")
 	mat.set_shader_parameter("world_map", world_tex)
+	mat.set_shader_parameter("cover_map", cover_tex)
 	mat.set_shader_parameter("cloud_map", cloud_tex)
 	mat.set_shader_parameter("noise_map", noise_tex)
 	mat.set_shader_parameter("cone_map", cone_tex)
 	mat.set_shader_parameter("home", home)
+	_lake()
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	var m := MeshInstance3D.new()
@@ -97,16 +139,20 @@ func _ready() -> void:
 
 
 static func _load() -> void:
-	var raw := FileAccess.get_file_as_bytes("res://data/world.bin.gz").decompress(N * N * 8, FileAccess.COMPRESSION_GZIP)
-	var img := Image.create_from_data(N, N, false, Image.FORMAT_RGBAH, raw)
+	var raw := FileAccess.get_file_as_bytes("res://data/world.bin.zst").decompress(N * N * 2, FileAccess.COMPRESSION_ZSTD)
+	var img := Image.create_from_data(N, N, false, Image.FORMAT_RH, raw)
 	var one := img.duplicate() as Image
 	one.convert(Image.FORMAT_RF)
 	ground = one.get_data().to_float32_array()
-	one = img.duplicate() as Image
-	one.convert(Image.FORMAT_RGB8)
-	woods = one.get_data()
 	img.generate_mipmaps()
 	world_tex = ImageTexture.create_from_image(img)
+	img = Image.new()
+	img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/cover.pix"))
+	one = img.duplicate() as Image
+	one.convert(Image.FORMAT_RG8)
+	woods = one.get_data()
+	img.generate_mipmaps()
+	cover_tex = ImageTexture.create_from_image(img)
 	cloud_img = Image.new()
 	cloud_img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/clouds.pix"))
 	cloud_img.convert(Image.FORMAT_RG8)
@@ -133,12 +179,11 @@ func set_day(which: String) -> void:
 	_glob("amb_col", _v(d.amb))
 	_glob("sky_top", _v(d.top))
 	_glob("sky_mid", _v(d.mid))
-	_glob("sky_hor", _v(d.hor))
-	_glob("fog_len", d.fog)
+	_breathe()
 	_glob("night", d.night)
 	cloud_y = d.cloud_y
 	cloud_tall = d.tall
-	lightning = which == "storm"
+	lightning = d.has("rain")
 	mat.set_shader_parameter("cloud_y", cloud_y)
 	mat.set_shader_parameter("cloud_tall", cloud_tall)
 	mat.set_shader_parameter("swell", d.swell)
@@ -164,14 +209,49 @@ func sun() -> Vector3:
 
 
 func fog_len() -> float:
-	return DAYS[day].fog
+	return DAYS[day].fog * _air_mix(1)
+
+
+## The air changes from land to land, slowly. at: the camera.
+func breathe(at: Vector3, dt: float) -> void:
+	var now := climate(at.x, at.z)
+	if air.distance_squared_to(now) < 0.0001:
+		return
+	air = air.lerp(now, 1.0 - exp(-0.5 * dt)) if dt > 0.0 else now
+	_breathe()
+
+
+func _breathe() -> void:
+	var d: Dictionary = DAYS[day]
+	var c: Color = d.hor * (_air_mix(0) as Color)
+	_glob("sky_hor", _v(c))
+	_glob("fog_len", float(d.fog) * float(_air_mix(1)))
+
+
+func _air_mix(i: int) -> Variant:
+	var out: Variant = Color.WHITE if i == 0 else 1.0
+	for k in 3:
+		out = out + (AIR[k][i] - (Color.WHITE if i == 0 else 1.0)) * air[k]
+	return out
+
+
+## The water behind the dam: its place on the map, and how far it has run out.
+func _lake() -> void:
+	var q: Array = sites.lines.lake
+	var mid: Array = q[q.size() / 2]
+	mat.set_shader_parameter("lake_at", Vector4(mid[0], mid[1], 3300.0, lake_low))
+
+
+func drain(low: float) -> void:
+	lake_low = low
+	_lake()
 
 
 func tick(dt: float) -> bool:
 	## Returns true the moment lightning strikes.
 	clock = fmod(clock + dt, 3600.0)
 	cloud_off += Vector2(2.1, 6.0) * dt
-	cloud_off = Vector2(fposmod(cloud_off.x, W), fposmod(cloud_off.y, W))
+	cloud_off = Vector2(fposmod(cloud_off.x, CLOUDS_W), fposmod(cloud_off.y, CLOUDS_W))
 	_glob("now_s", clock)
 	mat.set_shader_parameter("cloud_off", -cloud_off)
 	var struck := false
@@ -190,9 +270,18 @@ func view(fov_deg: float, tall_px: float) -> void:
 	mat.set_shader_parameter("px_ang", 2.0 * tan(deg_to_rad(fov_deg) * 0.5) / tall_px)
 
 
-## The map repeats every 16,384 m. Far from home each copy is a little different (the shader has the same sums).
+## The map repeats every 32,768 m. Far from home each copy is a little different (the shader has the same sums).
 static func far_k(x: float, z: float) -> float:
-	return smoothstep(11000.0, 24000.0, home.distance_to(Vector2(x, z)))
+	return smoothstep(36000.0, 56000.0, home.distance_to(Vector2(x, z)))
+
+
+## Which land this is: x = the desert, y = the frozen north, z = the jungle, nothing at all = the islands (the shader has the same sums).
+static func climate(x: float, z: float) -> Vector3:
+	var a := fposmod(x - LEFT, W) - W * 0.5 + 260.0 * sin(z * TAU * 7.0 / W + 1.0) + 120.0 * sin(z * TAU * 23.0 / W)
+	var b := fposmod(z - TOP, W) - W * 0.5 + 260.0 * sin(x * TAU * 6.0 / W + 2.0) + 120.0 * sin(x * TAU * 19.0 / W)
+	var i := smoothstep(900.0, 2300.0, minf(a, W * 0.5 - a))
+	var j := smoothstep(900.0, 2300.0, minf(b, W * 0.5 - b))
+	return Vector3(i * (1.0 - j), (1.0 - i) * j, i * j)
 
 
 static func sunk(x: float, z: float) -> float:
@@ -203,10 +292,12 @@ static func sunk(x: float, z: float) -> float:
 
 
 static func thin(x: float, z: float) -> float:
+	var c := climate(x, z)
+	var most := 1.0 - 0.55 * c.x - 0.15 * c.y + 0.15 * c.z       # few clouds over the desert, tall ones over the jungle
 	var k := far_k(x, z)
 	if k <= 0.0:
-		return 1.0
-	return lerpf(1.0, clampf(0.75 + 1.1 * sin(x / 14000.0 + 2.0) * sin(z / 19000.0 + 1.0) + 0.6 * sin((x + z) / 31000.0), 0.0, 1.15), k)
+		return most
+	return most * lerpf(1.0, clampf(0.75 + 1.1 * sin(x / 14000.0 + 2.0) * sin(z / 19000.0 + 1.0) + 0.6 * sin((x + z) / 31000.0), 0.0, 1.15), k)
 
 
 ## Height of the land here (below 0 = sea floor).
@@ -232,11 +323,23 @@ static func floor_y(x: float, z: float) -> float:
 	return maxf(land(x, z), 0.0)
 
 
+## Is this water? The sea, or the lake behind the dam (which lies flat on its own level; tools/lands.py: LAKE).
+static func wet(x: float, z: float) -> bool:
+	var y := land(x, z)
+	if y <= 0.05:
+		return true
+	if absf(y - 92.0) > 0.3 or sites.is_empty():
+		return false
+	var q: Array = sites.lines.lake
+	var mid: Array = q[q.size() / 2]
+	return Vector2(fposmod(x - float(mid[0]) + W * 0.5, W) - W * 0.5, fposmod(z - float(mid[1]) + W * 0.5, W) - W * 0.5).length() < 3300.0
+
+
 ## The height of whatever is solid here: ground, sea or treetops.
 static func solid_y(x: float, z: float) -> float:
 	var y := floor_y(x, z)
-	if y > 6.0 and woods[(posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 3 + 1] > 112:
-		y += 6.0
+	if y > 6.0 and woods[(posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 2] > 112:
+		y += 6.0 + 6.0 * climate(x, z).z              # (the jungle's trees are twice as tall)
 	return y
 
 
@@ -257,7 +360,7 @@ func sun_at(p: Vector3) -> float:
 		var c := cloud_img.get_pixel(posmod(int((q.x - cloud_off.x) / 4.0), 4096), posmod(int((q.z - cloud_off.y) / 4.0), 4096)).r * 127.5 * cloud_tall * thin(q.x, q.z)
 		k = 1.0 - 0.7 * smoothstep(1.5, 11.0, c)
 	if p.y < 520.0:
-		var top: float = (shade_img[day] as Image).get_pixel(posmod(int(p.x / 16.0), 1024), posmod(int(p.z / 16.0), 1024)).r * 510.0
+		var top: float = (shade_img[day] as Image).get_pixel(posmod(floori(p.x / 16.0), N / 2), posmod(floori(p.z / 16.0), N / 2)).r * 510.0
 		k *= smoothstep(-7.0, 9.0, p.y + sunk(p.x, p.z) - top + 2.0)
 	return k
 
@@ -286,12 +389,22 @@ static func roof_y(x: float, z: float) -> float:
 	var half := Vector2(5.0 + 2.0 * fposmod(r * 19.0, 1.0), 7.0 + 4.0 * fposmod(r * 53.0, 1.0))
 	if absf(q.x) > half.x or absf(q.y) > half.y:
 		return y
-	return y + 4.4 + 3.4 * (1.0 - absf(q.x) / half.x)
+	var form := roof_form(climate(x, z))
+	return y + form.x + form.y * (1.0 - absf(q.x) / half.x)
+
+
+## How the villages build: how high the walls are and how much the roof adds. Flat in the desert, steep in the north, thatch in the jungle.
+static func roof_form(c: Vector3) -> Vector2:
+	if c.x > 0.5:
+		return Vector2(5.0, 0.0)
+	if c.y > 0.5:
+		return Vector2(4.0, 5.0)
+	return Vector2(3.0, 4.6) if c.z > 0.5 else Vector2(4.4, 3.4)
 
 
 ## Is this where the shader builds villages? (Its function of the same name.)
 static func village(x: float, z: float) -> bool:
-	var i := (posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 3 + 1
+	var i := (posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 2
 	if woods[i] > 64 or woods[i + 1] > 76:            # forest, or rock (the bases count as a little rocky: world_gen.py)
 		return false
 	var y := floor_y(x, z)
@@ -309,7 +422,7 @@ static func house(cx: int, cz: int) -> Array:
 	return [Vector3(c.x, floor_y(c.x, c.y), c.y), 8.5]
 
 
-## The nearest copy of a place to where we are (the world repeats every 16,384 m).
+## The nearest copy of a place to where we are (the world repeats every 32,768 m).
 static func near(place: Vector3, me: Vector3) -> Vector3:
 	return Vector3(me.x + fposmod(place.x - me.x + W * 0.5, W) - W * 0.5, place.y, me.z + fposmod(place.z - me.z + W * 0.5, W) - W * 0.5)
 

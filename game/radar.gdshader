@@ -13,7 +13,7 @@ void fragment() {
 	vec2 m = q * reach / (size.y * 0.5);
 	vec2 back = vec2(-right.y, right.x);
 	vec2 w = at + right * m.x + back * m.y;
-	float h = texture(world_map, w / 16384.0).r;
+	float h = texture(world_map, w / 32768.0).r;
 	vec3 c = vec3(0.02, 0.10, 0.07);
 	if (h > 0.0) c = vec3(0.07, 0.36, 0.20);
 	if (h > 90.0) c = vec3(0.12, 0.52, 0.28);

@@ -438,7 +438,7 @@ func _shells(dt: float) -> void:
 ## It arrives. on: the machine it hit, house: the building, way: where it was going.
 func _burst(i: int, where: Vector3, on: Foe, mate: bool, house: Town.Block = null, way := Vector3.DOWN) -> void:
 	var k: Dictionary = GUNS[i]
-	var wet := World.floor_y(where.x, where.z) <= 0.05 and where.y < 2.0
+	var wet := World.wet(where.x, where.z) and where.y < World.floor_y(where.x, where.z) + 2.0
 	var razed := g.razed
 	var hits := g.strike.blast(where, float(k.soft), float(k.hard), float(k.wide), false, 0.0, false, i == 0)
 	if on and on.kind in ["air", "drone", "path"]:
@@ -455,7 +455,7 @@ func _burst(i: int, where: Vector3, on: Foe, mate: bool, house: Town.Block = nul
 	if not mate and (not hits.is_empty() or fell > 0 or on or house):
 		g.landed += 1
 	if wet:
-		g.fx.splash(Vector3(where.x, 1, where.z), [3.0, 9.0, 24.0][i])
+		g.fx.splash(Vector3(where.x, World.floor_y(where.x, where.z) + 1.0, where.z), [3.0, 9.0, 24.0][i])
 		return
 	if on == null and bounces.size() < BOUNCES and randf() < [0.16, 0.10, 0.0][i]:       # off hard ground, a tin roof, concrete
 		var up := Vector3(way.x, absf(way.y) * randf_range(0.2, 0.9), way.z).normalized()

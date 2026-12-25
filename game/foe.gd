@@ -43,6 +43,10 @@ const TYPES := {
 	"grid": {"part": "grid", "size": 1.3, "hp": 160, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 26.0, "title": "TRANSFORMERS", "ruin": "ruin_grid"},
 	"radome": {"part": "radome", "size": 1.4, "hp": 260, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 30.0, "title": "RADAR DOME", "armor": 0.4, "ruin": "ruin_radome"},
 	"rocket": {"part": "gantry", "size": 1.1, "hp": 215, "grow": 2.0, "pts": 1500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "ROCKET", "armor": 0.4, "ruin": "ruin_gantry"},
+	"cracker": {"part": "r_column", "size": 1.0, "hp": 340, "grow": 2.0, "pts": 900, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "CRACKING TOWERS", "armor": 0.45, "chain": 260.0, "spread": 64.0, "ruin": "ruin_r_column", "camo": 0.0},
+	"sphere": {"part": "r_sphere", "size": 1.0, "hp": 260, "grow": 2.0, "pts": 700, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 80.0, "title": "GAS SPHERES", "armor": 0.6, "chain": 420.0, "spread": 105.0, "ruin": "ruin_r_sphere", "camo": 0.0},
+	"silo": {"part": "silo", "size": 1.0, "hp": 330, "grow": 2.0, "pts": 1500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "SILO", "armor": 0.12, "ruin": "ruin_silo", "camo": 0.0},
+	"dam": {"part": "dam", "size": 1.0, "hp": 2600, "grow": 2.0, "pts": 6000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 90.0, "title": "DAM", "gone": "BROKEN", "armor": 0.04, "ruin": "ruin_dam", "camo": 0.0},
 	"ammo": {"part": "ammo", "size": 1.3, "hp": 330, "grow": 2.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 56.0, "title": "MUNITIONS", "armor": 0.10, "chain": 400.0, "spread": 112.0, "ruin": "ruin_ammo"},
 	"pens": {"part": "pens", "size": 1.2, "hp": 2300, "grow": 2.0, "pts": 4000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 80.0, "title": "SUBMARINE PENS", "armor": 0.05, "ruin": "ruin_pens", "foot": [-37.0, 30.0]},
 	"crane": {"part": "crane", "size": 1.3, "hp": 100, "grow": 1.0, "pts": 300, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 18.0, "title": "CRANE", "armor": 0.6, "ruin": "ruin_crane", "fall": "over", "foot": [-9.0, 9.0]},
@@ -77,7 +81,7 @@ const TYPES := {
 }
 
 const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for
-const BUILDINGS: Array[String] = ["shed", "tower", "barracks", "hq", "turbines", "cooler", "works", "bunker", "radome", "ammo", "pens", "store", "pump"]      # bullets chip them, and no more
+const BUILDINGS: Array[String] = ["shed", "tower", "barracks", "hq", "turbines", "cooler", "works", "bunker", "radome", "ammo", "pens", "store", "pump", "dam", "silo"]      # bullets chip them, and no more
 const BULLET_PROOF := 0.35        # ... so much of their strength no bullet can take
 
 var type := ""
@@ -193,6 +197,9 @@ func set_up(what: String, how_good: float) -> void:
 	elif what == "rocket":
 		spin_part = wear("big_rocket", Vector3.ZERO, 1.0, 0.0)
 		box.size.y = 46.0
+	elif what == "silo":
+		spin_part = wear("silo_rocket", Vector3.ZERO, 1.0, 0.0)
+		box.size.y = 16.0
 	elif what == "jet":
 		_legs()
 
@@ -581,12 +588,12 @@ func _site(g: Game, dt: float) -> void:
 	if type in ["flak", "roof_gun"]:
 		_gunner(g, dt, 1400.0, 5, 0.11, 2.2 if not dark else 5.0, 620.0)
 		return
-	if type in ["cooler", "turbines", "works", "rocket"]:
+	if type in ["cooler", "turbines", "works", "rocket", "silo"]:
 		_steam(g)
 		return
 	if not type in ["sam", "roof_sam"] or dark:
 		return
-	if not g.flying() or not g.veil.sees(self, 2600.0):
+	if not g.flying() or g.hidden() or not g.veil.sees(self, 2600.0):
 		return
 	var to := g.player.position - position
 	var yaw := atan2(-to.x, -to.z)
@@ -613,7 +620,7 @@ func _steam(g: Game) -> void:
 		"works":
 			rest = twirl + 0.42
 			g.fx.puff(position + b * ([Vector3(17, 35, 26), Vector3(24, 35, 26), Vector3(17, 35, 34)].pick_random() as Vector3) * 1.6, Vector3.UP * 8.0 + wind * 1.4, 4.0, randf_range(15, 22), 5.0, Color(0.26, 0.24, 0.25), 0, 3.0, 0.35)
-		"rocket":
+		"rocket", "silo":
 			rest = twirl + 0.30
 			g.fx.puff(position + Vector3(randf_range(-3, 3), 4, randf_range(-3, 3)), Vector3(randf_range(-6, 6), 1, randf_range(-6, 6)), 3.0, randf_range(8, 13), 2.2, Color(0.96, 0.98, 1.0), 0, 0.5, 0.8)
 

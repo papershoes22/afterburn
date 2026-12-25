@@ -3,7 +3,7 @@ extends Node3D
 ## Free Fire: somebody holds the town, and he comes in waves. Each wave draws a theme from a shuffled deck, from the third on two of them
 ## mixed, buys what fits out of a purse that grows, and puts it into streets, on roofs and into the sky; sometimes more arrive later, from
 ## another side. When the last one is gone the player is asked (Stage.siege_asks): the next wave, just bombs, or home.
-## It works round any town: start(middle). In Port Vesper robots keep to its streets, elsewhere they find their own way between the houses.
+## It works round any town: start(middle). In a town with a plan robots keep to its streets, round a camp they find their own way between the houses.
 
 
 ## cost: what one costs. pack: they come in groups of so many. where: "street", "roof", "air", "yard" (an open place). name: for the list.
@@ -36,7 +36,12 @@ const THEMES := [
 	{"name": "STRIDERS", "from": 4, "mix": {"strider": 2, "marcher": 3, "crawler": 1}, "first": "strider"},
 	{"name": "COLOSSUS", "from": 6, "mix": {"marcher": 3, "heli": 1, "crawler": 2}, "first": "colossus"},
 ]
-const FLAT_ROOFS: Array[String] = ["c_flats", "c_flats2", "c_flats3", "c_office", "c_garage", "c_shops", "c_office2"]
+## Where a gun can stand: how far below the top of its box each building's roof lies, and, where only a part of it is flat, on which spot.
+const ROOFS := {
+	"c_flats": [0.0], "c_flats2": [0.0], "c_flats3": [0.0], "c_office": [0.0], "c_garage": [0.0], "c_shops": [0.0], "c_office2": [0.0],
+	"d_home": [5.6, Vector2(4.4, 1.6)], "d_row": [0.6, Vector2(-3.4, -1.5)], "d_wind": [11.4, Vector2(-3.2, 3.4)], "d_palace": [14.0, Vector2(14.6, -6.0)],
+	"n_row": [3.0], "n_block": [2.1], "j_block": [2.0], "j_flats": [2.0],
+}
 const PURSE := Vector3(11.0, 5.0, 76.0)     # the first wave, more for each one after it, and no more than this
 const GUNSHIP := 1.6              # ... and so much more for the AC-130, which never has to turn round
 const LESS := 0.8                 # ... and less for whoever has to turn round for every pass
@@ -44,13 +49,12 @@ const MOST := 66                  # so many at the same time
 const WIDE := 620.0               # they come no further from the middle than this
 const FIRST := 9.0                # seconds until the first wave
 const HOLD := 11.0                # about so long a squad holds a crossing
-const DAYS: Array[String] = ["afternoon", "sunset", "burning", "dawn", "noon", "ash"]
 
 var g: Game
 var on := false
 var resting := false              # the player only wants to bomb
 var mid := Vector3.ZERO
-var city := true
+var streets := true               # it has a plan with streets (tools/city.py, towns.py); if not, they find their own way
 var wave := 0
 var beaten := 0
 var title := ""
@@ -73,7 +77,7 @@ func _init(game: Game) -> void:
 func start(middle: Vector3) -> void:
 	on = true
 	mid = middle
-	city = World.sites.has("city") and g.place_of("city").distance_to(mid) < 700.0
+	streets = not g.town.here.is_empty() and g.town.centre.distance_to(mid) < 700.0
 	state = "wait"
 	wait = FIRST
 	g.machines.goal = mid
@@ -146,7 +150,7 @@ func _begin() -> void:
 			g.jets += 1
 			g.say_feed("SPARE JET", Pix.GREEN)
 	if wave % 3 == 1 and wave > 1:                    # time passes
-		var days := DAYS.duplicate()
+		var days: Array = (g.data.get("days", ["afternoon", "sunset", "dawn", "noon"]) as Array).duplicate()
 		days.erase(g.world.day)
 		g.world.set_day(days.pick_random())
 		g.world.raise_clouds(1500.0 if g.plane.has("gunship") else 1100.0)
@@ -333,7 +337,7 @@ func _to_the_roof(type: String, nest: Vector3, used: Array) -> void:
 	var best: Town.Block = null
 	var far := INF
 	for q in g.town.blocks:
-		if q.hp <= 0.0 or not q.kind in FLAT_ROOFS or q in used or q in stands_on.values() or q.top < q.tall - 0.5:
+		if q.hp <= 0.0 or not ROOFS.has(q.kind) or q in used or q in stands_on.values() or q.top < q.tall - 0.5:
 			continue
 		var d := q.at.distance_to(nest) * randf_range(0.6, 1.6)
 		if d < far:
@@ -344,7 +348,11 @@ func _to_the_roof(type: String, nest: Vector3, used: Array) -> void:
 		return
 	used.append(best)
 	var f := _mine(g.spawn(type, best.at + Vector3(0, best.top + 0.2, 0), Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)))
-	f.position = best.at + Vector3(randf_range(-0.4, 0.4) * best.half.x, best.top + (4.2 if best.kind == "c_office" and best.half.x < 24.0 else 0.2), randf_range(-0.4, 0.4) * best.half.y)
+	var roof: Array = ROOFS[best.kind]
+	var spot := Vector2(randf_range(-0.4, 0.4) * best.half.x, randf_range(-0.4, 0.4) * best.half.y)
+	if roof.size() > 1:
+		spot = (roof[1] as Vector2).rotated(-best.yaw)
+	f.position = best.at + Vector3(spot.x, best.top - float(roof[0]) + (4.2 if best.kind == "c_office" and best.half.x < 24.0 else 0.2), spot.y)
 	stands_on[f] = best
 
 
@@ -415,9 +423,9 @@ func who() -> Array:
 
 ## Open ground about that far out in that direction: dry, level, no house on it.
 func _open_place(way: float, out: float) -> Vector3:
-	if city:                                          # a crossing
-		var ns: Array = Town.plan.ns
-		var ew: Array = Town.plan.ew
+	if streets:                                       # a crossing
+		var ns: Array = g.town.here.ns
+		var ew: Array = g.town.here.ew
 		var want := mid + Vector3(cos(way), 0, sin(way)) * out
 		var best := Vector3.INF
 		var far := INF

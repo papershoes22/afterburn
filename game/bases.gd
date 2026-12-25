@@ -39,6 +39,36 @@ const ARSENAL := [["ammo", -132, -122], ["ammo", -44, -122], ["ammo", 44, -122],
 	["store", -120, 146, 1.57], ["store", -46, 146, 1.57], ["barracks", 150, 146], ["tower", 26, 140], ["flak", -204, -190], ["flak", 204, -190], ["flak", -204, 120], ["flak", 204, 120], ["flak", 0, -196], ["sam", -200, -40], ["sam", 206, -40]]
 
 
+# ---- in the lands beyond the islands (their yards: tools/towns.py)
+const REFINERY := [["cracker", 16, -108], ["cracker", 66, -108], ["cracker", 116, -108], ["sphere", -132, 56], ["sphere", -132, 176],
+	["tank", -150, -140], ["tank", -96, -140], ["tank", -150, -86], ["tank", -96, -86], ["tank", 110, 60], ["tank", 164, 60], ["tank", 110, 176], ["tank", 164, 176],
+	["pump", 30, 40], ["pump", 30, 160, 1.57], ["store", -30, 70, 1.57], ["barracks", 196, -60], ["flak", -210, -196], ["flak", 210, -30], ["flak", -210, 10], ["flak", 40, 206], ["flak", -60, 206], ["sam", -205, 110], ["sam", 212, 118]]
+
+const RIM := [["sam", -420, -160], ["sam", 460, 120], ["sam", -380, 420], ["flak", -330, 60], ["flak", 340, -120]]
+
+const CANYON_END := [["mast", -44, 34], ["mast", 46, -26], ["bunker", 0, 6, 0.4], ["barracks", -60, -50], ["flak", -92, 6], ["flak", 86, 40], ["flak", 10, 110], ["sam", 20, -90]]
+
+const FJORD := [["pens", 2, -130], ["dock", 64, 0], ["dock", 64, 151], ["crane", 22, -30], ["crane", 22, 62], ["store", -176, 0], ["store", -176, 70], ["barracks", -110, -60, 1.57], ["barracks", -110, 200, 1.57],
+	["flak", 14, 212], ["flak", -60, -110], ["flak", -60, 90], ["flak", -186, 190], ["flak", -186, -150], ["flak", 12, 104], ["sam", -128, 128], ["sam", -120, -190]]
+
+const SILOS := [["silo", -150, -96], ["silo", -50, -96], ["silo", 50, -96], ["silo", 150, -96], ["silo", -100, 46], ["silo", 100, 46], ["bunker", -36, 160], ["bunker", 36, 160], ["barracks", 206, 44], ["barracks", 206, 90],
+	["flak", -224, -180], ["flak", 222, -176], ["flak", -224, 176], ["flak", 222, 176], ["flak", 0, 20], ["sam", -222, 0], ["sam", 222, -30], ["sam", 0, -180]]
+
+const DOMES := [["radome", -70, -60], ["radome", 70, -60], ["radome", 0, -110], ["bunker", 0, 40], ["flak", -130, 110], ["flak", 130, 110], ["flak", -130, -130], ["flak", 130, -130]]
+
+const DAM := [["dam", 0, 0], ["flak", -260, 70], ["flak", 262, -90], ["flak", 70, 250], ["flak", 130, 348], ["flak", -90, 350], ["sam", -300, -60], ["sam", 310, 40]]
+
+## What stands round these in the town's list (many, drawn in one go) and always in the same spot.
+const BESIDE := {
+	"refinery": [["r_rack", 66, -72, 0.0], ["r_heater", 172, -118, 0.0], ["r_heater", 172, -146, 0.0], ["r_flare", 206, -196, 0.0], ["r_flare", 190, -196, 0.0], ["r_rack", -20, 126, 0.0], ["r_tank", -290, -120, 0.0], ["r_tank", -290, -60, 0.0], ["r_tank", 292, 20, 0.0], ["r_tank", 292, 90, 0.0],
+		["r_derrick", -1700, -760, 0.0], ["r_derrick", -1830, -640, 0.0], ["r_derrick", -1960, -770, 0.0], ["r_derrick", -1590, -610, 0.0], ["r_pump", -1640, -840, 0.4], ["r_pump", -1700, -590, 0.0], ["r_pump", -1770, -720, 1.2], ["r_pump", -1880, -860, 0.0],
+		["r_pump", -1930, -620, 0.7], ["r_pump", -1840, -770, 0.0], ["r_pump", -1560, -720, 0.2], ["r_tank", -1700, -480, 0.0], ["r_tank", -1650, -480, 0.0], ["c_store", -1760, -480, 0.0], ["c_hut", -1800, -540, 0.0], ["c_hut", -1814, -540, 0.0]],
+	"fjord": [["n_cabin", -150, 160, 0.0], ["n_mast", -200, 120, 0.0], ["n_hall", -150, -120, 0.0]],
+	"silos": [["n_cabin", -180, 170, 0.0], ["n_cabin", -180, 150, 0.0], ["n_mast", 200, 140, 0.0]],
+	"domes": [["n_cabin", -90, 70, 0.0], ["n_mast", 90, 60, 0.0]],
+}
+
+
 ## What has grown up around a base since it was built: camps, truck parks, fuel dumps, workers' houses. For town.gd: [kind, metres east,
 ## metres south, turned by]. Always the same for the same base. targets: what stands on it, so that nothing lands on top of that.
 static func around(name_of: String, c: Vector3, targets: Array) -> Array:
@@ -46,7 +76,9 @@ static func around(name_of: String, c: Vector3, targets: Array) -> Array:
 	r.seed = hash(name_of)
 	var strip := name_of in ["airbase", "airstrip"]
 	var half := Vector2(168, 470) if strip else Vector2(236, 236)
-	var out := []
+	var out: Array = (BESIDE.get(name_of, []) as Array).duplicate()
+	if name_of in ["dam", "canyon_c", "domes"]:      # no room for camps there
+		return out
 	var taken := []                                   # [middle, half its size]
 	for q: Array in targets:
 		taken.append([Vector2(q[1], q[2]), 40.0])

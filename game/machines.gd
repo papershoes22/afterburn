@@ -32,7 +32,7 @@ func _init(game: Game) -> void:
 
 ## Hives dropped into the city. s.hives: [metres east, metres south] each; every: seconds between squads.
 func land_hives(s: Dictionary) -> void:
-	var c := g.place_of("city")
+	var c := _middle()
 	every = s.get("every", 26.0)
 	squad = s.get("squad", 5)
 	goal = g.town.shelter.at if g.town.shelter else c
@@ -50,7 +50,7 @@ func land_hives(s: Dictionary) -> void:
 
 ## A few of them at once. s.bots: {type: how many}, at: [east, south] in the city.
 func send(s: Dictionary) -> void:
-	var c := g.place_of("city")
+	var c := _middle()
 	if goal == Vector3.INF:
 		goal = g.town.shelter.at if g.town.shelter else c
 	for type: String in s.bots:
@@ -58,6 +58,11 @@ func send(s: Dictionary) -> void:
 			var q: Array = (s.at as Array)[i % (s.at as Array).size()]
 			var at := c + Vector3(float(q[0]) + (i / (s.at as Array).size()) * 9.0, 0, q[1])
 			_walker(type, at)
+
+
+## The middle of the town they are in, or of the sortie where there is none.
+func _middle() -> Vector3:
+	return g.town.centre if not g.town.here.is_empty() else g.middle
 
 
 func _walker(type: String, at: Vector3) -> Foe:
@@ -77,14 +82,16 @@ func _walker(type: String, at: Vector3) -> Foe:
 
 
 func _way(from: Vector3, to: Vector3) -> Array[Vector3]:
-	return g.siege.way(from, to) if g.siege.on and not g.siege.city else _streets(from, to)
+	return g.siege.way(from, to) if g.siege.on and not g.siege.streets else _streets(from, to)
 
 
 ## Along the streets from here to there: the shortest way, but not always the same one; over a bridge if one still stands.
 func _streets(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var c := g.place_of("city")
-	var ns: Array = Town.plan.ns
-	var ew: Array = Town.plan.ew
+	if g.town.here.is_empty():                        # no streets: straight there, not quite in one line
+		return [from.lerp(to, 0.5) + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60)), Vector3(to.x, 0, to.z)]
+	var c := g.town.centre
+	var ns: Array = g.town.here.ns
+	var ew: Array = g.town.here.ew
 	var w := ns.size()
 	var near := func(p: Vector3) -> int:
 		var i := 0
@@ -98,12 +105,17 @@ func _streets(from: Vector3, to: Vector3) -> Array[Vector3]:
 		return j * w + i
 	var a: int = near.call(from)
 	var b: int = near.call(to)
-	var bank := ew.find(46.0)
+	var river: Array = g.town.here.river if g.town.here.river is Array else []      # [north bank, south bank], or [west, east, "ns"]
+	var down := river.size() > 2                      # it runs north and south
+	var bank := -9                                    # the last street before the water
+	for k in (ns if down else ew).size():
+		if not river.is_empty() and float((ns if down else ew)[k]) < float(river[0]) + 1.0:
+			bank = k
 	var open := {}
 	for q: Town.Block in g.town.blocks:
 		if q.kind == "c_bridge" and q.hp > 0.0:
-			for k in ns.size():
-				if absf(c.x + float(ns[k]) - q.at.x) < 4.0:
+			for k in (ew if down else ns).size():
+				if absf((c.z + float(ew[k]) - q.at.z) if down else (c.x + float(ns[k]) - q.at.x)) < 4.0:
 					open[k] = true
 	var cost := {a: 0.0}
 	var back := {}
@@ -124,7 +136,7 @@ func _streets(from: Vector3, to: Vector3) -> Array[Vector3]:
 			if x < 0 or y < 0 or x >= w or y >= ew.size():
 				continue
 			var long := absf(float(ns[x]) - float(ns[i])) + absf(float(ew[y]) - float(ew[j]))
-			if mini(j, y) == bank and maxi(j, y) == bank + 1 and not open.has(i):
+			if (mini(i, x) == bank and maxi(i, x) == bank + 1 and not open.has(j)) if down else (mini(j, y) == bank and maxi(j, y) == bank + 1 and not open.has(i)):
 				long *= 9.0                           # through the water
 			var sum: float = float(cost[best]) + long * randf_range(1.0, 1.35)
 			var n := y * w + x
@@ -266,7 +278,7 @@ func _go(f: Foe, dt: float, fast: float, near := 5.0) -> bool:
 	f.position += f.vel * dt
 	f.frame = Basis.looking_at(now, Vector3.UP)
 	f.att = f.frame
-	f.position.y = lerpf(f.position.y, (g.place_of("city").y + 2.0) if land < -0.5 and not wet else (maxf(land, -2.0 if f.type != "colossus" else -8.0) + (0.6 if not g.town.blocks.is_empty() else 0.1)), 1.0 - exp(-8.0 * dt))
+	f.position.y = lerpf(f.position.y, (g.town.centre.y + 2.0) if land < -0.5 and not wet else (maxf(land, -2.0 if f.type != "colossus" else -8.0) + (0.6 if not g.town.blocks.is_empty() else 0.1)), 1.0 - exp(-8.0 * dt))
 	return false
 
 

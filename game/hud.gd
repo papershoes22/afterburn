@@ -113,11 +113,11 @@ func _glass() -> void:
 			var p := Vector2(w * 0.5, h * 0.45) + Vector2.from_angle(a) * r
 			Pix.line(c, p, p + Vector2.from_angle(a) * r * 0.30, Color(1, 1, 1, 0.20 * g.mist))
 	if g.seats.gunning():
-		if g.seats.dome() and g.world.day == "storm":
-			_rain(c, w, h)
+		if g.seats.dome():
+			_weather(c, w, h)
 		return
-	if g.world.day == "storm" and g.state in ["fly", "eject", "chute", "pickup", "crash"] and g.player.position.y < 3000.0:
-		_rain(c, w, h)
+	if g.state in ["fly", "eject", "chute", "pickup", "crash"] and g.player.position.y < 3000.0:
+		_weather(c, w, h)
 	if g.player.boost and g.state == "fly" and g.view != "top" and not g.player.wheels:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(seen * 24.0)
@@ -158,7 +158,7 @@ func _see_glass(v: Vector3) -> Vector2:
 
 ## The sun in the lens, when nothing stands before it.
 func _flare(c: Control, w: float, h: float) -> void:
-	if g.world.day in ["storm", "night", "burning", "ash"] or g.state == "demo":
+	if g.world.day in ["storm", "night", "burning", "ash", "whiteout", "rain"] or g.state == "demo":
 		return
 	var s := g.world.sun()
 	var far := g.cam.position + s * 9000.0
@@ -174,6 +174,26 @@ func _flare(c: Control, w: float, h: float) -> void:
 	var col: Color = World.DAYS[g.world.day].sun_col
 	for q: Array in [[0.55, 9.0, 0.10], [0.30, 5.0, 0.13], [-0.28, 14.0, 0.07], [-0.55, 7.0, 0.12], [-0.95, 24.0, 0.05]]:
 		c.draw_circle(mid + (p - mid) * float(q[0]), float(q[1]) * h / 400.0, Color(col, a * float(q[2])))
+
+
+func _weather(c: Control, w: float, h: float) -> void:
+	var d: Dictionary = World.DAYS[g.world.day]
+	if d.has("rain"):
+		_rain(c, w, h)
+	elif d.has("snow"):
+		_snow(c, w, h)
+
+
+## Flakes that rush past: the faster we fly, the longer their streaks.
+func _snow(c: Control, w: float, h: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(seen * 40.0)
+	var fast := clampf(g.player.speed / 200.0, 0.15, 1.6)
+	var lean := clampf(-g.player.steer.x * 6.0, -6.0, 6.0)
+	for i in 110:
+		var p := Vector2(rng.randf() * w, rng.randf() * h)
+		var away := (p - Vector2(w * 0.5, h * 0.42)) * 0.055 * fast
+		Pix.line(c, p, p + away + Vector2(lean, 1.0), Color(0.97, 0.98, 1.0, 0.18 + 0.30 * rng.randf()))
 
 
 func _rain(c: Control, w: float, h: float) -> void:
@@ -414,7 +434,7 @@ func _corner(c: Control, w: float) -> void:
 		y += 10.0
 	if g.guard and g.town.shelter and g.town.shelter.hp > 0.0:
 		var share := g.town.shelter.hp / g.town.shelter.full
-		Pix.text(c, Vector2(8, y), "SHELTER", Pix.BLUE if share > 0.3 or fmod(seen, 0.5) < 0.3 else Pix.RED)
+		Pix.text(c, Vector2(8, y), "SHELTER" if g.town.shelter.kind == "c_stadium" else "PLANES", Pix.BLUE if share > 0.3 or fmod(seen, 0.5) < 0.3 else Pix.RED)
 		Pix.bar(c, Vector2(54, y + 1), 10, share, Pix.BLUE if share > 0.3 else Pix.RED)
 		y += 11
 	if is_instance_valid(g.ferry) and g.ferry.alive():
@@ -422,7 +442,7 @@ func _corner(c: Control, w: float) -> void:
 		Pix.bar(c, Vector2(42, y + 1), 10, g.ferry.hp / g.ferry.full, Pix.BLUE)
 		y += 11
 	for f in g.foes:
-		if (f.type in ["vulture", "cruiser", "lev_core", "colossus"] or (f.type in ["hq", "pens"] and f.meant(g.goal_of))) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
+		if (f.type in ["vulture", "cruiser", "lev_core", "colossus"] or (f.type in ["hq", "pens", "dam"] and f.meant(g.goal_of))) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
 			var top := 0.0 if g.scoped() <= 0.0 else 12.0
 			Pix.text(c, Vector2(w * 0.5, 6 + top), f.t.title, Pix.RED if f.type != "vulture" else Color(0.80, 0.52, 1.0), 1, 1)
 			c.draw_rect(Rect2(w * 0.5 - 61, 16 + top, 122, 5), Pix.INK)
@@ -430,6 +450,8 @@ func _corner(c: Control, w: float) -> void:
 			break
 	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
 		y = maxf(y, 86.0)
+	if _too_high(c, y):
+		y += 11
 	for e: Array in g.feed:
 		var a := clampf((3.0 - e[2]) * 1.5, 0.0, 1.0)
 		Pix.text(c, Vector2(8, y), e[0], Color(e[1] as Color, a))
@@ -750,7 +772,7 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 		var p := _see(g.town.shelter.at + Vector3.UP * 12.0)
 		if p.z > 0.0 and p.x > 20 and p.x < w - 20 and p.y > 10 and p.y < h - 20:
 			_bracket(c, Vector2(p.x, p.y).round(), 20.0, Pix.BLUE, 5.0)
-			Pix.text(c, Vector2(p.x, p.y + 23), "SHELTER. HOLD FIRE", Pix.BLUE, 1, 1)
+			Pix.text(c, Vector2(p.x, p.y + 23), "SHELTER. HOLD FIRE" if g.town.shelter.kind == "c_stadium" else "OUR PLANES. HOLD FIRE", Pix.BLUE, 1, 1)
 		else:
 			_edge(c, p, Pix.BLUE, w, h, 5.0)
 	# ---- the three guns
@@ -840,18 +862,29 @@ func _marks(c: Control) -> void:
 				_edge(c, p, Color.WHITE, w, base_y, 7.0)
 
 
+## In sorties where their launchers only see what flies high: are we too high? Returns whether it said anything.
+func _too_high(c: Control, y: float) -> bool:
+	if not g.data.has("low") or g.state != "fly" or not g.foes.any(func(f: Foe) -> bool: return f.type == "sam" and f.alive() and not f.dark):
+		return false
+	if g.low_enough():
+		Pix.text(c, Vector2(8, y), "TOO LOW FOR THEIR RADAR", Pix.GREEN)
+	elif fmod(seen, 0.6) < 0.45:
+		Pix.text(c, Vector2(8, y), "RADAR SEES YOU. GET LOWER", Pix.RED)
+	return true
+
+
 ## A pointer to where the sortie wants us, when that is far away.
 func _way(c: Control, w: float, h: float) -> void:
 	var to := Vector3.INF
 	var what := ""
 	if g.goal_of == "home":
 		to = g.field + Vector3.UP * 20.0
-		what = "HAVEN"
+		what = Sorties.HOMES[g.home_at]
 	elif g.goal_of == "raze":
-		if g.player.position.distance_to(g.middle) < 1800.0:
+		to = g.town.centre if not g.town.here.is_empty() else g.middle
+		if g.player.position.distance_to(to) < 1800.0:
 			return
-		to = g.middle
-		what = "CITY"
+		what = "CITY" if g.town.here.get("plots", []).size() > 600 else "TOWN"
 	elif g.goal_of != "":
 		var far := 2500.0
 		for f in g.foes:
