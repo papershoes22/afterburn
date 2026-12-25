@@ -13,6 +13,7 @@ var hives := {}                   # Foe -> seconds until its next squad
 var every := 26.0
 var squad := 5
 var goal := Vector3.INF           # where they are going
+var tag := "machine"              # which group a hive's robots belong to
 var beam: MeshInstance3D
 var beam_mat: ShaderMaterial
 var road: Array[Vector3] = []
@@ -63,15 +64,20 @@ func _walker(type: String, at: Vector3) -> Foe:
 	at.y = maxf(World.land(at.x, at.z), -2.0) + 0.6
 	var to := (goal - at) * Vector3(1, 0, 1)
 	var f := g.spawn(type, at, to.normalized() if to.length() > 1.0 else Vector3.BACK)
-	f.tag = "machine"
+	f.tag = tag if not g.siege.on else "siege"
 	f.position.y = at.y
 	if type in ["strider", "colossus"]:
 		f.route.append(Vector3(goal.x, 0, goal.z))
 	else:
-		f.route = _streets(at, goal)
+		f.route = _way(at, goal)
+	f.beam_t = randf_range(4.0, 9.0)
 	f.rest = randf_range(1.0, 5.0)
 	f.rocket_t = randf_range(5.0, 12.0)
 	return f
+
+
+func _way(from: Vector3, to: Vector3) -> Array[Vector3]:
+	return g.siege.way(from, to) if g.siege.on and not g.siege.city else _streets(from, to)
 
 
 ## Along the streets from here to there: the shortest way, but not always the same one; over a bridge if one still stands.
@@ -236,7 +242,7 @@ func think(f: Foe, dt: float) -> void:
 	f.rocket_t -= dt
 	match f.type:
 		"marcher": _march(f, dt)
-		"crawler", "lorry", "tanker": _drive(f, dt)
+		"crawler", "lorry", "tanker", "panzer", "gun_truck": _drive(f, dt)
 		"strider": _stride(f, dt)
 		"colossus": _tower_over(f, dt)
 
@@ -282,9 +288,11 @@ func _march(f: Foe, dt: float) -> void:
 	var there := far.length() < 125.0 and g.guard
 	if not there:
 		_go(f, dt, f.cruise, 4.0)
-		if f.route.is_empty() and not g.guard:        # nobody to go for: they wander from street to street
+		if f.route.is_empty() and g.siege.on:
+			f.route = g.siege.march_on(f)
+		elif f.route.is_empty() and not g.guard:      # nobody to go for: they wander from street to street
 			goal = (g.town.blocks.pick_random() as Town.Block).at
-			f.route = _streets(f.position, goal)
+			f.route = _way(f.position, goal)
 	else:
 		f.vel = Vector3.ZERO
 		f.frame = Basis.looking_at(far.normalized(), Vector3.UP)
@@ -346,6 +354,9 @@ func _drive(f: Foe, dt: float) -> void:
 			g.fx.puff(f.position + f.frame.z * 5.0 + Vector3.UP, Vector3.UP * 2.0, 2.0, 8.0, 1.6, Color(0.62, 0.54, 0.40), 0, 1.0, 1.0)
 	else:
 		_go(f, dt, f.cruise, 5.0)
+		if f.route.is_empty() and g.siege.on:         # on to the next corner
+			f.halt = randf_range(0.5, 2.5)
+			f.route = g.siege.march_on(f)
 	# it lies the way the ground does
 	var p := f.position
 	var up := Vector3(World.floor_y(p.x - 4, p.z) - World.floor_y(p.x + 4, p.z), 8.0, World.floor_y(p.x, p.z - 4) - World.floor_y(p.x, p.z + 4)).normalized() if f.tag == "column" else Vector3.UP
@@ -354,6 +365,50 @@ func _drive(f: Foe, dt: float) -> void:
 	f.body.basis = f.att.scaled_local(Vector3.ONE * float(f.t.size))
 	if f.type == "crawler":
 		f._gunner(g, dt, 1350.0, 4, 0.13, 3.4, 560.0)
+	elif f.type == "gun_truck":
+		f._gunner(g, dt, 1500.0, 7, 0.075, 2.8, 640.0)
+	elif f.type == "panzer":
+		_turret(f, dt)
+
+
+## A tank: its machine gun is for us, its cannon for whatever still stands in the street.
+func _turret(f: Foe, dt: float) -> void:
+	var from := f.position + Vector3.UP * 3.2
+	var want := Vector3(f.beam_at.x - f.position.x, 0, f.beam_at.z - f.position.z) if f.beam_t < 3.0 and f.beam_at != Vector3.ZERO else (g.player.position - f.position) * Vector3(1, 0, 1)
+	if want.length() > 1.0:
+		var yaw := atan2(-want.x, -want.z) - f.body.global_rotation.y
+		f.spin_part.rotation.y = lerp_angle(f.spin_part.rotation.y, yaw, 1.0 - exp(-2.2 * dt))
+	f._gunner(g, dt, 1000.0, 5, 0.10, 3.6, 600.0)
+	var was := f.beam_t
+	f.beam_t -= dt
+	if was >= 3.0 and f.beam_t < 3.0:                 # he looks for something
+		f.beam_at = Vector3.ZERO
+		var near := g.town.around(f.position, 170.0).filter(func(q: Town.Block) -> bool: return q.plan != null and not q.ours)
+		if not near.is_empty():
+			var q: Town.Block = near.pick_random()
+			f.beam_at = q.at + Vector3.UP * minf(q.top * randf_range(0.2, 0.7), 26.0)
+			f.halt = maxf(f.halt, 3.4)
+	if f.beam_t <= 0.0:
+		f.beam_t = randf_range(8.0, 16.0)
+		if f.beam_at == Vector3.ZERO:
+			return
+		var dir := (f.beam_at - from).normalized()
+		var hit := g.town.struck(from + dir * 9.0, f.beam_at + dir * 30.0)
+		g.fx.puff(from + dir * 11.0, dir * 20.0, 4.0, 8.0, 0.07, Color(1.0, 0.86, 0.6), 5)
+		g.fx.light(from + dir * 12.0, 40.0, 0.12)
+		for i in 4:
+			g.fx.puff(from + dir * 11.0, dir * randf_range(10, 30) + Fx.anywhere() * 5.0, 2.0, 7.0, randf_range(0.7, 1.4), Color(0.70, 0.68, 0.64), 0, 1.0, 1.8)
+		Snd.at("gun105", from, g.cam, -4.0)
+		if hit.is_empty():
+			return
+		var at: Vector3 = hit[1]
+		var q: Town.Block = hit[0]
+		_tracer(f, from + dir * 10.0, dir, 700.0, from.distance_to(at) / 700.0)
+		g.strike._later(from.distance_to(at) / 700.0, func() -> void:
+			g.fx.boom(at, 7.0)
+			g.bang(at, 0.6)
+			g.town.wound(q, at + dir * 1.5, 5.5, 2.2, 0, 0.5, false)
+			g.town.hurt(q, 34.0, at, false))
 
 
 ## Four legs, a gun that reaches us, rockets, and no patience with houses.

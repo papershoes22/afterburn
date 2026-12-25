@@ -5,7 +5,6 @@ extends Node3D
 
 const SCARS := 60                 # so many craters stay; then the oldest go
 const TOWN := -7                  # the report's line about ordinary buildings
-const COLUMNS := 26               # so many big fires at once send up a column of smoke
 
 var g: Game
 var drops: Array[Bomb] = []
@@ -263,7 +262,7 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 					q.y = World.floor_y(q.x, q.z)
 					if q.y > 0.05:
 						fires.append([q, randf_range(5.0, 9.0), randf_range(30.0, 60.0), 0.0])
-	var hits := blast(at, b.blast * float(k.power), b.blast * float(k.hard), k.wide, b.kind == "giant")
+	var hits := blast(at + (Vector3.DOWN * 12.0 if b.kind == "deep" and roof else Vector3.ZERO), b.blast * float(k.power), b.blast * float(k.hard), k.wide, b.kind == "giant")
 	var tally: Dictionary = b.get_meta("tally")
 	if (not hits.is_empty() or razed_now > 0) and not tally.hit:
 		tally.hit = true
@@ -276,10 +275,11 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 		g.hit_me((38.0 if b.kind != "giant" else 120.0) * (1.0 - me / reach) + 6.0, at, false, "own bomb")
 
 
-## Everything of theirs near a blast gets its share: soft things one number, thick concrete the other. The town takes it as it comes.
-func blast(at: Vector3, soft: float, hard: float, wide: float, sky := false, fire := 0.35) -> Array[Foe]:
+## Everything of theirs near a blast gets its share: soft things one number, thick concrete the other. The town takes it as it comes
+## (town: false = whoever calls has seen to that). small: a bullet's: no building falls from it.
+func blast(at: Vector3, soft: float, hard: float, wide: float, sky := false, fire := 0.35, town := true, small := false) -> Array[Foe]:
 	var out: Array[Foe] = []
-	razed_now = g.town.blast(at, maxf(soft, hard * 0.6), wide, fire)
+	razed_now = g.town.blast(at, maxf(soft, hard * 0.6), wide, fire) if town else 0
 	if razed_now > 0:
 		_count_houses(razed_now)
 	for f in g.foes.duplicate():
@@ -291,11 +291,16 @@ func blast(at: Vector3, soft: float, hard: float, wide: float, sky := false, fir
 		var d: float = f.position.distance_to(at) if flies else f.gap_to(at)
 		if d >= wide or (f.t.has("flat") and d > 6.0):    # (a runway has to be hit itself, or right at its edge)
 			continue
-		var dmg := (hard if float(f.t.get("armor", 1.0)) <= 0.2 else soft) * (1.0 - 0.75 * d / wide)
-		if dmg < 4.0:
+		var armor := float(f.t.get("armor", 1.0))
+		var dmg := (hard if armor <= 0.2 else soft * (armor if small else 1.0)) * (1.0 - 0.75 * d / wide)
+		if dmg < (4.0 if not small else 1.0):
 			continue
 		out.append(f)
-		g.harm(f, dmg, at)
+		if small:
+			g.gun_harm(f, dmg, at)
+		else:
+			g.town.wound_foe(f, at if f.gap_to(at) < 1.0 else f.position + (at - f.position).limit_length(f.foot.size.length() * 0.5), 2.4 * pow(maxf(soft, hard), 0.3333), maxf(soft, hard) / 110.0, 0, 0.8)
+			g.harm(f, dmg, at)
 		_note(f)
 	return out
 
@@ -371,7 +376,8 @@ func _flames(dt: float) -> void:
 			z[4] = 0.5
 			g.fx.light((z[0] as Vector3) + Vector3.UP * 6.0, 75.0, 0.62, true)
 			for q in g.town.around(z[0], 14.0):
-				g.town.ignite(q, 30.0)
+				g.town.ignite(q, 30.0, g.town._near(q, z[0]))
+				g.town.jobs.append([q, g.town._near(q, z[0]), 10.0, 0.22, 0, 1.0, true])
 				g.town.hurt(q, float(z[3]) * 0.8, z[0])
 			g.town.scorch(z[0], 30.0, 14.0)
 			for f in g.foes.duplicate():
@@ -386,7 +392,7 @@ func _smoke(dt: float) -> void:
 	for s: Array in fires.duplicate():
 		s[2] -= dt
 		s[3] -= dt
-		var climbs := float(s[1]) > 2.7 and tall < COLUMNS and float(s[2]) > 3.0
+		var climbs := float(s[1]) > 2.7 and tall < Havoc.COLUMNS and float(s[2]) > 3.0
 		if climbs:
 			tall += 1
 			if randf() < dt * 2.3 and (s[0] as Vector3).distance_squared_to(g.cam.position) < 4.0e7:
@@ -444,13 +450,26 @@ func wreck(f: Foe) -> void:
 	if ruin != "":
 		var m := Models.make(ruin, float(f.t.get("ruin_size", f.t.size)), 0.0 if ruin != "ruin_plane" else 1.0)
 		m.position = Vector3(at.x, World.floor_y(at.x, at.z) + (0.45 if f.type in ["jet", "parked"] else 0.2), at.z)
+		if f.t.has("roof"):                           # it stays up there as long as the roof does
+			if not g.siege.stands_on.has(f):
+				m.free()
+				f.body.visible = false
+				return
+			m.position = at
+			var house: Town.Block = g.siege.stands_on[f]
+			g.siege.stands_on.erase(f)
+			_later(0.1, _with_the_roof.bind(m, house))
 		m.basis = b * m.basis
 		add_child(m)
 	for i in 1 + clampi(int(size.x * size.z / 700.0), 0, 4):
 		var q := at + b * Vector3(randf_range(-0.38, 0.38) * size.x, 0, randf_range(-0.38, 0.38) * size.z)
-		q.y = World.floor_y(q.x, q.z) + 2.0
+		q.y = World.floor_y(q.x, q.z) + 2.0 if not f.t.has("roof") else at.y + 1.0
 		fires.append([q, clampf(wide * 0.16, 2.2, 6.5), randf_range(50.0, 110.0), 0.4 + i * 0.2])
 	f.soot(0.6)
+	if f.rooms:                                       # (it falls with its holes in it)
+		var r := f.rooms
+		f.rooms = null
+		_later(9.0, func() -> void: r.give_back())
 	if f.t.has("flat") or f.type in ["jet", "parked"]:
 		f.body.visible = false
 		return
@@ -470,6 +489,16 @@ func wreck(f: Foe) -> void:
 	else:
 		_tumble(f.body, 0.32 if tall > size.x else randf_range(0.03, 0.09), 0.9 + tall * 0.030, tall * 1.08, wide)
 	Snd.at("collapse", at, g.cam, 2.0 + minf(wide * 0.06, 4.0))
+
+
+## A wreck on a roof goes when the roof goes.
+func _with_the_roof(m: Node3D, house: Town.Block) -> void:
+	if not is_instance_valid(m):
+		return
+	if house.hp <= 0.0 or house.top < m.position.y - house.at.y - 5.0:
+		m.queue_free()
+	else:
+		_later(0.7, _with_the_roof.bind(m, house))
 
 
 ## lean: how far it tips over, secs: how long that takes, sink: how deep it goes, about: the line it tips over.

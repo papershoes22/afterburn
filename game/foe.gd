@@ -59,6 +59,15 @@ const TYPES := {
 	"hive": {"part": "hive", "size": 1.0, "hp": 1700, "grow": 1.0, "pts": 1500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 60.0, "title": "HIVE", "camo": 0.0, "heat": 0.85, "armor": 0.30, "ruin": "ruin_hive"},
 	"lorry": {"part": "lorry", "size": 1.15, "hp": 40, "grow": 2.0, "pts": 100, "go": [0.0, 15.0, 21.0], "turn": 1.0, "kind": "bot", "boom": 14.0, "title": "TRUCK", "heat": 0.60, "ruin": "ruin_truck", "chain": 70.0, "spread": 16.0},
 	"tanker": {"part": "tanker", "size": 1.15, "hp": 34, "grow": 2.0, "pts": 180, "go": [0.0, 15.0, 21.0], "turn": 1.0, "kind": "bot", "boom": 30.0, "title": "FUEL TRUCK", "heat": 0.60, "ruin": "ruin_truck", "chain": 200.0, "spread": 40.0},
+	"panzer": {"part": "panzer", "size": 1.25, "hp": 230, "grow": 2.0, "pts": 250, "go": [0.0, 8.0, 12.0], "turn": 0.8, "kind": "bot", "boom": 20.0, "title": "TANK", "camo": 0.8, "heat": 0.66, "ruin": "ruin_panzer", "armor": 0.32, "sting": 0.40,
+		"chain": 60.0, "spread": 12.0},      # (its armor: shells and bombs, or a lot of patience)
+	"gun_truck": {"part": "gun_truck", "size": 1.2, "hp": 62, "grow": 2.0, "pts": 180, "go": [0.0, 10.0, 16.0], "turn": 1.0, "kind": "bot", "boom": 14.0, "title": "GUN TRUCK", "camo": 0.8, "heat": 0.62, "ruin": "ruin_truck",
+		"guns": [Vector3(0, 1.7, 1.4)], "gun_size": 0.62, "sting": 0.34, "chain": 50.0, "spread": 12.0},
+	"roof_gun": {"part": "roof_gun", "size": 1.25, "hp": 44, "grow": 3.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 12.0, "title": "ROOF GUN", "heat": 0.62, "ruin": "ruin_roof", "sting": 0.36, "roof": true,
+		"guns": [Vector3(0, 1.4, 0)], "gun_size": 0.7},
+	"roof_sam": {"part": "roof_sam", "size": 1.25, "hp": 40, "grow": 3.0, "pts": 220, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 16.0, "title": "LAUNCHER", "heat": 0.60, "ruin": "ruin_roof", "roof": true},
+	"heli": {"part": "heli", "size": 1.35, "hp": 105, "grow": 3.0, "pts": 400, "go": [0.0, 46.0, 66.0], "turn": 1.0, "kind": "air", "boom": 14.0, "title": "HELICOPTER", "camo": 0.8, "heat": 0.80, "ruin": "ruin_heli", "sting": 0.38,
+		"tips": Vector3(2.7, 0, 0)},
 	"dock": {"part": "destroyer", "size": 1.6, "hp": 320, "grow": 4.0, "pts": 800, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
 		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
@@ -68,10 +77,15 @@ const TYPES := {
 }
 
 const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for
+const BUILDINGS: Array[String] = ["shed", "tower", "barracks", "hq", "turbines", "cooler", "works", "bunker", "radome", "ammo", "pens", "store", "pump"]      # bullets chip them, and no more
+const BULLET_PROOF := 0.35        # ... so much of their strength no bullet can take
 
 var type := ""
 var tag := ""                     # which group it belongs to, for the sortie's goals
 var route: Array[Vector3] = []    # robots and trucks: the corners still ahead of them
+var squad := -1                   # who it marches with in Free Fire (siege.gd), which leg of the way comes next, how far beside the others
+var stretch := 0
+var aside := Vector3.ZERO
 var pace := 0.0                   # where in the step its legs are
 var halt := 0.0                   # it stands still for so long
 var beam_t := 6.0
@@ -109,6 +123,8 @@ var shut := false                 # can't be hurt yet
 var smoke_t := 0.0
 var box: AABB
 var foot: AABB                    # the building itself, without the margin
+var rooms: Rooms                  # what is left of it, room by room (null: whole, or it has none)
+var cut_up: Rooms.Plan            # how it is cut into rooms: then its real shape is what gets hit, not a box round it
 var dark := false                 # no electricity
 var twirl := 0.0
 var lead_k := 1.0                 # how well this burst is led
@@ -146,6 +162,8 @@ func set_up(what: String, how_good: float) -> void:
 		foot.position.x = float(t.foot[0]) * float(t.size)
 		foot.size.x = float(t.foot[1] - t.foot[0]) * float(t.size)
 	box = foot.grow(t.grow)
+	if kind == "site":
+		cut_up = Rooms.plan(t.part)
 	if t.has("tips"):
 		var w: Vector3 = t.tips
 		tips = [Vector3(-w.x, w.y, w.z), w]
@@ -157,6 +175,14 @@ func set_up(what: String, how_good: float) -> void:
 	if what == "sam":
 		spin_part = wear("launcher", Vector3(0, 1.2, 0), 1.5)
 		box.size.y += 20.0
+	elif what == "roof_sam":
+		spin_part = wear("launcher", Vector3(0, 1.0, 0), 0.5)
+		box.size.y += 5.0
+	elif what == "panzer":
+		spin_part = wear("panzer_turret", Vector3(0, 1.80, 0.3), 1.0, 0.8)
+	elif what == "heli":
+		spin_part = wear("heli_rotor", Vector3(0, 2.32, -0.2), 1.0, 0.0)
+		(spin_part.get("material_override") as ShaderMaterial).next_pass = null      # (a dark edge round its disc would fill it)
 	elif what == "mast":
 		spin_part = wear("dish", Vector3(0, 17.5, 0), 1.25)
 		box.size.y += 14.0
@@ -240,6 +266,9 @@ func struck(a: Vector3, b: Vector3) -> Variant:
 			if k > 0.0 and Vector2(p.x / 28.0, p.y / 27.0).length_squared() < sqrt(k):
 				return a.lerp(b, i / 3.0)
 		return null
+	if cut_up:
+		var u := Rooms.meets(cut_up, rooms.r if rooms else cut_up.start, la / float(t.size), lb / float(t.size))
+		return null if u < 0.0 else a.lerp(b, u)
 	var hit: Variant = box.intersects_segment(la, lb)
 	if hit == null and box.has_point(la):
 		return a
@@ -257,7 +286,11 @@ func think(g: Game, dt: float) -> void:
 		_take_off(dt)
 		return
 	match kind:
-		"air": _fighter(g, dt)
+		"air":
+			if type == "heli":
+				_hover(g, dt)
+			else:
+				_fighter(g, dt)
 		"drone": _drone(g, dt)
 		"path": _path(g, dt)
 		"sea": _sea(g, dt)
@@ -416,6 +449,51 @@ func _chase(g: Game, dt: float, who: Craft) -> void:
 			g.foe_rocket(self, who)
 
 
+## The helicopter: low over the roofs, sideways round us, with a gun under its chin and now and then a missile.
+func _hover(g: Game, dt: float) -> void:
+	twirl += dt
+	spin_part.rotation.y = fmod(twirl * 33.0, TAU)
+	mode_t -= dt
+	rocket_t -= dt
+	var me := g.player.position
+	var to := me - position
+	var c := g.siege.mid if g.siege.on else g.middle
+	var sees := g.flying() and to.length() < 2400.0
+	if mode_t <= 0.0:
+		mode_t = randf_range(3.5, 7.5)
+		orbit += randf_range(0.5, 1.5) * [-1.0, 1.0].pick_random()
+		flip = randf() < 0.4                          # closer, or back again
+	var at := c + Vector3(cos(orbit), 0, sin(orbit)) * (280.0 if flip else 620.0)
+	if sees:                                          # it keeps us in front of its nose, not too near
+		at = at.lerp(Vector3(me.x, 0, me.z) + Vector3(cos(orbit), 0, sin(orbit)) * 700.0, 0.35)
+	var low := 0.0
+	for i in 5:
+		var q := position + vel * i * 0.8
+		low = maxf(low, g.solid(q.x, q.z))
+	at.y = maxf(low + 34.0, minf(low + (60.0 if flip else 130.0) + maxf(me.y - low, 0.0) * 0.22, 700.0))
+	vel = vel.move_toward((at - position).limit_length(fast if (at - position).length() > 300.0 else cruise), 17.0 * dt)
+	position += vel * dt
+	position.y = maxf(position.y, low + 14.0)
+	speed = vel.length()
+	var flat := Vector3(to.x, 0, to.z) if sees and to.length() < 1500.0 else Vector3(vel.x, 0, vel.z)
+	if flat.length() > 1.0:
+		var now := Vector3(-frame.z.x, 0, -frame.z.z).normalized()
+		var on := flat.normalized()
+		now = now.slerp(on, 1.0 - exp(-1.8 * dt)).normalized() if now.dot(on) > -0.98 else now.rotated(Vector3.UP, 0.1)
+		frame = Basis.looking_at(now, Vector3.UP)
+	var l := frame.inverse() * vel
+	att = frame * Basis(Vector3.RIGHT, clampf(l.z * 0.0052, -0.34, 0.30)) * Basis(Vector3.BACK, clampf(-l.x * 0.0060, -0.36, 0.36))
+	bank = 0.0
+	if not sees:
+		return
+	var nose := (-frame.z).angle_to(Vector3(to.x, 0, to.z))
+	if nose < 0.9:
+		_gunner(g, dt, 1250.0, 6, 0.085, 2.7, 620.0)
+	if rocket_t <= 0.0 and nose < 0.5 and to.length() > 420.0 and to.length() < 1900.0 and g.rockets_at_me() < 2:
+		rocket_t = randf_range(15.0, 24.0) - skill * 5.0
+		g.foe_rocket(self, g.player, position + att * Vector3([-1.9, 1.9].pick_random(), -1.0, -4.0), (to.normalized() + Vector3.UP * 0.12).normalized())
+
+
 func _path(g: Game, dt: float) -> void:
 	var to := goal - position
 	to.y = clampf(to.y, -80.0, 80.0)
@@ -497,23 +575,23 @@ func _site(g: Game, dt: float) -> void:
 	if type == "mast":
 		spin_part.rotation.y = twirl * 1.4
 		return
-	if type == "flak":
+	if type in ["flak", "roof_gun"]:
 		_gunner(g, dt, 1400.0, 5, 0.11, 2.2 if not dark else 5.0, 620.0)
 		return
 	if type in ["cooler", "turbines", "works", "rocket"]:
 		_steam(g)
 		return
-	if type != "sam" or dark:
+	if not type in ["sam", "roof_sam"] or dark:
 		return
 	if not g.flying():
 		return
 	var to := g.player.position - position
 	var yaw := atan2(-to.x, -to.z)
 	spin_part.rotation.y = lerp_angle(spin_part.rotation.y, yaw - body.rotation.y, 1.0 - exp(-2.5 * dt))
-	rocket_t -= dt * (1.0 if g.count("mast") + g.count("radome") > 0 else 0.45)
+	rocket_t -= dt * (1.0 if g.count("mast") + g.count("radome") > 0 else (0.7 if type == "roof_sam" else 0.45))
 	if rocket_t <= 0.0 and to.length() < 2100.0 and to.length() > 260.0 and g.rockets_at_me() < 2:
 		rocket_t = randf_range(14.0, 21.0) - skill * 3.0
-		g.foe_rocket(self, g.player, position + Vector3.UP * 20.0, (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
+		g.foe_rocket(self, g.player, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
 
 
 ## Busy places: steam over the cooling towers, smoke from the chimneys, cold vapour round a rocket.
@@ -611,6 +689,19 @@ func fall(g: Game, dt: float) -> bool:
 			g.fx.boom(p, randf_range(14, 34))
 			g.bang(p, 1.0)
 		return position.y < -30.0 or dying <= 0.0
+	if type == "heli":                                # round and round, and down
+		vel = vel * (1.0 - 0.35 * dt) + Vector3.DOWN * 15.0 * dt
+		position += vel * dt
+		spin_part.rotation.y += dt * 9.0
+		frame = Basis(Vector3.UP, 5.2 * spin_way * dt) * frame
+		att = frame * Basis(Vector3.BACK, 0.45 * spin_way) * Basis(Vector3.RIGHT, -0.25)
+		show_body(dt, g.fx.now)
+		if smoke_t <= 0.0:
+			smoke_t = 0.03
+			g.fx.puff(position + Vector3.UP * 2.0, Vector3.UP * 3.0 + Fx.anywhere() * 3.0, 2.4, 7.5, randf_range(1.2, 2.2), Color(0.17, 0.16, 0.19), 0, 4.0, 1.2)
+			if randf() < 0.5:
+				g.fx.puff(position + Vector3.UP, vel * 0.4 + Fx.anywhere() * 4.0, 2.0, 4.2, 0.45, Color.WHITE, 1, 0.0, 1.4)
+		return g.town.inside(position) != null or position.y < World.floor_y(position.x, position.z) + 1.5
 	speed = maxf(speed, 90.0)
 	want = Vector2.ZERO
 	var dive := (Vector3(ahead().x, 0, ahead().z).normalized() * 0.8 + Vector3.DOWN * 0.8).normalized()

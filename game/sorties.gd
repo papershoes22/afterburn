@@ -137,8 +137,17 @@ const LINES := {
 	"k1e": ["BISHOP", "It's burning! Keep going, kid, keep going!"],
 	"k1f": ["BISHOP", "It's coming down! Look at that. Look at that!"],
 	"k1g": ["HAVEN", "It's down, and every machine in the city just stopped where it stood. It's over, Kestrel. Come home."],
-	"f1a": ["BISHOP", "Nobody down there, nobody shooting, and somebody loaded every bomb we own. Enjoy yourself, kid."],
+	"f1a": ["BISHOP", "The people are out of Port Vesper. What's left in there is theirs: robots, tanks, guns on the roofs. You've got every bomb we own, kid. Bring the house down on them."],
 	"f1b": ["HAVEN", "That was the last of it. Remind me never to lend you a city."],
+	"g1": ["HAVEN", "Movement in the streets, Kestrel. That's the first of them. Find them, and leave nothing that rolls or walks."],
+	"g2": ["HAVEN", "They're coming back into the city, more than last time. You know the way."],
+	"g3": ["HAVEN", "Helicopters, low over the roofs. They'll come to you."],
+	"g4": ["BISHOP", "They've got guns up on the roofs. Easy fix. No house, no gun."],
+	"g5": ["HAVEN", "Heads up, Kestrel. More of them, from the other side of town."],
+	"g6": ["BISHOP", "Kid. Look at the skyline. One of those towers is walking."],
+	"g7": ["HAVEN", "Scope's clean. That was all of them, for now."],
+	"g8": ["BISHOP", "Ha! Not one left standing. Not much of the street either."],
+	"g9": ["HAVEN", "Nothing moves down there anymore. Catch your breath, Kestrel. They'll be back."],
 	"own": ["HAMMER", "Check your fire! That's the shelter!"],
 	"losts": ["HAVEN", "The stadium is gone. We couldn't get them out. All units, pull back."],
 	"losto": ["HAVEN", "Cease fire! Cease fire! Kestrel, that was the stadium. That was you."],
@@ -153,9 +162,10 @@ const LINES := {
 ## scramble / most / every / spare: fighters take off from it until no more than so many pieces of the runway are left. timer: seconds.
 ## back: so many metres from Haven, flying home. only: the planes it can be flown with. wide: burnt ground and roads over 8 km instead of 4.
 ## Steps of the war: convoy (trucks on a road), town (the city), hives, bots, shelter (must not fall), seat, raze (so much of the city),
-## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end).
+## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end), siege (waves that hold a town, until
+## the player has had enough: siege.gd).
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
-## city with nobody in it (FREE).
+## city, with waves of enemies in it and bombs without end (FREE).
 const STRIKES := 13
 const FREE := 24
 
@@ -388,9 +398,9 @@ const LIST := [
 	},
 	{
 		"id": "free", "music": "day", "name": "FREE FIRE", "day": "afternoon", "start": "air", "out": 3000.0, "clouds": 1100.0, "par": 0, "near": "city", "skill": 0.10, "wing": false, "best": "albatross",
-		"brief": "The whole city, no enemies, and bombs that never run out. How much of it can you bring down?",
+		"brief": "The whole city, and bombs that never run out. They hold it, wave after wave, and no wave is like the one before. Hunt them down, or bring the houses down on them.",
 		"steps": [
-			{"town": "city"}, {"plenty": true}, {"goal": "LEVEL THE CITY"}, {"say": "f1a"}, {"hint": "bomb"}, {"raze": 0.90}, {"wait": 2.0}, {"say": "f1b"}, {"win": true},
+			{"town": "city"}, {"plenty": true}, {"goal": "FREE FIRE"}, {"say": "f1a"}, {"hint": "bomb"}, {"siege": "city"},
 		],
 	},
 ]

@@ -231,6 +231,7 @@ func fresh() -> void:
 	use_given = false
 	sv.add_child(game)
 	game.over.connect(_done)
+	game.siege_asks.connect(_ask)
 	var layer := CanvasLayer.new()
 	sv2.add_child(layer)
 	hud = Hud.new(game)
@@ -351,6 +352,13 @@ func pause(on: bool) -> void:
 		screens.show_pause()
 	else:
 		screens.off()
+
+
+## A wave of Free Fire is beaten: go on?
+func _ask(what: Dictionary) -> void:
+	paused = true
+	Snd.hush()
+	screens.show_wave(what)
 
 
 ## The left stick of a pad, without the slack in its middle.
