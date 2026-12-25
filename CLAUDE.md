@@ -16,7 +16,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `build/` is never uploaded. The finished game goes on the Releases page.
 
 ## How it is put together (game/)
-- `main.gd` starts everything and stacks three pictures: the world (about 400 lines tall), the cockpit (`cabin.gd`, its own small space) and the
+- `main.gd` starts everything and stacks three pictures: the world (about 400 lines tall, HEAVY up to 1440), the cockpit (`cabin.gd`, its own small space) and the
   lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser if
   the graphics chip needs over 11.5 ms for 4 s.
 - `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
@@ -75,6 +75,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
 - `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
   1 = a big graphics card. The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 1` and `--lines 720`.
+  HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at both levels).
   Shaders ask `lavish`; the land's shader gets other numbers written into it (`LAND`).
   `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at either level.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
@@ -170,5 +171,8 @@ is (0.08), because no ray has to walk over any land. Not measured on a Deck.
 The world four times as big: the same chip needs 0.14 to 0.27 ms in the new lands, and the old sorties cost what they did or a little less (the ray
 reads heights alone now). About 83 MB more memory, 0.13 s more loading, 7 MB more to download. Not measured on a Deck.
 Everything together, same chip, flat out: at 1280 x 800 the same five flights need 0.22 to 0.24 ms (version 1.2: 0.20 to 0.25). At 3440 x 1440, eight
-flights of up to a minute: NORMAL 0.29 to 0.42 ms, HEAVY 0.58 to 1.22, 1.57 at worst, and never under 490 frames a second on average.
+flights of up to a minute: NORMAL 0.29 to 0.42 ms. HEAVY was 0.58 to 1.22 at 720 lines; as sharp as the monitor and with the bigger blasts it is
+1.8 to 4.2 ms on average, 8.1 at worst, 200 to 425 frames a second.
+On a Steam Deck, NORMAL, five flights of 45 to 60 s (the city twice, the gunship at night, Safran, Koldvik): 90 frames a second, graphics 3.2 to
+4.5 ms on average, 16 at worst. The jungle, the dam, the silos, the canyon and space are not measured there yet.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
