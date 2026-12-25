@@ -351,7 +351,7 @@ func _dig_in(i: int, says: Array) -> void:
 		return
 	var most := 1.0 if mine or q.head else 0.75
 	if guns < most:
-		q.guns = minf(guns + (0.10 + 0.03 * factories(OURS) if mine else 0.04 + 0.02 * factories(THEIRS)), most)
+		q.guns = minf(guns + (0.10 + 0.03 * factories(OURS) if mine else 0.02 + 0.01 * factories(THEIRS)), most)
 	if float(q.strip) < 1.0:
 		q.strip = minf(float(q.strip) + 0.5, 1.0)
 		if mine and strip_ok(i):
