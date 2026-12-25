@@ -14,13 +14,15 @@ var fx: Fx
 var cam: Camera3D
 var player: Craft
 var shade: MeshInstance3D
+var shade_parts: Array = []
 var foes: Array[Foe] = []
 var falling: Array[Foe] = []
 var shots: Array[Shot] = []
 var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
-var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "boost": false, "push": 0.0, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false}
+var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
+	"more": 0.0, "less": 0.0, "rudder": 0.0, "flaps": 0, "trim": Vector3.ZERO, "trim_hold": false, "trim_level": false}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo
@@ -167,12 +169,28 @@ func _ready() -> void:
 	add_child(strip)
 	player = _new_jet()
 	shade = MeshInstance3D.new()
-	shade.mesh = Models.mesh(plane.id)
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shadow.gdshader")
 	shade.material_override = sm
 	shade.custom_aabb = AABB(Vector3.ONE * -5000, Vector3.ONE * 10000)
 	add_child(shade)
+	dress_shade()
+
+
+## The jet's shadow is its own model pressed flat. Wings that swing cast theirs apart from the body.
+func dress_shade() -> void:
+	for c in shade.get_children():
+		c.queue_free()
+	shade_parts.clear()
+	shade.mesh = Models.mesh(str(plane.id) + ("_b" if player.swings else ""))
+	if player.swings:
+		for m: Dictionary in player.moving:
+			var n := MeshInstance3D.new()
+			n.mesh = (m.node as MeshInstance3D).mesh
+			n.material_override = shade.material_override
+			n.custom_aabb = shade.custom_aabb
+			shade.add_child(n)
+			shade_parts.append([n, m.node])
 
 
 func _new_jet() -> Craft:
@@ -180,10 +198,8 @@ func _new_jet() -> Craft:
 	add_child(c)
 	c.set_wings(plane)
 	c.slow = 95.0
-	c.dress(plane.id, plane.size)
+	c.dress_plane(plane)
 	c.light_up(plane.flames, plane.wide)
-	var w: Vector3 = plane.tips
-	c.tips = [Vector3(-w.x, w.y, w.z), w]
 	c.leg = float(plane.leg) * float(plane.size)
 	hull = plane.hull
 	rack = plane.rack

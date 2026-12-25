@@ -3,7 +3,8 @@ extends Node
 ## Sounds, voices, music and rumble. Everything is called on the class: Snd.play("gun").
 
 static var me: Snd
-static var opt := {"music": 7, "sound": 8, "voice": 9, "rumble": true, "invert": false, "easy": false}
+## steer: 0 simple, 1 assisted, 2 full real. rudder: the right stick works the rudder instead of turning the head. told: which tips were shown.
+static var opt := {"music": 7, "sound": 8, "voice": 9, "rumble": true, "invert": false, "steer": 1, "rudder": false, "told": {}}
 static var deaf := false          # tests: no sound at all
 
 var pool: Array[AudioStreamPlayer] = []
@@ -41,6 +42,14 @@ func _player(bus: String) -> AudioStreamPlayer:
 	p.bus = bus
 	add_child(p)
 	return p
+
+
+static func easy() -> bool:
+	return int(opt.steer) == 0
+
+
+static func full() -> bool:
+	return int(opt.steer) == 2
 
 
 static func volumes() -> void:

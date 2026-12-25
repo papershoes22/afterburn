@@ -3,11 +3,16 @@ extends Node3D
 ## Anything that flies. Fighters fly on real forces: lift grows with speed, thick air and the angle to the wind; hard turns cost speed;
 ## too slow and the wing lets go; near the speed of sound the air pushes back. Bombers, drones and the ferry keep to simple paths (glide).
 ##
+## The player's jet has more to hold on to: a throttle that stays where it is put (lever), flaps, trim, a rudder, and on some planes swinging
+## wings or nozzles that turn down. bare = nobody helps: no computer keeps the path, no limit on the pull, a stall can become a spin.
+##
 ## att   = how the machine really lies in the air (nose = -z, right = x, up = y)
 ## frame = the same nose without the bank: "right" and "up" as a person on the ground would say it. For steering by direction and markers.
 
 const G := 9.81
 const STALL := 0.42               # the wing's best angle to the wind, in radians
+const NOTCH: Array[float] = [0.0, 0.25, 0.6, 1.0]
+const NOZZLE := 1.71              # radians from straight back to the braking stop, a little past straight down
 
 var att := Basis.IDENTITY
 var frame := Basis.IDENTITY
@@ -24,6 +29,14 @@ var effort := 1.0                 # how much of its best the autopilot asks for
 var push := 0.0                   # the throttle past cruise, 0..1; above 0.6 the afterburner lights
 var boost := false                # afterburner on
 var brake := false
+var by_lever := false             # the engine follows the lever, not `push`
+var lever := 0.0                  # the throttle: 0 idle .. 1 all of the engine .. 1.1 with the afterburner
+var rpm := 0.0                    # how fast the engine really turns: it needs a while to follow
+var rudder := 0.0                 # -1 left .. 1 right
+var trim := Vector3.ZERO          # where the stick's middle is: pull, yaw, roll (each -1..1)
+var bare := false                 # full real: nobody helps
+var notch := 0                    # the flap lever: 0 up, 1 combat, 2 take-off, 3 landing
+var nozzle_to := 0.0              # where the nozzles should point: 0 back .. 1 down
 
 # what the machine can do (set_wings)
 var gmax := 10.0
@@ -38,6 +51,10 @@ var roll_rate := 3.4
 var cruise := 150.0
 var slow := 95.0                  # these three also for the simple ones
 var fast := 265.0
+var lag := 1.5                    # how slowly the engine follows
+var burner := true
+var swings := false               # wings that sweep back
+var jump := false                 # nozzles that turn down
 var yaw_rate := 1.40
 var pitch_rate := 1.45
 
@@ -55,6 +72,19 @@ var leg := 5.0                    # how high we stand
 var air_t := 99.0                 # time since they left the ground
 var thrust := 0.0                 # 0..1 of all it has
 var rates := Vector3.ZERO         # pitch, yaw, roll in radians a second
+var ias := 0.0                    # the speed the wing feels, m/s: less than the real one where the air is thin
+var flap := 0.0                   # how far the flaps are out: 0..1
+var swing := 0.0                  # the wings: 0 spread .. 1 swept back
+var nozzle := 0.0                 # the nozzles: 0 back .. 1 down (and a little forward)
+var hover := 0.0                  # how much the jet stands on its engine instead of its wing
+var para := false                 # the brake parachute
+var stress := 0.0                 # how close the wings are to coming off: 1 = gone (full real only)
+var lopsided := 0.0               # a shot-up wing pulls to one side (full real only)
+var drop_side := 0.0              # a spin: which way, and how far into it
+var low := 999.0                  # the air under our wheels, in metres
+var hold_now := 0.0               # what the wing could pull right now, in G
+var x_now := 0.0                  # the wing's angle and the roll the hands ask for (trim_here)
+var r_now := 0.0
 
 var bank := 0.0
 var spin := 0.0                   # what is left of a barrel roll, in radians
@@ -63,6 +93,9 @@ var body: Node3D
 var flames: Array[MeshInstance3D] = []
 var mats: Array[ShaderMaterial] = []
 var blink := 0.0
+var moving: Array[Dictionary] = []
+var tips_out := Vector3.ZERO
+var tips_back := Vector3.ZERO
 var tips := [Vector3(-10, 0, 9), Vector3(10, 0, 9)]
 var trail_a: Array = [[], []]     # points: [place, born, strength]
 var trail_on := 0.0
@@ -96,6 +129,10 @@ func set_wings(d: Dictionary) -> void:
 	pk = d.pk
 	roll_rate = d.roll
 	cruise = d.cruise
+	lag = d.get("lag", 1.5)
+	burner = d.get("burner", true)
+	swings = d.get("swings", false)
+	jump = d.get("jump", false)
 	var m: float = float(d.top) / 340.0
 	cd0 = burn * (1.0 + ram * m) / (0.6125 * float(d.top) * float(d.top) * wave(m, pk))
 
@@ -132,67 +169,171 @@ func _air_step(dt: float) -> void:
 	var v := maxf(speed, 1.0)
 	var way := vel / v
 	mach = speed / sound(h)
+	ias = speed * sqrt(thick)
 	var q := 0.6125 * thick * speed * speed
 	var wind := att.inverse() * vel
 	aoa = atan2(-wind.y, maxf(-wind.z, 0.01) if speed > 25.0 else 25.0)
 	slip = atan2(wind.x, maxf(absf(wind.z), 25.0))
-	gear = move_toward(gear, 1.0 if gear_out else 0.0, dt * 0.6)
-	var hold := q * grip * (1.0 - 0.32 * smoothstep(0.95, 1.5, mach)) * (1.0 + 0.32 * gear)     # the most this air can push on the wing; flaps come with the wheels
+	_surfaces(dt)
+	var hold := q * grip * (1.0 - 0.32 * smoothstep(0.95, 1.5, mach)) * more_lift()       # the most this air can push on the wing
 	if wheels:
 		_roll(dt, q, hold)
 		return
 	air_t += dt
 	var x := aoa / STALL
 	var lift := hold * _wing(x)
-	gee = lift / G
+	var tilt := nozzle * NOZZLE                       # which way the engine pushes
+	var held_up := thrust * burn * breath(thick) * sin(tilt)
+	gee = (lift + held_up) / G
+	hover = smoothstep(0.30, 0.75, nozzle) * (1.0 - smoothstep(45.0, 95.0, speed)) * clampf(thrust * 1.8, 0.0, 1.0)
 	var firm := clampf(q / 3000.0, 0.0, 1.0)          # how firmly the air holds the tail
-	stalled = absf(x) > 1.04 or q < 1300.0
+	stalled = (absf(x) > 1.04 or q < 1300.0) and hover < 0.4
 	# ---- the hands
 	var down := att.inverse() * Vector3.DOWN
-	var cmd := _autopilot(hold, way) if auto else _by_hand()
-	steer = steer.lerp(Vector2(cmd.x, clampf((cmd.y - 1.0) / (gmax - 1.0), -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
-	var x_want := clampf(cmd.y * G / maxf(hold, 1.0), -0.62, 1.0 if hold > cmd.y * G * 0.92 or cmd.y < gmax * 0.8 else 1.10)
+	var by_foot := clampf(rudder + trim.y * 0.5, -1.0, 1.0) if not auto else 0.0
+	var cmd: Vector2
+	var x_want: float
+	if bare and not auto:
+		cmd = _full_real(hold)
+		x_want = cmd.y
+		steer = steer.lerp(Vector2(cmd.x, clampf(stick.y + trim.x * 0.5, -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
+	else:
+		cmd = _autopilot(hold, way) if auto else _by_hand()
+		steer = steer.lerp(Vector2(cmd.x, clampf((cmd.y - 1.0) / (gmax - 1.0), -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
+		var pull := cmd.y - held_up / G                # what the engine carries the wing doesn't have to
+		x_want = clampf(pull * G / maxf(hold, 1.0), -0.62, 1.0 if hold > pull * G * 0.92 or pull < gmax * 0.8 else 1.10)
+	hold_now = hold / G
+	x_now = x_want
+	r_now = cmd.x
 	# the nose follows the path; the tail holds the angle the hands ask for
-	var turn_x := (lift + down.y * G) / v
+	var turn_x := (lift + held_up + down.y * G) / v
 	var turn_y := -(down.x * G) / v
+	var slip_want := -by_foot * 0.17 * (1.0 - 0.6 * smoothstep(9000.0, 45000.0, q))
 	var ask := Vector3(
-		clampf(turn_x * firm + (x_want * STALL - aoa) * 5.2 * firm, -1.9, 2.4),
-		clampf(turn_y * firm - slip * 4.0 * firm, -0.9, 0.9),
-		-cmd.x * roll_rate * minf(1.0, 0.12 + 1.1 * firm))
+		clampf(turn_x * firm + (x_want * STALL - aoa) * (5.2 if not bare else 4.2) * firm, -1.9, 2.4),
+		clampf(turn_y * firm - (slip - slip_want) * 4.0 * firm, -0.9, 0.9),
+		-cmd.x * roll_rate * (1.0 - 0.25 * swing) * minf(1.0, 0.12 + 1.1 * firm))
+	if bare and not auto:                             # what a computer would hide from us
+		ask.z += slip * 1.5 * firm                    # the wing that is ahead lifts more
+		ask.y += cmd.x * clampf(x, 0.0, 1.0) * 0.30 * firm      # the wing that goes up drags
+		_spin_step(dt, x, by_foot)
+		ask += Vector3(-0.25 * absf(drop_side), drop_side * 1.1, drop_side * 2.9)
+	else:
+		drop_side = 0.0
 	if firm < 1.0:                                    # hardly any air: the heavy nose drops
-		ask.x += clampf(down.y, -1.0, 1.0) * (1.0 - firm) * 0.75
-		ask.y += -clampf(down.x, -1.0, 1.0) * (1.0 - firm) * 0.75
+		var loose := (1.0 - firm) * (1.0 - hover)
+		ask.x += clampf(down.y, -1.0, 1.0) * loose * 0.75
+		ask.y += -clampf(down.x, -1.0, 1.0) * loose * 0.75
+	if hover > 0.0:
+		ask = ask.lerp(_on_the_jet(by_foot), hover)
 	rates.x = lerpf(rates.x, ask.x, 1.0 - exp(-11.0 * dt))
 	rates.y = lerpf(rates.y, ask.y, 1.0 - exp(-8.0 * dt))
 	rates.z = lerpf(rates.z, ask.z, 1.0 - exp(-10.0 * dt))
 	att = (att * Basis(Vector3.RIGHT, rates.x * dt) * Basis(Vector3.UP, rates.y * dt) * Basis(Vector3.BACK, rates.z * dt)).orthonormalized()
 	# ---- the engine
-	var breath := pow(thick, 0.72) * (1.0 + ram * minf(mach, 3.0))
-	var drag := q * cd0 * wave(mach, pk) * ((7.0 if brake else 1.0) + 2.6 * gear) + 16.0 * lift * lift / maxf(q, 900.0) + q * grip * 0.55 * maxf(absf(x) - 1.0, 0.0)
-	var most := burn * breath
-	var give := 0.0
-	boost = push > 0.6
-	if push > 0.0:
-		give = (mil + (burn - mil) * clampf((push - 0.6) / 0.4, 0.0, 1.0)) * breath * minf(push / 0.6, 1.0)
-	if push < 0.6:                                    # hands off: hold the cruising speed (with the brake out: a slow one)
-		var keep := lerpf(slow if brake else cruise, 66.0 if brake else 82.0, gear)      # wheels down: the speed to land at
-		give = maxf(give, clampf(drag + G * way.y + (keep - speed) * 0.35, 0.0, mil * breath))
-	thrust = lerpf(thrust, give / maxf(most, 0.01), 1.0 - exp(-3.5 * dt))
+	var drag := q * cd0 * _draggy() * wave(mach, pk + (1.6 * (1.0 - swing) if swings else 0.0)) + 16.0 * lift * lift / maxf(q, 900.0) + q * grip * 0.55 * maxf(absf(x) - 1.0, 0.0)
+	drag += q * cd0 * absf(slip) * 7.0 + thrust * burn * speed * nozzle * 0.0042
+	var most := burn * breath(thick)
+	_engine(dt, thick, drag, way, lift)
 	# ---- add it all up
 	var rise := (att.y - way * att.y.dot(way)).normalized()
-	var push_all := rise * lift - way * drag - att.z * thrust * most - att.x * slip * minf(q * grip * 1.6, 60.0) + Vector3.DOWN * G
+	var push_all := rise * lift - way * drag + (att.y * sin(tilt) - att.z * cos(tilt)) * thrust * most - att.x * slip * minf(q * grip * 1.6, 60.0) + Vector3.DOWN * G
 	vel += push_all * dt
 	position += vel * dt
 	speed = vel.length()
 	_level(dt)
 
 
+## How much the engine makes of this air: less high up, more with the speed.
+func breath(thick: float) -> float:
+	return pow(thick, 0.72) * (1.0 + ram * minf(mach, 3.0))
+
+
+## Wheels, flaps, wings and nozzles need time to get where the levers say.
+func _surfaces(dt: float) -> void:
+	gear = move_toward(gear, 1.0 if gear_out else 0.0, dt * 0.6)
+	if jump:                                          # its flaps come with the nozzles
+		notch = 0
+		nozzle = move_toward(nozzle, nozzle_to, dt * 0.75)
+		flap = clampf(nozzle * 1.6, 0.0, 1.0)
+	else:
+		flap = move_toward(flap, NOTCH[notch], dt * 0.38)
+	if swings:                                        # a computer sweeps them with the speed; flaps and wheels only work with the wings spread
+		var to := smoothstep(0.55, 0.92, mach) if flap < 0.3 and gear < 0.1 else 0.0
+		swing = move_toward(swing, to, dt * 0.55)
+
+
+## Flaps and spread wings: more lift at the same speed.
+func more_lift() -> float:
+	return (1.0 + 0.16 * minf(flap / 0.25, 1.0) + 0.30 * maxf(flap - 0.25, 0.0) / 0.75) * (lerpf(1.18, 0.86, swing) if swings else 1.0)
+
+
+## ... and more drag: how many times that of the clean plane.
+func _draggy() -> float:
+	return (7.0 if brake else 1.0) + 2.4 * gear + 1.1 * minf(flap / 0.25, 1.0) + 3.4 * maxf(flap - 0.25, 0.0) / 0.75 + (0.30 * (1.0 - swing) if swings else 0.0)
+
+
+## What the engine gives now. thrust = its share of everything it has here.
+func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) -> void:
+	var b := breath(thick)
+	var give := 0.0
+	if by_lever:
+		rpm = move_toward(rpm, clampf(lever, 0.0, 1.0), dt / lag * (0.35 + 0.9 * rpm))
+		boost = burner and lever > 1.0 and rpm > 0.92
+		give = mil * (0.05 + 0.95 * pow(rpm, 1.25)) * b
+		if boost:
+			give = lerpf(mil, burn, 0.30 + 0.70 * clampf((lever - 1.0) / 0.1, 0.0, 1.0)) * b
+	else:
+		boost = push > 0.6 and burner
+		if push > 0.0:
+			give = (mil + (burn - mil) * clampf((push - 0.6) / 0.4, 0.0, 1.0)) * b * minf(push / 0.6, 1.0)
+		if push < 0.6:                                # hands off: hold the cruising speed (with the brake out: a slow one)
+			var keep := lerpf(slow if brake else cruise, 66.0 if brake else 82.0, gear)      # wheels down: the speed to land at
+			give = maxf(give, clampf(drag + G * way.y + (keep - speed) * 0.35, 0.0, mil * b))
+		rpm = lerpf(rpm, clampf(give / maxf(mil * b, 0.01), 0.0, 1.0), 1.0 - exp(-3.0 * dt))
+	var stands := smoothstep(0.15, 0.45, nozzle) * (1.0 - smoothstep(60.0, 110.0, speed))
+	if stands > 0.0 and not (bare and not auto):      # the computer keeps the height; the lever says up or down
+		var up := climb_wish()
+		var need := (G + (up - vel.y) * 1.2 - lift * att.y.y) / maxf(sin(nozzle * NOZZLE) * att.y.y, 0.3)
+		give = lerpf(give, clampf(need, 0.0, mil * b), stands)
+	thrust = lerpf(thrust, give / maxf(burn * b, 0.01), 1.0 - exp((-3.5 if not by_lever else -6.0) * dt))
+
+
+## Standing on the engine: how fast we want to go up, in m/s. The middle of the lever's way holds the height.
+func climb_wish() -> float:
+	var up := want.y * 11.0 if auto else 0.0          # simple: the stick says up or down, the throttle is for getting on
+	if by_lever:
+		up = remap(clampf(lever, 0.62, 1.0), 0.62, 1.0, 0.0, 14.0) - remap(clampf(lever, 0.0, 0.42), 0.0, 0.42, 9.0, 0.0)
+	return maxf(up, -1.4 - maxf(low, 0.0) * 0.14)     # softly on to the ground
+
+
+## Too slow for the tail to work: small jets of air at the nose, the tail and the wingtips turn us.
+func _on_the_jet(by_foot: float) -> Vector3:
+	var s := want if auto else stick
+	if bare and not auto:
+		return Vector3(s.y * 0.9, -by_foot * 0.9, -s.x * 1.4)
+	var f := Vector3(-att.z.x, 0, -att.z.z).normalized()
+	var on := vel.dot(f)
+	var aside := vel.dot(f.cross(Vector3.UP))
+	var nose := asin(clampf(-att.z.y, -1.0, 1.0))
+	var tilt := atan2(att.x.y, att.y.y)
+	var free := 1.0 - minf(absf(s.y) * 3.0, 1.0)      # let go and it stops by itself
+	if auto and not by_lever:
+		free = 1.0 - minf(push * 2.0, 1.0)
+		s.y = -0.75 * push + (0.6 if brake else 0.0)
+	var nose_to := s.y * 0.30 + clampf(on * 0.014, -0.15, 0.20) * free
+	var bank_to := clampf(s.x * 0.22 - aside * 0.020, -0.4, 0.4)
+	return Vector3(clampf((nose_to - nose) * 2.6, -0.8, 0.8), -clampf(s.x * 0.75 + by_foot * 0.9, -1.0, 1.0), clampf((-bank_to - tilt) * 3.0, -1.4, 1.4))
+
+
 ## On the wheels: the stick turns the nose wheel, pulling lifts the nose, and when the wing carries us we are flying.
 func _roll(dt: float, _q: float, hold: float) -> void:
 	air_t = 0.0
-	var side := want.x if auto else stick.x
+	hover = 0.0
+	drop_side = 0.0
+	var side := want.x if auto else clampf(stick.x + rudder, -1.0, 1.0)
 	var pull := clampf(want.y * 2.0 if auto else stick.y, 0.0, 1.0)
-	if speed > 104.0:                                 # far too fast to stay down: it comes off by itself
+	if speed > 104.0 and not bare:                    # far too fast to stay down: it comes off by itself
 		pull = maxf(pull, 0.8)
 	steer = steer.lerp(Vector2(side, pull), 1.0 - exp(-7.0 * dt))
 	var flat := Vector3(-att.z.x, 0, -att.z.z).normalized()
@@ -202,23 +343,41 @@ func _roll(dt: float, _q: float, hold: float) -> void:
 	var lift := hold * _wing(aoa / STALL)
 	gee = 1.0
 	mach = speed / sound(position.y)
+	ias = speed * sqrt(air(position.y))
 	stalled = false
 	slip = 0.0
-	boost = push > 0.6
-	var most := burn * (1.0 + ram * mach)
-	var give := (mil + (burn - mil) * clampf((push - 0.6) / 0.4, 0.0, 1.0)) * minf(push / 0.6, 1.0)
-	thrust = lerpf(thrust, give / most, 1.0 - exp(-2.2 * dt))
-	var stop := 0.25 + (10.5 if brake else (1.6 if push <= 0.0 else 0.0))
-	speed = maxf(speed + (thrust * most * 1.15 - stop - 0.0004 * speed * speed) * dt, 0.0)
+	var b := 1.0 + ram * mach
+	var idle := lever < 0.05 if by_lever else push <= 0.0
+	if by_lever:
+		_engine_on_the_ground(dt, b)
+	else:
+		boost = push > 0.6 and burner
+		var give := (mil + (burn - mil) * clampf((push - 0.6) / 0.4, 0.0, 1.0)) * minf(push / 0.6, 1.0)
+		thrust = lerpf(thrust, give / (burn * b), 1.0 - exp(-2.2 * dt))
+		rpm = clampf(give / mil, 0.0, 1.0)
+	var tilt := nozzle * NOZZLE
+	var ahead_push := thrust * burn * b * cos(tilt)
+	var stop := 0.25 + (10.5 if brake else (1.6 if idle else 0.0)) + (0.0017 * speed * speed if para else 0.0)
+	speed = maxf(speed + (ahead_push * 1.15 - stop - 0.0004 * speed * speed) * dt, 0.0)
 	att = Basis.looking_at((flat * cos(nose) + Vector3.UP * sin(nose)).normalized(), Vector3.UP)
 	rates = Vector3.ZERO
 	vel = flat * speed
 	position += vel * dt
 	position.y = ground + leg
-	if lift > G * 1.03:
+	if lift + thrust * burn * b * sin(tilt) > G * 1.03:
 		wheels = false
+		para = false
 		vel.y = 2.0
 	_level(dt)
+
+
+func _engine_on_the_ground(dt: float, b: float) -> void:
+	rpm = move_toward(rpm, clampf(lever, 0.0, 1.0), dt / lag * (0.35 + 0.9 * rpm))
+	boost = burner and lever > 1.0 and rpm > 0.92
+	var give := mil * (0.05 + 0.95 * pow(rpm, 1.25)) * b
+	if boost:
+		give = lerpf(mil, burn, 0.30 + 0.70 * clampf((lever - 1.0) / 0.1, 0.0, 1.0)) * b
+	thrust = lerpf(thrust, give / (burn * b), 1.0 - exp(-5.0 * dt))
 
 
 ## How well the wing works at x times its best angle.
@@ -236,12 +395,82 @@ func _by_hand() -> Vector2:
 	# hands off, the jet keeps its path: a little pull in a bank, so a banked jet turns by itself
 	var ease_in := 1.0 - smoothstep(1.15, 1.5, absf(tilt))
 	var hold := lerpf(c, 1.0 / maxf(c, 0.26), ease_in) * flat
-	var y := stick.y
+	var s := (stick + Vector2(trim.z, trim.x)).clampf(-1.0, 1.0)
+	var y := s.y
 	var g := lerpf(hold, gmax, pow(y, 1.25)) if y > 0.0 else lerpf(hold, gmin, pow(-y, 1.25))
-	var r := signf(stick.x) * pow(absf(stick.x), 1.45)
-	if absf(stick.x) < 0.04 and absf(tilt) < 0.16 and absf(y) < 0.3:       # nearly level: settle level
+	var r := signf(s.x) * pow(absf(s.x), 1.45)
+	if absf(s.x) < 0.04 and absf(tilt) < 0.16 and absf(y) < 0.3:       # nearly level: settle level
 		r = clampf(tilt * 1.6, -0.12, 0.12)
 	return Vector2(r, g)
+
+
+## Full real. The stick moves the tail, and the tail sets the wing's angle to the wind: how hard that pulls depends on the speed. Let go, and
+## the jet goes back to the angle it is trimmed for, which carries it level at one speed only. (roll -1..1, the angle)
+func _full_real(hold: float) -> Vector2:
+	var carry := maxf(hold, 1.0)
+	var hi := minf(1.25, gmax * 1.35 * G / carry)     # past what the wings are built for, if you insist
+	var lo := maxf(-0.62, gmin * 1.35 * G / carry)
+	var mid := clampf(trim.x * 0.5 + _off_trim(), lo, hi)
+	var y := signf(stick.y) * pow(absf(stick.y), 1.3)
+	var r := signf(stick.x) * pow(absf(stick.x), 1.4)
+	return Vector2(clampf(r + trim.z * 0.35 + lopsided * 0.16, -1.0, 1.0), mid + ((hi - mid) * y if y > 0.0 else (mid - lo) * y))
+
+
+## Everything that moves the balance: flaps, wheels and the air near the speed of sound push the nose down, the engine lifts it a little.
+func _off_trim() -> float:
+	return -0.050 * flap - 0.012 * gear + 0.010 * thrust - 0.014 * exp(-pow((mach - 1.0) / 0.10, 2.0))
+
+
+## Pulled too far, one wing lets go before the other and the jet turns round that one. Let go of the stick and push the other pedal.
+func _spin_step(dt: float, x: float, by_foot: float) -> void:
+	if absf(x) > 1.08 and speed > 20.0 and hover < 0.3:
+		if drop_side == 0.0:
+			drop_side = 0.05 * (signf(-by_foot) if absf(by_foot) > 0.1 else (signf(slip) if absf(slip) > 0.02 else [-1.0, 1.0].pick_random()))
+		drop_side = move_toward(drop_side, signf(drop_side), dt * 0.55)
+	elif drop_side != 0.0:
+		drop_side = move_toward(drop_side, 0.0, dt * (0.16 + (0.44 if by_foot * drop_side > 0.05 else 0.0)))
+
+
+## The stick's place becomes its new middle.
+func trim_here() -> void:
+	if bare:
+		trim.x = clampf((x_now - _off_trim()) * 2.0, -1.0, 1.0)
+		trim.z = clampf((r_now - lopsided * 0.16) / 0.35, -1.0, 1.0)
+	else:
+		trim.x = clampf(trim.x + stick.y, -1.0, 1.0)
+		trim.z = clampf(trim.z + stick.x, -1.0, 1.0)
+	trim.y = clampf(trim.y + rudder * 2.0, -1.0, 1.0)
+
+
+## Trimmed so that it flies on level by itself at this speed. (With the computer's help that is no trim at all.)
+func trim_level() -> void:
+	trim = Vector3.ZERO
+	if bare:
+		var q := 0.6125 * air(position.y) * maxf(speed, 45.0) * maxf(speed, 45.0)
+		trim.x = clampf((G / (q * grip * more_lift()) - _off_trim()) * 2.0, -1.0, 1.0)
+		trim.z = clampf(-lopsided * 0.46, -1.0, 1.0)
+
+
+## A little more trim: by how hard it pulls, not by how far the wheel turns, or it would be far too sharp at speed.
+func trim_by(way: Vector3, dt: float) -> void:
+	var carry := maxf(0.6125 * air(position.y) * speed * speed * grip, 4.0)
+	trim.x = clampf(trim.x + way.x * dt * (minf(0.7 * G / carry, 0.25) * 2.0 if bare else 0.16), -1.0, 1.0)
+	trim.y = clampf(trim.y + way.y * dt * 0.35, -1.0, 1.0)
+	trim.z = clampf(trim.z + way.z * dt * 0.20, -1.0, 1.0)
+
+
+## Where the lever has to stand to keep this speed in level flight.
+func lever_for(v: float) -> float:
+	var thick := air(position.y)
+	var q := 0.6125 * thick * v * v
+	mach = v / sound(position.y)
+	var need := q * cd0 * _draggy() * wave(mach, pk) + 16.0 * G * G / maxf(q, 900.0)
+	return clampf(pow(maxf(need / (mil * breath(thick)) - 0.05, 0.0) / 0.95, 0.8), 0.0, 1.0)
+
+
+## The slowest it still flies, wheels and flaps as they are now (m/s at the sea).
+func stall_speed() -> float:
+	return sqrt(G / (0.6125 * grip * more_lift()))
 
 
 ## Steering by direction: rolls the lift to where we want to go, and pulls.
@@ -315,11 +544,19 @@ func roll_over(way: float) -> void:
 
 func show_body(dt: float, now: float) -> void:
 	body.basis = pose().scaled_local(Vector3.ONE * body.get_meta("size", 1.0))
+	if not moving.is_empty():
+		_show_surfaces(dt)
 	blink = maxf(blink - dt * 7.0, 0.0)
 	for m in mats:
 		m.set_shader_parameter("hurt", 0.75 if blink > 0.35 else 0.0)
 	for f in flames:
-		var k := (0.42 + 0.34 * thrust) if boost else (0.08 if brake else 0.11 + 0.24 * thrust)
+		var k := (0.42 + 0.34 * thrust) if boost else (0.08 if brake and not by_lever else 0.11 + 0.24 * thrust)
+		var wide: float = f.get_meta("wide")
+		if by_lever and not boost:                    # without the afterburner only a glow, and that grows with the throttle
+			k = 0.03 + 0.16 * thrust
+			wide *= 0.30 + 0.45 * minf(thrust * burn / mil, 1.0)
+		f.scale.x = lerpf(f.scale.x, wide, 1.0 - exp(-9.0 * dt))
+		f.scale.y = f.scale.x
 		f.scale.z = lerpf(f.scale.z, k, 1.0 - exp(-9.0 * dt))
 	# white ribbons off the wingtips when the air is squeezed hard
 	var hard := maxf(absf(gee) - 4.0, 0.0) * 0.28 + (0.8 if spin > 0.0 else 0.0)
@@ -356,6 +593,46 @@ func dress(part: String, size: float, camo := 1.0) -> MeshInstance3D:
 	return wear(part, Vector3.ZERO, 1.0, camo)
 
 
+## A plane with everything on it that moves: flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles.
+func dress_plane(p: Dictionary) -> void:
+	var list := Models.moving(p.id)
+	dress(str(p.id) + ("_b" if not list.is_empty() else ""), p.size)
+	for i in list.size():
+		var m: Dictionary = list[i]
+		var n := wear("%s_m%d" % [p.id, i + 1], Vector3.ZERO)
+		moving.append({"node": n, "kind": m.kind, "side": float(m.side), "way": float(m.way), "on": int(m.on), "at": Vector3(m.at[0], m.at[1], m.at[2]), "axis": Vector3(m.axis[0], m.axis[1], m.axis[2]).normalized(), "now": 0.0})
+	var w: Vector3 = p.tips
+	tips_out = w
+	tips_back = p.get("tips_back", w)
+	tips = [Vector3(-w.x, w.y, w.z), w]
+
+
+## Puts them where the hands, or the air, have them now.
+func _show_surfaces(dt: float) -> void:
+	var quick := 1.0 - exp(-14.0 * dt)
+	for m: Dictionary in moving:
+		var to := 0.0
+		match m.kind:
+			"flap": to = 0.72 * pow(flap, 0.7)
+			"ail": to = -steer.x * 0.42 * m.side + 0.12 * flap
+			"elev": to = -steer.y * 0.30 - steer.x * 0.10 * m.side
+			"canard": to = steer.y * 0.30
+			"rud": to = clampf(rudder + trim.y * 0.5 + steer.x * 0.18, -1.0, 1.0) * 0.45
+			"brake": to = m.way * (0.95 if brake else 0.0)
+			"brake_side": to = m.side * (0.95 if brake else 0.0)
+			"sweep": to = -m.side * swing * 0.84
+			"noz": to = nozzle * NOZZLE
+		m.now = to if m.kind in ["sweep", "noz", "flap"] else lerpf(m.now, to, quick)
+		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
+		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
+		if m.on > 0:                                  # it sits on another part that has moved
+			t = (moving[m.on - 1].node as Node3D).transform * t
+		(m.node as Node3D).transform = t
+	if swings:
+		var w := tips_out.lerp(tips_back, swing)
+		tips = [Vector3(-w.x, w.y, w.z), w]
+
+
 func wear(part: String, at: Vector3, size := 1.0, camo := 1.0, on: Node3D = null) -> MeshInstance3D:
 	var m := Models.make(part, size, camo)
 	m.position = at
@@ -374,6 +651,7 @@ func light_up(places: Array, wide: float, colour := Vector3(1.0, 0.55, 0.12)) ->
 		f.material_override = m
 		f.position = p
 		f.scale = Vector3(wide, wide, 0.8)
+		f.set_meta("wide", wide)
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(f)
 		flames.append(f)

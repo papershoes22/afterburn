@@ -4,6 +4,7 @@ extends Stage
 ## Bombs, what they destroy and the bomb camera: strike.gd.)
 
 var strike: Strike
+var hands: Hands
 
 
 ## Three legs with wheels. They swing out of the belly as the gear comes down (show_legs).
@@ -26,6 +27,8 @@ func begin(which: int) -> void:
 	middle = place_of(data.near)
 	strike = Strike.new(self)
 	add_child(strike)
+	hands = Hands.new(self)
+	add_child(hands)
 	if data.start == "runway":
 		state = "fly"
 		player.ground = field.y + 0.8
@@ -35,6 +38,7 @@ func begin(which: int) -> void:
 		player.wheels = true
 		player.gear_out = true
 		player.gear = 1.0
+		hands.fresh_on_the_ground()
 	else:
 		state = "fly"
 		var from := middle + Vector3(0, 0, 2300).rotated(Vector3.UP, randf() * TAU)
@@ -42,7 +46,9 @@ func begin(which: int) -> void:
 			from = middle + (Vector3(field.x - middle.x, 0, field.z - middle.z).normalized() * float(data.out)).rotated(Vector3.UP, randf_range(-0.5, 0.5))
 		from.y = maxf(World.floor_y(from.x, from.z) + 260.0, 520.0)
 		player.position = from
+		player.speed = player.cruise
 		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized())
+		hands.fresh_in_the_air()
 	a_lag = player.frame
 	b_lag = player.frame
 	if data.wing:
@@ -71,7 +77,7 @@ func show_plane(id: String) -> void:
 	player.speed = player.cruise
 	player.face(old.ahead())
 	old.queue_free()
-	shade.mesh = Models.mesh(plane.id)
+	dress_shade()
 	player.gear_out = false
 	player.gear = 0.0
 
@@ -81,6 +87,8 @@ func demo() -> void:
 	state = "demo"
 	strike = Strike.new(self)
 	add_child(strike)
+	hands = Hands.new(self)
+	add_child(hands)
 	world.set_day(["dawn", "noon", "afternoon", "sunset"].pick_random())
 	player.position = field + Vector3(-900, 420, 2600)
 	player.face(Vector3(0.3, 0, -1).normalized())
@@ -116,6 +124,7 @@ func tick(dt: float) -> void:
 	if player.visible:
 		player.show_body(dt, fx.now)
 		_show_legs()
+		hands.show_drogue(dt)
 	_foes(dt)
 	_pieces(dt)
 	_shots(dt)
@@ -151,6 +160,11 @@ func _fly(dt: float) -> void:
 	var s: Vector2 = pad.steer
 	if s.length() > 0.5:
 		used["steer"] = true
+	if strike.watching:
+		player.by_lever = false                       # nobody has his hands on anything: it flies on by itself
+	else:
+		s = hands.work(dt, s)
+		hands.teach()
 	player.auto = true
 	player.effort = 1.0
 	if strike.watching:
@@ -159,14 +173,11 @@ func _fly(dt: float) -> void:
 		strike.sight_stick(s, dt)
 	elif view == "top" and not player.wheels:
 		player.want = _top_stick(s)
-	elif Snd.opt.easy:
+	elif Snd.easy():
 		player.want = s.limit_length(1.0)
 	else:
 		player.auto = false
 		player.stick = s
-	if not strike.watching:
-		player.push = pad.push
-		player.brake = pad.brake and pad.push <= 0.0
 	if player.boost:
 		used["boost"] = true
 		shake = maxf(shake, 0.08)
@@ -182,7 +193,6 @@ func _fly(dt: float) -> void:
 			if not m.mine and m.target == player and m.position.distance_to(player.position) < 330.0:
 				m.lost = true
 				say_feed("MISSILE DODGED", Pix.BLUE)
-	_gear_key()
 	player.fly(dt)
 	_look_ahead()
 	_mach(dt)
@@ -196,8 +206,12 @@ func _fly(dt: float) -> void:
 	_ground_crew(dt)
 	if state != "fly":
 		return
-	if player.stalled and player.position.y < 12000.0:
+	if absf(player.drop_side) > 0.25:
+		shake = maxf(shake, 0.45)
+	elif player.stalled and player.position.y < 12000.0:
 		shake = maxf(shake, 0.22)
+	elif player.bare and player.aoa > Craft.STALL * 0.86 and player.hover < 0.1:      # it shakes before it lets go
+		shake = maxf(shake, 0.16)
 	elif absf(player.gee) > player.gmax * 0.8:
 		shake = maxf(shake, 0.13)
 	if hull < plane.hull * 0.45:
@@ -232,12 +246,20 @@ func _top_stick(s: Vector2) -> Vector2:
 	var f := Vector2(player.ahead().x, player.ahead().z).normalized()
 	if s.length() > 0.25:
 		out.x = clampf(f.angle_to(Vector2(s.x, -s.y)) * 2.3, -1.0, 1.0)
-	var low := World.floor_y(player.position.x + player.vel.x * 1.5, player.position.z + player.vel.z * 1.5)
+	var low := 0.0
+	for i in range(1, 11):                            # what lies ahead of us, a good way out, and where the turn is taking us
+		var on := player.vel * i * 0.65
+		low = maxf(low, World.solid_y(player.position.x + on.x, player.position.z + on.z))
+		on = on.rotated(Vector3.UP, -out.x * minf(i * 0.16, 1.3))
+		low = maxf(low, World.solid_y(player.position.x + on.x, player.position.z + on.z))
 	var high := 520.0
 	if mark and is_instance_valid(mark) and mark.alive():
 		high = mark.position.y if mark.kind in ["air", "drone", "path", "part"] else mark.position.y + 170.0
-	high = maxf(high, low + 120.0)
-	out.y = clampf((high - player.position.y) / 90.0 - player.ahead().y * 2.2, -0.9, 0.9)
+	high = maxf(high, low + 170.0)
+	var slope := clampf((high - player.position.y) / 380.0, -0.42, 1.0)       # from high up it comes down on a slope, not nose first
+	out.y = clampf((slope - player.vel.y / maxf(player.speed, 1.0)) * 3.4, -0.9, 1.0)
+	if player.position.y < low + 60.0:                # too close: up first, then round
+		out.x *= 0.35
 	return out
 
 
@@ -422,21 +444,6 @@ func _flares() -> void:
 			say_feed("MISSILE FOOLED", Pix.BLUE)
 
 
-func _gear_key() -> void:
-	if player.wheels:
-		return
-	if pad.gear:
-		pad.gear = false
-		if not player.gear_out and player.speed > 165.0:
-			say_feed("TOO FAST FOR THE WHEELS", Pix.RED)
-			Snd.play("empty", -6.0)
-		else:
-			_gear(not player.gear_out)
-			used["gear"] = true
-	elif player.gear_out and player.speed > 150.0:    # nobody has to remember to pull them up
-		_gear(false)
-
-
 func _gear(out: bool) -> void:
 	player.gear_out = out
 	if out and view == "sight":                       # nobody lands through a bomb sight
@@ -450,7 +457,8 @@ func _ground_crew(dt: float) -> void:
 	var p := player.position
 	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
 	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing
-	if not home or clock < 1.0 or player.push > 0.0 or (service == 0.0 and not needs):
+	var off := player.lever > 0.12 if player.by_lever else player.push > 0.0
+	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
 		service = 0.0 if not home else service
 		return
 	if service < 0.0:
@@ -459,6 +467,7 @@ func _ground_crew(dt: float) -> void:
 	if service >= 1.0:
 		service = -1.0
 		_like_new()
+		hands.mended()
 		Snd.play("clunk", 0.0)
 		say_feed("REPAIRED AND RELOADED", Pix.GREEN)
 		if landing:
@@ -603,6 +612,7 @@ func _fresh_jet() -> void:
 	player.wheels = false
 	player.gear_out = false
 	player.gear = 0.0
+	hands.fresh_in_the_air()
 	_like_new()
 	safe = 3.0
 	a_lag = player.frame
@@ -1003,6 +1013,8 @@ func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
 	hull -= dmg
 	player.blink = 1.0
 	player.soot(clampf(1.0 - hull / float(plane.hull), 0.0, 1.0) * 0.8)
+	if player.bare:                                   # holes in one wing: it pulls to that side until it is trimmed out
+		player.lopsided = clampf(player.lopsided + randf_range(-1.0, 1.0) * dmg / float(plane.hull) * 1.6, -1.0, 1.0)
 	hurt = minf(hurt + 0.12 + dmg / 45.0, 1.0)
 	hurt_from = from
 	shake = maxf(shake, 0.35 + dmg / 60.0)
@@ -1130,6 +1142,7 @@ func _chute(dt: float) -> void:
 
 func _pickup(dt: float) -> void:
 	const T := 2.3
+	player.by_lever = false
 	player.push = 1.0
 	var k := state_t / T
 	var drop_k := clampf((state_t - (T - 0.75)) / 0.75, 0.0, 1.0)
@@ -1146,6 +1159,7 @@ func _pickup(dt: float) -> void:
 	if state_t >= T:
 		player.speed = 165.0
 		player.face(pick_dir)
+		hands.fresh_in_the_air()
 		state = "fly"
 		state_t = 10.0
 		safe = 3.2
@@ -1179,6 +1193,8 @@ func _drift(dt: float) -> void:
 
 
 func _cruise(dt: float) -> void:
+	player.by_lever = false
+	player.notch = 0
 	if player.wheels:                                 # we won standing on the runway
 		player.auto = true
 		player.want = Vector2.ZERO
@@ -1198,6 +1214,9 @@ func _cruise(dt: float) -> void:
 	player.want = Vector2(sin(state_t * 0.31) * (0.16 if not showing else 0.012), clampf(up, -0.3, 0.5))
 	player.push = 1.0 if state == "won" and state_t < 2.5 else 0.0
 	player.brake = false
+	if player.hover > 0.1:                            # we won standing still in the air: stay there
+		player.want = Vector2.ZERO
+		player.push = 0.0
 	player.fly(dt)
 	if state == "won" and state_t > 5.0 and state_t - dt <= 5.0:
 		over.emit(result(true))
@@ -1565,6 +1584,8 @@ func _shadow() -> void:
 		var at := p - s * (p.y - y) / maxf(s.y, 0.55)
 		y = World.floor_y(at.x, at.z)
 	shade.global_transform = player.body.global_transform
+	for q: Array in shade_parts:
+		(q[0] as Node3D).transform = (q[1] as Node3D).transform
 	var wet := y <= 0.05
 	(shade.material_override as ShaderMaterial).set_shader_parameter("ground", y + (0.8 if wet else 3.0))
 	var dark := Vector3(0.04, 0.16, 0.42) if wet else Vector3(0.10, 0.24, 0.10)
@@ -1576,7 +1597,8 @@ func _sounds(dt: float) -> void:
 	var push := clampf((player.speed - 60.0) / 260.0, 0.0, 1.0)
 	if player.mach > 1.0 and view != "cockpit":       # faster than our own noise: it stays behind
 		near = false
-	Snd.loop("engine", (-13.0 if near else (-24.0 if state in ["demo", "fly"] else -60.0)) + push * 3.0, 0.75 + push * 0.55 + absf(player.steer.x) * 0.05)
+	var turns := 0.62 + 0.42 * player.rpm + 0.32 * push if player.by_lever else 0.75 + push * 0.55      # by the engine first, then by the speed
+	Snd.loop("engine", (-13.0 if near else (-24.0 if state in ["demo", "fly"] else -60.0)) + push * 2.0 + player.rpm * 2.5 - 1.0, turns + absf(player.steer.x) * 0.05)
 	Snd.loop("burner", -9.0 if near and player.boost else -60.0, 0.9 + push * 0.2)
 	var rush := clampf(0.6125 * Craft.air(player.position.y) * player.speed * player.speed / 60000.0, 0.0, 1.0)
 	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)

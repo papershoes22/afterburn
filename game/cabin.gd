@@ -15,6 +15,7 @@ var room: Node3D
 var hud: Hud
 var g: Game
 var plan := {}
+var big := false                  # a flight deck with a yoke
 var mats: Array[ShaderMaterial] = []
 var hand: MeshInstance3D          # stick or yoke
 var power: MeshInstance3D
@@ -48,7 +49,8 @@ func _ready() -> void:
 	room = Node3D.new()
 	sv.add_child(room)
 	_part("cab_" + str(g.plane.id))
-	hand = _part("cab_yoke" if g.plane.id == "albatross" else "cab_stick")
+	big = g.plane.id == "albatross"
+	hand = _part("cab_yoke" if big else "cab_stick")
 	power = _part("cab_throttle")
 	board = SubViewport.new()
 	board.disable_3d = true
@@ -83,12 +85,12 @@ func _ready() -> void:
 		var r := Rect2(6 * 48, S.y, 38, 28)
 		_page(r, _pad)
 		_pane(Vector3(q[0], q[1], q[2]), Vector2(q[3], q[4]), r, 1.0)
-	var lamps := Rect2(7 * 48, S.y, 144, 9)
+	var lamps := Rect2(7 * 48, S.y, 162, 9)
 	_page(lamps, _lamps)
-	_pane(Vector3(0, float(plan.dash) - 0.0065, -0.5830), Vector2(0.26, 0.0165), lamps, 0.0)
+	_pane(Vector3(0, float(plan.dash) - 0.0065, -0.5830), Vector2(0.2925, 0.0165), lamps, 0.0)
 	for m in mats:
 		m.set_shader_parameter("frame_a", Vector4(plan.wide, plan.bow, plan.top, plan.sill))
-		m.set_shader_parameter("frame_b", Vector4(-float(plan.rear), plan.dash, plan.thick, 1.0 if g.plane.id == "albatross" else 0.0))
+		m.set_shader_parameter("frame_b", Vector4(-float(plan.rear), plan.dash, plan.thick, 1.0 if big else 0.0))
 
 
 func _part(what: String) -> MeshInstance3D:
@@ -154,11 +156,11 @@ func tick(dt: float, k: float) -> void:
 	var d: Dictionary = World.DAYS[g.world.day]
 	var dark := clampf(1.0 - (d.sun_col as Color).get_luminance() * 1.6 * lit, 0.0, 1.0)
 	var s := p.steer
-	if g.plane.id == "albatross":
+	if big:
 		hand.transform = Transform3D(Basis(Vector3.BACK, -s.x * 0.85), Vector3(0, -0.46, -0.50 + s.y * 0.06))
 	else:
 		hand.transform = Transform3D(Basis(Vector3.RIGHT, s.y * 0.20) * Basis(Vector3.BACK, -s.x * 0.24), Vector3(0.0, -0.80, -0.335))
-	var push := clampf(p.thrust, 0.0, 1.0)
+	var push := clampf(p.lever / 1.1 if p.by_lever else p.thrust, 0.0, 1.0)
 	power.transform = Transform3D(Basis(), Vector3(-float(plan.wide) + 0.085, -0.50, -0.10 - push * 0.20))
 	for i in mats.size():
 		var m := mats[i]
@@ -309,7 +311,7 @@ func _lamps(c: Control) -> void:
 	var on := fmod(tick_t, 0.36) < 0.22
 	var share: float = g.hull / float(g.plane.hull)
 	var rows := [["MSL", g.rockets_at_me() > 0 and on, Pix.RED], ["PULL", g.pull_up and on, Pix.RED], ["STALL", p.stalled and not p.wheels and on, Pix.RED], ["FIRE", share < 0.45, Pix.RED],
-		["HOT", g.jammed, Pix.FIRE], ["GEAR", p.gear_out, Pix.GREEN if p.gear > 0.98 else Pix.GOLD], ["AB", p.boost, Pix.FIRE], ["LOCK", g.lock >= 1.0, Pix.GREEN]]
+		["HOT", g.jammed, Pix.FIRE], ["FLAP", p.flap > 0.02, Pix.GREEN], ["GEAR", p.gear_out, Pix.GREEN if p.gear > 0.98 else Pix.GOLD], ["AB", p.boost, Pix.FIRE], ["LOCK", g.lock >= 1.0, Pix.GREEN]]
 	for i in rows.size():
 		var r := Rect2(i * 18, 0, 17, 9)
 		c.draw_rect(r, (rows[i][2] as Color) if rows[i][1] else Color(0.10, 0.09, 0.08))

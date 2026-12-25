@@ -1,0 +1,399 @@
+class_name Hands
+extends Node
+## The pilot's hands on everything but the stick and the guns: throttle, flaps, nozzles, trim, wheels, brakes, the brake parachute. And what
+## the plane says when they ask too much of it: flaps and wheels that tear off, wings that come off (full real), or a computer that
+## quietly puts them away in time (assisted).
+
+const STEPS: Array[String] = ["UP", "COMBAT", "TAKE-OFF", "LANDING"]
+const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and 90 degrees down
+
+var g: Game
+var click_t := 0.0                # the throttle rests at 100% before the afterburner
+var less_t := 0.0
+var hush := false                 # just trimmed: the stick counts again when it has been in the middle
+var held_t := 0.0                 # how long the trim button has been down
+var over_t := 0.0
+var wheel_t := 0.0
+var creak_t := 0.0
+var flaps_gone := false
+var wheels_gone := false
+var line := []                    # the last word about flaps or trim: replaced, not piled up
+var drogue: MeshInstance3D
+var air_time := 0.0
+var wash_t := 0.0
+
+
+func _init(game: Game) -> void:
+	g = game
+
+
+# ---------------------------------------------------------------- how a flight begins
+
+## In the air, all put away, at the speed it likes.
+func fresh_in_the_air() -> void:
+	var p := g.player
+	_whole(p)
+	p.notch = 0
+	p.flap = 0.0
+	p.nozzle_to = 0.0
+	p.nozzle = 0.0
+	p.swing = 0.0
+	p.lever = p.lever_for(maxf(p.speed, p.cruise))
+	p.rpm = p.lever
+	p.bare = Snd.full()
+	p.trim_level()
+
+
+## On the runway: engine idling, flaps where they belong for the take-off.
+func fresh_on_the_ground() -> void:
+	var p := g.player
+	_whole(p)
+	p.lever = 0.0
+	p.rpm = 0.0
+	p.notch = 0 if p.jump else 2
+	p.flap = Craft.NOTCH[p.notch]
+	p.bare = Snd.full()
+	p.speed = 92.0
+	p.trim_level()
+	p.speed = 0.0
+
+
+func _whole(p: Craft) -> void:
+	flaps_gone = false
+	wheels_gone = false
+	p.stress = 0.0
+	p.lopsided = 0.0
+	p.drop_side = 0.0
+	p.para = false
+	over_t = 0.0
+	wheel_t = 0.0
+	hush = false
+
+
+## Repaired: what was torn off is back on.
+func mended() -> void:
+	flaps_gone = false
+	wheels_gone = false
+	g.player.stress = 0.0
+	g.player.lopsided = 0.0
+
+
+# ---------------------------------------------------------------- every moment
+
+## Returns what is left of the stick for flying.
+func work(dt: float, s: Vector2) -> Vector2:
+	var p := g.player
+	air_time = air_time + dt if not p.wheels else 0.0
+	if p.bare != Snd.full():                          # changed in the pause menu
+		p.bare = Snd.full()
+		p.trim_level()
+	p.rudder = g.pad.rudder
+	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
+	_power(dt)
+	_flap_keys(dt)
+	_wheel_keys(dt)
+	_trim_keys(dt)
+	_strain(dt)
+	_down_wash(dt)
+	if hush:
+		if s.length() < 0.12:
+			hush = false
+		return Vector2.ZERO
+	return s
+
+
+func say(t: String, c: Color) -> void:
+	g.feed.erase(line)
+	g.say_feed(t, c)
+	line = g.feed.back()
+
+
+func _power(dt: float) -> void:
+	var p := g.player
+	var pad := g.pad
+	if Snd.easy():                                    # simple: hold the trigger for power, let go to cruise
+		p.by_lever = false
+		p.push = pad.more
+		p.brake = (pad.brake or pad.less > 0.3) and pad.more <= 0.0
+		if not flaps_gone and not p.jump:
+			p.notch = 0 if not p.gear_out else (2 if p.wheels or p.air_t < 6.0 else 3)
+		return
+	p.by_lever = true
+	var was := p.lever
+	click_t -= dt
+	if pad.more > 0.05:
+		var top := 1.0 if was < 1.0 or not p.burner or click_t > 0.0 else 1.1
+		p.lever = minf(was + float(pad.more) * dt * (1.0 if was < 1.0 else 0.4), top)
+		if was < 1.0 and p.lever >= 1.0:              # a notch in the rail: from here on it burns
+			click_t = 0.22
+			Snd.play("detent", -7.0)
+			Snd.rumble(0.25, 0.0, 0.05)
+	if pad.less > 0.3:
+		less_t += dt
+		p.lever = maxf(was - dt * 1.15, 0.0)
+		if was > 1.0 and p.lever <= 1.0 or was > 0.0 and p.lever <= 0.0:
+			Snd.play("detent", -10.0, 0.85)
+	else:
+		less_t = 0.0
+	if p.boost and not g.used.has("lit"):
+		Snd.play("light", -5.0)
+		g.used["lit"] = true
+	elif not p.boost:
+		g.used.erase("lit")
+	p.brake = pad.brake or less_t > 0.35 or (p.wheels and pad.less > 0.3)
+
+
+## Down: one step more; up: one step less. The jump jet turns its nozzles with the same lever, its flaps come along by themselves.
+func _flap_keys(dt: float) -> void:
+	var p := g.player
+	var way: int = g.pad.flaps
+	g.pad.flaps = 0
+	if p.jump:
+		if way != 0:
+			var at := 0
+			for i in NOZZLES.size():
+				if absf(NOZZLES[i] - p.nozzle_to) < 0.1:
+					at = i
+			at = clampi(at + way, 0, NOZZLES.size() - 1)
+			p.nozzle_to = NOZZLES[at]
+			g.used["flaps"] = true
+			g.used["jump"] = true
+			Snd.play("flaps", -5.0, 1.25)
+			say("NOZZLES %s" % ["BACK", "30 DOWN", "60 DOWN", "90 DOWN: HOVER"][at], Pix.PAPER)
+		return
+	var max_of: Array = g.plane.flaps
+	var fast := p.ias * 3.6
+	if way != 0 and Snd.easy():
+		say("SIMPLE STEERING SETS THE FLAPS", Pix.DIM)
+	elif way != 0:
+		var to := p.notch + way
+		while to > 0 and to < 4 and int(max_of[to - 1]) == 0:      # not every plane has combat flaps
+			to += way
+		to = clampi(to, 0, 3)
+		if flaps_gone:
+			say("NO FLAPS LEFT", Pix.RED)
+			Snd.play("empty", -6.0)
+		elif way > 0 and to > 0 and fast > float(max_of[to - 1]) and not p.bare:
+			say("TOO FAST FOR %s FLAPS: %d KM/H" % [STEPS[to], int(max_of[to - 1])], Pix.RED)
+			Snd.play("empty", -6.0)
+		elif to != p.notch:
+			p.notch = to
+			g.used["flaps"] = true
+			Snd.play("flaps", -5.0, 1.0 if way > 0 else 1.12)
+			say("FLAPS %s" % STEPS[to], Pix.PAPER)
+	if p.notch == 0 or p.wheels:
+		over_t = 0.0
+		return
+	var most := float(max_of[p.notch - 1])
+	if fast <= most or p.flap < Craft.NOTCH[p.notch] * 0.5:
+		over_t = maxf(over_t - dt, 0.0)
+		return
+	if not p.bare:                                    # the computer takes them in a step before they bend
+		var to := p.notch - 1
+		while to > 0 and float(max_of[to - 1]) < fast:
+			to -= 1
+		p.notch = to
+		Snd.play("flaps", -7.0, 1.12)
+		say("TOO FAST: FLAPS %s" % STEPS[to], Pix.GOLD)
+		return
+	if over_t <= 0.0:
+		say("TOO FAST FOR THESE FLAPS", Pix.RED)
+	over_t += dt * (1.0 + 8.0 * maxf(fast / most - 1.06, 0.0))
+	g.shake = maxf(g.shake, 0.25)
+	if over_t > 1.4:
+		flaps_gone = true
+		p.notch = 0
+		p.flap = 0.0
+		p.lopsided = clampf(p.lopsided + randf_range(0.25, 0.5) * [-1.0, 1.0].pick_random(), -1.0, 1.0)
+		_tear("FLAPS TORN OFF")
+
+
+func _tear(what: String) -> void:
+	say(what, Pix.RED)
+	Snd.play("rip", 0.0)
+	Snd.rumble(0.8, 1.0, 0.3)
+	g.hit_me(float(g.plane.hull) * 0.06, g.player.position, true, what.to_lower())
+	for i in 4:
+		var m := Models.make("chunk", randf_range(0.5, 1.1), 0.0)
+		g.add_child(m)
+		m.position = g.player.position + g.player.att.z * 6.0 + Fx.anywhere() * 3.0
+		g.bits.append([m, g.player.vel * randf_range(0.6, 0.85) + Fx.anywhere() * 12.0, Fx.anywhere() * randf_range(4.0, 11.0), 6.0])
+	g.fx.sparks(g.player.position + g.player.att.z * 5.0, 14, 40.0, g.player.vel * 0.8)
+
+
+func _wheel_keys(dt: float) -> void:
+	var p := g.player
+	if p.wheels:                                      # on the ground the same button throws out the parachute
+		if g.pad.gear:
+			g.pad.gear = false
+			if not g.plane.get("para", false):
+				say("NO BRAKE PARACHUTE ON THIS ONE", Pix.DIM)
+			elif p.speed > 24.0 and not p.para:
+				p.para = true
+				g.used["para"] = true
+				Snd.play("chute", -2.0, 0.9)
+				say("BRAKE PARACHUTE", Pix.PAPER)
+		if p.para and p.speed < 9.0:
+			p.para = false
+		return
+	var most := float(g.plane.wheels)
+	var fast := p.ias * 3.6
+	if g.pad.gear:
+		g.pad.gear = false
+		if wheels_gone:
+			say("NO WHEELS LEFT", Pix.RED)
+			Snd.play("empty", -6.0)
+		elif not p.gear_out and fast > most * 1.04 and not p.bare:
+			say("TOO FAST FOR THE WHEELS: %d KM/H" % int(most), Pix.RED)
+			Snd.play("empty", -6.0)
+		else:
+			g._gear(not p.gear_out)
+			g.used["gear"] = true
+	elif p.gear_out and fast > most:
+		if not p.bare:                                # nobody has to remember to pull them up
+			g._gear(false)
+			return
+		if wheel_t <= 0.0:
+			say("TOO FAST FOR THE WHEELS", Pix.RED)
+		wheel_t += dt * (1.0 + 8.0 * maxf(fast / most - 1.06, 0.0)) * p.gear
+		g.shake = maxf(g.shake, 0.25)
+		if wheel_t > 2.2:
+			wheels_gone = true
+			p.gear_out = false
+			p.gear = 0.0
+			_tear("WHEELS TORN OFF")
+	else:
+		wheel_t = maxf(wheel_t - dt, 0.0)
+
+
+func _trim_keys(dt: float) -> void:
+	var p := g.player
+	var way: Vector3 = g.pad.trim
+	if Snd.easy():
+		if way != Vector3.ZERO or (g.pad.trim_hold and held_t == 0.0):
+			say("SIMPLE STEERING TRIMS ITSELF", Pix.DIM)
+		p.trim = Vector3.ZERO
+		held_t = 1.0 if g.pad.trim_hold else 0.0
+		return
+	if way != Vector3.ZERO and not p.wheels:
+		p.trim_by(way, dt)
+		g.used["trim"] = true
+	elif way != Vector3.ZERO:
+		p.trim = (p.trim + Vector3(way.x, way.y, way.z) * dt * 0.25).clampf(-1.0, 1.0)
+	if g.pad.trim_hold:
+		var was := held_t
+		held_t += dt
+		if was < 0.6 and held_t >= 0.6:
+			_trim_level()
+	else:
+		if held_t > 0.0 and held_t < 0.6 and not p.wheels:
+			p.trim_here()
+			hush = g.pad.steer.length() > 0.12
+			g.used["trim"] = true
+			Snd.play("detent", -8.0, 1.5)
+			say("TRIMMED HERE", Pix.GREEN)
+		held_t = 0.0
+	if g.pad.trim_level:
+		g.pad.trim_level = false
+		_trim_level()
+
+
+func _trim_level() -> void:
+	g.player.trim_level()
+	g.used["trim"] = true
+	Snd.play("detent", -8.0, 1.25)
+	say("TRIMMED LEVEL" if g.player.bare else "TRIM IN THE MIDDLE", Pix.GREEN)
+
+
+## Full real: pull harder than it was built for, or dive faster, and first it creaks, then the wings are gone.
+func _strain(dt: float) -> void:
+	var p := g.player
+	creak_t -= dt
+	if not p.bare or p.wheels:
+		p.stress = maxf(p.stress - dt, 0.0)
+		return
+	var hard := p.gee / p.gmax if p.gee > 0.0 else p.gee / p.gmin
+	var fast := p.ias * 3.6 / float(g.plane.vne)
+	var add := maxf(hard - 1.08, 0.0) * 5.0 + maxf(fast - 1.0, 0.0) * 9.0
+	if add > 0.0:
+		p.stress += add * dt
+		g.shake = maxf(g.shake, 0.2 + 0.4 * p.stress)
+		if creak_t <= 0.0:
+			creak_t = 0.5
+			Snd.play("creak", -8.0 + 6.0 * p.stress, randf_range(0.85, 1.15))
+	else:
+		p.stress = maxf(p.stress - dt * 0.25, 0.0)
+	if p.stress >= 1.0:
+		g.say_feed("WINGS TORN OFF", Pix.RED)
+		Snd.play("rip", 2.0, 0.8)
+		g._smash(p.position, false, "wings torn off")
+
+
+## Standing on the engine close to the ground: dust, or spray, in a ring that runs outwards.
+func _down_wash(dt: float) -> void:
+	var p := g.player
+	wash_t -= dt
+	if not p.jump or p.nozzle < 0.4 or p.thrust < 0.25 or p.low > 42.0 or wash_t > 0.0:
+		return
+	wash_t = 0.03
+	var strong := (1.0 - p.low / 42.0) * p.thrust
+	var y := World.floor_y(p.position.x, p.position.z)
+	var wet := y <= 0.05
+	for i in 2:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var at := Vector3(p.position.x, y + 0.8, p.position.z) + way * randf_range(4.0, 9.0)
+		if wet:
+			g.fx.puff(at, way * randf_range(16.0, 30.0) + Vector3.UP * randf_range(2.0, 7.0), 1.4, 6.5, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -5.0, 1.4)
+		else:
+			g.fx.puff(at, way * randf_range(16.0, 30.0) + Vector3.UP * randf_range(0.5, 3.0), 2.0, 5.0 + 5.0 * strong, randf_range(0.8, 1.5), Color(0.72, 0.66, 0.54) if not g.on_strip(p.position) else Color(0.80, 0.80, 0.80), 0, 1.0, 1.4)
+
+
+# ---------------------------------------------------------------- the brake parachute
+
+func show_drogue(dt: float) -> void:
+	var p := g.player
+	var on := p.para and p.wheels
+	if drogue == null:
+		if not on:
+			return
+		drogue = Models.make("chute", 0.9)
+		g.add_child(drogue)
+		drogue.scale = Vector3.ONE * 0.1
+	var full := 0.62 if on else 0.05
+	drogue.scale = drogue.scale.lerp(Vector3.ONE * full, 1.0 - exp((-5.0 if on else -9.0) * dt))
+	if not on and drogue.scale.x < 0.09:
+		drogue.queue_free()
+		drogue = null
+		return
+	var back := p.att.z
+	var sway := Vector3(sin(g.clock * 5.1), cos(g.clock * 3.7), 0) * 0.05
+	var way := (back + Vector3.UP * (0.10 if p.speed > 20.0 else -0.25) + sway).normalized()      # the model's top points up: lay it behind us
+	var at := p.position + p.att * Vector3(0, 0.6, float(g.plane.tail) * float(g.plane.size))
+	var side := way.cross(Vector3.UP).normalized()
+	drogue.transform = Transform3D(Basis(side, way, side.cross(way)).scaled(drogue.scale), at + way * 9.0)
+
+
+# ---------------------------------------------------------------- telling the pilot, once
+
+## A new control gets one line the first time it would help. told: what this player has read before (saved with the options).
+func teach() -> void:
+	var p := g.player
+	if g.hint_t > 0.0 or p.wheels or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0:
+		return
+	var told: Dictionary = Snd.opt.told
+	var now := ""
+	if not told.has("power"):
+		now = "power"
+	elif p.jump and not told.has("jump"):
+		now = "jump"
+	elif p.bare and not told.has("trim") and air_time > 16.0:
+		now = "trim"
+	elif not told.has("flaps") and int(g.plane.flaps[0]) > 0 and air_time > 24.0 and p.gee > 3.5 and p.ias * 3.6 < float(g.plane.flaps[0]) and p.hold_now < p.gmax:
+		now = "flaps"
+	elif not told.has("rudder") and air_time > 45.0 and Main.by_pad and not Snd.opt.rudder:
+		now = "rudder"
+	if now != "":
+		told[now] = true
+		g.used.erase(now)
+		g.hint = now
+		g.hint_t = 9.0

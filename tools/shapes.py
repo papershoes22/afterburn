@@ -1,5 +1,6 @@
 """Shapes and colours for the models: used by models.py (machines) and buildings.py (what stands on the ground)."""
 import math
+from contextlib import contextmanager
 
 import bmesh
 import bpy
@@ -22,6 +23,9 @@ class Part:
     def __init__(self, name):
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.float_color.new('c')
+        self.which = self.bm.faces.layers.int.new('mv')     # which moving part a face belongs to; 0 = the plane itself
+        self.now = 0
+        self.moves = []
         PARTS[name] = self
 
     def face(self, vs, col, a=1.0):
@@ -29,9 +33,36 @@ class Part:
             f = self.bm.faces.new(vs)
         except ValueError:
             return None
+        f[self.which] = self.now
         for lp in f.loops:
             lp[self.col] = (*col, a)
         return f
+
+    @contextmanager
+    def moving(self, kind, hinge, side=0, way=1, on=0):
+        """Everything drawn inside turns about the line hinge = (from, to). Rotations are counted so that a positive one takes the back
+        edge down (lying surfaces: the line points right) or to the right (standing ones: it points up). on: the part it is fixed to."""
+        a, b = Vector(hinge[0]), Vector(hinge[1])
+        d = (b - a).normalized()
+        if abs(d.z) > max(abs(d.x), abs(d.y)):
+            d = d if d.z > 0 else -d
+        elif d.x < 0:
+            d = -d
+        self.moves.append({'kind': kind, 'side': side, 'way': way, 'on': on, 'at': [a.x, a.z, -a.y], 'axis': [d.x, d.z, -d.y]})
+        was, self.now = self.now, len(self.moves)
+        yield self.now
+        self.now = was
+
+    def hinged(self, kind, slabs, hinge=None, way=1, on=(0, 0), a=1.0):
+        """A control surface on each side: slabs = [(points, colour[, up])], given for the right. It turns about its first two points,
+        or about hinge. on: the two parts (right, left) it is fixed to."""
+        h = hinge or (slabs[0][0][0][:3], slabs[0][0][1][:3])
+        for s in (1, -1):
+            with self.moving(kind, [(s * x, y, z) for x, y, z in h], s, way, on[0 if s > 0 else 1]):
+                for q in slabs:
+                    up = q[2] if len(q) > 2 else (0, 0, 1)
+                    pts = [(s * x, y, z, t) for x, y, z, t in q[0]]
+                    self.slab(pts if s > 0 else pts[::-1], q[1], a, (s * up[0], up[1], up[2]))
 
     def solid(self, pts, faces, col, a=1.0):
         vs = [self.bm.verts.new(p) for p in pts]

@@ -7,10 +7,13 @@ var out := ""
 var pad := true
 var n := 0
 var bad := 0
+var look_now := Vector2.ZERO      # there is no real right stick here either: main.gd asks for this one
 const PAD := {"ok": JOY_BUTTON_A, "no": JOY_BUTTON_B, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT,
-	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "brake": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "swap_back": JOY_BUTTON_DPAD_LEFT, "gear": JOY_BUTTON_DPAD_DOWN}
-const KEYB := {"ok": KEY_ENTER, "no": KEY_ESCAPE, "up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "pause": KEY_P, "view": KEY_V, "roll": KEY_Q,
-	"rocket": KEY_E, "brake": KEY_CTRL, "next": KEY_TAB, "look": KEY_F, "fire": KEY_SPACE, "boost": KEY_SHIFT, "swap": KEY_R, "swap_back": KEY_T, "gear": KEY_G}
+	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "less": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "swap_back": JOY_BUTTON_DPAD_LEFT,
+	"gear": JOY_BUTTON_BACK, "flap_down": JOY_BUTTON_DPAD_DOWN, "flap_up": JOY_BUTTON_DPAD_UP, "trim": JOY_BUTTON_LEFT_STICK, "stick": JOY_BUTTON_RIGHT_STICK}
+const KEYB := {"ok": KEY_ENTER, "no": KEY_ESCAPE, "up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "pause": KEY_P, "view": KEY_V, "roll": KEY_Z,
+	"rocket": KEY_X, "less": KEY_CTRL, "next": KEY_TAB, "look": KEY_C, "fire": KEY_SPACE, "boost": KEY_SHIFT, "swap": KEY_T, "swap_back": KEY_Y, "gear": KEY_G, "flap_down": KEY_F, "flap_up": KEY_R,
+	"brake": KEY_H, "rud_left": KEY_Q, "rud_right": KEY_E, "trim_level": KEY_0, "trim_down": KEY_1, "trim_up": KEY_2, "trim_left": KEY_3, "trim_right": KEY_4, "trim_yaw_left": KEY_5, "trim_yaw_right": KEY_6}
 const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
 const LOOK := {"left": [JOY_AXIS_RIGHT_X, -1.0, KEY_J], "right": [JOY_AXIS_RIGHT_X, 1.0, KEY_L], "up": [JOY_AXIS_RIGHT_Y, -1.0, KEY_I], "down": [JOY_AXIS_RIGHT_Y, 1.0, KEY_K]}
 
@@ -22,6 +25,10 @@ func _init(main: Main) -> void:
 	if a.has("--shots"):
 		out = a[a.find("--shots") + 1].split(",")[0]
 	run.call_deferred()
+
+
+func right_stick() -> Vector2:
+	return look_now
 
 
 func pace(dt: float) -> float:
@@ -62,7 +69,9 @@ func put(what: String, down: bool) -> void:
 
 ## Leans the left stick (or holds an arrow key). There is no real stick plugged in here, so its axes are tied to the same actions first.
 func lean(way: String, down: bool, stick := STICK) -> void:
-	if pad:
+	if pad and stick == LOOK:
+		look_now = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "up": Vector2.DOWN, "down": Vector2.UP}[way] * (1.0 if down else 0.0)
+	elif pad:
 		var e := InputEventJoypadMotion.new()
 		e.axis = stick[way][0]
 		e.axis_value = float(stick[way][1]) if down else 0.0
@@ -76,13 +85,12 @@ func lean(way: String, down: bool, stick := STICK) -> void:
 
 
 func _tie() -> void:
-	for p: Array in [["fly_", STICK], ["head_", LOOK]]:
-		for w: String in p[1]:
-			var e := InputEventJoypadMotion.new()
-			e.axis = p[1][w][0]
-			e.axis_value = p[1][w][1]
-			e.device = -1
-			InputMap.action_add_event(p[0] + w, e)
+	for w: String in STICK:
+		var e := InputEventJoypadMotion.new()
+		e.axis = STICK[w][0]
+		e.axis_value = STICK[w][1]
+		e.device = -1
+		InputMap.action_add_event("fly_" + w, e)
 
 
 func wait(s: float) -> void:
@@ -116,8 +124,16 @@ func run() -> void:
 	if pad:
 		_tie()
 	await wait(1.6)
+	check("the first time it asks how to fly", s.up and s.page == "ways" and s.sel == 1)
+	await shot("ways")
+	await tap("down")
+	await tap("down")
+	check("down goes round the three ways", s.sel == 0)
+	await tap("down")
+	await tap("ok")
+	await wait(0.4)
 	await shot("title")
-	check("title is up", s.up and s.page == "title")
+	check("title is up", s.up and s.page == "title" and int(Snd.opt.steer) == 1)
 	await tap("down")
 	await tap("ok")
 	check("the bombing missions open", s.page == "sorties" and s.first == Sorties.STRIKES and s.items.size() == Sorties.LIST.size() - Sorties.STRIKES)
@@ -141,6 +157,11 @@ func run() -> void:
 	await tap("ok")
 	check("controls open", s.page == "controls")
 	await shot("controls")
+	await tap("right")
+	check("right turns the page", s.sheet == 1)
+	await shot("controls_2")
+	await tap("left")
+	check("and left turns it back", s.sheet == 0)
 	await tap("no")
 	check("back to title", s.page == "title")
 	for i in 4:
@@ -164,10 +185,18 @@ func run() -> void:
 	check("stick switches back", Snd.opt.invert == false)
 	await tap("down")
 	await tap("ok")
-	check("steering switches to easy", Snd.opt.easy == true)
+	check("steering switches to full real", int(Snd.opt.steer) == 2)
 	await shot("options")
 	await tap("ok")
-	check("steering switches back to real", Snd.opt.easy == false)
+	check("then to simple", int(Snd.opt.steer) == 0)
+	await tap("left")
+	await tap("left")
+	check("and backwards to assisted", int(Snd.opt.steer) == 1)
+	await tap("down")
+	await tap("ok")
+	check("the right stick switches to the rudder", Snd.opt.rudder == true)
+	await tap("ok")
+	check("and back to looking around", Snd.opt.rudder == false)
 	await tap("down")
 	await tap("ok")
 	check("BACK goes to title", s.page == "title")
@@ -208,16 +237,25 @@ func run() -> void:
 	await wait(1.0)
 	await shot("runway")
 	check("standing still until the throttle opens", g.player.speed < 1.0)
+	check("the flaps stand at take-off", g.player.notch == 2)
 	put("boost", true)
-	await wait(2.0)
-	check("the throttle pushes", g.player.speed > 12.0 and g.player.boost)
+	await wait(0.4)
 	put("boost", false)
-	put("brake", true)
-	await wait(1.0)
+	var set_to := g.player.lever
+	await wait(0.8)
+	check("the throttle stays where it is put", set_to > 0.2 and set_to < 0.75 and is_equal_approx(g.player.lever, set_to) and g.player.rpm > 0.15)
+	put("boost", true)
+	await wait(2.8)
+	check("all the way: the afterburner", g.player.speed > 12.0 and g.player.boost and is_equal_approx(g.player.lever, 1.1))
+	put("boost", false)
+	await wait(0.3)
+	check("it burns on with the trigger let go", g.player.boost)
+	put("less", true)
+	await wait(1.2)
 	var v := g.player.speed
 	await wait(1.0)
-	check("the wheel brakes hold", g.player.speed < v - 4.0)
-	put("brake", false)
+	check("less: engine to idle, and the wheel brakes hold", g.player.speed < v - 4.0 and g.player.lever == 0.0 and g.player.brake)
+	put("less", false)
 	put("boost", true)
 	for i in 100:
 		await wait(0.1)
@@ -231,8 +269,16 @@ func run() -> void:
 	lean("up", false)
 	await tap("gear")
 	check("the wheels come up", not g.player.gear_out)
-	await wait(5.0)
+	await tap("flap_up")
+	check("flaps up a step", g.player.notch == 1)
+	await tap("flap_up")
+	check("and all the way", g.player.notch == 0)
+	await wait(4.0)
 	put("boost", false)
+	put("less", true)
+	await wait(0.5)
+	put("less", false)
+	check("less engine, and it stays there", g.player.lever > 0.35 and g.player.lever < 0.8 and not g.player.boost)
 	lean("right", true)
 	await wait(0.45)
 	lean("right", false)
@@ -313,11 +359,19 @@ func run() -> void:
 	put("roll", false)
 	await wait(1.1)
 	v = g.player.speed
-	put("brake", true)
+	put("less", true)
 	await wait(1.8)
-	print("AB air brake: %.0f to %.0f m/s, brake %s push %.2f, climbing %.0f m/s" % [v, g.player.speed, g.player.brake, g.player.push, g.player.vel.y])
-	check("the air brake slows", g.player.speed < v - 8.0)
-	put("brake", false)
+	print("AB air brake: %.0f to %.0f m/s, brake %s lever %.2f, climbing %.0f m/s" % [v, g.player.speed, g.player.brake, g.player.lever, g.player.vel.y])
+	check("holding less opens the air brake", g.player.brake and g.player.speed < v - 8.0)
+	put("less", false)
+	await wait(0.2)
+	check("let go: it closes", not g.player.brake)
+	if not pad:
+		put("brake", true)
+		await wait(0.2)
+		check("the air brake has a key of its own", g.player.brake and g.player.lever == 0.0)
+		put("brake", false)
+	await _levers(g)
 	await tap("view")
 	await wait(1.2)
 	check("cockpit view", g.view == "cockpit" and g.seated() > 0.9)
@@ -359,13 +413,13 @@ func run() -> void:
 	await m.get_tree().process_frame
 	await m.get_tree().process_frame
 	put("next", false)
-	Snd.opt.easy = true
+	Snd.opt.steer = 0
 	a = g.player.ahead()
 	lean("right", true)
 	await wait(2.0)
 	lean("right", false)
 	check("easy steering turns right", a.cross(g.player.ahead()).y < -0.2)
-	Snd.opt.easy = false
+	Snd.opt.steer = 1
 	g.player.position.y = 1500.0
 	await tap("pause")
 	check("pause", m.paused and s.page == "pause")
@@ -379,7 +433,7 @@ func run() -> void:
 	g.hull = 1.0
 	g.safe = 0.0
 	g.hit_me(5.0, g.player.position + Vector3.UP * 20.0)
-	check("shot down: eject", g.state == "eject" and g.jets == 2)
+	check("shot down: eject (%s, %d jets, hull %d, by %s)" % [g.state, g.jets, int(g.hull), g.hurt_by], g.state == "eject" and g.jets == 2)
 	await wait(0.7)
 	await shot("eject")
 	await wait(2.4)
@@ -422,7 +476,10 @@ func run() -> void:
 	check("the way home is up", g.landing and g.goal_of == "home")
 	await tap("gear")
 	check("the wheels come down", g.player.gear_out)
-	await wait(3.0)
+	for i in 3:
+		await tap("flap_down")
+	check("the flaps go down to landing", g.player.notch == 3)
+	await wait(2.0)
 	await shot("approach")
 	put("look", true)
 	await wait(1.6)
@@ -472,8 +529,243 @@ func run() -> void:
 	await wait(2.0)
 	await shot("endless")
 	await _bomber()
+	await _hover()
+	await _drogue()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
+
+
+## Flaps, rudder, trim, and full real.
+func _levers(g: Game) -> void:
+	var p := g.player
+	_put_up(p, 200.0)
+	await tap("flap_down")
+	check("combat flaps", p.notch == 1)
+	await wait(1.0)
+	await shot("combat_flaps")
+	check("they come out", p.flap > 0.2)
+	await tap("flap_down")
+	check("too fast for the next step: refused", p.notch == 1)
+	p.vel = p.vel.normalized() * 290.0
+	await wait(0.4)
+	check("too fast for these as well: the computer takes them in", p.notch == 0)
+	_put_up(p, 200.0)
+	if pad:
+		await tap("stick")
+		check("the right stick now works the rudder", Snd.opt.rudder)
+		lean("right", true, LOOK)
+	else:
+		put("rud_right", true)
+	await wait(1.0)
+	check("rudder right: the nose goes right of the path", p.rudder > 0.9 and p.slip < -0.05)
+	check("and the head stays where it is", g.head.length() < 0.1)
+	await shot("rudder")
+	if pad:
+		lean("right", false, LOOK)
+		await tap("stick")
+		check("and looks around again", not Snd.opt.rudder)
+	else:
+		put("rud_right", false)
+		put("rud_left", true)
+		await wait(1.0)
+		check("rudder left", p.slip > 0.05)
+		put("rud_left", false)
+	await wait(0.6)
+	check("pedals free: straight again", absf(p.slip) < 0.03)
+	if pad:
+		lean("right", true)
+		await wait(0.3)
+		await tap("trim")
+		check("trim: the stick's place is its middle now", p.trim.z > 0.8 and g.hands.hush)
+		lean("right", false)
+		var t := p.trim.z
+		await wait(0.3)
+		check("and it goes on rolling with the stick let go", absf(p.rates.z) > 1.0 and is_equal_approx(p.trim.z, t) and not g.hands.hush)
+		await tap("trim", 0.8)
+		check("held down: the trim is gone", p.trim == Vector3.ZERO)
+	else:
+		for q: Array in [["trim_up", 0, 1.0], ["trim_down", 0, -1.0], ["trim_right", 2, 1.0], ["trim_left", 2, -1.0], ["trim_yaw_right", 1, 1.0], ["trim_yaw_left", 1, -1.0]]:
+			var t := p.trim[q[1]]
+			await tap(q[0], 0.4)
+			check("%s moves the trim" % q[0], (p.trim[q[1]] - t) * float(q[2]) > 0.03)
+		await tap("trim_up", 0.4)
+		await shot("trim")
+		await tap("trim_level")
+		check("0 puts it back in the middle", p.trim == Vector3.ZERO)
+	# ---- full real
+	Snd.opt.steer = 2
+	_put_up(p, 200.0)
+	await wait(0.2)
+	check("full real is on, and trimmed", p.bare and p.trim.x > 0.01)
+	p.trim_level()
+	var h := p.position.y
+	await wait(6.0)
+	check("hands off it flies on level (%.0f m)" % (p.position.y - h), absf(p.position.y - h) < 90.0)
+	await shot("full_real")
+	lean("up", true)
+	await wait(0.4)
+	check("pulling hard", p.gee > 6.0)
+	lean("up", false)
+	await wait(0.6)
+	check("let go: back to what it is trimmed for", p.gee < 3.0)
+	_put_up(p, 330.0)
+	var hull := g.hull
+	p.notch = 1
+	p.flap = 0.25
+	await wait(2.4)
+	check("flaps tear off when it is far too fast", g.hands.flaps_gone and p.notch == 0 and g.hull < hull)
+	await tap("flap_down")
+	check("and are gone", p.notch == 0)
+	g.hands.mended()
+	g.hull = 100.0
+	_put_up(p, 330.0)
+	lean("up", true)
+	var worst := 0.0
+	for i in 40:
+		await wait(0.05)
+		worst = maxf(worst, p.gee)
+		if g.state != "fly":
+			break
+	lean("up", false)
+	check("pull far too hard, far too fast: the wings come off (%.0f G)" % worst, g.state == "crash")
+	await wait(0.8)
+	await shot("wings_off")
+	g.jets = 3
+	await wait(5.0)
+	check("and a new jet comes", g.state == "fly" and p.stress == 0.0 and not g.hands.flaps_gone)
+	Snd.opt.steer = 1
+	_put_up(p, 195.0)
+	await wait(0.3)
+
+
+## Level, clean and high up, at this speed.
+func _put_up(p: Craft, v: float) -> void:
+	p.position.y = 1600.0
+	p.speed = v
+	p.face(Vector3(p.ahead().x, 0, p.ahead().z).normalized())
+	p.notch = 0
+	p.flap = 0.0
+	p.trim_level()
+	p.lever = p.lever_for(v)
+	p.rpm = p.lever
+
+
+## The jump jet: nozzles down, standing still, up, down, and off again.
+func _hover() -> void:
+	m.save.plane = "kingfisher"
+	m.fly(-1)
+	await wait(1.8)
+	var g := m.game
+	var p := g.player
+	g.skill = 0.0
+	g.safe = 9999.0
+	_put_up(p, 120.0)
+	p.position.y = maxf(World.solid_y(p.position.x, p.position.z) + 350.0, 700.0)
+	for i in 3:
+		await tap("flap_down")
+	check("the nozzles go down in three steps", p.nozzle_to > 0.9)
+	p.lever = 0.5
+	for i in 400:
+		await wait(0.1)
+		if p.speed < 5.0:
+			break
+	check("it comes to a stop in the air", p.speed < 6.0 and p.hover > 0.9)
+	await wait(3.0)
+	var at := p.position
+	await wait(5.0)
+	check("and hangs there (%.1f m in 5 s)" % at.distance_to(p.position), at.distance_to(p.position) < 12.0 and not p.stalled)
+	await shot("hover")
+	var f := p.ahead()
+	lean("right", true)
+	await wait(1.5)
+	lean("right", false)
+	check("the stick turns it on the spot", f.cross(p.ahead()).y < -0.4)
+	put("boost", true)
+	await wait(1.2)
+	put("boost", false)
+	at = p.position
+	await wait(3.0)
+	check("more engine: straight up", p.position.y > at.y + 8.0)
+	put("less", true)
+	await wait(1.4)
+	put("less", false)
+	at = p.position
+	await wait(2.0)
+	check("less: down", p.position.y < at.y - 4.0)
+	put("boost", true)
+	await wait(1.0)
+	put("boost", false)
+	for i in 3:
+		await wait(2.5)
+		await tap("flap_up")
+	await wait(5.0)
+	check("nozzles back: it flies on its wing again (%.0f m/s)" % p.speed, p.speed > 80.0 and p.nozzle < 0.05 and g.state == "fly")
+	# down on to the runway at Haven, standing on the engine, and up again
+	p.position = g.field + Vector3(8, 60, 60)
+	p.speed = 0.0
+	p.vel = Vector3.ZERO
+	p.face(Vector3.FORWARD)
+	p.speed = 0.0
+	p.vel = Vector3.ZERO
+	p.nozzle_to = 0.918
+	p.nozzle = 0.918
+	p.lever = 0.5
+	p.rpm = 0.8
+	p.thrust = 0.8
+	g.hull = 60.0
+	await wait(0.5)
+	await tap("gear")
+	await wait(2.0)
+	put("less", true)
+	await wait(0.32)
+	put("less", false)
+	await wait(5.0)
+	await shot("hover_low")
+	for i in 200:
+		await wait(0.1)
+		if p.wheels:
+			break
+	check("a landing without a runway (%.1f m/s down)" % g.touch_v, p.wheels and g.state == "fly" and g.touch_v < 4.0)
+	put("less", true)
+	await wait(1.0)
+	put("less", false)
+	await wait(4.5)
+	check("the ground crew comes", g.hull > 90.0)
+	put("boost", true)
+	await wait(2.6)
+	put("boost", false)
+	await wait(1.5)
+	check("and straight up again", not p.wheels and p.low > 3.0 and p.speed < 25.0)
+	Snd.opt.steer = 0
+	var y := p.position.y
+	lean("up", true)
+	await wait(2.5)
+	lean("up", false)
+	check("simple steering: up is up, also standing still", p.position.y > y + 6.0)
+	Snd.opt.steer = 1
+
+
+## A landing roll with the brake parachute.
+func _drogue() -> void:
+	m.save.plane = "merlin"
+	m.fly(0)
+	await wait(1.8)
+	var g := m.game
+	var p := g.player
+	p.speed = 72.0
+	p.vel = p.ahead() * 72.0
+	await tap("gear")
+	check("on the ground the wheels' button throws out the parachute", p.para and p.gear_out)
+	await wait(0.7)
+	await shot("drogue")
+	await wait(2.3)
+	var with_it := 72.0 - p.speed
+	check("it brakes (%.0f m/s in 3 s)" % with_it, with_it > 14.0 and p.wheels)
+	for i in 200:
+		await wait(0.1)
+		if not p.para:
+			break
+	check("and drops off when we are slow", not p.para and p.speed < 14.0)
 
 
 ## The bomb sight: a mission with the bomber, all through the eyepiece.
@@ -532,6 +824,7 @@ func _bomber() -> void:
 	check("flares", g.flare_t > 2.0)
 	g.player.speed = 120.0
 	g.player.vel = g.player.vel.normalized() * 120.0
+	await wait(0.1)
 	await tap("gear")
 	check("wheels down leaves the sight", g.view == "chase" and g.player.gear_out)
 	await tap("gear")

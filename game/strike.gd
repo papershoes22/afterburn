@@ -701,6 +701,12 @@ func line_up() -> Array:
 ## Meanwhile nobody holds the stick: the plane flies on level, over whatever is ahead, and once the bomb is down it circles the place.
 func fly_on() -> void:
 	var p := g.player
+	if p.hover > 0.2:                                 # standing still in the air: stay there
+		p.auto = true
+		p.want = Vector2.ZERO
+		p.push = 0.0
+		p.brake = false
+		return
 	var low := 0.0
 	for i in 9:
 		var q := p.position + p.vel * i * 0.7

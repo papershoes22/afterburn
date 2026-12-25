@@ -221,4 +221,28 @@ n_ = int(len_ * R)
 x = moving(noise(len_), 6500, 45, .28) * env(n_, .002, 1.1) * 2.0 + sweep(len_, 95, 17, k=.4) * env(n_, .003, 1.5) * 1.8
 x += low(noise(len_), 70, 3) * env(n_, .5, 2.2) * 3.0 + np.roll(moving(noise(len_), 900, 70, .5) * env(n_, .15, .9), int(.7 * R)) * .9
 save('giant', echo(np.tanh(x * 1.4), 1.4, .5, 1.6), .98)
+
+# ---- the fourth round: levers, and what gives way
+save('detent', sweep(.10, 900, 320) * env(int(.10 * R), .0004, .012) + low(noise(.10), 3200) * env(int(.10 * R), .0004, .008) * .8, .6)
+q = t(1.5)                                                # the flaps' motor: runs up, runs, stops
+n_ = len(q)
+f = 210 + 190 * np.minimum(q / .18, 1) - 60 * np.clip((q - 1.15) / .25, 0, 1)
+x = (sg.sawtooth(2 * np.pi * np.cumsum(f) / R) * .16 + np.sin(2 * np.pi * np.cumsum(f * 2) / R) * .20 + band(noise(1.5), 900, 2600) * .16) * np.minimum(q / .05, 1) * np.clip((1.38 - q) / .10, 0, 1)
+thud = low(noise(.12), 900) * env(int(.12 * R), .001, .03)
+x[int(1.34 * R):int(1.34 * R) + len(thud)] += thud * 1.1
+save('flaps', low(x, 3600), .55)
+n_ = int(1.3 * R)                                         # the afterburner catches
+save('light', echo(np.tanh((low(noise(1.3), 170) * env(n_, .012, .22) * 3.2 + moving(noise(1.3), 380, 1700, .5, kind='low') * env(n_, .05, .34) * .8) * 1.2), .3, .25), .85)
+n_ = int(.62 * R)                                         # metal under too much load
+x = np.zeros(n_)
+for f, d in ((118, .20), (187, .16), (309, .11), (472, .07)):
+    x += sg.sawtooth(2 * np.pi * np.cumsum(f * (1 + .22 * low(rng.uniform(-1, 1, n_), 24) * 3)) / R) * env(n_, .02, d) * (118 / f) ** .4
+save('creak', band(x, 90, 1900) + (rng.random(n_) > .9965) * rng.uniform(-1, 1, n_) * env(n_, .05, .22) * 1.1, .7)
+n_ = int(1.6 * R)                                         # and when it goes
+x = moving(noise(1.6), 5200, 300, .4) * env(n_, .001, .24) * 1.7 + low(noise(1.6), 420) * env(n_, .001, .13) * 2.4
+for _ in range(16):
+    a = int(rng.uniform(.0, .7) * R)
+    b = band(noise(.16), 700, 4200) * env(int(.16 * R), .0005, .022) * rng.uniform(.6, 1.6)
+    x[a:a + len(b)] += b[:max(n_ - a, 0)]
+save('rip', echo(np.tanh(x * 1.3), .35, .3), .95)
 print()

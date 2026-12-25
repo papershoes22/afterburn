@@ -20,7 +20,15 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser if
   the graphics chip needs over 11.5 ms for 4 s.
 - `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
-  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's five planes, all their numbers.
+  really lies, `frame` = the same nose without the bank. `planes.gd` = the player's eight planes, all their numbers and limits.
+- Three ways to steer (`Snd.opt.steer`): 0 simple (`auto` + `want`, the engine follows `push`), 1 assisted (`_by_hand`: the stick asks for G, a
+  computer keeps the path), 2 full real (`bare`, `_full_real`: the stick sets the wing's angle; trim, spins, no limits). In 1 and 2 the engine follows
+  `lever` (0 to 1, up to 1.1 with the afterburner) while `by_lever` is on. Enemies, Bishop and every autopilot use `push`.
+- `hands.gd` (`game.hands`) = throttle, flaps, nozzles, trim, wheels, brake parachute, what tears off, and the one-line tips a player sees once
+  (`teach`). `HANDS` and `KEYS` in `main.gd` = every key and button. The right stick is head or rudder (`Snd.opt.rudder`, R3).
+- Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
+  faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
+  `data/moves.json` with their hinges. `Craft.dress_plane` puts them together, `_show_surfaces` turns them.
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
   `STRIKES` on they are the bombing missions (their own list on the title, all open from the start).
@@ -47,7 +55,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   -1 = Endless). More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
-- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look.sh world` / `look_models.tscn --only merlin` = pictures;
+- `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_hands.tscn` what throttle, flaps, trim, full real, spins and
+  the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
+  the planes with everything moving. `play.sh ... --full` and `--easy` fly the other two ways of steering. `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
@@ -63,6 +73,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Smoke, fire and dust share one ring of particles (`Fx.PUFFS`): too many at once and the newest wipe out the first. A big blast that sets off
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
+- A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd`.
+- `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
+- An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
 
 ## Making a release

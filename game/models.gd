@@ -2,6 +2,7 @@ class_name Models
 ## The machines' meshes, read once from data/models.bin.gz (tools/models.py makes it).
 
 static var meshes := {}
+static var moves := {}            # which parts of a plane move, and about which line (data/moves.json)
 
 
 static func _load() -> void:
@@ -20,6 +21,12 @@ static func _load() -> void:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, 0)
 		meshes[part] = m
+
+
+static func moving(part: String) -> Array:
+	if moves.is_empty():
+		moves = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves.json"))
+	return moves.get(part, [])
 
 
 static func mesh(part: String) -> ArrayMesh:

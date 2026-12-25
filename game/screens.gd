@@ -3,6 +3,11 @@ extends Control
 ## Title, sortie list, pause, options, controls, results and the ending.
 
 const LOGO := preload("res://art/logo.png")
+const WAYS := [
+	["SIMPLE", "Push the stick where you want to go.", ["The jet banks, trims, sets its flaps and", "keeps its speed by itself.", "Hold the throttle for power."]],
+	["ASSISTED", "You fly, a computer helps.", ["Roll and pull. Throttle, flaps, rudder and", "air brake are yours. Let go of the stick and", "it keeps its path. It guards you from stalls."]],
+	["FULL REAL", "Nobody helps you.", ["Everything by hand, and it needs trimming.", "Pull too hard and the wings come off. Too fast", "and the flaps do. It stalls, and it spins."]],
+]
 
 var m: Main
 var up := false
@@ -14,6 +19,7 @@ var res := {}
 var back_to := ""
 var map: ColorRect
 var pick := 0
+var sheet := 0                    # which page of the controls
 var first := 0                    # which sortie the list on the screen starts with
 
 
@@ -70,6 +76,11 @@ func _open(p: String, list: Array, at := 0) -> void:
 	map.visible = p == "sorties"
 
 
+## Asked once, the first time: how do you want to fly? (Later on it is in the options.)
+func show_ways() -> void:
+	_open("ways", ["SIMPLE", "ASSISTED", "FULL REAL"], int(Snd.opt.steer))
+
+
 func show_title() -> void:
 	_open("title", ["CAMPAIGN", "BOMBING MISSIONS", "ENDLESS", "CONTROLS", "OPTIONS", "QUIT"])
 
@@ -96,11 +107,12 @@ func show_pause() -> void:
 
 func show_options(from: String) -> void:
 	back_to = from
-	_open("options", ["MUSIC", "SOUND", "VOICES", "RUMBLE", "STICK UP", "STEERING", "BACK"])
+	_open("options", ["MUSIC", "SOUND", "VOICES", "RUMBLE", "STICK UP", "STEERING", "RIGHT STICK", "BACK"])
 
 
 func show_controls(from: String) -> void:
 	back_to = from
+	sheet = 0
 	_open("controls", ["BACK"])
 
 
@@ -131,6 +143,9 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 		Snd.play("move", -12.0)
 	if step.x != 0 and page == "options":
 		_turn(step.x)
+	if step.x != 0 and page == "controls":
+		sheet = 1 - sheet
+		Snd.play("move", -10.0)
 	if ok and t > 0.25:
 		_ok()
 	elif no and t > 0.15:
@@ -146,6 +161,10 @@ func _ok() -> void:
 	var it: String = items[sel] if not items.is_empty() else ""
 	Snd.play("accept", -8.0)
 	match page:
+		"ways":
+			Snd.opt.steer = sel
+			m.store()
+			show_title()
 		"title":
 			match it:
 				"CAMPAIGN": show_sorties()
@@ -227,7 +246,8 @@ func _turn(way: int) -> void:
 			Snd.opt.rumble = not Snd.opt.rumble
 			Snd.rumble(0.6, 0.6, 0.2)
 		"STICK UP": Snd.opt.invert = not Snd.opt.invert
-		"STEERING": Snd.opt.easy = not Snd.opt.easy
+		"STEERING": Snd.opt.steer = posmod(int(Snd.opt.steer) + way, WAYS.size())
+		"RIGHT STICK": Snd.opt.rudder = not Snd.opt.rudder
 		_: return
 	Snd.volumes()
 	Snd.play("move", -8.0)
@@ -243,6 +263,7 @@ func _draw() -> void:
 	var mid := roundf(w * 0.5)
 	match page:
 		"title": _title(w, h)
+		"ways": _ways(w, h)
 		"sorties": _sorties(w, h)
 		"pause":
 			draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.62))
@@ -256,6 +277,10 @@ func _draw() -> void:
 		"ending": _ending(w, h)
 	if page == "hangar":
 		Pix.text(self, Vector2(mid, h - 14), "%s %s: CHOOSE    %s: FLY    %s: BACK" % ["<", ">", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+	elif page == "ways":
+		Pix.text(self, Vector2(mid, h - 14), "%s: CHOOSE" % Main.key("ok"), Pix.DIM, 1, 1)
+	elif page == "controls":
+		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % ["FIGHTING" if sheet == 0 else "FLYING", Main.key("no")], Pix.DIM, 1, 1)
 	elif page != "title":
 		var foot := "%s: SELECT    %s: BACK" % [Main.key("ok"), Main.key("no")]
 		Pix.text(self, Vector2(mid, h - 14), foot, Pix.DIM, 1, 1)
@@ -284,6 +309,22 @@ func _title(w: float, h: float) -> void:
 	if int(m.save.best) > 0:
 		Pix.text(self, Vector2(w - 6, h - 12), "ENDLESS BEST %d  WAVE %d" % [int(m.save.best), int(m.save.best_wave)], Pix.GOLD, 1, 2)
 	Pix.text(self, Vector2(6, h - 12), "%s: SELECT" % Main.key("ok"), Pix.DIM)
+
+
+func _ways(w: float, h: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.70))
+	var mid := roundf(w * 0.5)
+	Pix.text(self, Vector2(mid, 16), "HOW DO YOU WANT TO FLY?", Pix.PAPER, 2, 1)
+	for i in WAYS.size():
+		var y := 44.0 + i * 64.0
+		var on := i == sel
+		Pix.panel(self, Rect2(mid - 146, y, 292, 58), Color(Pix.FIRE, 0.92) if on else Color(0.07, 0.09, 0.15, 0.85))
+		Pix.text(self, Vector2(mid - 136, y + 6), WAYS[i][0], Color.WHITE if on else Pix.GOLD)
+		Pix.text(self, Vector2(mid + 136, y + 6), WAYS[i][1], Color.WHITE if on else Pix.PAPER, 1, 2)
+		var lines: Array = WAYS[i][2]
+		for k in lines.size():
+			Pix.text(self, Vector2(mid - 136, y + 20 + k * 11), lines[k], Color(1, 1, 1, 0.92) if on else Color(0.72, 0.76, 0.84))
+	Pix.text(self, Vector2(mid, 238), "YOU CAN CHANGE THIS ANY TIME: OPTIONS, STEERING", Pix.DIM, 1, 1)
 
 
 func _sorties(w: float, h: float) -> void:
@@ -334,7 +375,7 @@ func _options(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	Pix.text(self, Vector2(mid, 40), "OPTIONS", Pix.PAPER, 2, 1)
 	for i in items.size():
-		var y := 78.0 + i * 20.0
+		var y := 66.0 + i * 18.0
 		var on := i == sel
 		if on:
 			Pix.panel(self, Rect2(mid - 112, y - 5, 224, 17), Color(Pix.FIRE, 0.92))
@@ -346,8 +387,17 @@ func _options(w: float, h: float) -> void:
 			var v: float = [Snd.opt.music, Snd.opt.sound, Snd.opt.voice][i]
 			Pix.bar(self, Vector2(mid + 14, y + 1), 10, v / 10.0, Color.WHITE if on else Pix.GOLD, Color(0.1, 0.11, 0.16, 0.8), Vector2(7, 5))
 		else:
-			var v: String = ("ON" if Snd.opt.rumble else "OFF") if i == 3 else (("DIVES" if Snd.opt.invert else "CLIMBS") if i == 4 else ("EASY" if Snd.opt.easy else "REAL"))
+			var v: String = {"RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0],
+				"RIGHT STICK": "RUDDER" if Snd.opt.rudder else "LOOK AROUND"}[items[i]]
 			Pix.text(self, Vector2(mid + 104, y), v, Color.WHITE if on else Pix.GOLD, 1, 2)
+	var tip: String = ""
+	if items[sel] == "STEERING":
+		tip = " ".join(WAYS[int(Snd.opt.steer)][2])
+	elif items[sel] == "RIGHT STICK":
+		tip = "Press the right stick in to change this in flight."
+	var lines := Pix.wrap(tip, 52)
+	for i in lines.size():
+		Pix.text(self, Vector2(mid, 66.0 + items.size() * 18.0 + 4.0 + i * 10.0), lines[i], Color(0.72, 0.76, 0.84), 1, 1)
 
 
 func _hangar(w: float, h: float) -> void:
@@ -357,7 +407,7 @@ func _hangar(w: float, h: float) -> void:
 	Pix.text(self, Vector2(mid, 9), "CHOOSE YOUR PLANE", Pix.PAPER, 1, 1)
 	Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
 	for i in items.size():                            # one dot for each
-		draw_rect(Rect2(mid - items.size() * 5 + i * 10, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
+		draw_rect(Rect2(mid - items.size() * 5 + i * 10 + 2, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
 	var y := h - 111.0
 	draw_rect(Rect2(0, y - 6, w, h - y + 6), Color(0.03, 0.04, 0.09, 0.70))
 	draw_rect(Rect2(0, y - 6, w, 1), Color(Pix.FIRE, 0.9))
@@ -371,6 +421,13 @@ func _hangar(w: float, h: float) -> void:
 	var lines := Pix.wrap(p.text, 33)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
+	var limits: Array = p.flaps                       # how fast is too fast for what (km/h)
+	var steps := []
+	for i in 3:
+		if int(limits[i]) > 0 and not p.get("jump", false):
+			steps.append("%d" % int(limits[i]))
+	Pix.text(self, Vector2(x, y + 60), "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	Pix.text(self, Vector2(x, y + 70), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []
 	for k: String in p.load:
@@ -394,13 +451,25 @@ func _hangar(w: float, h: float) -> void:
 func _controls(w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))
 	var mid := roundf(w * 0.5)
-	Pix.text(self, Vector2(mid, 10), "CONTROLS", Pix.PAPER, 2, 1)
-	var rows := [["steer", "Roll left and right. Roll, then pull, to turn"], ["head", "Look around"], ["boost", "Throttle. All the way: afterburner"], ["brake", "Air brake. On the ground: wheel brakes"], ["fire", "Gun. Let it cool or it jams"],
-		["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["roll", "Barrel roll, or flares. Throws off missiles"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["next", "Lock on to the next target"], ["look", "Hold after a drop: bomb camera. Or look at the target"], ["gear", "Wheels up or down"], ["pause", "Pause"]]
-	if Snd.opt.easy:
-		rows[0][1] = "Steer. The jet banks and pulls by itself"
+	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
+	var flying := [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
+		["less", "Less. Keep holding: air brake. On the ground: brakes"], ["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"],
+		["gear", "Wheels. Rolling after a landing: brake parachute"], ["rudder", "Rudder. R3 changes the right stick over"], ["trim", "Trim: the stick's place now becomes its middle"], ["trim_level", "Trim for level flight at this speed"],
+		["head", "Look around"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["pause", "Pause"]]
+	if not Main.by_pad:
+		flying[6][1] = "Rudder"
+		flying[7][1] = "Trim: 1 2 nose, 3 4 roll, 5 6 rudder"
+		flying.insert(3, ["brake", "Air brake"])
+	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Lock on to the next target"],
+		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"]]
+	if Snd.easy():
+		flying[0][1] = "Steer. The jet banks and pulls by itself"
+		flying[1][1] = "Hold: engine. All the way: afterburner"
+		flying[2][1] = "Air brake. On the ground: wheel brakes"
+	var rows := flying if sheet == 0 else fighting
+	Pix.text(self, Vector2(mid, 28), "FLYING" if sheet == 0 else "FIGHTING", Pix.FIRE, 1, 1)
 	for i in rows.size():
-		var y := 36.0 + i * 16.0
+		var y := 43.0 + i * 16.0
 		var label: String = Main.key(rows[i][0])
 		var wide := maxf(Pix.wide(label) + 10.0, 24.0)
 		Pix.panel(self, Rect2(mid - 120 - wide, y - 4, wide, 14), Color(0.16, 0.18, 0.26))

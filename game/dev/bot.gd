@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 campaign, 13-18 bombing missions, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S  --fast N  --secs S  --lose  --god  --bench
+##   --sortie N (0-12 campaign, 13-18 bombing missions, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S  --fast N  --secs S  --lose  --god  --easy  --full (full real)
 
 var m: Main
 var started := false
@@ -27,6 +27,10 @@ var lane := 0.0
 var final := false
 var watch := 0.0
 var swap_t := 0.0
+var want_push := 0.0
+var want_brake := false
+var want_speed := 0.0
+var flap_t := 0.0
 
 
 func _init(main: Main) -> void:
@@ -36,7 +40,7 @@ func _init(main: Main) -> void:
 		if a[i].begins_with("--"):
 			o[a[i].substr(2)] = a[i + 1] if i + 1 < a.size() and not a[i + 1].begins_with("--") else "1"
 	fast = int(o.get("fast", "1"))
-	Snd.opt.easy = o.has("easy")
+	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else 1)
 	m.save.plane = o.get("plane", "merlin")
 	seed(int(o.get("seed", "7")))
 	if o.has("vol"):
@@ -56,7 +60,57 @@ func times() -> int:
 	return fast
 
 
+func right_stick() -> Vector2:
+	return Vector2.ZERO
+
+
 func play(g: Game, dt: float) -> void:
+	want_push = 0.0
+	want_brake = false
+	_play(g, dt)
+	if started and g.state == "fly" and not g.strike.watching:
+		_give(g, dt * fast)
+
+
+## Works the throttle and the flaps the way a person would.
+func _give(g: Game, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	p.brake = want_brake
+	if Snd.easy():
+		p.more = want_push
+		return
+	var to := 1.1 if want_push > 0.6 else (1.0 if want_push > 0.0 else 0.0)
+	if want_push <= 0.0 and not me.wheels:            # hold a speed
+		var hold := want_speed if want_speed > 0.0 else float(me.cruise)
+		to = clampf(me.lever_for(hold) + (hold - me.speed) * 0.02 + me.vel.y / maxf(me.speed, 1.0) * 1.2, 0.0, 1.0)
+	want_speed = 0.0
+	if not me.burner:
+		to = minf(to, 1.0)
+	p.more = clampf((to - me.lever) * 9.0, 0.0, 1.0)
+	p.less = 1.0 if me.lever > to + 0.04 else 0.0
+	flap_t -= dt
+	if me.jump or flap_t > 0.0 or g.hands.flaps_gone:
+		return
+	var limits: Array = g.plane.flaps
+	var step := 0
+	if g.landing or home:
+		step = 3 if me.gear_out and me.ias * 3.6 < float(limits[2]) * 0.93 else (2 if me.ias * 3.6 < float(limits[1]) * 0.9 and me.gear_out else 0)
+	elif me.wheels or me.air_t < 3.5:
+		step = 2
+	elif int(limits[0]) > 0 and me.gee > 5.0 and me.ias * 3.6 < float(limits[0]) * 0.85 and me.hold_now < me.gmax * 0.9:
+		step = 1
+	elif me.notch == 1 and me.ias * 3.6 < float(limits[0]) * 0.9 and me.gee > 3.0:
+		step = 1
+	if step != me.notch:
+		p.flaps = signi(step - me.notch)
+		flap_t = 0.5
+	if me.gear_out and not me.wheels and me.air_t > 2.5 and not g.landing and not home:       # in full real nobody else pulls them up
+		p.gear = true
+		flap_t = 0.5
+
+
+func _play(g: Game, dt: float) -> void:
 	if not started:
 		started = true
 		if o.has("sortie"):
@@ -79,7 +133,12 @@ func play(g: Game, dt: float) -> void:
 		g.hull = 100.0
 	var p := g.pad
 	for k: String in p:
-		p[k] = Vector2.ZERO if k in ["steer", "head"] else (0.0 if k == "push" else false)
+		match typeof(p[k]):
+			TYPE_BOOL: p[k] = false
+			TYPE_INT: p[k] = 0
+			TYPE_FLOAT: p[k] = 0.0
+			TYPE_VECTOR2: p[k] = Vector2.ZERO
+			TYPE_VECTOR3: p[k] = Vector3.ZERO
 	view_t += dt * fast
 	if o.has("head"):                                 # --head 0.4,0.1: look that way
 		var hd: PackedStringArray = (o.head as String).split(",")
@@ -92,7 +151,7 @@ func play(g: Game, dt: float) -> void:
 	elif g.view != want_view and g.state == "fly" and g.view_t >= 1.0 and not (want_view == "sight" and (g.landing or home or not "sight" in g.views())):
 		p.view = true
 	if g.state == "fly" and g.player.wheels and not g.landing and not home:
-		p.push = 1.0 if g.state_t > 1.0 else 0.0
+		want_push = 1.0 if g.state_t > 1.0 else 0.0
 		p.steer = Vector2(0, 0.6 if g.player.speed > 64.0 else 0.0)
 		return
 	if o.has("land") and g.player.air_t > 5.0 and not g.player.wheels and lane == 0.0 and not home:
@@ -106,7 +165,7 @@ func play(g: Game, dt: float) -> void:
 		return
 	if o.has("up"):                                   # --up 20000: as fast and as high as it goes
 		var want_h := float(o.up)
-		p.push = 1.0
+		want_push = 1.0
 		var low := g.player.position.y < 900.0
 		var y := 0.0 if g.player.mach < 0.93 and not low else (0.75 if g.player.position.y < want_h - 1500.0 else clampf((want_h - g.player.position.y) * 0.0004 - g.player.vel.y * 0.002, -0.3, 0.3))
 		if low:
@@ -186,11 +245,11 @@ func play(g: Game, dt: float) -> void:
 		_hands(g)
 	var nose := me.ahead().angle_to(lead)
 	if o.has("log") and int(clock / 2.0) != int((clock - dt * fast) / 2.0):
-		print("AB  t%4d %s d%5d nose %3d  me %3d m/s %4.1fG h%5d aoa %2d push %.0f brk %s | he %3d m/s %4.1fG h%5d %s" % [int(clock), who.type, int(dist), int(rad_to_deg(nose)), int(me.speed), me.gee, int(me.position.y), int(rad_to_deg(me.aoa)), p.push, p.brake, int(who.speed), who.gee, int(who.position.y), who.mode])
+		print("AB  t%4d %s d%5d nose %3d  me %3d m/s %4.1fG h%5d aoa %2d thr %.2f brk %s | he %3d m/s %4.1fG h%5d %s" % [int(clock), who.type, int(dist), int(rad_to_deg(nose)), int(me.speed), me.gee, int(me.position.y), int(rad_to_deg(me.aoa)), me.lever, me.brake, int(who.speed), who.gee, int(who.position.y), who.mode])
 	p.fire = nose < 0.09 and dist < 950.0 and not g.jammed and g.heat < 0.9
 	p.rocket = g.lock >= 1.0 and g.rack >= 1.0 and nose < 0.35 and dist < 1300.0 and dist > 200.0 and randf() < 0.03
-	p.push = 1.0 if dist > 1300.0 or me.speed < 170.0 else 0.0
-	p.brake = dist < 450.0 and nose < 0.6 and (me.vel - who.vel).dot(lead.normalized()) > 45.0
+	want_push = 1.0 if dist > 1300.0 or me.speed < 170.0 else 0.0
+	want_brake = dist < 450.0 and nose < 0.6 and (me.vel - who.vel).dot(lead.normalized()) > 45.0
 	for r in g.rockets:
 		if not r.mine and not r.lost and r.target == me and r.position.distance_to(me.position) < 200.0 and randf() < 0.25:
 			p.roll = true
@@ -226,7 +285,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 	_hands(g)
 	if g.view == "sight":                             # through the sight the stick only nudges
 		p.steer = Vector2(clampf(-f.signed_angle_to(dir, Vector3.UP) * 9.0, -1.0, 1.0), clampf((high - g.strike.hold) / 80.0, -1.0, 1.0))
-	p.push = 1.0 if me.speed < 150.0 else 0.0
+	want_push = 1.0 if me.speed < 150.0 else 0.0
 	if not g.drop_at.is_empty() and g.arm == "bomb" and g.kind == kind:
 		var hit: Vector3 = g.drop_at[0]
 		var on := false
@@ -263,7 +322,7 @@ func _land(g: Game, dt: float) -> void:
 	var me := g.player
 	var p := g.pad
 	if me.wheels:
-		p.brake = true
+		want_brake = true
 		p.steer = Vector2(clampf((g.field.x - me.position.x) * 0.05 * -signf(me.ahead().z) - me.ahead().x * -signf(me.ahead().z) * 2.0, -0.5, 0.5), 0)
 		if home and (g.service < 0.0 or me.speed < 1.0 and g.bombs >= Planes.bombs(g.plane) and g.hull >= float(g.plane.hull)):
 			home = false
@@ -278,24 +337,28 @@ func _land(g: Game, dt: float) -> void:
 	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
 		print("AB  land final %s lane %d d %6d x %5d h %4d  %3d m/s sink %.1f aoa %2d gear %.1f bank %3d" % [final, int(lane), int(d), int(x), int(me.position.y - g.field.y), int(me.speed), -me.vel.y, int(rad_to_deg(me.aoa)), me.gear, int(rad_to_deg(me.bank))])
 	if not final:
+		if me.gear_out and me.ias * 3.6 > float(g.plane.wheels) * 0.85:       # going round again: put them away
+			p.gear = true
 		var start := g.field + Vector3(0, 330, lane * (470.0 + 4300.0))
 		var to := start - me.position
 		to.y = clampf(to.y, -350.0, 350.0)
 		me.aim_at(to, 2.5)
-		p.brake = to.length() < 2500.0 and me.position.y > start.y - 70.0
-		p.push = 0.8 if me.position.y < start.y - 70.0 else 0.0
+		want_brake = to.length() < 2500.0 and me.position.y > start.y - 70.0
+		want_push = 0.8 if me.position.y < start.y - 70.0 else 0.0
+		want_speed = 150.0
 		_hands(g)
 		if Vector2(to.x, to.z).length() < 700.0 and me.position.y > start.y - 70.0:        # (there is a hill under the way in from the south)
 			final = true
 		return
-	if not me.gear_out and me.speed < 160.0:
+	if not me.gear_out and me.ias * 3.6 < float(g.plane.wheels) * 0.96:
 		p.gear = true
-	p.brake = me.speed > 100.0
+	want_speed = clampf(me.stall_speed() * 1.75, 66.0, 84.0)
+	want_brake = me.speed > 100.0
 	var look := 650.0
 	var goal := Vector3(g.field.x, g.field.y + 5.0 + maxf(d - look + 180.0, 0.0) * 0.0612, me.position.z - lane * look)
 	if d < 120.0:
 		goal.y = g.field.y - 1.0 + (me.position.y - g.field.y) * 0.5
-	var dir := (goal - me.position).normalized() + Vector3.UP * me.aoa * 0.9
+	var dir := (goal - me.position).normalized() + Vector3.UP * me.aoa
 	if d < 700.0:                                     # over the last trees: by how fast we sink
 		var high := me.position.y - me.leg - g.field.y - 0.8
 		var path := maxf(d + 60.0, 0.0) * 0.0612
@@ -334,12 +397,22 @@ func _raw(g: Game) -> void:
 				me.aim_at(me.ahead() * 0.5 + out_dir, 3.2)
 				break
 	var w := me.want.limit_length(1.0)
-	if Snd.opt.easy:
+	if Snd.easy():
 		g.pad.steer = w
 		return
 	me.want = w
-	var most := 0.6125 * Craft.air(me.position.y) * me.speed * me.speed * me.grip
+	var most := 0.6125 * Craft.air(me.position.y) * me.speed * me.speed * me.grip * me.more_lift()
 	var c := me._autopilot(most, me.vel.normalized())
+	if me.bare:                                       # by hand: the wing's angle that gives this pull at this speed
+		var carry := maxf(most, 1.0)
+		var hi := minf(1.25, me.gmax * 1.35 * Craft.G / carry)
+		var lo := maxf(-0.62, me.gmin * 1.35 * Craft.G / carry)
+		var mid := clampf(me.trim.x * 0.5 + me._off_trim(), lo, hi)
+		var x := clampf(c.y * Craft.G / carry, -0.5, 0.92)
+		var k := (x - mid) / maxf(hi - mid, 0.01) if x > mid else (x - mid) / maxf(mid - lo, 0.01)
+		var r := c.x - me.trim.z * 0.35 - me.lopsided * 0.16
+		g.pad.steer = Vector2(signf(r) * pow(minf(absf(r), 1.0), 1.0 / 1.4), signf(k) * pow(clampf(absf(k), 0.0, 1.0), 1.0 / 1.3))
+		return
 	var tilt := atan2(me.att.x.y, me.att.y.y)
 	var flat := sqrt(maxf(1.0 - me.att.z.y * me.att.z.y, 0.0))
 	var hold := lerpf(cos(tilt), 1.0 / maxf(cos(tilt), 0.26), 1.0 - smoothstep(1.15, 1.5, absf(tilt))) * flat
