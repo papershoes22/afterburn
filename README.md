@@ -110,12 +110,33 @@ stands still while the game is off.
 3. **Clear the way.** You take off from your own island. When the flak is silent, three landing ships come in, and two transports behind them.
    Gunboats and fighters go for the ships. One has to reach the beach, but the more get through, the more guns the island will have.
 4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
-5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, or wait for them at the beach with your own flak.
+5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, wait for them at the beach, or sit down at one of your own guns.
    If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
 
 ![Landing ships on their way in](pictures/landing.png)
 
-An island that is cut off from its friends runs out of guns, theirs and yours. The last island is their headquarters: bring something heavy.
+### Building, supplies, and the big rocket
+
+None of this takes a day, and all of it is up to you: as long as you don't touch it, command builds and sends by itself.
+
+![Placing a coast gun](pictures/defenses.png)
+
+- **Build defenses** on any island of yours: flak, coast guns, launchers with a radar, generators, tanks, a depot. You put each one where you want it. The
+  map shows what it reaches from there: mountains are in the way, high ground helps, and gold means crossfire. The arrows are the
+  beaches where ships can land, with the seconds your coast guns have them in their sights. The enemy likes the red ones.
+- **Power.** Coast guns, launchers and radar need generators. Too few, or one bombed, and all of them go dark at once.
+- **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
+  Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.
+- **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
+- **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like.
+- **The big rocket.** One island has the launch site, a different one in every war. For six fuel you launch a satellite (you see every gun they have, and hear
+  of attacks a day earlier) or crates for an island in need. Land the booster, and the next rocket is ready in two days instead of three. If they hold
+  the site, their satellite sees you: then nobody sneaks in below their radar, and they know where your guns are.
+
+![At a coast gun](pictures/coastgun.png)
+
+An island of theirs that is cut off from its friends runs out of guns. One of yours gets no more supplies, except from above. The last
+island is their headquarters: bring something heavy.
 
 ## The war
 

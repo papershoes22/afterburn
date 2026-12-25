@@ -820,33 +820,20 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 	var p := g.beach.post
 	if p.gun == null:
 		return
-	var o := (Vector2(w, h) * 0.5).round()
+	var mid := (Vector2(w, h) * 0.5).round()
 	var ready := p.wait <= 0.0 and not g.jammed
-	var col := Color(1.0, 0.72, 0.35, 0.95) if ready else Color(1.0, 0.45, 0.30, 0.55)
-	match p.gun.type:
-		"flak":
-			for r: float in [13.0, 34.0]:
-				var n := int(r * 2.6)
-				for i in n:
-					c.draw_rect(Rect2((o + Vector2.from_angle(i * TAU / n) * r).round(), Vector2.ONE), Color(col, 0.55 if r > 20.0 else 0.95))
-			_cross(c, o, col)
-		"coast":                                      # a line with marks for how far to aim ahead
-			for s: float in [-1.0, 1.0]:
-				Pix.line(c, o + Vector2(s * 6, 0), o + Vector2(s * 74, 0), col)
-				for i in 5:
-					Pix.line(c, o + Vector2(s * (14 + i * 14), -3 if i % 2 else -2), o + Vector2(s * (14 + i * 14), 3 if i % 2 else 2), col)
-			Pix.line(c, o + Vector2(0, 6), o + Vector2(0, 34), col)
-			c.draw_rect(Rect2(o, Vector2.ONE), col)
-			for f in g.foes:                          # where the shell and the ship meet
-				if f.side == 1 and f.alive() and f.kind == "sea" and f.position.distance_to(g.player.position) < 4200.0:
-					var q := _see(Post.lead(g.player.position, f))
-					if q.z > 0.0:
-						_ring(c, Vector2(q.x, q.y).round(), 5.0, Pix.GOLD)
-		"sam":
-			_bracket(c, o, 30.0, col, 8.0)
-			_cross(c, o, col)
-			if g.lock >= 1.0 and ready:
-				Pix.text(c, o + Vector2(0, 40), "LOCKED", Pix.RED, 1, 1)
+	var tint := Color(1.0, 0.78, 0.38) if ready else Color(1.0, 0.50, 0.34, 0.85)
+	for o: Vector2 in [mid + Vector2.ONE, mid]:       # (a dark one behind it: it has to be seen before a bright sky, too)
+		_gun_sight(c, p.gun.type, o, tint if o == mid else Color(0.03, 0.03, 0.06, 0.75))
+	if p.gun.type == "coast":
+		for f in g.foes:                              # where the shell and the ship meet
+			if f.side == 1 and f.alive() and f.kind == "sea" and f.position.distance_to(g.player.position) < 4200.0:
+				var q := _see(Post.lead(g.player.position, f))
+				if q.z > 0.0:
+					_ring(c, Vector2(q.x + 1, q.y + 1).round(), 5.0, Color(0.03, 0.03, 0.06, 0.75))
+					_ring(c, Vector2(q.x, q.y).round(), 5.0, Pix.GOLD)
+	elif p.gun.type == "sam" and g.lock >= 1.0 and ready:
+		Pix.text(c, mid + Vector2(0, 40), "LOCKED", Pix.RED, 1, 1)
 	blips(c, map.position + map.size * 0.5, map.size)
 	Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
 	var y := h - 37.0
@@ -861,6 +848,26 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 		Pix.bar(c, Vector2(w - 62, y + 11), 10, clampf(1.0 - p.wait / all, 0.0, 1.0), Pix.GREEN if ready else Pix.GOLD)
 	Pix.text(c, Vector2(w - 92, y + 20), "%d GUNS LEFT" % p.usable().size() if p.usable().size() > 1 else "THE LAST GUN", Pix.DIM if p.usable().size() > 1 else Pix.RED)
 	Pix.text(c, Vector2(w * 0.5, h - 13), "%s: OTHER KIND   %s: NEXT GUN" % [Main.key("seat"), Main.key("swap")], Color(Pix.DIM, 0.9), 1, 1)
+
+
+func _gun_sight(c: Control, kind: String, o: Vector2, col: Color) -> void:
+	match kind:
+		"flak":
+			for r: float in [13.0, 34.0]:
+				var n := int(r * 2.6)
+				for i in n:
+					c.draw_rect(Rect2((o + Vector2.from_angle(i * TAU / n) * r).round(), Vector2.ONE), Color(col, col.a * (0.6 if r > 20.0 else 1.0)))
+			_cross(c, o, col)
+		"coast":                                      # a line with marks for how far to aim ahead
+			for s: float in [-1.0, 1.0]:
+				Pix.line(c, o + Vector2(s * 6, 0), o + Vector2(s * 74, 0), col)
+				for i in 5:
+					Pix.line(c, o + Vector2(s * (14 + i * 14), -3 if i % 2 else -2), o + Vector2(s * (14 + i * 14), 3 if i % 2 else 2), col)
+			Pix.line(c, o + Vector2(0, 6), o + Vector2(0, 34), col)
+			c.draw_rect(Rect2(o, Vector2.ONE), col)
+		"sam":
+			_bracket(c, o, 30.0, col, 8.0)
+			_cross(c, o, col)
 
 
 ## The gunship's picture: white hot, black hot or plain, three sights, three guns.

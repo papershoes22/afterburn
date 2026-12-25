@@ -132,12 +132,39 @@ takes an evening or two, and it stands still while the game is off.
 4. It is yours. You can land on your new runway. If you bombed it, it
    takes two days to repair.
 5. They come back. The radio warns you a day before. Meet their landing
-   ships at sea, or wait at the beach with your own flak. If two of them
-   get ashore, the island is lost. Or leave it to command and do something
-   else that day.
+   ships at sea, wait at the beach, or sit down at one of your own guns.
+   If two of them get ashore, the island is lost. Or leave it to command
+   and do something else that day.
 
-An island that is cut off from its friends runs out of guns, theirs and
-yours. The last island is their headquarters: bring something heavy.
+Building and supplies take no day, and you don't have to: as long as you
+don't touch them, command does it by itself.
+
+BUILD DEFENSES    Pick an island of yours, then what to build, then where.
+                  The map shows what a gun reaches from there: mountains
+                  are in the way, high ground helps, gold is crossfire.
+                  Arrows: where ships can land, and for how many seconds
+                  your coast guns reach them. They like the red ones.
+POWER             Coast guns, launchers and radar need generators. Too
+                  few, or one bombed, and all of them go dark at once.
+SEND SUPPLIES     Haven and the factories make crates, and crates pay for
+                  everything. One route leaves every island: set it once,
+                  and it runs every night. Oil goes to Haven's refinery,
+                  fuel to the launch site.
+ATTACKS           Crates also buy one more landing ship, a destroyer, or
+                  bombers that are there before you.
+MAN THE GUNS      When they come: you sit at a gun. Aim and fire as in a
+                  gunner's seat. L3 or N: another kind of gun. D-pad right
+                  or T: the next one like it.
+THE BIG ROCKET    One island has the launch site, another one in every
+                  war. Six fuel launch a satellite (you see every gun they
+                  have, and hear of attacks a day earlier) or crates for
+                  an island in need. Land the booster, and the next one is
+                  ready in two days instead of three. If they hold the
+                  site, their satellite sees you.
+
+An island of theirs that is cut off from its friends runs out of guns. One
+of yours gets no more supplies, except from above. The last island is
+their headquarters: bring something heavy.
 
 
 THE WAR

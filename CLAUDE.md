@@ -91,12 +91,20 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   round any town centre: `start(middle)`; in the four towns they keep to the streets, elsewhere they find their own way (`way`). Between waves it asks
   (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`. A new kind of building with a flat roof belongs
   in `Siege.ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
-- THE ISLAND WAR is four files. `isles.gd` = its rules and nothing else: a dictionary (`d`) that is saved as it is, what can be ordered
+- THE ISLAND WAR is nine files. The first four are the war itself, the others what we build and send (step 2, below). `isles.gd` = its rules and nothing else: a dictionary (`d`) that is saved as it is, what can be ordered
   (`plans`), what an order leads to (`after`), what the enemy does at night. It knows no planes and no pictures, so that two players or a
   server can use it later: keep it that way. `orders.gd` turns an order into a mission with the same kind of steps as `sorties.gd`
   (`Sorties.ISLE`; its own steps: `trip`, `ours`, `landing`, `take`, `invasion`, `repelled`). `beach.gd` (`game.beach`) = those steps: where ships can
   land (`find`), the landing ships and what is sent against them, transports, our flak, the flag, and the result for the rules (`report`).
   `warmap.gd` = the map on the screen. After a change to the rules: `look_isles.tscn` plays a thousand wars in seconds (`tools/run.sh` or `--headless`).
+- Step 2 of it: `supply.gd` = crates, oil, fuel, routes, what can be built (`KINDS`), support for attacks, the rocket's days and fuel. Rules only, all of
+  it lies in the same dictionary: an island's `posts` are `[kind, east, south]` from its runway's middle, `(0, 0)` = command finds a place.
+  `cover.gd` = what the ground does to them: `ways` (where ships can land), `sees` and `fan` (what a gun reaches), `why_not` and `slots` (where something can stand),
+  `gap` and `way_taken` (where they come), `gear` (where the factory, oil field, launch site stand). Everything about an island is worked out once and kept.
+  `post.gd` (`game.beach.post`) = MAN THE GUNS: one more seat (`seats.at = "post"`), and the shells of all coast guns. `fort_map.gd` = one island from close up, with the
+  cursor. `beach.gd` puts it all on the ground (`_our_posts`), switches the power (`relight`) and says what is left. Their models: `tools/forts.py`, `data/forts.bin.gz`.
+  How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
+- A war from 1.4 goes on: `Isles.from_save` checks what it reads and `_mend` adds what is missing. Whatever is added to the dictionary has to go there.
 - Side 0 is ours, also on the ground and at sea: `Foe._site` lets our flak look for one of theirs, `Foe._sail` steers ships that have somewhere to go
   ("sail", "ashore", "stalk"), `Game._shots` lets their fire hit our ships. Whoever spawns something of ours has to set `side = 0`.
 - `Stage.way_in` = some runways have a mountain at one end (`free_end`). Take-off, the landing gates, the pointer home, enemy fighters and the test pilot
@@ -135,7 +143,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
@@ -154,10 +162,12 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look_war.tscn --sortie 32 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
-- The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill; `look_beach.tscn` = where ships can land
+- The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill (`--who command`, `player`, `nothing` or `old`: who builds);
+  `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
-  outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order,
-  `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`).
+  outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
+  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
+  `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
 
@@ -187,6 +197,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What a mission is about can be reached before it is over (the way home comes last). If it counts afterwards, ask what happened (`Beach.reached`), not
   whether `win` was called.
 - Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
+- An enemy that always knows the best way makes the player's work useless: nothing he built ever fired. Let him guess sometimes.
+- Near the horizon a line of sight meets the water far behind the ship: a gunner's shell has to be aimed at the distance of the ship, not of the water.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
 - A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.

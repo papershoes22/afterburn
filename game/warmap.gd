@@ -397,7 +397,7 @@ func _notes(q: Dictionary, mine: bool) -> Array:
 	if q.head:
 		out.append(["THEIR HEADQUARTERS", Pix.FIRE])
 	if w.cut_off(sel):
-		out.append(["CUT OFF: WEAKER EVERY DAY", Pix.RED if mine else Pix.GREEN])
+		out.append(["CUT OFF: NO SUPPLIES COME" if mine else "CUT OFF: WEAKER EVERY DAY", Pix.RED if mine else Pix.GREEN])
 	if w.hit() == sel:
 		out.append(["ENEMY SHIPS OFF THE COAST" if int(w.d.raid_in) <= 1 else "THEY COME IN TWO DAYS", Pix.RED])
 	return out

@@ -29,6 +29,8 @@ var gap_t := 0.0
 var kick := 0.0
 var count := 0
 var lost := 0                     # guns shot from under him
+var loaded := {}                  # gun -> when it is ready again (each has its own crew: changing guns loads none of them faster)
+var views := {}                   # gun -> how much of it all it sees
 var shells: Array = []            # laid out like the gunship's: [place, speed, how it looks, seconds, not his, how bright, what it does]
 
 
@@ -50,13 +52,34 @@ func usable() -> Array[Foe]:
 	return out
 
 
-## He takes his place. False: there is no gun left.
+## He takes his place, where there is something to shoot at. False: there is no gun left.
 func man() -> bool:
-	var all := usable()
-	if all.is_empty():
+	var best: Foe = null
+	for k in ORDER:
+		var f := _best(k)
+		if f and (best == null or best.type == "coast" and _view(best) < 25.0):
+			best = f
+	if best == null:
 		return false
-	_sit(all[0])
+	_sit(best)
 	return true
+
+
+## The best gun of this kind for what is coming.
+func _best(kind: String) -> Foe:
+	var best: Foe = null
+	for f in usable():
+		if f.type == kind and (best == null or _view(f) > _view(best)):
+			best = f
+	return best
+
+
+## How good a place this is: for a coast gun the seconds it has a ship in its sights, for the others how near the beach they stand.
+func _view(f: Foe) -> float:
+	if not views.has(f):
+		var p := f.position - g.middle
+		views[f] = Cover.under_fire(g.data.near, g.data.isle.way, [Vector2(p.x, p.z)]) if f.type == "coast" else -f.position.distance_to(g.beach.off(0.0))
+	return views[f]
 
 
 func _sit(f: Foe) -> void:
@@ -76,7 +99,7 @@ func _sit(f: Foe) -> void:
 	g.mark = null
 	g.lock = 0.0
 	g.cut = 0.8
-	wait = 0.0
+	wait = maxf(float(loaded.get(f, 0.0)) - g.clock, 0.0)
 	var to := g.beach.off(1600.0) - f.position       # out to sea: that is where they come from
 	if f.type != "coast":
 		to = Vector3(to.x, to.length() * 0.18, to.z)
@@ -86,13 +109,19 @@ func _sit(f: Foe) -> void:
 	Snd.play("whoosh", -12.0, 1.2)
 
 
-## The next gun: of the next kind, or the next of the same.
+## The next gun: the best of the next kind, or the next of the same.
 func change(same: bool) -> void:
 	var all := usable()
+	if not same:
+		for n in range(1, ORDER.size()):
+			var f := _best(ORDER[(ORDER.find(gun.type) + n) % ORDER.size()])
+			if f:
+				_sit(f)
+				return
 	var at := all.find(gun)
 	for n in range(1, all.size() + 1):
 		var f := all[posmod(at + n, all.size())]
-		if f != gun and (f.type == gun.type) == same:
+		if same and f != gun and f.type == gun.type:
 			_sit(f)
 			return
 	g.say_feed("NO OTHER GUN LIKE THIS" if same else "NO OTHER KIND OF GUN", Pix.DIM)
@@ -196,6 +225,7 @@ func _coast() -> void:
 	if wait > 0.0:
 		return
 	wait = LOAD_S
+	loaded[gun] = g.clock + LOAD_S
 	g.fired += 1
 	g.used["postfire"] = true
 	var from := muzzle(gun, dir())
@@ -217,6 +247,7 @@ func _launcher() -> void:
 		Snd.play("empty", -10.0)
 		return
 	wait = MISSILE_S
+	loaded[gun] = g.clock + MISSILE_S
 	g.fired += 1
 	g.landed += 1
 	g.used["postfire"] = true

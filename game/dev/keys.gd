@@ -946,8 +946,11 @@ func _his_own_gun() -> void:
 	await wait(2.0)
 	var g := m.game
 	var q := g.beach.post
-	check("MAN THE GUNS: no plane, he sits at a gun", g.state == "fly" and g.seats.at == "post" and q.gun.type == "coast" and not g.player.visible and g.grip() == "gun" and g.beach.posts.size() == 8)
+	check("MAN THE GUNS: no plane, he sits at a gun", g.state == "fly" and g.seats.at == "post" and q.gun != null and not g.player.visible and g.grip() == "gun" and g.beach.posts.size() == 8)
 	g.safe = 9999.0
+	for i in 3:                                       # (he starts where he can see something, so that depends on where they come from)
+		if q.gun.type != "coast":
+			await tap("seat")
 	await wait(1.0)
 	await shot("gun_coast")
 	var y := q.yaw
