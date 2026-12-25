@@ -239,6 +239,15 @@ func base_for(i: int) -> int:
 	return best
 
 
+## Where to land afterwards: the nearest island of ours whose runway can be used, or -1.
+func haven_for(i: int) -> int:
+	var best := -1
+	for k in d.isles.size():
+		if ours(k) and strip_ok(k) and (best < 0 or place(k).distance_to(place(i)) < place(best).distance_to(place(i))):
+			best = k
+	return best
+
+
 ## The chance that command holds an island without the player.
 func alone(i: int) -> float:
 	var q: Dictionary = d.isles[i]
@@ -343,6 +352,10 @@ func _dig_in(i: int, says: Array) -> void:
 	var q: Dictionary = d.isles[i]
 	var mine := ours(i)
 	var guns := float(q.guns)
+	if float(q.strip) < 1.0:
+		q.strip = minf(float(q.strip) + 0.5, 1.0)
+		if mine and strip_ok(i):
+			says.append(["THE RUNWAY ON %s IS READY" % title(i), "good"])
 	if cut_off(i):                                    # nothing gets through to it any more
 		var least := minf(guns, 0.2)
 		q.guns = maxf(guns - (0.07 if mine else 0.14), least)
@@ -352,10 +365,6 @@ func _dig_in(i: int, says: Array) -> void:
 	var most := 1.0 if mine or q.head else 0.75
 	if guns < most:
 		q.guns = minf(guns + (0.10 + 0.03 * factories(OURS) if mine else 0.02 + 0.01 * factories(THEIRS)), most)
-	if float(q.strip) < 1.0:
-		q.strip = minf(float(q.strip) + 0.5, 1.0)
-		if mine and strip_ok(i):
-			says.append(["THE RUNWAY ON %s IS READY" % title(i), "good"])
 
 
 ## They get ships together for one of our islands beside theirs, the weaker the likelier. The player gets a day's warning.

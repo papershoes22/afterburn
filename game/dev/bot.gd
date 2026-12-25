@@ -3,7 +3,7 @@ extends RefCounted
 ##   --sortie N (0-12 air campaign, 13-30 the war (30 = the X-1B), 31 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
-##   --war 5 (a whole war with this seed, order after order; --no 2: the second war)  --walk (doesn't skip the way there)
+##   --war 5 (a whole war with this seed, order after order; --no 2: the second war; --hurry: skips the landings)  --walk (doesn't skip the way there)
 
 var m: Main
 var started := false
@@ -244,6 +244,9 @@ func _play(g: Game, dt: float) -> void:
 		home = false
 	if g.state == "fly" and g.player.rocket:
 		_space(g, dt * fast)
+		return
+	if g.landing and g.data.has("isle") and (g.step_t > 240.0 or o.has("hurry") and not g.player.wheels):       # (it has gone round often enough)
+		p.look = true
 		return
 	if g.state == "fly" and (g.landing or home):
 		_land(g, dt * fast)
@@ -639,7 +642,7 @@ func _land(g: Game, dt: float) -> void:
 			print("AB %6.1f loaded up again, bombs %d" % [g.clock, g.bombs])
 		return
 	if lane == 0.0:
-		lane = 1.0 if me.position.z > g.field.z else -1.0
+		lane = g.way_in if g.way_in != 0.0 else (1.0 if me.position.z > g.field.z else -1.0)
 		final = false
 	var d := (me.position.z - g.field.z) * lane - 470.0          # how far to the runway's end
 	var x := me.position.x - g.field.x

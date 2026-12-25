@@ -1,5 +1,5 @@
 extends Node
-## Watches a landing, or an invasion, from the outside: res://dev/look_landing.tscn -- --out DIR [--isle "airstrip,blind,0.5"] [--at 5,40,80,110,140] [--day noon]
+## Watches a landing, or an invasion, from the outside: res://dev/look_landing.tscn -- --out DIR [--isle "airstrip,blind,0.5"] [--at 5,40,80,110,140] [--day noon] [--size 1920]
 ## Pictures at those seconds: over the ships, from the beach, over the runway. Prints how the ships fare, second by second (every 10).
 
 var g: Game
@@ -20,12 +20,13 @@ func _ready() -> void:
 	add_child(Snd.new())
 	seed(int(_arg("--seed", "3")))
 	sv = SubViewport.new()
-	sv.size = Vector2i(960, 600)
+	var wide := int(_arg("--size", "960"))
+	sv.size = Vector2i(wide, wide * 9 / 16)
 	sv.own_world_3d = true
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(sv)
 	g = Game.new()
-	g.tall_px = 600
+	g.tall_px = sv.size.y
 	sv.add_child(g)
 	var q: PackedStringArray = _arg("--isle", "airstrip,blind,0.5").replace("+", " ").split(",")
 	var war := Isles.fresh(1, 7)

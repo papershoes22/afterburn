@@ -97,6 +97,8 @@ mission. Hitting the ground, a building, the sea or another aircraft costs you o
 **Island War** on the title screen: eight islands, seven of them theirs, and one long war for all of them. It takes an evening or two. The war
 stands still while the game is off.
 
+![The map of the war](pictures/islands.png)
+
 1. **Pick an island** on the map. Only those next to one of yours can be reached.
 2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
    burn it down: then they attack less often. Take it whole, and it works for you.
@@ -105,6 +107,8 @@ stands still while the game is off.
 4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
 5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, or wait for them at the beach with your own flak.
    If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
+
+![Landing ships on their way in](pictures/landing.png)
 
 An island that is cut off from its friends runs out of guns, theirs and yours. The last island is their headquarters: bring something heavy.
 

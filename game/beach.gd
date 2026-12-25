@@ -4,7 +4,7 @@ extends Node3D
 ## flight to the island, and the flag. orders.gd writes the steps, isles.gd gets the result (report).
 
 const DEEP := -4.0                # a landing ship needs so much water
-const LANES := [0.0, -90.0, 90.0, -180.0, 180.0, -270.0]
+const LANES := [0.0, -90.0, 90.0, -180.0, 180.0, -270.0, 270.0, -360.0, 360.0]
 const OUT := 2500.0               # so far off the beach our ships come into the story
 const LOSE_AT := 2                # so many of their ships ashore, and the island is gone
 const PARK := -56.0               # where a transport stops beside the runway
@@ -23,6 +23,7 @@ var came := 0                     # transports that got through
 var due: Array = []               # [seconds, what comes then]: the enemy's answer, and the transports
 var skip_t := 0.0
 var taken := false
+var held := false
 var pole: MeshInstance3D
 var crates: Array = []            # under their parachutes: [node, chute]
 
@@ -64,6 +65,24 @@ func look() -> void:
 	way = b[0]
 	edge = b[1]
 	open = b[2]
+
+
+## So much water lies off the beach.
+func room() -> float:
+	look()
+	return open - edge
+
+
+## The lanes that are water all the way in, for so many ships that start so far out.
+func _lanes(n: int, far: float) -> Array:
+	look()
+	var good: Array = LANES.filter(func(x: float) -> bool: return _edge(g.middle, way, x, edge + far) < edge + 700.0)
+	if good.is_empty():
+		good = [0.0]
+	var many := good.size()
+	for i in range(many, n):                          # (narrow water: between the others)
+		good.append(good[i % many] + 45.0)
+	return good.slice(0, n)
 
 
 ## A place on the water: so far off the beach, so far beside the middle lane.
@@ -116,7 +135,14 @@ func step(s: Dictionary) -> bool:
 		_send_theirs(s)
 		return true
 	if s.has("repelled"):
-		return fate.count("") == 0 and fate.count("ashore") < LOSE_AT and g.state == "fly"
+		g.goal_of = "invader"
+		if fate.count("") > 0 or fate.count("ashore") >= LOSE_AT or g.state != "fly":
+			return false
+		held = true
+		due.clear()
+		_they_leave()
+		g.goal_of = ""
+		return true
 	return true
 
 
@@ -174,8 +200,9 @@ func _our_guns(n: int) -> void:
 func _send_ours(n: int, planes: int, force: int) -> void:
 	on = "landing"
 	age = 0.0
+	var lanes := _lanes(n, OUT)
 	for i in n:
-		_ship("lander", LANES[i], OUT + 60.0 * i)
+		_ship("lander", lanes[i], OUT + 60.0 * i)
 	g.goal_of = "hunter"
 	due = [[4.0, "boats", 1 + int(force / 2.0)], [26.0, "jets", mini(1 + int(force / 2.0), 3)], [44.0, "cargo", planes], [66.0, "jets", mini(int(force / 2.0), 2)]]
 	if force > 3:
@@ -186,10 +213,11 @@ func _send_ours(n: int, planes: int, force: int) -> void:
 func _send_theirs(s: Dictionary) -> void:
 	on = "invasion"
 	age = 0.0
-	look()
-	var far := minf(float(s.far), open - edge)
+	var far := minf(float(s.far), room() - 130.0)
+	var lanes := _lanes(int(s.invasion), far)
 	for i in int(s.invasion):
-		_ship("lander_x", LANES[i], far + 130.0 * (i % 3) - 130.0)
+		_ship("lander_x", lanes[i], far + 130.0 * (i % 3) - 130.0)
+		ships[i].cruise *= clampf(far / float(s.far), 0.5, 1.0)      # (where there is less water they take their time)
 	g.goal_of = "invader"
 	due = [[2.0, "guard", int(s.escort)], [16.0, "jets", 1 + int(int(s.invasion) / 3.0)], [48.0, "bombers", int(s.bombers)], [95.0, "jets", 1 + int(int(s.invasion) / 4.0)]]
 	if int(s.invasion) > 4:
@@ -198,7 +226,7 @@ func _send_theirs(s: Dictionary) -> void:
 
 func _ship(type: String, beside: float, far: float) -> void:
 	var from := off(far, beside)
-	var at := _edge(g.middle, way, beside, edge + minf(far, 1500.0))      # where this lane ends
+	var at := _edge(g.middle, way, beside, edge + far)       # where this lane ends
 	if at > edge + 700.0 or at < 100.0:
 		at = edge
 	var f := g.spawn(type, from, Vector3(-way.x, 0, -way.y))
@@ -220,12 +248,7 @@ func _take() -> void:
 		if f.kind == "site" and f.side == 1:
 			f.side = 0
 			f.dark = f.type != "flak"
-	for f in g.foes:
-		if f.side == 1 and f.kind != "site":          # they have nothing left to look for here
-			f.fled = true
-			f.tag = ""
-			if f.kind == "sea":
-				f.goal = off(open - edge)
+	_they_leave()
 	_flag("flag")
 	pole.position.y -= 38.0
 	var tw := create_tween()
@@ -236,9 +259,19 @@ func _take() -> void:
 	g.banner = "%s IS OURS" % g.data.name
 	g.banner_t = 4.5
 	Snd.sting("win")
-	if not runway_gone():                             # ours to land on, with their sheds still beside it
+	if not runway_gone() and not g.player.wheels:     # ours to land on, with their sheds still beside it. (Unless he stands on our old one.)
 		g.settle_home(g.data.near, g.middle)
 		g.strip.visible = false
+
+
+## They have nothing left to look for here.
+func _they_leave() -> void:
+	for f in g.foes:
+		if f.side == 1 and f.kind != "site":
+			f.fled = true
+			f.tag = ""
+			if f.kind == "sea":
+				f.goal = off(room())
 
 
 ## Nobody can land here: they bombed it, or we did.
@@ -252,10 +285,11 @@ func runway_gone() -> bool:
 
 func tick(dt: float) -> void:
 	_crates(dt)
-	if on == "" or g.state in ["won", "lost", "demo"]:
+	if on == "":
 		return
+	var goes_on := not g.state in ["won", "lost", "demo"]
 	age += dt
-	for d: Array in due.duplicate():
+	for d: Array in due.duplicate() if goes_on else []:
 		if age >= float(d[0]):
 			due.erase(d)
 			_comes(d[1], int(d[2]))
@@ -268,7 +302,7 @@ func tick(dt: float) -> void:
 		var f := ships[i]
 		if not is_instance_valid(f) or not f.alive():
 			fate[i] = "lost"
-			if on == "landing":
+			if on == "landing" and goes_on:
 				g.say_feed("WE LOST A SHIP", Pix.RED)
 				if fate.count("lost") < ships.size():
 					_say_once("i13")
@@ -277,7 +311,7 @@ func tick(dt: float) -> void:
 		elif f.mode == "ashore":
 			fate[i] = "ashore"
 			_ashore(f)
-	if on == "invasion" and fate.count("ashore") >= LOSE_AT:
+	if goes_on and on == "invasion" and fate.count("ashore") >= LOSE_AT:
 		g.lose("i24" if not g.data.isle.last else "i26")
 
 
@@ -291,6 +325,7 @@ func _ashore(f: Foe) -> void:
 		_say_once("i14")
 	else:
 		f.side = 0                                    # it has done what it came for: nothing to shoot at any more
+		f.tag = ""
 		g.say_feed("THEY ARE ASHORE  %d OF %d" % [n, LOSE_AT], Pix.RED)
 		if n < LOSE_AT:
 			_say_once("i22")
@@ -329,7 +364,7 @@ func _comes(what: String, n: int) -> void:
 				var f := g.spawn("gunboat", g._sea_spot(off(1500.0 + 260.0 * i, side * 1150.0), 60.0, i), Vector3(-way.orthogonal().x * side, 0, -way.orthogonal().y * side))
 				f.mode = "stalk"
 				f.tag = "hunter"
-			_say_once("i10")
+			_say_once("i10" if g.data.wing else "i28")
 		"guard":                                      # gunboats beside their landing ships
 			for i in n:
 				var f := g.spawn("gunboat", g._sea_spot(off(minf(3200.0, open - edge - 300.0), 330.0 * (1.0 if i % 2 == 0 else -1.0)), 40.0, i), Vector3(-way.x, 0, -way.y))
@@ -343,7 +378,7 @@ func _comes(what: String, n: int) -> void:
 					f.tag = "hunter"
 					f.prey = any_of_ours(true)
 			if on == "landing":
-				_say_once("i11")
+				_say_once("i11" if g.data.wing else "i29")
 		"bombers":
 			for i in n:
 				var f := g.spawn("bomber", off(minf(5200.0, open - edge)) + Vector3(way.orthogonal().x * 160.0 * i, 560.0, way.orthogonal().y * 160.0 * i), Vector3(-way.x, 0, -way.y))
@@ -471,8 +506,20 @@ func _crates(dt: float) -> void:
 
 # ---------------------------------------------------------------- how it went
 
+## Has the day been won, whatever happens to the player afterwards?
+func reached() -> bool:
+	if on != "" and fate.count("") == 0 and (fate.count("ashore") < LOSE_AT if on == "invasion" else fate.count("ashore") > 0):
+		return true
+	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0
+
+
+func outcome() -> String:
+	return ("%s HOLDS" if on == "invasion" else ("%s IS OURS" if taken or on == "landing" else "%s: ORDER CARRIED OUT")) % g.data.name
+
+
 ## For Isles.after.
 func report(won: bool) -> Dictionary:
+	won = won or reached()
 	var isle: Dictionary = g.data.isle
 	var out := {"won": won, "ships": 0, "of": 0, "planes": came, "guns": 0.0, "works": false, "cut": false}
 	if isle.plan in ["sea", "beach"]:

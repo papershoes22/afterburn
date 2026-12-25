@@ -597,6 +597,9 @@ func _take_offs(dt: float) -> void:
 		return
 	var c := g.place_of(launch.at)
 	var end := 1.0 if randf() < 0.5 else -1.0
+	var free := Stage.free_end(c)                     # not into the mountain
+	if free != 0.0:
+		end = -free
 	var f := g.spawn(launch.type, c, Vector3(0, 0, -end))
 	f.position = Vector3(c.x, World.floor_y(c.x, c.z + end * 410.0) + 4.2, c.z + end * 410.0)
 	f.start_roll()

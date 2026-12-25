@@ -132,6 +132,7 @@ var spray_t := 0.0
 var smoke_t := 0.0
 var field := Vector3.ZERO         # the airfield that is ours in this sortie
 var home_at := "field"            # ... and which one that is (Sorties.HOMES)
+var way_in := 0.0                 # ... from which side it can be reached: 0 from both, 1 only from the south, -1 only from the north
 var strip: MeshInstance3D
 var strip_shade := []
 var exposed := 0.0                # how long their radar has seen us
@@ -290,8 +291,22 @@ func settle_home(which: String, near := Vector3.INF) -> void:
 	if near != Vector3.INF:
 		field = World.near(field, near)
 	strip.visible = true
+	way_in = free_end(field)
 	strip.position = field + Vector3(0, 0.3, 0)
 	strip_shade[0] = field
+
+
+## Some runways have a mountain at one end. 0: both ends are free, 1: only the southern one, -1: only the northern one.
+static func free_end(c: Vector3) -> float:
+	var worst := {1.0: 1e9, -1.0: 1e9}
+	for s: float in worst:
+		for i in 90:
+			var d := 60.0 + i * 50.0
+			for x: float in [-30.0, 30.0]:
+				worst[s] = minf(worst[s], c.y + 4.0 + d * 0.0612 - World.solid_y(c.x + x, c.z + s * (470.0 + d)))
+	if worst[1.0] > -8.0 and worst[-1.0] > -8.0 or worst[1.0] <= -8.0 and worst[-1.0] <= -8.0:
+		return 0.0
+	return 1.0 if worst[1.0] > -8.0 else -1.0
 
 
 static func site_at(which: String) -> Vector3:

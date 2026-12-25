@@ -866,8 +866,8 @@ func _marks(c: Control) -> void:
 						_ring(c, Vector2(l.x, l.y), 4.0, Pix.GOLD)
 			elif f.side == 1:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
-			elif d > 60.0:
-				Pix.text(c, q + Vector2(0, -r - 9), f.t.title, Color(col, 0.8), 1, 1)
+			elif d > 60.0 and not f.mode in ["parked", "ashore"]:
+				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if f.type != "lander" else "SHIP %d" % (g.beach.ships.find(f) + 1), Color(col, 0.8), 1, 1)      # (the number of its bar)
 		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.meant(g.goal_of) else 4.0)
 	for m in g.rockets:
@@ -897,6 +897,8 @@ func _way(c: Control, w: float, h: float) -> void:
 	var what := ""
 	if g.goal_of == "home":
 		to = g.field + Vector3.UP * 20.0
+		if g.way_in != 0.0 and (g.player.position.z - g.field.z) * g.way_in < 900.0 and g.landing:      # round the mountain first
+			to = g.field + Vector3(0, 320, g.way_in * 3600.0)
 		what = Sorties.home_name(g.home_at)
 	elif g.goal_of == "trip":
 		to = g.middle + Vector3.UP * 40.0
@@ -1120,6 +1122,10 @@ func _glide(c: Control, h: float) -> void:
 		return
 	var dz := p.position.z - g.field.z
 	var side := signf(dz)
+	if g.way_in != 0.0 and side != g.way_in:          # there is a mountain on this side
+		if g.landing and dz * side > 300.0:
+			Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "MOUNTAIN AHEAD.  COME IN FROM THE %s" % ("SOUTH" if g.way_in > 0.0 else "NORTH"), Pix.GOLD, 1, 1)
+		return
 	var out := absf(dz) - 470.0
 	if out < -200.0 or out > 9000.0 or absf(p.position.x - g.field.x) > 4000.0:
 		return

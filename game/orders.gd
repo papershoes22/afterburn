@@ -28,17 +28,18 @@ static func give(w: Isles, o: Dictionary) -> void:
 	var plan: String = o.plan
 	var q: Dictionary = w.d.isles[i]
 	var from := w.base_for(i)
+	var home := from if from >= 0 and w.strip_ok(from) else w.haven_for(i)      # (ours, but in pieces: we start in the air and land somewhere else)
 	var guns := float(q.guns)
 	var land := w.area(i)
 	var days: Array = DAYS[land]
 	data = (Sorties.LIST[Sorties.ISLE] as Dictionary).duplicate()
 	data.merge({
-		"name": w.title(i), "brief": Isles.PLANS[plan].text, "near": q.site, "home": w.d.isles[from].site if from >= 0 else q.site, "music": MUSIC[plan],
+		"name": w.title(i), "brief": Isles.PLANS[plan].text, "near": q.site, "home": w.d.isles[home if home >= 0 else maxi(from, 0)].site, "music": MUSIC[plan],
 		"day": days[posmod(int(w.d.day) + i, days.size())], "clouds": CLOUDS[land], "skill": clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.8),
 		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
-	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "others": _others(w, i, from)}
+	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
 	if plan in ["sea", "beach"]:
 		_defend(w, plan)
 	else:
@@ -84,7 +85,7 @@ static func _attack(w: Isles, plan: String) -> void:
 	isle["defences"] = many.call("flak") + many.call("sam")
 	var up := {"scramble": "viper" if guns < 0.7 else "hornet", "at": site, "most": 1 + roundi(guns * 2.4), "every": 34.0 - 12.0 * guns, "spare": 2, "first": 4.0 if plan != "low" else 75.0}
 	var steps: Array = [{"goal": "TAKE OFF" if data.start == "runway" else "GO IN LOW" if plan == "low" else "FLY TO %s" % data.name}, {"targets": stands, "at": site, "yard": "strip"}]
-	steps.append({"say": "i18" if plan == "raid" else ("i1" if int(w.d.taken) == 0 else ["i2", "i3"][int(w.d.day) % 2])})
+	steps.append({"say": "i6" if plan == "low" else "i18" if plan == "raid" else ("i1" if int(w.d.taken) == 0 else ["i2", "i3"][int(w.d.day) % 2])})
 	if data.start == "runway":
 		steps.append({"air": true})
 	if plan == "low":
@@ -104,7 +105,7 @@ static func _attack(w: Isles, plan: String) -> void:
 			steps.append_array([{"say": "i5"}, {"goal": "CUT THE RUNWAY"}, {"hint": "bomb"}, {"clear": 0, "of": "runway", "spare": 2}, {"heal": 20}] if isle.strip else [])
 		"low":
 			data["best"] = "skua"
-			steps.append({"say": "i6"})
+			data["only"] = Planes.fleet([]).filter(func(p: Dictionary) -> bool: return not p.has("gunship")).map(func(p: Dictionary) -> String: return p.id)      # (it can't fly low)
 		"raid":
 			data["best"] = "albatross"
 			steps.append_array([{"goal": "BURN THE FACTORY"}, {"hint": "bomb"}, {"half": "works", "at": 0.5}, {"foes": {"viper": 2}, "side": "around", "far": 2600}, {"clear": 0, "of": "works"}, {"wait": 1.0}, {"say": "i19"}, {"land": true}, {"win": true}])
@@ -121,17 +122,19 @@ static func _attack(w: Isles, plan: String) -> void:
 static func _defend(w: Isles, plan: String) -> void:
 	var isle: Dictionary = data.isle
 	var guns := float(isle.guns)
-	data["home"] = data.near
+	if isle.strip:
+		data["home"] = data.near
 	data["skill"] = clampf(0.22 + 0.06 * int(isle.force) + 0.03 * (int(w.d.no) - 1), 0.2, 0.8)
 	data["best"] = "condor"
 	var ships := int(isle.force)
 	var steps: Array = [{"goal": "TAKE OFF" if data.start == "runway" else "SINK THE LANDING SHIPS"}]
+	data["high"] = 520.0
 	if plan == "beach":
 		steps.append({"ours": 1 + roundi(guns * 5.0)})
-		data["out"] = 900.0
+		if data.start == "air":                       # (its runway is broken)
+			data["from_sea"] = 200.0
 	else:
 		data["from_sea"] = 2600.0
-		data["high"] = 520.0
 	steps.append_array([{"invasion": ships, "far": 4300.0 if plan == "beach" else 6400.0, "bombers": 1 + int(ships > 3), "escort": 1 + int(ships > 4)}, {"say": "i20"}])
 	if data.start == "runway":
 		steps.append({"air": true})

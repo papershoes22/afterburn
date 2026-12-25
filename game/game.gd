@@ -34,9 +34,10 @@ func begin(which: int) -> void:
 	if data.start == "runway":
 		state = "fly"
 		player.ground = field.y + 0.8
-		player.position = field + Vector3(0, 0.8 + player.leg, 430)
+		var end := 1.0 if way_in <= 0.0 else -1.0     # (away from the mountain, if there is one)
+		player.position = field + Vector3(0, 0.8 + player.leg, 430 * end)
 		player.speed = 0.0
-		player.face(Vector3.FORWARD)
+		player.face(Vector3.FORWARD * end)
 		player.wheels = true
 		player.gear_out = true
 		player.gear = 1.0
@@ -45,7 +46,7 @@ func begin(which: int) -> void:
 		state = "fly"
 		var from := middle + Vector3(0, 0, 2300).rotated(Vector3.UP, randf() * TAU)
 		if data.has("from_sea"):                      # an island of the war: in from the water
-			from = beach.off(float(data.from_sea), randf_range(-500, 500))
+			from = beach.off(minf(float(data.from_sea), beach.room() * 0.4 if data.has("high") else 1e9), randf_range(-500, 500))
 		if data.has("back"):                          # flying home, from the south
 			from = field + Vector3(0, 0, float(data.back)).rotated(Vector3.UP, randf_range(-0.12, 0.12))
 		elif data.has("out") and not data.has("from_sea"):      # a long way to a base: we come from Haven's side
@@ -66,7 +67,7 @@ func begin(which: int) -> void:
 			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + 900.0
 			player.position = from
 		player.speed = player.cruise
-		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized())
+		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized() * (1.0 if not data.has("high") else -1.0))      # (an invasion comes from the sea)
 		if plane.has("gunship") and not data.has("back"):         # already on its circle
 			var out := ((from - middle) * Vector3(1, 0, 1)).normalized()
 			player.position = middle + out * 1150.0 + Vector3.UP * (from.y - middle.y)
@@ -78,7 +79,7 @@ func begin(which: int) -> void:
 		wing = spawn("bishop", player.position + player.frame.x * 55.0 + Vector3(0, 6, 22), player.ahead())
 		wing.side = 0
 		if player.wheels:
-			wing.position = field + Vector3(-160, 240, 1500)
+			wing.position = field + Vector3(-160, 240, 1500.0 * (1.0 if way_in <= 0.0 else -1.0))
 	banner = data.name if which != Sorties.FREE else data.town_name
 	banner_t = 3.2
 	if data.has("isle"):
@@ -1384,7 +1385,7 @@ func _drift(dt: float) -> void:
 	else:
 		_cruise(dt)
 	if state_t > 6.0 and state_t - dt <= 6.0:
-		over.emit(result(false))
+		over.emit(result(data.has("isle") and beach.reached()))
 
 
 func _cruise(dt: float) -> void:
@@ -1431,7 +1432,7 @@ func win() -> void:
 		return
 	state = "won"
 	state_t = 0.0
-	banner = "SORTIE COMPLETE" if not data.has("isle") else ("%s HOLDS" if beach.on == "invasion" else ("%s IS OURS" if beach.taken else "%s: ORDER CARRIED OUT")) % data.name
+	banner = "SORTIE COMPLETE" if not data.has("isle") else beach.outcome()
 	banner_t = 5.0
 	Snd.sting("win")
 
@@ -1444,6 +1445,8 @@ func lose(why: String) -> void:
 	radio.clear()
 	say(why)
 	banner = "SORTIE FAILED" if sortie >= 0 else "SHOT DOWN"
+	if data.has("isle") and beach.reached():          # the last jet, but the day is won all the same
+		banner = beach.outcome()
 	banner_t = 6.0
 	Snd.sting("lose")
 
@@ -1475,6 +1478,8 @@ func _refill(dt: float) -> void:
 
 
 func bombs_away(f: Foe) -> void:
+	if f.fled:                                        # it has dropped them already
+		return
 	if sortie < 0:                                    # nothing to defend in Endless: they circle for another pass
 		f.goal = player.position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 2200.0
 		f.goal.y = 520.0
@@ -1555,7 +1560,7 @@ func _step(s: Dictionary) -> bool:
 		strike.clock_left = s.timer
 		strike.clock_of = s.of
 	elif s.has("land"):
-		if data.has("isle") and data.home == data.near and beach.runway_gone():      # there is nothing left to land on
+		if data.has("isle") and (data.isle.nowhere and (not beach.taken or beach.runway_gone()) or data.home == data.near and beach.runway_gone()):      # there is nothing left to land on
 			return true
 		if not landing:
 			landing = true

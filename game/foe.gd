@@ -356,6 +356,9 @@ func _fighter(g: Game, dt: float) -> void:
 	mode_t -= dt
 	rest -= dt
 	rocket_t -= dt
+	if side == 1 and tag == "hunter" and g.beach.on == "landing":      # sent after our ships: whichever is still on its way
+		if not is_instance_valid(prey) or not (prey as Foe).alive() or (prey as Foe).mode in ["ashore", "parked", "gone"]:
+			prey = g.beach.any_of_ours(true)
 	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop") else (g.player as Craft)
 	if side == 0:
 		who = g.mark_for(self)
