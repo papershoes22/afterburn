@@ -123,13 +123,34 @@ COLOSSUS          Eighty meters tall. Bullets and small shells don't hurt
                   it: bring bunker busters or the 105 millimeter gun.
                   When its eye lights up, turn away.
 
-FREE FIRE is the same city with nobody in it, and bombs that never run
-out.
 
-Nearly everything can be destroyed: every building of the city, the camps
-and fuel dumps around every enemy base, every house in every village.
-Towers fall over and take their neighbors with them. Fire spreads. Fuel and
-gas blow up whatever stands beside them.
+FREE FIRE
+---------
+The same city, bombs that never run out, and somebody who holds it. They
+come in waves: robots and tanks in the streets, guns and launchers on the
+roofs, helicopters, fighters, hives, striders, sooner or later a COLOSSUS.
+Every wave is drawn anew, so no two are alike, and each is bigger than the
+one before. The list at the top right says who is left. When a wave is
+beaten the game asks: NEXT WAVE, JUST BOMB THE CITY, or HEAD HOME.
+
+A house with a gun on it: bring it down, and the gun comes with it. Tanks
+shrug off bullets; bombs, missiles and the bigger guns are for them.
+
+
+THINGS BREAK WHERE YOU HIT THEM
+-------------------------------
+Every building of the city, the camps around the enemy's bases, the bases
+themselves, every house in every village. A hit tears a hole, and whatever
+has lost its hold comes down: a corner, a few floors, the top of a tower.
+
+Bullets, 25 MM   Break windows, chip fronts, start small fires. They never
+                 bring a building down, however long you shoot.
+40 MM            Wrecks small houses, tears pieces off bigger ones.
+105 MM           Takes out whole sections. A few in the same place and
+                 the building goes, or loses its top.
+Bombs            All of that at once.
+
+Tents, trucks, fuel drums and oil tanks are not buildings: bullets will do.
 
 
 STEALTH
@@ -171,8 +192,8 @@ Move the circle it flies  A D W S, arrows, or the left stick
 Flares                    Z or A
 Fly it yourself           N, or press the left stick in
 
-25 MM for single robots, 40 MM for groups and vehicles, 105 MM for hives,
-striders and concrete. The 105 takes four seconds to load.
+25 MM for single robots and helicopters, 40 MM for groups and vehicles,
+105 MM for hives, striders and concrete. The 105 takes four seconds to load.
 
 
 THE GUNNERS

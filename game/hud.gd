@@ -400,8 +400,14 @@ func _corner(c: Control, w: float) -> void:
 	elif g.hold_left >= 0.0:
 		var secs := int(ceilf(g.hold_left))
 		Pix.text(c, Vector2(right, 36), "%s %d:%02d" % [g.hold_word, secs / 60, secs % 60], Pix.GOLD if secs > 20 else Pix.FIRE, 1, 2)
+	var under := 46.0
+	if g.siege.on and g.siege.state == "fight":       # who is still there
+		under = 36.0
+		for e: Array in g.siege.who().slice(0, 4):
+			Pix.text(c, Vector2(right, under), "%d %s" % [e[1], e[0]], Pix.GOLD, 1, 2)
+			under += 10.0
 	if g.razed > 0 and not g.seats.thermal():
-		Pix.text(c, Vector2(right, 46), "%d BUILDINGS" % g.razed, Pix.DIM, 1, 2)
+		Pix.text(c, Vector2(right, under), "%d BUILDINGS" % g.razed, Pix.DIM, 1, 2)
 	var y := 38.0
 	if g.veil.hides() and k < 0.5:
 		_seen(c, Vector2(4, 30))
@@ -721,11 +727,19 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 			c.draw_rect(Rect2(o - Vector2.ONE, Vector2(3, 3)), col)
 	# ---- where the robots are, and the people
 	var shown := 0
+	var packs: Array[Vector2] = []                    # robots walk in packs: one bracket for those that stand close together
 	for f in g.foes:
 		if not f.alive() or f.side != 1 or f.t.has("flat") or shown > 40:
 			continue
 		var p := _see(f.position + Vector3.UP * f.box.size.y * 0.4)
 		if p.z > 0.0 and p.x > 4 and p.x < w - 4 and p.y > 4 and p.y < h - 14:
+			if f.type == "marcher":
+				var near := false
+				for q in packs:
+					near = near or absf(q.x - p.x) + absf(q.y - p.y) < 11.0
+				if near:
+					continue
+				packs.append(Vector2(p.x, p.y))
 			shown += 1
 			var from := g.cam.position.distance_to(f.position)
 			var r := clampf(f.box.size.length() * 0.42 / maxf(from * tan(deg_to_rad(g.cam.fov * 0.5)), 1.0) * h * 0.5, 3.0, 60.0) + 2.0
@@ -745,7 +759,8 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 	c.draw_rect(Rect2(w - 74, h - 51, 70, 36), back)
 	c.draw_rect(Rect2(0, h - 15, w, 13), back)
 	c.draw_rect(Rect2(w * 0.5 - 26, 24, 52, 12), back)
-	c.draw_rect(Rect2(w - 126, 3, 122, 32 if g.hold_left < 0.0 else 43), back)
+	var wide := maxf(122.0, Pix.wide(g.goal_text) + 8.0)
+	c.draw_rect(Rect2(w - wide - 4, 3, wide, (32 if g.hold_left < 0.0 else 43) + (mini(g.siege.who().size(), 4) * 10 if g.siege.on and g.siege.state == "fight" else 0)), back)
 	for i in 3:
 		var y := h - 47.0 + i * 11.0
 		var mine := i == s.gun
@@ -774,6 +789,7 @@ func _marks(c: Control) -> void:
 	for f in g.foes:
 		if f.kind == "site" and f.alive() and f.meant(g.goal_of) and (next == null or f.position.distance_squared_to(g.player.position) < next.position.distance_squared_to(g.player.position)):
 			next = f
+	var many := g.goal_of != "" and g.count(g.goal_of) > 7      # robots by the dozen: no pointer for each
 	for f in g.foes:
 		if not f.alive() or f.shut or f.kind == "boss":
 			continue
@@ -789,7 +805,7 @@ func _marks(c: Control) -> void:
 			if is_gun and d > 900.0:
 				continue
 			var from_cam := g.cam.position.distance_to(centre)
-			if f.type == "marcher" and d > 1100.0:
+			if f.type == "marcher" and d > 1100.0 and many:
 				continue
 			var r := clampf(f.box.get_longest_axis_size() * 0.5 / maxf(from_cam * tan(deg_to_rad(g.cam.fov * 0.5)), 1.0) * size.y * 0.5, 4.0, 46.0) + 2.0
 			var q := Vector2(roundf(p.x), roundf(p.y))
@@ -812,7 +828,7 @@ func _marks(c: Control) -> void:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
 			elif d > 60.0:
 				Pix.text(c, q + Vector2(0, -r - 9), f.t.title, Color(col, 0.8), 1, 1)
-		elif not is_gun and (f.side == 1 or f.type == "ferry") and (f.kind != "site" or f == next):
+		elif not is_gun and (f.side == 1 or f.type == "ferry") and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.meant(g.goal_of) else 4.0)
 	for m in g.rockets:
 		if not m.mine and not m.lost and m.target == g.player and fmod(seen, 0.2) < 0.13:

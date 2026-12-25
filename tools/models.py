@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import army
 import buildings
 import city
 import fleet
@@ -1023,6 +1024,6 @@ def write():
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, robots.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, missile, boats, ground, pilot, leviathan):
     make()
 write()

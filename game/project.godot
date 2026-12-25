@@ -48,6 +48,7 @@ night={"type": "float", "value": 0.0}
 now_s={"type": "float", "value": 0.0}
 flash={"type": "float", "value": 0.0}
 sun_map={"type": "sampler2D", "value": ""}
+rooms_map={"type": "sampler2DArray", "value": ""}
 sun_u={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 sun_v={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 sun_w={"type": "vec4", "value": Vector4(0, 0, 0, -100000)}

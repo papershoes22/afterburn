@@ -3,11 +3,17 @@ extends Node3D
 ## Who the player is right now: the pilot, the bomber's tail gunner, or the man at the gunship's three guns. The same button (L3, N) goes
 ## round the seats a plane has. While he shoots, the plane flies itself; his left stick still nudges it.
 
-## The gunship's guns. fast: m/s, soft / hard / wide: like a bomb's, gap: seconds between rounds, clip and reload: so many, then wait.
+## The gunship's guns. fast: m/s, soft / hard / wide: like a bomb's, gap: seconds between rounds (as in the real one: 1,800 and 120 a
+## minute), clip and reload: so many, then wait. Against buildings: bite: how far a hit reaches (m), tear: how hard (1 = one whole room),
+## wall: what it takes from what holds the building together, fire: how likely it starts one, heavy: can bring any building down.
+## The 25 mm has none of these: Town.peck. glow, long, thick: what one sees of a round on its way.
 const GUNS: Array[Dictionary] = [
-	{"id": "25", "name": "25 MM", "gap": 0.055, "fast": 1050.0, "soft": 15.0, "hard": 3.0, "wide": 6.5, "clip": 160, "reload": 2.4, "loose": 0.0042, "shake": 0.10, "say": "GUN25"},
-	{"id": "40", "name": "40 MM", "gap": 0.36, "fast": 800.0, "soft": 95.0, "hard": 26.0, "wide": 19.0, "clip": 8, "reload": 2.6, "loose": 0.0016, "shake": 0.30, "say": "GUN40"},
-	{"id": "105", "name": "105 MM", "gap": 0.6, "fast": 620.0, "soft": 520.0, "hard": 420.0, "wide": 52.0, "clip": 1, "reload": 4.0, "loose": 0.0, "shake": 0.75, "say": "GUN105"},
+	{"id": "25", "name": "25 MM", "gap": 0.0333, "fast": 1050.0, "soft": 9.5, "hard": 2.0, "wide": 6.5, "clip": 270, "reload": 2.4, "loose": 0.0048, "shake": 0.10, "say": "GUN25",
+		"glow": Color(1.0, 0.34, 0.12), "long": 27.0, "thick": 0.15},
+	{"id": "40", "name": "40 MM", "gap": 0.5, "fast": 800.0, "soft": 130.0, "hard": 36.0, "wide": 19.0, "clip": 8, "reload": 2.4, "loose": 0.0016, "shake": 0.30, "say": "GUN40",
+		"bite": 3.7, "tear": 2.2, "wall": 34.0, "fire": 0.22, "glow": Color(1.0, 0.55, 0.20), "long": 16.0, "thick": 0.42},
+	{"id": "105", "name": "105 MM", "gap": 0.6, "fast": 620.0, "soft": 520.0, "hard": 420.0, "wide": 52.0, "clip": 1, "reload": 4.0, "loose": 0.0, "shake": 0.75, "say": "GUN105",
+		"bite": 9.5, "tear": 3.4, "wall": 118.0, "fire": 0.6, "heavy": true, "glow": Color(1.0, 0.78, 0.42), "long": 30.0, "thick": 0.95},
 ]
 const FOV := 25.0
 ## The gunners' domes: how far each can turn from straight back (tail) or all round, and up and down from the plane's own level (radians).
@@ -16,6 +22,7 @@ const DOMES := {
 	"top": {"name": "TOP GUNNER", "side": 9.0, "low": -0.10, "high": 1.42, "ahead": true},
 	"belly": {"name": "BELLY GUNNER", "side": 9.0, "low": -1.42, "high": 0.12, "ahead": true},
 }
+const BOUNCES := 70               # so many rounds that glance off fly about at the same time
 
 var g: Game
 var at := "pilot"
@@ -36,9 +43,10 @@ var hub := Vector3.ZERO           # what the plane circles
 var round_r := 1050.0
 var high := 900.0
 var white := true                 # the thermal picture
-var left := [160, 8, 1]           # rounds in each gun, and how long until it is loaded again
+var left := [270, 8, 1]           # rounds in each gun, and how long until it is loaded again
 var wait := [0.0, 0.0, 0.0]
-var shells: Array = []            # [place, speed, which gun, seconds left]
+var shells: Array = []            # [place, speed, which gun, seconds left, the crew's, how bright]
+var bounces: Array = []           # rounds that glanced off: [place, speed, seconds left, which gun]
 var eye := Vector3.ZERO
 var look := Basis.IDENTITY
 var mate_t := 3.0
@@ -65,6 +73,7 @@ func reset() -> void:
 	at = "pilot"
 	since = 9.0
 	shells.clear()
+	bounces.clear()
 	left = [GUNS[0].clip, GUNS[1].clip, GUNS[2].clip]
 	wait = [0.0, 0.0, 0.0]
 
@@ -306,12 +315,13 @@ func _gunship(dt: float) -> void:
 	look = Basis.looking_at(to.normalized(), Vector3.UP)
 	if absf(g.pad.wheel) > 0.0:
 		g.aim.zoom = clampf(g.aim.zoom + g.pad.wheel * 0.25, 0.0, 1.0)
-	gap_t -= dt
+	gap_t = maxf(gap_t - dt, -dt)
 	var k: Dictionary = GUNS[gun]
 	if g.pad.fire and gap_t <= 0.0 and left[gun] > 0:
 		g.used["gunship"] = true
-		_shoot(gun, spot)
-		gap_t = k.gap
+		while gap_t <= 0.0 and left[gun] > 0:         # (at a slow frame two rounds at once)
+			_shoot(gun, spot)
+			gap_t += float(k.gap)
 	elif g.pad.fire and left[gun] <= 0 and gap_t <= 0.0:
 		gap_t = 0.5
 		Snd.play("empty", -12.0)
@@ -346,75 +356,161 @@ func _shoot(i: int, where: Vector3, mate := false) -> void:
 		if left[i] <= 0:
 			wait[i] = k.reload
 		g.fired += 1
-	var from := g.player.position + g.player.att * Vector3(-4.0, -1.0, [-6.0, 3.0, 5.0][i])
-	var dir := (where + Vector3.UP * 1.0 - from).normalized()
-	dir = (dir + Fx.anywhere() * float(k.loose)).normalized()
-	shells.append([from, dir * float(k.fast), i, 6.0, mate])
+	var p := g.player
+	var from := p.position + p.att * Vector3(-4.0, -1.0, [-6.0, 3.0, 5.0][i])
+	# the round keeps the plane's own speed and falls on its way: aim ahead of that
+	var to := where + Vector3.UP
+	var secs := from.distance_to(to) / float(k.fast)
+	for n in 2:
+		var up := to - p.vel * secs + Vector3.UP * 0.5 * Craft.G * secs * secs
+		secs = from.distance_to(up) / float(k.fast)
+		to = where + Vector3.UP
+	var dir := (to - p.vel * secs + Vector3.UP * 0.5 * Craft.G * secs * secs - from).normalized()
+	dir = (dir + Fx.anywhere() * float(k.loose) * randf()).normalized()
+	shells.append([from, dir * float(k.fast) + p.vel, i, 6.0, mate, randf_range(0.65, 1.0) if i == 0 else 1.0])
 	g.shake = maxf(g.shake, float(k.shake) * (0.4 if mate else 1.0))
-	Snd.play(["gun25", "gun40", "gun105"][i], [-7.0, -3.0, 2.0][i] - (8.0 if mate else 0.0), randf_range(0.95, 1.05))
+	if i > 0 or left[0] % 2 == 0:
+		Snd.play(["gun25", "gun40", "gun105"][i], [-7.0, -3.0, 2.0][i] - (8.0 if mate else 0.0), randf_range(0.95, 1.05))
 	Snd.rumble([0.0, 0.3, 0.9][i], [0.25, 0.6, 1.0][i], [0.05, 0.10, 0.28][i])
-	for n in [1, 3, 9][i]:
-		g.fx.puff(from + dir * (4.0 + n * 1.5), g.player.vel * 0.7 + dir * 30.0 + Fx.anywhere() * 5.0, 2.0 + i, 5.0 + i * 4.0, randf_range(0.4, 1.0), Color(0.8, 0.8, 0.8), 0, 1.0, 1.5)
+	_muzzle(i, from + dir * 5.0, dir)
+
+
+## What one sees of a shot at the gun: a flicker, a flash, or a ball of fire that lights up the whole plane.
+func _muzzle(i: int, at_gun: Vector3, dir: Vector3) -> void:
+	var v := g.player.vel
+	if i > 0 or randf() < 0.4:
+		g.fx.light(at_gun + dir * 4.0, [22.0, 45.0, 130.0][i], [0.05, 0.10, 0.22][i])
+	if at == "guns" and since > 0.2:                  # his camera hangs right beside the barrels: a wisp of smoke in the picture, no more
+		if i > 0:
+			for n in [0, 2, 5][i]:
+				g.fx.puff(at_gun + dir * (26.0 + n * 7.0), v + dir * randf_range(20, 60) + Fx.anywhere() * 4.0, 1.5, 7.0 + i * 3.0, randf_range(0.3, 0.7), Color(0.72, 0.70, 0.68), 0, 1.0, 1.0)
+		return
+	g.fx.puff(at_gun, v + dir * 20.0, [1.7, 5.0, 13.0][i] * randf_range(0.8, 1.2), [2.6, 8.0, 21.0][i], [0.035, 0.06, 0.11][i], Color(1.0, 0.86, 0.6), 5)
+	if i == 0 and fmod(g.clock, 0.1) > 0.034:         # (thirty a second: not every one smokes)
+		return
+	for n in [1, 4, 16][i]:
+		g.fx.puff(at_gun + dir * (n * 1.6), v * 0.7 + dir * [24.0, 34.0, 52.0][i] * randf_range(0.4, 1.0) + Fx.anywhere() * [2.0, 5.0, 9.0][i], 1.2 + i, 3.0 + i * 5.0, randf_range(0.3, 0.8) + i * 0.5, Color(0.72, 0.70, 0.68), 0, 1.0, 1.5)
+	if i == 2:
+		for n in 5:
+			g.fx.puff(at_gun + dir * n * 2.5, v + dir * randf_range(20, 50), 3.0, 7.0, randf_range(0.10, 0.22), Color.WHITE, 1, 0.0, 2.0)
+		g.war.ring(at_gun, 0.35)
 
 
 func _shells(dt: float) -> void:
 	var keep := []
 	for s: Array in shells:
 		var a: Vector3 = s[0]
+		s[1] = (s[1] as Vector3) + Vector3.DOWN * Craft.G * dt
 		var b: Vector3 = a + (s[1] as Vector3) * dt
 		s[0] = b
 		s[3] -= dt
 		var hit := Vector3.INF
 		var on: Foe = null
+		var house: Town.Block = null
 		var wall := g.town.struck(a, b)
 		if not wall.is_empty():
 			hit = wall[1]
+			house = wall[0]
 		for f in g.foes:
 			if f.side == 1 and f.alive() and not f.shut and f.position.distance_squared_to(b) < 30000.0:
 				var q: Variant = f.struck(a, b)
 				if q != null and (hit == Vector3.INF or a.distance_squared_to(q) < a.distance_squared_to(hit)):
 					hit = q
 					on = f
+					house = null
 		if hit == Vector3.INF and b.y < 700.0 and b.y <= World.roof_y(b.x, b.z):
 			hit = Vector3(b.x, World.floor_y(b.x, b.z), b.z)
 		if hit == Vector3.INF and s[3] > 0.0:
 			keep.append(s)
 		elif hit != Vector3.INF:
-			_burst(int(s[2]), hit, on, s[4])
+			_burst(int(s[2]), hit, on, s[4], house, (s[1] as Vector3).normalized())
 	shells = keep
+	keep = []
+	for s: Array in bounces:
+		s[1] = (s[1] as Vector3) * (1.0 - 0.5 * dt) + Vector3.DOWN * 14.0 * dt
+		s[0] = (s[0] as Vector3) + (s[1] as Vector3) * dt
+		s[2] -= dt
+		if s[2] > 0.0 and (s[0] as Vector3).y > World.floor_y(s[0].x, s[0].z):
+			keep.append(s)
+	bounces = keep
 
 
-func _burst(i: int, where: Vector3, on: Foe, mate: bool) -> void:
+## It arrives. on: the machine it hit, house: the building, way: where it was going.
+func _burst(i: int, where: Vector3, on: Foe, mate: bool, house: Town.Block = null, way := Vector3.DOWN) -> void:
 	var k: Dictionary = GUNS[i]
 	var wet := World.floor_y(where.x, where.z) <= 0.05 and where.y < 2.0
-	var hits := g.strike.blast(where, float(k.soft), float(k.hard), float(k.wide), false, [0.05, 0.25, 0.5][i])
-	if not mate and (not hits.is_empty() or g.strike.razed_now > 0 or on):
+	var razed := g.razed
+	var hits := g.strike.blast(where, float(k.soft), float(k.hard), float(k.wide), false, 0.0, false, i == 0)
+	if on and on.kind in ["air", "drone", "path"]:
+		g.harm(on, float(k.soft) * 1.6, where)
+		hits.append(on)
+	if i == 0:
+		if house:
+			g.town.peck(house, where, k.soft)
+	else:
+		_on_the_town(k, where, house, way)
+	var fell := g.razed - razed
+	if fell > 0:
+		g.strike._count_houses(fell)
+	if not mate and (not hits.is_empty() or fell > 0 or on or house):
 		g.landed += 1
 	if wet:
 		g.fx.splash(Vector3(where.x, 1, where.z), [3.0, 9.0, 24.0][i])
 		return
+	if on == null and bounces.size() < BOUNCES and randf() < [0.16, 0.10, 0.0][i]:       # off hard ground, a tin roof, concrete
+		var up := Vector3(way.x, absf(way.y) * randf_range(0.2, 0.9), way.z).normalized()
+		bounces.append([where + Vector3.UP, (up + Fx.anywhere() * 0.45).normalized() * randf_range(90.0, 240.0), randf_range(0.5, 1.9), i])
+		if randf() < 0.4:
+			Snd.at("ricochet", where, g.cam, -2.0)
 	match i:
 		0:
-			g.fx.sparks(where + Vector3.UP, 3, 30.0)
+			g.fx.sparks(where + Vector3.UP, 3, 34.0)
 			if randf() < 0.5:
-				g.fx.puff(where + Vector3.UP, Vector3.UP * 9.0, 1.4, 5.0, 0.8, Color(0.58, 0.52, 0.44), 0, 2.0, 1.2)
+				g.fx.puff(where + Vector3.UP, -way * 6.0 + Vector3.UP * 7.0, 1.4, 5.0, 0.9, (house.k.dust as Color) if house else Color(0.58, 0.52, 0.44), 0, 2.0, 1.2)
 			g.fx.puff(where + Vector3.UP, Vector3.ZERO, 2.5, 4.0, 0.06, Color.WHITE, 5)
-			if randf() < 0.3:
+			if house and randf() < 0.22:
+				g.fx.debris(where - way, 2, 14.0, 0.7, house.k.dust, Vector3.ONE, -way * 6.0)
+			if randf() < 0.18:
 				Snd.at("hit", where, g.cam, 2.0)
 		1:
 			g.fx.pop_small(where)
 			g.fx.light(where + Vector3.UP * 4.0, 60.0, 0.35)
 			g.fx.debris(where + Vector3.UP, 5, 24.0, 0.9, Color(0.42, 0.38, 0.32), Vector3(3, 1, 3))
-			g.ground.burn(where, 7.0, 0.7)
+			if house == null:
+				g.ground.burn(where, 7.0, 0.7)
 			g.bang(where, 0.6)
 		2:
-			g.fx.crater(where, 21.0)
-			g.fx.dust(where, 34.0)
-			g.fx.debris(where + Vector3.UP * 2.0, 26, 48.0, 1.5, Color(0.42, 0.38, 0.32), Vector3(7, 2, 7))
+			if house == null:
+				g.fx.crater(where, 21.0)
+				g.fx.dust(where, 34.0)
+				g.fx.debris(where + Vector3.UP * 2.0, 26, 48.0, 1.5, Color(0.42, 0.38, 0.32), Vector3(7, 2, 7))
+				g.ground.burn(where, 21.0)
+				g.strike._scar("crater", where, 0.8)
+			else:                                     # inside a building: it comes back out of the hole
+				g.fx.boom(where, 13.0)
+				g.fx.boom(where + way * 6.0, 9.0)
+				for n in 14:
+					g.fx.puff(where - way * 2.0, (-way + Fx.anywhere() * 0.8).normalized() * randf_range(10, 46), 4.0, randf_range(10, 20), randf_range(1.4, 3.2), (house.k.dust as Color).lerp(Color(0.5, 0.47, 0.44), 0.5), 0, -3.0, 1.2)
 			g.fx.light(where + Vector3.UP * 8.0, 170.0, 0.7)
-			g.ground.burn(where, 21.0)
-			g.strike._scar("crater", where, 0.8)
 			g.bang(where, 1.6)
+
+
+## A shell and the buildings: the one it struck, and whatever stands close by.
+func _on_the_town(k: Dictionary, where: Vector3, house: Town.Block, way: Vector3) -> void:
+	var t := g.town
+	if house:
+		t.shell(house, where, way, k)
+	var out: float = float(k.bite) * 2.2
+	for q in t.around(where, out):
+		if q == house or where.y > q.at.y + q.top + out:
+			continue
+		var far := 1.0 - Town.gap(q, where) / out
+		if q.plan and not q.ours:
+			t.jobs.append([q, t._near(q, where), float(k.bite) * 1.2, float(k.tear) * far * 0.8, 0 if k.has("heavy") else Town.SMALL, 0.6, true])
+		if k.has("heavy") or q.full <= 200.0:
+			t.hurt(q, float(k.wall) * far * 0.7, where)
+	if house == null:
+		t._villages(where, 420.0 if k.has("heavy") else 46.0, out, true)
 
 
 ## While he flies it himself the crew shoots: at robots, trucks and guns on the left.

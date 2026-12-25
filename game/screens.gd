@@ -105,7 +105,15 @@ func show_sorties(at := -1, strikes := false) -> void:
 
 
 func show_pause() -> void:
-	_open("pause", ["RESUME", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	_open("pause", (["NEXT WAVE"] if m.game.siege and m.game.siege.resting else []) + ["RESUME", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	if items[0] == "NEXT WAVE":
+		sel = 1
+
+
+## A wave of Free Fire is beaten.
+func show_wave(what: Dictionary) -> void:
+	res = what
+	_open("wave", ["NEXT WAVE", "JUST BOMB THE CITY", "HEAD HOME"])
 
 
 func show_options(from: String) -> void:
@@ -191,8 +199,17 @@ func _ok() -> void:
 				m.save.plane = fleet[sel].id
 			m.store()
 			m.fly(pick)
+		"wave":
+			match it:
+				"NEXT WAVE": m.game.siege.next()
+				"JUST BOMB THE CITY": m.game.siege.rest()
+				"HEAD HOME": m.game.siege.home()
+			m.pause(false)
 		"pause":
 			match it:
+				"NEXT WAVE":
+					m.game.siege.next()
+					m.pause(false)
 				"RESUME": m.pause(false)
 				"RESTART": m.fly(m.game.sortie)
 				"CONTROLS": show_controls("pause")
@@ -241,6 +258,9 @@ func _no() -> void:
 			else:
 				show_title()
 		"pause": m.pause(false)
+		"wave":
+			m.game.siege.rest()
+			m.pause(false)
 		"options", "controls":
 			m.store()
 			if back_to == "title":
@@ -287,6 +307,7 @@ func _draw() -> void:
 			Pix.text(self, Vector2(mid, 52), "PAUSED", Pix.PAPER, 3, 1)
 			Pix.text(self, Vector2(mid, 82), m.game.data.get("name", ""), Pix.FIRE, 1, 1)
 			_list(Vector2(mid, 104), 1)
+		"wave": _wave(w, h)
 		"hangar": _hangar(w, h)
 		"options": _options(w, h)
 		"controls": _controls(w, h)
@@ -298,6 +319,8 @@ func _draw() -> void:
 		Pix.text(self, Vector2(mid, h - 14), "%s: CHOOSE" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "controls":
 		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
+	elif page == "wave":
+		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page != "title":
 		var foot := "%s: SELECT    %s: BACK" % [Main.key("ok"), Main.key("no")]
 		Pix.text(self, Vector2(mid, h - 14), foot, Pix.DIM, 1, 1)
@@ -313,6 +336,26 @@ func _list(at: Vector2, align: int, gap := 14) -> void:
 			draw_rect(Rect2(roundf(x), y - 3, wide, 13), Color(Pix.FIRE, 0.92))
 			draw_rect(Rect2(roundf(x), y + 9, wide, 1), Color(0.55, 0.20, 0.05))
 		Pix.text(self, Vector2(at.x, y), items[i], Color.WHITE if on else Color(0.82, 0.85, 0.92), 1, align)
+
+
+## Between two waves: what it has cost the city, and whether he wants more.
+func _wave(w: float, h: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.42))
+	var mid := roundf(w * 0.5)
+	Pix.text(self, Vector2(mid, 46), "WAVE %d BEATEN" % int(res.wave), Pix.GOLD, 3, 1)
+	Pix.text(self, Vector2(mid, 76), res.title, Pix.FIRE, 1, 1)
+	Pix.text(self, Vector2(mid, 92), "%d BUILDINGS   %s TONS OF RUBBLE   SCORE %d" % [int(res.razed), thousands(res.tons), int(res.score)], Pix.PAPER, 1, 1)
+	_list(Vector2(mid, 124), 1, 18)
+	Pix.text(self, Vector2(mid, 186), "THE NEXT ONE IS BIGGER, AND NEVER THE SAME", Pix.DIM, 1, 1)
+
+
+static func thousands(n: float) -> String:
+	var s := str(int(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
 
 
 func _title(w: float, h: float) -> void:
@@ -528,10 +571,13 @@ func _debrief(w: float, h: float) -> void:
 	var won: bool = res.won
 	Pix.text(self, Vector2(mid, 24), "SORTIE COMPLETE" if won else ("SHOT DOWN" if endless else "SORTIE FAILED"), Pix.PAPER if won else Pix.RED, 2, 1)
 	Pix.text(self, Vector2(mid, 45), "WAVE %d" % int(res.wave) if endless else Sorties.LIST[res.sortie].name, Pix.FIRE, 1, 1)
-	Pix.panel(self, Rect2(mid - 120, 60, 240, 100), Color(0.05, 0.06, 0.11, 0.88))
 	var war: bool = int(res.get("razed", 0)) + int(res.get("broken", 0)) > 0
+	var list := _wrecked(res.get("wrecked", {}))      # what it was that came down
+	Pix.panel(self, Rect2(mid - 120, 60, 240, 100 + (list.size() * 10 + 6 if war and not list.is_empty() else 0)), Color(0.05, 0.06, 0.11, 0.88))
 	var long := "%d:%02d" % [int(res.time) / 60, int(res.time) % 60]
-	var ruins := [["BUILDINGS DESTROYED", str(int(res.get("razed", 0)))], ["MACHINES DESTROYED", str(int(res.kills))], ["TIME", long], ["DAMAGE", "%.1f MILLION" % float(res.get("damage", 0.0))], ["SCORE", str(int(res.score))]]
+	var ruins := [["BUILDINGS DESTROYED", str(int(res.get("razed", 0)))], ["MACHINES DESTROYED", str(int(res.kills))], ["TIME", long], ["RUBBLE", "%s TONS" % thousands(res.get("tons", 0.0))], ["SCORE", str(int(res.score))]]
+	if int(res.get("waves", 0)) > 0:
+		ruins[2] = ["WAVES BEATEN", str(int(res.waves))]
 	var rows := ruins if war else [["SHOT DOWN", str(int(res.kills))], ["ACCURACY", "%d%%" % int(res.accuracy * 100.0)], ["TIME", long], ["JETS LOST", str(int(res.jets_lost))] if int(res.get("bombs_out", 0)) == 0 else ["BOMBS ON TARGET", "%d OF %d" % [int(res.bombs_in), int(res.bombs_out)]], ["SCORE", str(int(res.score))]]
 	if not (res.get("rocket", []) as Array).is_empty():
 		var x: Array = res.rocket
@@ -541,13 +587,35 @@ func _debrief(w: float, h: float) -> void:
 			break
 		Pix.text(self, Vector2(mid - 108, 70 + i * 17), rows[i][0], Pix.DIM)
 		Pix.text(self, Vector2(mid + (108.0 if not won else 40.0), 70 + i * 17), rows[i][1], Pix.PAPER if i < 4 else Pix.GOLD, 1, 2)
+	if war and t > 1.0:
+		for i in list.size():
+			Pix.text(self, Vector2(mid, 160 + i * 10), list[i], Color(0.82, 0.85, 0.92), 1, 1)
 	if won and t > 1.2:
 		var gr: String = res.grade
 		var pop := int(maxf(6.0, 12.0 - (t - 1.2) * 30.0))
 		Pix.text(self, Vector2(mid + 84, 108 - pop * 4.5), gr, {"S": Pix.GOLD, "A": Pix.GREEN, "B": Pix.BLUE}.get(gr, Pix.DIM), pop, 1)
 	if endless and res.get("record", false) and t > 1.0:
 		Pix.text(self, Vector2(mid, 165), "A NEW BEST", Pix.GOLD, 1, 1)
-	_list(Vector2(mid, 182), 1, 16)
+	_list(Vector2(mid, 182 + (minf(list.size() * 10.0, h - 252.0) if war else 0.0)), 1, 16)
+
+
+## "3 TOWERS  12 HOUSES  1 BRIDGE", in lines, the most first.
+func _wrecked(what: Dictionary) -> Array:
+	var all := what.keys()
+	all.sort_custom(func(a: String, b: String) -> bool: return int(what[a]) > int(what[b]))
+	var out := []
+	var line := ""
+	for k: String in all:
+		var one := "%d %s%s" % [int(what[k]), k, "S" if int(what[k]) > 1 and not k.ends_with("S") and not k.ends_with("Y") and not k.ends_with("H") else ("ES" if int(what[k]) > 1 and k.ends_with("H") else "")]
+		if Pix.wide(line + "   " + one) > 226.0:
+			out.append(line)
+			line = ""
+			if out.size() == 3:
+				break
+		line += ("   " if line != "" else "") + one
+	if line != "" and out.size() < 3:
+		out.append(line)
+	return out
 
 
 func _ending(w: float, h: float) -> void:

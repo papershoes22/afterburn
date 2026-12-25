@@ -1,7 +1,7 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
 ##   --sortie N (0-12 air campaign, 13-24 the war (24 = the X-1B), 25 free fire, -1 endless)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
-##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
+##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 
 var m: Main
 var started := false
@@ -36,6 +36,7 @@ var heading := Vector3.FORWARD
 var shell_t := 0.0
 var prey: Foe
 var block: Town.Block
+var stick_t := 0.0
 
 
 func _init(main: Main) -> void:
@@ -151,6 +152,8 @@ func _play(g: Game, dt: float) -> void:
 		if state == "crash":
 			var at := g.wreck
 			print("AB        at %d east, %d south of the runway, %d m up, the ground there %d, %d m/s, sinking %.1f, wheels %.1f" % [int(at.x - g.field.x), int(at.z - g.field.z), int(g.player.position.y - g.field.y), int(World.solid_y(at.x, at.z) - g.field.y), int(g.player.speed), -g.player.vel.y, g.player.gear])
+	if o.has("log") and g.siege.on and int(clock / 20.0) != int((clock - dt * fast) / 20.0):
+		print("AB  siege t%4d %s wave %d: %s | %s" % [int(clock), g.siege.state, g.siege.wave, g.siege.who(), g.foes.filter(func(f: Foe) -> bool: return f.tag == "siege").slice(0, 3).map(func(f: Foe) -> String: return "%s %d,%d,%d hp%d" % [f.type, int(f.position.x - g.middle.x), int(f.position.y), int(f.position.z - g.middle.z), int(f.hp)])])
 	if o.has("god"):
 		g.hull = 100.0
 	var p := g.pad
@@ -245,12 +248,15 @@ func _play(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
-	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler"]) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and g.bombs <= 0):
-		if g.bombs <= 0 and who.t.has("armor"):
+	if who and (who.kind == "site" or who.type in ["dock", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "marcher" and g.siege.on)) and not o.has("nobombs") and who.type != "mast" and not (who.kind == "bot" and g.bombs <= 0):
+		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
 			home = true
 			print("AB %6.1f out of bombs, going home" % g.clock)
 		elif g.bombs > 0:
-			_bomb(g, who, dt * fast)
+			if g.siege.on and not g.big_plane():
+				_dive(g, who, dt * fast)
+			else:
+				_bomb(g, who, dt * fast)
 			return
 	if g.arm == "bomb":
 		p.swap = true
@@ -262,7 +268,7 @@ func _play(g: Game, dt: float) -> void:
 	if who.type == "lev_core" and lead.length() > 380.0:
 		lead += Vector3.UP * 190.0                      # come at it from above
 	var dist := lead.length()
-	if who.big() and dist < maxf(210.0, me.speed * 1.75) and me.ahead().angle_to(lead) < 0.7:
+	if (who.big() or who.kind == "bot") and dist < maxf(210.0, me.speed * (1.75 if who.kind != "bot" else 2.3)) and me.ahead().angle_to(lead) < 0.7:
 		dodge = 1.8
 	if g.boss and is_instance_valid(g.boss) and g.boss.alive():             # the airship itself is in the way more often than not
 		var hull_at := g.boss.position - me.position
@@ -304,13 +310,14 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 		p.swap = true
 		swap_t = 0.2
 	swap_t -= dt
-	var to := who.position - me.position
+	var secs: float = float(g.drop_at[1]) if not g.drop_at.is_empty() else 9.0
+	var to := who.position + (who.vel * secs if g.siege.on else Vector3.ZERO) - me.position
 	var flat := Vector3(to.x, 0, to.z)
 	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
 	var dir := flat.normalized()
 	if away <= 0.0 and flat.length() < 1500.0 and f.dot(dir) < 0.90:       # past it, or too close to turn: fly on, then come round
 		away = 1.0
-	elif away > 0.0 and flat.length() > 2700.0:
+	elif away > 0.0 and flat.length() > (2700.0 if not g.siege.on else 2100.0):
 		away = 0.0
 	if away > 0.0:
 		dir = f
@@ -333,9 +340,59 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 			if f2.side == 1 and f2.alive() and f2.kind in Foe.GROUND and (f2.type == g.goal_of or f2 == who):
 				var room := 1.0 if f2.t.has("flat") or kind == "deep" else (90.0 if kind == "smart" else 14.0)
 				on = on or f2.gap_to(hit) < room
+			elif f2.side == 1 and f2.alive() and f2.tag == "siege" and f2.kind in Foe.GROUND:
+				on = on or f2.gap_to(hit - f2.vel * secs) < 30.0
 		for b in g.strike.drops:                      # one is on its way there already: see what it does first
 			if b.kind in ["deep", "giant", "smart", "cluster", "fire"] and (Bomb.aim(b.position, b.vel)[0] as Vector3).distance_to(hit) < 60.0:
 				on = false
+		stick_t = 0.75 if on and kind == "iron" and g.siege.on else stick_t - dt
+		p.release = on or (stick_t > 0.0 and kind == "iron")
+		p.rocket = on
+
+
+## A small jet over a town: from 800 m down at it, let go when the ring is on it, and up again.
+func _dive(g: Game, who: Foe, dt: float) -> void:
+	var me := g.player
+	var p := g.pad
+	if not is_instance_valid(prey) or not prey.alive() or away > 0.0:
+		prey = who
+	who = prey
+	var kind := _kind_for(g, who)
+	if (g.arm != "bomb" or g.kind != kind) and swap_t <= 0.0:
+		p.swap = true
+		swap_t = 0.2
+	swap_t -= dt
+	var at := who.position + who.vel * 3.0
+	var to := at - me.position
+	var flat := Vector3(to.x, 0, to.z)
+	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
+	var high := me.position.y - who.position.y
+	if away <= 0.0 and (high < 260.0 and flat.length() < 1100.0 or flat.length() < 1000.0 and f.dot(flat.normalized()) < 0.8):
+		away = 1.0
+	elif away > 0.0 and flat.length() > 1450.0 and high > 520.0:
+		away = 0.0
+	if away > 0.0:                                    # out and up
+		_to(g, f + Vector3.UP * clampf((820.0 - high) / 500.0, -0.2, 0.55), 2.5)
+	elif flat.length() > 1700.0:
+		_to(g, flat.normalized() + Vector3.UP * clampf((820.0 - high) / 700.0, -0.3, 0.4), 2.5)
+	else:
+		var secs := to.length() / maxf(me.speed, 80.0)
+		var off := at - (g.drop_at[0] as Vector3) if not g.drop_at.is_empty() else Vector3.ZERO
+		off.y = 0.0
+		_to(g, to + Vector3.UP * 0.5 * Craft.G * secs * secs + off.limit_length(260.0) * 0.8, 3.5)
+	_raw(g)
+	for r in g.rockets:
+		if not r.mine and not r.lost and r.target == me and r.position.distance_to(me.position) < 220.0 and randf() < 0.3:
+			p.roll = true
+	if o.has("log") and int(clock / 2.0) != int((clock - dt) / 2.0):
+		print("AB  dive t%4d %s d%5d turn %4d h%4d %3d m/s away %d kind %s/%s bombs %d miss %d" % [int(clock), who.type, int(flat.length()), int(rad_to_deg(f.signed_angle_to(flat.normalized(), Vector3.UP))), int(high), int(me.speed), int(away), g.kind if g.arm == "bomb" else g.arm, kind, g.bombs,
+			int(Vector2(g.drop_at[0].x - at.x, g.drop_at[0].z - at.z).length()) if not g.drop_at.is_empty() else -1])
+	want_push = 1.0 if away > 0.0 else 0.0
+	want_speed = 210.0
+	if away <= 0.0 and not g.drop_at.is_empty() and g.arm == "bomb" and g.kind == kind and to.length() < 1500.0:
+		var on := Vector2(g.drop_at[0].x - at.x, g.drop_at[0].z - at.z).length() < (55.0 if kind in ["iron", "giant"] else (42.0 if kind != "smart" else 90.0))
+		for b in g.strike.drops:
+			on = on and b.age > 1.0
 		p.release = on
 		p.rocket = on
 
@@ -352,7 +409,7 @@ func _gunner(g: Game, dt: float) -> void:
 		prey = null
 		var best := 1e9
 		for f in g.foes:
-			if f.side == 1 and f.alive() and f.kind in Foe.GROUND and not f.t.has("flat"):
+			if f.side == 1 and f.alive() and (f.kind in Foe.GROUND or f.type == "heli") and not f.t.has("flat"):
 				var d: float = f.position.distance_to(s.spot) * (0.5 if f.meant(g.goal_of) else 1.0) * (0.6 if f.type in ["strider", "hive"] else 1.0)
 				if d < best:
 					best = d
@@ -362,10 +419,11 @@ func _gunner(g: Game, dt: float) -> void:
 	if prey == null:
 		if g.goal_of == "raze":                       # houses, then: the tallest near the sight
 			if block == null or block.hp <= 0.0:
-				var most := 0.0
-				for q in g.town.around(s.spot, 260.0):
-					if q.tall > most and not q.ours and q.kind != "c_trees":
-						most = q.tall
+				var best := INF
+				for q in g.town.around(s.spot, 420.0):  # small ones first: the 40 mm is enough for those
+					var d := q.at.distance_to(s.spot) + (0.0 if q.full <= 200.0 else 900.0)
+					if d < best and not q.ours and q.kind != "c_trees":
+						best = d
 						block = q
 				if block == null or block.hp <= 0.0:
 					block = g.town.blocks.pick_random()
@@ -374,7 +432,7 @@ func _gunner(g: Game, dt: float) -> void:
 	var gun := 1
 	if prey.type in ["hive", "strider", "colossus", "crawler"] or prey.kind == "sea" or float(prey.t.get("armor", 1.0)) < 0.5:
 		gun = 2 if s.left[2] > 0 or s.wait[2] < 0.8 else 1
-	elif prey.type == "marcher" and s.left[1] == 0:
+	elif prey.type == "heli" or (prey.type == "marcher" and s.left[1] == 0):
 		gun = 0
 	var far := prey.position.distance_to(s.eye)
 	_lay(g, prey.position + prey.vel * (far / float(Seats.GUNS[gun].fast)) + Vector3.UP * minf(prey.box.size.y * 0.25, 8.0), gun)
@@ -448,7 +506,7 @@ func _kind_for(g: Game, who: Foe) -> String:
 	if o.has("kind") and int(g.load_now.get(o.kind, 0)) > 0:
 		return o.kind
 	var order := ["iron", "smart", "fire", "cluster", "deep", "giant"]
-	if who.type in ["jet", "parked", "flak", "sam", "barracks"]:
+	if who.type in ["jet", "parked", "flak", "sam", "barracks", "marcher", "gun_truck", "roof_gun", "roof_sam"]:
 		order = ["cluster", "fire", "iron", "smart", "deep", "giant"]
 	elif who.t.has("flat"):
 		order = ["iron", "smart", "deep", "giant"]
@@ -680,6 +738,10 @@ func _raw(g: Game) -> void:
 
 func after(dt: float) -> void:
 	frames += 1
+	if m.screens.up and m.screens.page == "wave" and m.screens.t > 0.6:
+		print("AB %6.1f WAVE %d BEATEN: %s, buildings %d, tons %d, hull %d, jets %d" % [m.game.clock, m.game.siege.beaten, m.game.siege.title, m.game.razed, int(m.game.town.tons), int(m.game.hull), m.game.jets])
+		m.screens.sel = 0 if m.game.siege.beaten < int(o.get("waves", "99")) else 2
+		m.screens._ok()
 	var t := RenderingServer.viewport_get_measured_render_time_gpu(m.sv.get_viewport_rid())
 	gpu += t
 	worst = maxf(worst, t)

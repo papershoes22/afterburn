@@ -5,7 +5,7 @@ extends Stage
 
 
 
-const WAR_STEPS: Array[String] = ["town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home"]
+const WAR_STEPS: Array[String] = ["siege", "town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home"]
 
 
 # ---------------------------------------------------------------- starting
@@ -81,6 +81,8 @@ func _crew_in() -> void:
 	add_child(hands)
 	machines = Machines.new(self)
 	add_child(machines)
+	siege = Siege.new(self)
+	add_child(siege)
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -153,6 +155,7 @@ func tick(dt: float) -> void:
 	strike.tick(dt)
 	town.tick(dt)
 	machines.tick(dt)
+	siege.tick(dt)
 	war.tick(dt)
 	ground.tick(dt)
 	_talk(dt)
@@ -167,7 +170,7 @@ func tick(dt: float) -> void:
 		if f.kind in ["air", "drone", "path"] and f.position.distance_squared_to(cam.position) < 2.2e6:
 			flyers.append(f)
 	fx.draw_trails(flyers)
-	fx.draw_tracers(shots)
+	fx.draw_tracers(shots, seats.shells, seats.bounces)
 	for e: Array in feed:
 		e[2] += dt
 	while not feed.is_empty() and feed[0][2] > 3.0:
@@ -395,6 +398,8 @@ func _touch(dt: float) -> void:
 					return
 				var wall := town.inside(q)
 				if wall != null and wall.kind != "c_trees":
+					town.wound(wall, q, 12.0, 2.6, 0, 1.0)
+					town.ignite(wall, 40.0, q)
 					town.hurt(wall, 260.0, q)
 					_smash(q, false, "building")
 					return
@@ -856,6 +861,13 @@ func _foes(dt: float) -> void:
 			else:
 				fx.boom(at, f.t.boom, f.vel * 0.3)
 				bang(at, 0.8)
+				if f.kind == "air":                   # what comes down in a town comes down on somebody's house
+					town.blast(at, 90.0, 15.0, 0.6)
+				if f.t.has("ruin") and town.inside(at) == null:
+					var m := Models.make(f.t.ruin, float(f.t.size), 0.0)
+					m.position = Vector3(at.x, World.floor_y(at.x, at.z) + (0.5 if not town.blocks.is_empty() else 0.1), at.z)
+					m.basis = Basis(Vector3.UP, randf() * TAU) * m.basis
+					strike.add_child(m)
 			drop(f)
 
 
@@ -914,7 +926,7 @@ func _shots(dt: float) -> void:
 					else:
 						if s.credit and s.counts:
 							landed += 1
-						harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and f.kind in ["sea", "part"] else 1.0), at, s.credit)
+						gun_harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and f.kind in ["sea", "part"] else 1.0), at, s.credit)
 					break
 			if not spent and minf(a.y, b.y) < maxf(town.roofs, 80.0):
 				spent = _into_a_wall(s, a, b)
@@ -950,7 +962,7 @@ func _shots(dt: float) -> void:
 	shots = keep
 
 
-## Our bullets against the town: walls chip, huts and houses fall apart.
+## Our bullets against the town: walls chip and windows break; tents, trucks and drums go up; no building falls.
 func _into_a_wall(s: Shot, a: Vector3, b: Vector3) -> bool:
 	var w := town.struck(a, b)
 	if not w.is_empty():
@@ -959,13 +971,11 @@ func _into_a_wall(s: Shot, a: Vector3, b: Vector3) -> bool:
 		fx.sparks(at, 2, 34.0)
 		if randf() < 0.35:
 			fx.debris(at, 2, 16.0, 0.8, q.k.dust)
-		if randf() < 0.03 * float(q.k.soft):
-			town.ignite(q, 14.0)
-		town.hurt(q, s.dmg * (0.8 if s.credit else 0.2), at)
+		town.peck(q, at, s.dmg * (0.8 if s.credit else 0.2), s.credit)
 		if s.credit and s.counts:
 			landed += 1
 		return true
-	if town.hit_house(b, s.dmg):
+	if town.hit_house(b, s.dmg, true):
 		fx.sparks(b, 2, 34.0)
 		return true
 	return false
@@ -1014,6 +1024,17 @@ func _rockets(dt: float) -> void:
 
 
 # ---------------------------------------------------------------- hurting
+
+## Bullets, up to 25 mm. A building loses its windows and some strength, and stands.
+func gun_harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
+	if f.type in Foe.BUILDINGS:
+		town.wound_foe(f, at, 1.7, 0.42, Town.SMALL, 0.12)
+		dmg = minf(dmg, f.hp - f.full * Foe.BULLET_PROOF)
+		if dmg <= 0.0:
+			f.blink = maxf(f.blink, 0.3)
+			return
+	harm(f, dmg, at, credit)
+
 
 func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 	if not f.alive() or f.type == "bishop":
@@ -1400,13 +1421,17 @@ func result(won: bool) -> Dictionary:
 	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
 	if landed_ok:
 		g += 5.0
-	return {"rocket": [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else [], "won": won, "razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in, "sortie": sortie, "kills": kills, "score": score, "time": clock, "accuracy": acc, "jets_lost": lost_jets, "wave": wave, "grade": Sorties.grade(g) if won else "-"}
+	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
+	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
+	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
+	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
+	return out
 
 
 ## Free fire: the bomb bay fills itself up again.
 func _refill(dt: float) -> void:
 	refill_t -= dt
-	if not plenty or refill_t > 0.0 or bombs > 0 and int(load_now.get(kind, 0)) > 0:
+	if not plenty or (plane.load as Dictionary).is_empty() or refill_t > 0.0 or bombs > 0 and int(load_now.get(kind, 0)) > 0:
 		return
 	refill_t = 2.5
 	for k: String in load_now:
@@ -1555,6 +1580,10 @@ func _step(s: Dictionary) -> bool:
 func _war_step(s: Dictionary) -> bool:
 	if s.has("town"):                               # the city, streets and all
 		town.raise_city(place_of(s.town))
+	elif s.has("siege"):                              # waves without end: the player says when it is over
+		if not siege.on and state != "won":
+			siege.start(place_of(s.siege))
+		return false
 	elif s.has("hives"):
 		machines.land_hives(s)
 	elif s.has("bots"):
@@ -1563,6 +1592,7 @@ func _war_step(s: Dictionary) -> bool:
 		machines.convoy(s)
 	elif s.has("shelter"):                            # people are in there: it must not fall
 		guard = true
+		town.guard_shelter()
 	elif s.has("empty"):                              # everything has been dropped already
 		for k: String in load_now:
 			load_now[k] = 0
@@ -1575,8 +1605,8 @@ func _war_step(s: Dictionary) -> bool:
 			seats.sit(s.seat)
 	elif s.has("raze"):                               # so much of the city has to come down
 		goal_of = "raze"
-		goal_share = s.raze
-		return town.share() >= float(s.raze) and state == "fly"
+		goal_share = float(s.raze) * (0.3 if plane.has("gunship") else 1.0)      # (shells take a building apart piece by piece, bombs all at once)
+		return town.share() >= goal_share and state == "fly"
 	elif s.has("hold"):                               # stay alive, or keep somebody else alive, for so long
 		if state == "fly" or state == "crash" or state == "eject" or state == "chute" or state == "pickup":
 			hold_left = maxf(float(s.hold) - step_t, 0.0)

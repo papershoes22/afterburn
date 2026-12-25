@@ -630,8 +630,77 @@ func run() -> void:
 	await _domes()
 	await _unseen()
 	await _rocket()
+	await _siege()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
+
+
+## Free Fire's waves, and what it asks between them.
+func _siege() -> void:
+	var s := m.screens
+	m.save.plane = "albatross"
+	m.fly(Sorties.FREE)
+	await wait(2.0)
+	var g := m.game
+	check("free fire: somebody will come", g.siege.on and g.siege.state == "wait" and g.plenty)
+	g.siege.wait = 0.0
+	await wait(1.0)
+	check("the first wave is there", g.siege.state == "fight" and g.siege.wave == 1 and g.count("siege") > 0 and g.siege.who().size() > 0)
+	_put_up(g.player, 200.0)
+	await shot("wave")
+	var q: Town.Block = null
+	for b in g.town.blocks:
+		if b.kind == "c_tower" and q == null:
+			q = b
+	g.town.wound(q, q.at + Vector3(q.half.x, 40.0, 0), 11.0, 5.0, 0, 0.7)
+	await wait(0.6)
+	check("a hit leaves a hole", q.rooms != null and q.rooms.stands < q.plan.total)
+	var had := q.rooms.stands
+	var held := q.hp
+	for i in 400:
+		g.town.peck(q, q.at + Vector3(q.half.x, randf_range(5.0, 80.0), randf_range(-0.9, 0.9) * q.half.y), 9.5)
+	check("bullets take no room away", q.rooms.stands == had and q.hp == held)
+	await _clear(g)
+	check("a beaten wave: it asks", s.up and s.page == "wave" and s.items.size() == 3 and m.paused)
+	await shot("wave_beaten")
+	await tap("down")
+	check("down: just bomb", s.sel == 1)
+	await tap("ok")
+	check("and on we fly, alone", not s.up and not m.paused and g.siege.resting)
+	await wait(1.0)
+	await tap("pause")
+	check("the pause menu offers the next wave", s.page == "pause" and s.items[0] == "NEXT WAVE" and s.sel == 1)
+	await tap("up")
+	await tap("ok")
+	await wait(2.6)
+	check("there it is", g.siege.wave == 2 and g.siege.state == "fight" and not g.siege.resting)
+	await _clear(g)
+	await tap("ok")
+	await wait(2.6)
+	check("NEXT WAVE brings the third", g.siege.wave == 3)
+	await _clear(g)
+	await tap("down")
+	await tap("down")
+	await tap("ok")
+	await wait(6.5)
+	check("HEAD HOME: the tally", s.up and s.page == "debrief" and int(s.res.waves) == 3 and s.res.won)
+	await wait(1.5)
+	await shot("tally")
+
+
+func _clear(g: Game) -> void:
+	for n in 12:
+		g.siege.later.clear()
+		for f: Foe in g.foes.duplicate():
+			if f.tag == "siege" and f.alive():
+				g.harm(f, 99999.0, f.position)
+		for r in g.rockets:
+			r.lost = true
+		_put_up(g.player, 200.0)
+		await wait(0.5)
+		if m.screens.up:
+			break
+	await wait(0.5)
 
 
 ## Flaps, rudder, trim, and full real.

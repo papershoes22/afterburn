@@ -287,3 +287,28 @@ x = sum(sg.sawtooth(2 * np.pi * f * (1 + .012 * np.sin(2 * np.pi * 31 * q)) * q)
 x = x * (.7 + .3 * low(rng.uniform(-1, 1, n_), 40) * 4) + low(noise(2.7), 300) * 2.4 + high(noise(2.7), 3000) * .22
 save('beam', echo(np.tanh(x * 1.1) * np.minimum(q / .02, 1) * np.clip((2.5 - q) / .18, 0, 1), .6, .3, .7), .95)
 print()
+
+# ---- the sixth round: who comes to hold the city, and what is left of its walls
+s = 2.0                                                   # a helicopter: the slap of every blade
+q = t(s)
+x = np.zeros(int(s * R))
+for k in range(36):
+    a = int(k / 18 * R)
+    m = min(int(.055 * R), len(x) - a)
+    slap = (low(noise(.055), 900) * 1.6 + np.sin(2 * np.pi * 62 * t(.055)) * 1.2)[:m] * env(m, .004, .016)
+    x[a:a + m] += slap * (1.0 if k % 4 else 1.25)
+x += low(noise(s), 420) * .22 + sum(np.sin(2 * np.pi * f * q) * a for f, a in ((36, .20), (412, .045), (824, .02)))
+save('rotor', ring(x), .85)
+x = np.zeros(int(.8 * R))                                 # a round that glances off
+n_ = len(x)
+for f0, f1, g in ((3400, 900, .6), (5100, 1500, .35)):
+    x += sweep(.8, f0, f1, k=.6) * env(n_, .001, .20) * g * (.6 + .4 * np.sin(2 * np.pi * 31 * t(.8)))
+x += high(noise(.8), 2500) * env(n_, .0005, .012) * 1.2
+save('ricochet', echo(x, .2, .35, .4), .6)
+n_ = int(1.5 * R)                                         # a piece of a building breaks off
+x = moving(noise(1.5), 2600, 160, .5) * env(n_, .003, .20) * 1.5 + low(noise(1.5), 130) * env(n_, .01, .38) * 2.6
+for _ in range(26):
+    a = int(rng.uniform(.05, 1.15) * R)
+    b = band(noise(.09), 300, rng.uniform(1400, 3600)) * env(int(.09 * R), .0005, .018) * rng.uniform(.4, 1.5)
+    x[a:a + len(b)] += b[:max(n_ - a, 0)]
+save('wall', echo(np.tanh(x * 1.2), .3, .3, .5), .9)

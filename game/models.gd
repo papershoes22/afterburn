@@ -2,6 +2,7 @@ class_name Models
 ## The machines' meshes, read once from data/models.bin.gz (tools/models.py makes it).
 
 static var meshes := {}
+static var _open := {}            # a shader -> the same one with OPEN
 static var moves := {}            # which parts of a plane move, and about which line (data/moves.json)
 
 
@@ -33,6 +34,30 @@ static func mesh(part: String) -> ArrayMesh:
 	if meshes.is_empty():
 		_load()
 	return meshes[part]
+
+
+## The same shader once more, able to look through holes (OPEN in toon.gdshader and outline.gdshader).
+static func opened(s: Shader) -> Shader:
+	if not _open.has(s):
+		var o := Shader.new()
+		o.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define OPEN")
+		_open[s] = o
+	return _open[s]
+
+
+## This material's building breaks where it is hit from now on. slot: where its rooms are written down (0 = each of many says so itself).
+static func open_up(m: ShaderMaterial, p: Rooms.Plan, slot := 0.0) -> void:
+	var all: Array[ShaderMaterial] = [m]
+	if m.next_pass:
+		all.append(m.next_pass as ShaderMaterial)
+	for q in all:
+		if not q.shader in _open.values():
+			q.shader = opened(q.shader)
+		q.set_shader_parameter("grid_lo", p.lo)
+		q.set_shader_parameter("grid_cell", p.cell)
+		q.set_shader_parameter("grid_n", Vector3(p.n))
+		q.set_shader_parameter("slot", slot)
+	m.set_shader_parameter("hall", 1.0 if p.hall else 0.0)
 
 
 ## A part ready to put in the scene. Its material is its own, so it can blink and burn alone.

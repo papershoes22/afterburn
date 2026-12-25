@@ -4,6 +4,7 @@ extends Node3D
 ## game.gd is built on this and makes it move.
 
 signal over(result: Dictionary)
+signal siege_asks(what: Dictionary)      # a wave is beaten: go on? (siege.gd)
 
 const GUN_FAST := 920.0
 const VIEWS: Array[String] = ["chase", "cockpit", "top"]
@@ -32,6 +33,7 @@ var goal_share := 0.0             # so much of the city has to come down
 var hold_left := -1.0             # seconds to hold out
 var hold_word := "TIME LEFT"
 var machines: Machines
+var siege: Siege                  # the waves of Free Fire
 var strike: Strike
 var hands: Hands
 var cam: Camera3D

@@ -2,9 +2,9 @@ class_name Fx
 extends Node3D
 ## Smoke, fire, sparks, spray, tracers and wingtip ribbons.
 
-const PUFFS := 9000
-const SHARDS := 1800
-const TRACERS := 260
+const PUFFS := Havoc.PUFFS
+const SHARDS := Havoc.SHARDS
+const TRACERS := Havoc.TRACERS
 
 static var _flame: ArrayMesh
 static var _cone: ArrayMesh
@@ -66,19 +66,15 @@ func _ready() -> void:
 	var pm := ShaderMaterial.new()
 	pm.shader = preload("res://puff.gdshader")
 	_add_multi(puffs, pm)
-	var rod := BoxMesh.new()
-	rod.size = Vector3.ONE
 	tracers = MultiMesh.new()
 	tracers.transform_format = MultiMesh.TRANSFORM_3D
 	tracers.use_colors = true
-	tracers.mesh = rod
+	tracers.use_custom_data = true
+	tracers.mesh = quad
 	tracers.instance_count = TRACERS
 	tracers.visible_instance_count = 0
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.vertex_color_use_as_albedo = true
-	sm.vertex_color_is_srgb = true
-	sm.albedo_color = Color(1.35, 1.35, 1.35)         # just bright enough to glow
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://tracer.gdshader")
 	_add_multi(tracers, sm)
 	var brick := BoxMesh.new()
 	brick.size = Vector3.ONE
@@ -125,12 +121,12 @@ func puff(at: Vector3, vel: Vector3, from: float, to: float, life: float, col: C
 ## Pieces of what just blew up: n of them, thrown out at `fast`, as big as `size`, until they lie on the ground.
 func debris(at: Vector3, n: int, fast: float, size: float, col: Color, wide := Vector3.ONE, vel := Vector3.ZERO) -> void:
 	var low := World.floor_y(at.x, at.z) + 0.4
-	for i in n:
+	for i in roundi(n * Havoc.RUBBLE):
 		var d := anywhere()
 		d.y = absf(d.y) * 1.2 + 0.25
 		var from := at + Vector3(randf_range(-0.5, 0.5) * wide.x, randf_range(-0.3, 0.5) * wide.y, randf_range(-0.5, 0.5) * wide.z)
 		var v := d * fast * randf_range(0.35, 1.0) + vel
-		shards.set_instance_transform(next_s, Transform3D(Basis(v, Vector3(size * randf_range(0.4, 1.5), randf_range(0.2, 0.8), randf_range(9.0, 22.0)), Vector3(low, randf_range(3.0, 13.0), 0.0)), from))
+		shards.set_instance_transform(next_s, Transform3D(Basis(v, Vector3(size * randf_range(0.4, 1.5), randf_range(0.2, 0.8), randf_range(Havoc.SHARD_STAYS.x, Havoc.SHARD_STAYS.y)), Vector3(low, randf_range(3.0, 13.0), 0.0)), from))
 		shards.set_instance_color(next_s, col.darkened(randf_range(0.0, 0.55)))
 		shards.set_instance_custom_data(next_s, Color(now, randf(), 0, 0))
 		next_s = (next_s + 1) % SHARDS
@@ -233,15 +229,32 @@ func splash(at: Vector3, size: float) -> void:
 		puff(at, Vector3(cos(a), 0, sin(a)) * size * randf_range(0.3, 1.1) + Vector3.UP * size * randf_range(1.0, 3.4), size * 0.4, size * randf_range(0.6, 1.1), randf_range(0.6, 1.4), Color(0.95, 0.98, 1.0), 4, -size * 0.8, 1.3)
 
 
-func draw_tracers(shots: Array) -> void:
-	var n := mini(shots.size(), TRACERS)
-	for i in n:
-		var s: Object = shots[i]
-		var d: Vector3 = (s.vel as Vector3).normalized()
-		var up := Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT
-		tracers.set_instance_transform(i, Transform3D(Basis.looking_at(d, up).scaled_local(Vector3(s.fat, s.fat, s.tall)), s.pos))
-		tracers.set_instance_color(i, s.col)
+## Every round in the air: bullets, the gunship's shells (Seats.shells), and what glanced off (Seats.bounces).
+func draw_tracers(shots: Array, shells: Array = [], bounces: Array = []) -> void:
+	var n := 0
+	for s: Array in shells:
+		if n >= TRACERS:
+			break
+		var k: Dictionary = Seats.GUNS[s[2]]
+		_streak(n, s[0], s[1], k.long, k.thick, [1.9, 3.4, 5.5][s[2]], (k.glow as Color) * float(s[5]))
+		n += 1
+	for s: Array in bounces:
+		if n >= TRACERS:
+			break
+		_streak(n, s[0], s[1], 9.0, 0.35, 1.7, (Seats.GUNS[s[3]].glow as Color) * clampf(float(s[2]) * 1.6, 0.0, 1.0))
+		n += 1
+	for s: Shot in shots:
+		if n >= TRACERS:
+			break
+		_streak(n, s.pos, s.vel, s.tall, s.fat, 1.2, s.col)
+		n += 1
 	tracers.visible_instance_count = n
+
+
+func _streak(i: int, head: Vector3, vel: Vector3, long: float, thick: float, px: float, col: Color) -> void:
+	tracers.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, Vector3.UP, vel.normalized() * -long), head))
+	tracers.set_instance_color(i, col)
+	tracers.set_instance_custom_data(i, Color(thick, px, 0, 0))
 
 
 func draw_trails(flyers: Array) -> void:

@@ -46,6 +46,24 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `town.gd` (`game.town`) = buildings by the hundred: the city (`data/city.json`) and the camps round the bases (`Bases.around`). One MultiMesh for
   each kind, a grid to find them, no thinking. It also fells the villages' houses, which only the land's shader draws (`World.house`). Everything
   that explodes goes through `strike.blast`, which asks the town as well.
+- `rooms.gd` = buildings that break where they are hit. `tools/rooms.py` cuts every building's model into rooms of about 2.7 x 3 x 2.7 m
+  (`data/rooms.json`); from its first wound on a building has a `Rooms`: two bytes a room, what is left and how black it is, in one stack of
+  pictures on the graphics chip. `toon.gdshader` with `OPEN` (switched on by `Models.open_up`) walks each eye ray through the missing rooms
+  until it meets a floor, a wall or a room, and only that version writes DEPTH; whole buildings keep the fast shader. `Town.wound` takes the
+  bite, `Town._settle` decides what falls (`Rooms.cut_at`: a floor that has lost too much; `Rooms.loosen`: what hangs out too far),
+  `Town._fall_of` makes a falling piece out of the same model with its own rooms. The bases' buildings (`Foe`, kind "site") use the same
+  rooms for their looks and for what gets hit; whether they fall their strength decides. Without rooms, all or nothing: cranes, water
+  towers, the gasholders, gas stations, bridges, watchtowers, munitions bunkers, trees and the villages' houses.
+- Bullets never bring a building down: `Town.peck` and `Game.gun_harm` keep that promise, `look_break.tscn -- --proof` checks it. Whatever
+  is new and shoots small rounds has to go through them. `Seats.GUNS` says what the 40 and 105 mm do (`bite`, `tear`, `wall`).
+- `siege.gd` (`game.siege`) = the waves of Free Fire (step `{"siege": "city"}`): `UNITS` = what each enemy costs, `THEMES` = the deck. It works
+  round any town centre: `start(middle)`; outside Port Vesper it finds its own way between the houses (`way`). Between waves it asks
+  (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`. A new kind of building with a flat roof belongs
+  in `Siege.FLAT_ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
+- `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far). For a heavier or a lighter
+  picture start there.
+- Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
+  thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
   parts: the shader swings whatever hangs below its hip (`walk.gdshaderinc`, `gait` in `Foe.TYPES`).
 - `ground.gd` = burnt ground, dirt roads and fallen houses as two small pictures for the shader. `sun_cam.gd` = the shadows: a camera on layer 20
@@ -70,19 +88,22 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 ## Tools (tools/)
 - Make the parts: `world_gen.py`, `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `shapes.py` = what all use), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0; 13 to 24 = the war, 25 = free
   fire, -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
-  (holds the bomb camera after each drop), `--camonly` (pictures only then). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
+  (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 260 1280 800 --shots 1` presses every control (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `look_war.tscn --sortie 21 --at marcher`
   = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
+  `look_break.tscn --kinds c_tower --gun 2 --hits 4 --same` = shells (0, 1, 2), `bomb` or `rocket` on one building, `--base command` = on a base's;
+  `look_guns.tscn --gun 0` = the gunship's fire from five places; `look_siege.tscn --at command` = do the waves work round another town;
+  `look_war.tscn --sortie 25 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
@@ -108,6 +129,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - The player's VULTURE is `vulture8` in the code: the enemy's ace was `vulture` first. Two models must not share a name.
 - A plane that has to be asked for (`special`) is not in `Planes.fleet([])`. Loops over the hangar go through `Screens.fleet`, not `Planes.LIST`.
 - After adding a class file, one import; before that every script that names it fails to parse.
+- Everything a blast sets off at once has to share a budget (`Havoc.BUSY`): wounds wait in `Town.jobs`, the rest of a frame belongs to the game.
+- Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
+- Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 
 ## Making a release
 `tools/build.sh`, then put `build/afterburn`, `game/art/icon.png` and the two files from `release/` in a folder called Afterburn, pack it as

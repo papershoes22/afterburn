@@ -26,7 +26,7 @@ func _init(game: Stage) -> void:
 
 ## Called when a sortie begins. A dogfight over the sea stays as it was.
 func begin() -> void:
-	hot = g.sortie >= Sorties.STRIKES and g.sortie != Sorties.FREE
+	hot = g.sortie >= Sorties.STRIKES
 	if not hot:
 		return
 	var n := 0
@@ -92,7 +92,7 @@ func tick(dt: float) -> void:
 		flak_t = randf_range(0.25, 1.3)
 		var guns := 0
 		for f in g.foes:
-			if f.side == 1 and f.alive() and f.type in ["flak", "crawler", "strider", "dock", "destroyer"]:
+			if f.side == 1 and f.alive() and f.type in ["flak", "crawler", "strider", "dock", "destroyer", "roof_gun", "gun_truck", "panzer"]:
 				guns += 1
 		if close and guns > 0 and randf() < g.veil.now * 1.2:         # (at a stealth plane most of them do not even shoot)
 			var at := p + g.player.vel * randf_range(0.5, 2.6) + Fx.anywhere() * randf_range(60.0, 260.0)

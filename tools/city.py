@@ -778,6 +778,14 @@ def fill(blocks, r):
     PLOTS[:] = out
 
 
+def heap():
+    """What lies at the foot of a building that has lost a part."""
+    p = Part('heap')
+    mound(p, 0, 0, 15, 13, 3.4, ASH, 'heap', 6)
+    rubble(p, 0, 0, 17, 15, 3.0, [CONC, PALE, DARK, BRICK], 'heap', 34, (.7, 2.6))
+    girders(p, 0, 0, 11, 9, 5.5, 'heap', 7)
+
+
 def make_all():
-    for f in (homes, offices, sights, trades, camp, streets):
+    for f in (heap, homes, offices, sights, trades, camp, streets):
         f()
