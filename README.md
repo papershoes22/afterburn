@@ -67,7 +67,8 @@ The game asks the first time, and you can change it any time under Options → *
 The game shows the same list under **Controls**. How fast the circle moves is under Options → **Aim speed**.
 
 Options → **Graphics** has two levels. **Normal** is for a Steam Deck and everything else. **Heavy** is for a PC with a big graphics card:
-bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and every tree and house much further out.
+a picture as sharp as your monitor, much bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and
+every tree and house much further out. If it's too much for your PC, the game notices after a few seconds and draws the picture coarser.
 
 - **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up. Keep pushing
   past 100 % for the afterburner.

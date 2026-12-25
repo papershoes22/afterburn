@@ -1,17 +1,19 @@
 class_name Look
 ## How much the picture may cost. 0 = the Steam Deck and ordinary PCs, 1 = a big graphics card. Everything that differs stands here.
 
-const PUFFS := [9000, 48000]                     # smoke, fire and sparks in the air at once
-const SHARDS := [2600, 9000]                     # flying pieces
+const PUFFS := [9000, 90000]                     # smoke, fire and sparks in the air at once
+const SHARDS := [2600, 18000]                    # flying pieces
 const LIGHTS := [4, 12]                          # fires and blasts that light up what is near them
 const SUN_SIDE := [2048, 4096]                   # the shadow picture, so many pixels a side
 const SMOKE_SPLIT := [1, 3]                      # one cloud of smoke is made of so many
-const DEBRIS := [1, 3]
-const PIECES := [16, 40]                         # parts of buildings that fall at the same time; what comes on top only makes dust
+const DEBRIS := [1, 5]
+const BLAST := 1.4                               # HEAVY: the ball of fire, its smoke and its burning pieces, so much bigger (only to look at: what a bomb breaks stays the same)
+const BLAST_FROM := 6.0                          # HEAVY: blasts from this size on get a ball of fire
+const PIECES := [16, 56]                         # parts of buildings that fall at the same time; what comes on top only makes dust
 const PIECES_SEEN := [2600.0, 5200.0]            # further away than this (metres) they are not worth it
 const BURNING_SEEN := [14, 45]                   # burning buildings that show flames at the same time
-const COLUMNS := [26, 70]                        # so many big fires at once send up a column of smoke
-const LINES := [420.0, 720.0]                    # the picture is about so many pixels tall
+const COLUMNS := [26, 90]                        # so many big fires at once send up a column of smoke
+const LINES := [420.0, 1440.0]                   # the picture is about so many pixels tall (HEAVY: as sharp as a big monitor)
 
 ## The land's shader (terrain.gdshader) gets these numbers instead of its own: every tree and house by itself much further out, smoother
 ## edges, finer clouds, mountains in the water from further away.

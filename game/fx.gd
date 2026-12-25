@@ -199,10 +199,11 @@ func boom(at: Vector3, size: float, vel := Vector3.ZERO) -> void:
 		var d := anywhere()
 		puff(at + d * size * 0.4, vel * 0.3 + d * size * randf_range(0.4, 1.3), size * 0.5, size * randf_range(1.1, 1.9), randf_range(1.3, 2.6), Color(0.34, 0.31, 0.34), 0, size * 0.22, 1.7)
 	sparks(at, 14, size * 5.0, vel)
-	if Look.rich() and size > 9.0:
-		fireball(at, size, vel)
-		streamers(at, size, vel)
-		embers(at, int(size * 1.5), size * 1.4)
+	if Look.rich() and size > Look.BLAST_FROM:
+		var big := size * Look.BLAST
+		fireball(at, big, vel)
+		streamers(at, big, vel)
+		embers(at, int(big * 2.5), big * 1.4)
 
 
 ## The heart of a big blast: a ball of fire that rolls up into itself, turns to black smoke and leaves a cloud that hangs for a while.
