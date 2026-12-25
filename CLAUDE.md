@@ -169,3 +169,6 @@ The new planes cost nothing extra (same chip, flat out: 0.21 to 0.26 ms, side by
 is (0.08), because no ray has to walk over any land. Not measured on a Deck.
 The world four times as big: the same chip needs 0.14 to 0.27 ms in the new lands, and the old sorties cost what they did or a little less (the ray
 reads heights alone now). About 83 MB more memory, 0.13 s more loading, 7 MB more to download. Not measured on a Deck.
+Everything together, same chip, flat out: at 1280 x 800 the same five flights need 0.22 to 0.24 ms (version 1.2: 0.20 to 0.25). At 3440 x 1440, eight
+flights of up to a minute: NORMAL 0.29 to 0.42 ms, HEAVY 0.58 to 1.22, 1.57 at worst, and never under 490 frames a second on average.
+Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
