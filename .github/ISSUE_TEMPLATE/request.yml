@@ -1,0 +1,57 @@
+name: An idea for the game
+description: Something you'd like to have in Afterburn, or something that should work better. You don't have to build it, just describe it.
+title: "Idea: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Played the game and thought "wouldn't it be great if ..."? Write it down here, and it can be built for you.
+        A sentence or two for each field is enough. Everything here is public: please no names, addresses or passwords.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - Something new
+        - Something that is there, but should be better
+        - Something that doesn't work right
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want?
+      description: What would you see and do in the game? Tell it the way you'd tell a friend.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What makes it fun, or what bothered you?
+      description: What were you doing when you thought of it? Which mission, which plane?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How will you know it's right?
+      description: "For example: \"I can land on the carrier with every jet, and a miss isn't the end of the mission.\""
+  - type: dropdown
+    id: size
+    attributes:
+      label: How much do you want it?
+      options:
+        - Nice to have
+        - I'd really like this
+        - It spoils the game for me
+  - type: input
+    id: where
+    attributes:
+      label: Your computer and graphics setting
+      description: "For example: Medium, built-in graphics, 4K screen. Steam Deck. Heavy, big graphics card."
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: A picture, a link, a part of VISION.md it belongs to, numbers you'd change.

@@ -153,6 +153,35 @@ const LINES := {
 	"g7": ["HAVEN", "Scope's clean. That was all of them, for now."],
 	"g8": ["BISHOP", "Ha! Not one left standing. Not much of the street either."],
 	"g9": ["HAVEN", "Nothing moves down there anymore. Catch your breath, Kestrel. They'll be back."],
+	"i1": ["HAVEN", "Kestrel, Haven. That island has been theirs for a year. Today we take it back. Take off when you're ready."],
+	"i2": ["HAVEN", "Another island, another runway. Clear the way, and the ships will do the rest."],
+	"i3": ["BISHOP", "Right behind you, kid. Let's go and get ourselves some new real estate."],
+	"i4": ["HAVEN", "Start with the radar masts. Without them their launchers can't see a thing."],
+	"i5": ["HAVEN", "Cut the runway first, and nobody comes up to meet you. We'll have to patch it later, but that's our problem."],
+	"i6": ["HAVEN", "Stay under two hundred meters. Down there their launchers can't see you. The flak can."],
+	"i7": ["HAVEN", "Now the flak. The ships can't come in while those guns are alive."],
+	"i8": ["HAVEN", "That's their headquarters down there. The ships wait until it's gone. Bring something heavy."],
+	"i9": ["HAVEN", "The way is open. Landing ships are on their way in. Keep everything off them."],
+	"i10": ["BISHOP", "Gunboats! They're going for our ships!"],
+	"i11": ["BISHOP", "Fighters, up high! They want the ships!"],
+	"i12": ["HAVEN", "Two transports, coming in from the sea with the engineers. Watch over them."],
+	"i13": ["HAVEN", "We lost a ship! Keep them off the others!"],
+	"i14": ["HAVEN", "First ship is on the beach. They're unloading."],
+	"i15": ["HAVEN", "The flag is up, Kestrel. The island is ours. The runway is in one piece, so come down and stretch your legs."],
+	"i16": ["HAVEN", "The flag is up, Kestrel. The island is ours. Nobody lands on that runway until the engineers are done with it, so come home."],
+	"i17": ["HAVEN", "All ships are gone. Pull back, Kestrel. We'll try again when we have more."],
+	"i18": ["HAVEN", "The factory is all we want today. Put your bombs through the roof, and get out of there."],
+	"i19": ["BISHOP", "Look at it burn! That'll keep them quiet for a while."],
+	"i20": ["HAVEN", "Enemy landing ships on the horizon. If two of them reach the beach, the island is gone."],
+	"i21": ["BISHOP", "Bombers! They're going for the runway!"],
+	"i22": ["HAVEN", "One of them got through! No more, Kestrel, not one more!"],
+	"i23": ["HAVEN", "That was the last of them. They're turning around. The island holds."],
+	"i24": ["HAVEN", "They're ashore. Everybody out. We're losing the island."],
+	"i25": ["HAVEN", "That was the last one. No enemy flag anywhere, from one end of the map to the other. The islands are free, Kestrel. All of them."],
+	"i26": ["HAVEN", "That was our last runway. There is nothing left to land on. Get yourself to the mainland, Kestrel. We'll be back."],
+	"i27": ["HAVEN", "Kestrel, their ships are gathering again. Tomorrow they come for one of our islands."],
+	"i28": ["HAVEN", "Gunboats, on their way to our ships! Stop them, Kestrel!"],
+	"i29": ["HAVEN", "Fighters, up high! They want the ships!"],
 	"own": ["HAMMER", "Check your fire! That's the shelter!"],
 	"losts": ["HAVEN", "The stadium is gone. We couldn't get them out. All units, pull back."],
 	"losto": ["HAVEN", "Cease fire! Cease fire! Kestrel, that was the stadium. That was you."],
@@ -170,6 +199,20 @@ const LINES := {
 	"xj": ["HAVEN", "You're through! No engine now, so there's one try at the runway. Wheels late, flaps later."],
 	"xk": ["BISHOP", "Space and back, and you parked it. First round's on me, kid. And the second."],
 	"xs": ["HAVEN", "High, but not space. Ride it down, Kestrel. Pelican takes you up again."],
+	"ta": ["HAVEN", "Good morning, Kestrel. No wings today. You are sitting on three boosters and twenty-seven engines. Nobody has ever strapped you to anything this big."],
+	"tb": ["BISHOP", "And two of those boosters come home again. Please bring yours back without a scratch. I promised I'd wash it."],
+	"tc": ["HAVEN", "All stations are go. The clock is holding at three. Light the engines when you are ready."],
+	"td": ["HAVEN", "Liftoff! Trident is flying! The wind will push the nose about. Keep the dot inside the ring."],
+	"te": ["HAVEN", "This is where the air pushes hardest. Small corrections. Hold her steady."],
+	"tf": ["HAVEN", "The side boosters are empty. Let them go."],
+	"tg": ["HAVEN", "Clean separation. The middle one flies on by itself. The left booster knows its way home. The right one is yours, Kestrel."],
+	"th": ["HAVEN", "Steer over the right-hand platform first. Leave the engine alone until I call it. Too early and you run dry, too late and you swim."],
+	"ti": ["HAVEN", "Now! Light the engine, and keep holding it until she stands."],
+	"tj": ["BISHOP", "Both of them! Standing side by side! I've seen it, and I still don't believe it."],
+	"tk": ["HAVEN", "Trident is in orbit. The cover is off, the wings are out, and that satellite can hear the whole world. Beautiful flying, Kestrel."],
+	"tl": ["BISHOP", "That one won't need washing. They're rolling out another booster. Try again, kid."],
+	"tm": ["HAVEN", "That was the last booster we had. Come in, Kestrel. We'll build some more."],
+	"tn": ["HAVEN", "We lost her. There was nobody on board but us and the radio. The next Trident is on its way to the platform."],
 	"rf1": ["HAVEN", "Every bomber they fly drinks from that refinery, Kestrel. The three cracking towers are its heart. Break them, and the rest burns by itself."],
 	"rf2": ["BISHOP", "Look at it go! Careful with the smoke, I can't see a thing in there."],
 	"rf3": ["HAVEN", "That's the towers. Now the gas spheres, over on the west side. Stay high. When those go, you don't want to be near them."],
@@ -203,6 +246,12 @@ const LINES := {
 ## Our airfields: what data/sites.json calls them, and what we do.
 const HOMES := {"field": "HAVEN", "dune_field": "THE DUNE STRIP", "ice_field": "THE ICE STRIP", "green_field": "THE JUNGLE STRIP"}
 
+
+## What we call an airfield of ours: one of those, or an island of the war.
+static func home_name(site: String) -> String:
+	return HOMES[site] if HOMES.has(site) else Isles.NAMES[site][0]
+
+
 ## FREE FIRE can be flown over any of these towns. What stands here takes the place of the same thing in its entry below.
 ## days: what the light may be when time passes there (siege.gd). hello: the first radio line.
 const PLACES := [
@@ -223,12 +272,14 @@ static var place := 0             # which of them is chosen
 ## until / hold (a time), home (this near to Haven), empty (no bombs left), plenty (bombs without end), siege (waves that hold a town, until
 ## the player has had enough: siege.gd).
 ## x: the X-1B's own steps (xplane.gd): hang, ready, dropped, lit, above, spent, space, face, below.
+## t: the big rocket's own steps (trident.gd): base, ready, lit, off, above, dry, drop, home, now, down, orbit.
 ## flood (the water has come this far). home (of the sortie itself): the airfield that is ours, if not Haven (HOMES). from: where we come
 ## from, [east, south of it, metres up]. low: flying lower than this over the ground, their launchers can't see us.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city, with waves of enemies in it and bombs without end (FREE).
 const STRIKES := 13
-const FREE := 31
+const FREE := 32
+const ISLE := 33                 # a mission of the island war: orders.gd writes it when it is needed
 
 const LIST := [
 	{
@@ -522,12 +573,23 @@ const LIST := [
 		],
 	},
 	{
+		"id": "trident", "music": "day", "name": "TRIDENT HEAVY", "day": "dawn", "start": "air", "clouds": 1500.0, "par": 240, "near": "field", "skill": 0.10, "wing": false, "only": ["trident"],
+		"brief": "The biggest rocket Haven ever built, on a platform in the sea. Launch it, drop the two side boosters, and land one of them standing up. The computer keeps it upright: you steer, and you light the engine.",
+		"steps": [
+			{"t": "base"}, {"goal": "TRIDENT HEAVY"}, {"wait": 1.5}, {"say": "ta"}, {"say": "tb"}, {"say": "tc"}, {"wait": 2.0}, {"t": "ready"}, {"goal": "LIGHT THE ENGINES"}, {"hint": "ignite"}, {"t": "lit"}, {"goal": "LIFTOFF"}, {"t": "off"},
+			{"say": "td"}, {"goal": "KEEP THE DOT IN THE RING"}, {"hint": "nose"}, {"t": "above", "m": 9000.0}, {"say": "te"}, {"t": "dry"}, {"goal": "DROP THE SIDE BOOSTERS"}, {"hint": "stage"}, {"say": "tf"}, {"t": "drop"},
+			{"goal": "TRIDENT HEAVY"}, {"say": "tg"}, {"wait": 9.0}, {"t": "home"}, {"goal": "LAND ON THE RIGHT PLATFORM"}, {"hint": "fins"}, {"say": "th"}, {"t": "now"}, {"hint": "burn"}, {"say": "ti"}, {"t": "down"},
+			{"goal": "BOTH ARE HOME"}, {"wait": 1.0}, {"say": "tj"}, {"wait": 7.0}, {"t": "orbit"}, {"goal": "TRIDENT IN ORBIT"}, {"wait": 7.0}, {"say": "tk"}, {"wait": 12.0}, {"win": true},
+		],
+	},
+	{
 		"id": "free", "music": "day", "name": "FREE FIRE", "day": "afternoon", "start": "air", "out": 3000.0, "clouds": 1100.0, "par": 0, "near": "city", "skill": 0.10, "wing": false, "best": "albatross",
 		"brief": "A whole town, and bombs that never run out. They hold it, wave after wave, and no wave is like the one before. Hunt them down, or bring the houses down on them.",
 		"steps": [
 			{"town": "here"}, {"plenty": true}, {"goal": "FREE FIRE"}, {"say": "hello"}, {"hint": "bomb"}, {"siege": "here"},
 		],
 	},
+	{"id": "isle", "music": "chase", "name": "ISLAND WAR", "day": "afternoon", "start": "air", "par": 300, "near": "field", "skill": 0.3, "wing": true, "brief": "", "steps": []},
 ]
 
 const ENDING := "Leviathan went into the sea at sunset, and the Corvane fleet turned for home.\n\nThe lamps are lit along the runway at Haven. Tomorrow there will be another patrol, and another after that. Tonight, the sky belongs to nobody but you."

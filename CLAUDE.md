@@ -6,7 +6,21 @@ The code, models, pictures, sounds, music and words are all made for this game, 
 Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it also fits 16:9, 4K and ultrawide screens.
 
 ## Working on it together
-- `git pull` before you start. One branch for each change, then a pull request that says what changed, what was tested and what wasn't.
+- ★ **Read [`VISION.md`](VISION.md) first**: what the game is about, what is decided, what is only an idea, who decides. Something new has to fit it. If it doesn't,
+  say so and ask before you build. When something there gets decided or built, change that page in the same pull request.
+- Two people and two Claudes work on this, and neither Claude knows what the other one was told. Leave notes: a commit says what changed and why, a
+  pull request fills in the form (`.github/pull_request_template.md`), above all "Not tested" and "For whoever goes on from here". Read the open pull requests and the last
+  merged ones before you start (`gh pr list --state all`), and open a draft first if you plan something bigger.
+- `git pull` before you start. One branch for each change, then a pull request. Nothing goes straight into `main`, and only the owner merges.
+- **An idea, or something that should be better? Write a request instead of building it**, unless the person you work for says to build it. Most of the
+  building is done on the owner's side. Look first whether it's there already (`gh issue list --state all --search "..."`), read `VISION.md`, ask the person what you
+  don't know (not the code: what they want to see, why, how they'll know it's right), then:
+  `gh issue create --label enhancement --title "Idea: ..." --body-file FILE`, with these headings, short and in their words: *What is it? / What do you want? / What makes it
+  fun, or what bothered you? / How will you know it's right? / How much do you want it? / Your computer and graphics setting / Anything else?*
+  Show them the text before you send it. No code, no plan of how to build it, except where they care about it.
+- Building a request: only when the owner has picked it. Write "Closes #N" in the pull request, and say there how to try it out.
+- New things are measured at all three levels of graphics (`--look 0`, `2`, `1`). MEDIUM is somebody's everyday setting: a chip built into the processor, a
+  4K screen, about 720 lines. A Steam Deck at `--look 2` is a fair stand-in for it.
 - Everything in this repository is public: no names, addresses, passwords or private notes, in files or in commit messages. Your own notes go in
   `CLAUDE.local.md` and your computer's paths in `tools/local.sh`; git ignores both.
 - `tools/lint.sh` says "all clean" and the test pilot has flown what you touched (`tools/play.sh`) before a pull request.
@@ -27,6 +41,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `stealth` share until bomb doors, guns, the afterburner, wheels, the air brake or being close give it away.
 - `xplane.gd` (`game.xplane`) = the X-1B: hanging under PELICAN, four chambers, fuel, small jets, heat, and its sortie's steps (`{"x": ...}`). The
   flying is in `craft.gd` (`rocket`: an engine without air, `_small_jets`, `_steepest` = falling belly first).
+- `trident.gd` (`game.trident`) = TRIDENT HEAVY, the big rocket, and its sortie's steps (`{"t": ...}`). Nothing of it goes through `craft.gd`: while
+  `trident.has()`, `Game._fly` hands every moment to `Trident.fly`, which moves the player itself (launch platform, climb, boosters off, one
+  booster landing, orbit), with its own camera (`rig`), sounds and panel (`Hud._trident`). The three platforms are placed from Haven's field, not
+  on the map. `PULL_BACK`, `RING`, `ENGINE`, `BURN_S` and `soft` say how hard it is. Its models have a file of their own, `data/trident.bin.gz`
+  (`tools/trident.py`), so that they don't get in the way of `models.bin.gz`.
 - Four ways to steer (`Snd.opt.steer`): 0 simple (`auto` + `want`, the engine follows `push`), 1 assisted (`_by_hand`: the stick asks for G, a
   computer keeps the path), 2 full real (`bare`, `_full_real`: the stick sets the wing's angle; stalls, spins, no limits), 3 aim (`guided`, `guide`,
   `_instructor`: War Thunder's mouse aim; `aim.gd` moves the circle and its camera). There is no trim: it was hard to use, so the plane carries
@@ -72,12 +91,23 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   round any town centre: `start(middle)`; in the four towns they keep to the streets, elsewhere they find their own way (`way`). Between waves it asks
   (`Stage.siege_asks` -> `Screens.show_wave`). New enemies: `Foe.TYPES` and `tools/army.py`. A new kind of building with a flat roof belongs
   in `Siege.ROOFS`, and in `WHAT` of `tools/rooms.py` if it is to break room by room.
+- THE ISLAND WAR is four files. `isles.gd` = its rules and nothing else: a dictionary (`d`) that is saved as it is, what can be ordered
+  (`plans`), what an order leads to (`after`), what the enemy does at night. It knows no planes and no pictures, so that two players or a
+  server can use it later: keep it that way. `orders.gd` turns an order into a mission with the same kind of steps as `sorties.gd`
+  (`Sorties.ISLE`; its own steps: `trip`, `ours`, `landing`, `take`, `invasion`, `repelled`). `beach.gd` (`game.beach`) = those steps: where ships can
+  land (`find`), the landing ships and what is sent against them, transports, our flak, the flag, and the result for the rules (`report`).
+  `warmap.gd` = the map on the screen. After a change to the rules: `look_isles.tscn` plays a thousand wars in seconds (`tools/run.sh` or `--headless`).
+- Side 0 is ours, also on the ground and at sea: `Foe._site` lets our flak look for one of theirs, `Foe._sail` steers ships that have somewhere to go
+  ("sail", "ashore", "stalk"), `Game._shots` lets their fire hit our ships. Whoever spawns something of ours has to set `side = 0`.
+- `Stage.way_in` = some runways have a mountain at one end (`free_end`). Take-off, the landing gates, the pointer home, enemy fighters and the test pilot
+  ask it; so must whatever else starts or lands somewhere.
 - `havoc.gd` = every number that says how much of a mess there may be (pieces, dust, smoke, how long and how far).
-- `look.gd` = how much the picture may cost: two levels, everything that differs between them in one place. 0 = the Steam Deck and ordinary PCs,
-  1 = a big graphics card. The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 1` and `--lines 720`.
-  HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at both levels).
-  Shaders ask `lavish`; the land's shader gets other numbers written into it (`LAND`).
-  `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at either level.
+- `look.gd` = how much the picture may cost: three levels, everything that differs between them in one place. 0 = NORMAL, the Steam Deck and
+  ordinary PCs, 1 = HEAVY, a big graphics card, 2 = MEDIUM, in between (last because saves remember the number; `ORDER` = as the menu goes).
+  `rich()` = MEDIUM and HEAVY, `heavy()` = only HEAVY. MEDIUM starts at 720 lines and gets coarser in up to three steps (`COARSER`, `_keep_up`). The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 0`, `1` or `2` and `--lines 720`.
+  HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at every level).
+  Shaders ask `lavish` (1 only for HEAVY); the land's shader gets other numbers written into it (`LAND`).
+  `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at any level.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
@@ -105,14 +135,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
-  a sortie's id; 13 to 30 = the war, 31 = free fire, with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  a sortie's id; 13 to 31 = the war, 32 = free fire, 33 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
-  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
+  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
@@ -121,9 +151,13 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
   `look_break.tscn --kinds c_tower --gun 2 --hits 4 --same` = shells (0, 1, 2), `bomb` or `rocket` on one building, `--base command` = on a base's;
   `look_guns.tscn --gun 0` = the gunship's fire from five places; `look_siege.tscn --at safran` = do the waves work in another town, or round a base (`--at command`);
-  `look_war.tscn --sortie 31 --theme 1 --at panzer` = one theme's enemies from close up;
+  `look_war.tscn --sortie 32 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
+- The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill; `look_beach.tscn` = where ships can land
+  and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
+  outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order,
+  `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
 
@@ -148,10 +182,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - A plane that has to be asked for (`special`) is not in `Planes.fleet([])`. Loops over the hangar go through `Screens.fleet`, not `Planes.LIST`.
 - After adding a class file, one import; before that every script that names it fails to parse.
 - Everything a blast sets off at once has to share a budget (`Havoc.BUSY`): wounds wait in `Town.jobs`, the rest of a frame belongs to the game.
+- A `Foe` that dies is freed some seconds later. Lists that keep them (`Beach.ships`, `cargo`) have to notice in time; a typed variable or lambda that
+  gets a freed one is an error every frame, and the mission never ends.
+- What a mission is about can be reached before it is over (the way home comes last). If it counts afterwards, ask what happened (`Beach.reached`), not
+  whether `win` was called.
 - Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
-- A new sortie goes before the last one (`FREE`); count `FREE` up. In code ask for a sortie by its id, not its number.
+- A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
@@ -174,5 +212,8 @@ Everything together, same chip, flat out: at 1280 x 800 the same five flights ne
 flights of up to a minute: NORMAL 0.29 to 0.42 ms. HEAVY was 0.58 to 1.22 at 720 lines; as sharp as the monitor and with the bigger blasts it is
 1.8 to 4.2 ms on average, 8.1 at worst, 200 to 425 frames a second.
 On a Steam Deck, NORMAL, five flights of 45 to 60 s (the city twice, the gunship at night, Safran, Koldvik): 90 frames a second, graphics 3.2 to
-4.5 ms on average, 16 at worst. The jungle, the dam, the silos, the canyon and space are not measured there yet.
+4.5 ms on average, 16 at worst. Version 1.4 there: the island war 2.7 to 3.9 ms, Trident Heavy 2.8,
+the jungle, the dam, the silos and the canyon 3.1 to 4.5, space 1.1: 90 frames a second in all of them (space fell to 72 for one second). MEDIUM (`--look 2`): the
+island war 9.5 to 9.7 ms and still 90; over the burning city it got one step coarser by itself.
+The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

@@ -11,6 +11,8 @@ const WAYS := [
 ]
 const ORDER: Array[int] = [3, 1, 2, 0]                     # how the four are listed; the first is what we suggest
 
+const GIVE_UP := "START A NEW WAR"
+
 var m: Main
 var up := false
 var page := ""
@@ -20,10 +22,12 @@ var t := 0.0
 var res := {}
 var back_to := ""
 var map: ColorRect
+var chart: WarMap                 # the island war's map
 var pick := 0
 var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
 var sheet := 0                    # which page of the controls
 var first := 0                    # which sortie the list on the screen starts with
+var warned := -1                  # the day of the war the radio has last warned about their ships
 
 
 func _init(main: Main) -> void:
@@ -45,17 +49,20 @@ func _ready() -> void:
 		map.size = Vector2(120, 76)
 		map.visible = false
 		add_child(map)
+		chart = WarMap.new()
+		add_child(chart)
 
 
 ## The hangar: pick a plane for the sortie. It stands in for the title's jet behind the screen.
 func show_hangar(which: int) -> void:
 	pick = which
-	fleet = Planes.fleet(Sorties.LIST[which].get("only", []) if which >= 0 else [])
+	var about := _about()
+	fleet = Planes.fleet(about.get("only", []))
 	var names := []
 	for p: Dictionary in fleet:
 		names.append(p.name)
-	var best: String = Sorties.LIST[which].get("best", "") if which >= 0 else ""
-	var want: String = best if best != "" and not m.save.done.has(Sorties.LIST[which].id) else m.save.plane
+	var best: String = about.get("best", "")
+	var want: String = best if best != "" and which != Sorties.ISLE and not m.save.done.has(about.id) else m.save.plane      # (in the island war he keeps his own; the hangar says what would be better)
 	var at := 0
 	for i in fleet.size():
 		if fleet[i].id == want:
@@ -64,10 +71,18 @@ func show_hangar(which: int) -> void:
 	m.game.show_plane(fleet[at].id)
 
 
+## What the hangar has to know about the mission that was picked.
+func _about() -> Dictionary:
+	if pick == Sorties.ISLE:
+		return Orders.data
+	return Sorties.LIST[pick] if pick >= 0 else {}
+
+
 func off() -> void:
 	up = false
 	page = ""
 	map.visible = false
+	chart.visible = false
 	queue_redraw()
 
 
@@ -78,6 +93,10 @@ func _open(p: String, list: Array, at := 0) -> void:
 	sel = clampi(at, 0, maxi(list.size() - 1, 0))
 	t = 0.0
 	map.visible = p == "sorties"
+	if p in ["isles", "orders", "sure"]:
+		chart.page = p
+		chart.plans = list
+		chart.plan = sel
 
 
 ## Asked once, the first time: how do you want to fly? (Later on it is in the options.)
@@ -86,7 +105,7 @@ func show_ways() -> void:
 
 
 func show_title() -> void:
-	_open("title", ["THE WAR", "FREE FIRE", "AIR CAMPAIGN", "ENDLESS", "CONTROLS", "OPTIONS", "QUIT"])
+	_open("title", ["ISLAND WAR", "THE WAR", "FREE FIRE", "AIR CAMPAIGN", "ENDLESS", "CONTROLS", "OPTIONS", "QUIT"])
 
 
 ## The war's list, or the old air campaign's. at: where to start (counted through the whole of Sorties.LIST), -1 = the first one not done yet.
@@ -102,6 +121,29 @@ func show_sorties(at := -1, strikes := false) -> void:
 	for i in range(first, last):
 		names.append(Sorties.LIST[i].name)
 	_open("sorties", names, at - first)
+
+
+## The island war's map, on the island he will most likely want. A war that is over has a page of its own.
+func show_isles(at := -1) -> void:
+	if m.isles == null:
+		m.new_isles(1)
+	if m.isles.over():
+		_open("isle_end", ["NEW WAR", "TITLE"])
+		return
+	chart.open(m.isles, m.news)
+	chart.sel = at if at >= 0 else chart.likely()
+	_open("isles", [])
+	if int(m.isles.d.raid) >= 0 and warned != int(m.isles.d.day):      # once for each day
+		warned = int(m.isles.d.day)
+		Snd.voice("i27", Sorties.LINES.i27[1])
+
+
+## What can be done with the chosen island. On one of ours the war can also be given up.
+func show_orders(at := 0) -> void:
+	var list: Array = m.isles.plans(chart.sel)
+	if m.isles.ours(chart.sel):
+		list.append(GIVE_UP)
+	_open("orders", list, at)
 
 
 func show_pause() -> void:
@@ -129,7 +171,9 @@ func show_controls(from: String) -> void:
 
 func show_debrief(r: Dictionary) -> void:
 	res = r
-	if r.sortie < 0:
+	if r.sortie == Sorties.ISLE:
+		_open("isle_debrief", ["BACK TO THE MAP" if not m.isles.over() else "CONTINUE"])
+	elif r.sortie < 0:
 		_open("debrief", ["FLY AGAIN", "TITLE"])
 	elif r.won:
 		var last: bool = r.sortie >= Sorties.FREE - 1
@@ -144,7 +188,12 @@ func unlocked(i: int) -> bool:
 
 func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	t += dt
-	if page == "hangar" and pick == Sorties.FREE and step.y != 0:             # free fire: which town
+	chart.tick(dt, page in ["isles", "orders", "sure"])
+	if page == "isles" and step != Vector2i.ZERO:                             # on to the nearest island in that direction
+		var to := WarMap.toward(m.isles, chart.sel, step)
+		Snd.play("move" if to != chart.sel else "tick", -12.0)
+		chart.sel = to
+	elif page == "hangar" and pick == Sorties.FREE and step.y != 0:             # free fire: which town
 		Sorties.place = posmod(Sorties.place + step.y, Sorties.PLACES.size())
 		m.save["place"] = Sorties.place
 		t = maxf(t, 0.3)
@@ -156,6 +205,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 		m.game.show_plane(fleet[sel].id)
 	elif step.y != 0 and items.size() > 1:
 		sel = posmod(sel + step.y, items.size())
+		chart.plan = sel
 		Snd.play("move", -12.0)
 	if step.x != 0 and page == "options":
 		_turn(step.x)
@@ -184,6 +234,7 @@ func _ok() -> void:
 			show_title()
 		"title":
 			match it:
+				"ISLAND WAR": show_isles()
 				"THE WAR": show_sorties(-1, true)
 				"FREE FIRE": show_hangar(Sorties.FREE)
 				"AIR CAMPAIGN": show_sorties()
@@ -198,6 +249,25 @@ func _ok() -> void:
 				show_hangar(first + sel)
 			else:
 				Snd.play("empty", -6.0)
+		"isles":
+			if m.isles.plans(chart.sel).is_empty():
+				Snd.play("empty", -6.0)
+			else:
+				show_orders()
+		"orders": _order(it)
+		"sure":
+			if it == "YES, START OVER":
+				m.new_isles(int(m.isles.d.no))
+				show_isles()
+			else:
+				show_orders()
+		"isle_debrief": m.title(show_isles)
+		"isle_end":
+			if it == "NEW WAR":
+				m.new_isles(int(m.isles.d.no) + int(m.isles.d.over == "won"))
+				show_isles()
+			else:
+				show_title()
 		"hangar":
 			m.game.plane = fleet[sel]
 			if fleet.size() > 1:                      # (one that was given to him is not his choice)
@@ -219,7 +289,11 @@ func _ok() -> void:
 				"RESTART": m.fly(m.game.sortie)
 				"CONTROLS": show_controls("pause")
 				"OPTIONS": show_options("pause")
-				"LEAVE": m.title()
+				"LEAVE":
+					if m.game.sortie == Sorties.ISLE:         # the war stands still: this day has not happened
+						m.title(show_isles.bind(int(Orders.order.at)))
+					else:
+						m.title()
 		"options":
 			if it == "BACK":
 				_no()
@@ -242,6 +316,20 @@ func _ok() -> void:
 		"ending": m.title()
 
 
+## An order for the chosen island. Waiting needs no plane: the day goes by at once.
+func _order(what: String) -> void:
+	if what == GIVE_UP:
+		_open("sure", ["NO, GO ON", "YES, START OVER"])
+	elif what == "wait":
+		var at := chart.sel
+		m.news = m.isles.after({"at": at, "plan": "wait"}, {})
+		m.store()
+		show_isles(at if int(m.isles.d.raid) < 0 else -1)
+	else:
+		Orders.give(m.isles, {"at": chart.sel, "plan": what})
+		show_hangar(Sorties.ISLE)
+
+
 ## Back to the list this sortie came from. (Free fire has none.)
 func _list_of(which: int, top: bool) -> void:
 	if which == Sorties.FREE:
@@ -257,8 +345,16 @@ func _no() -> void:
 				show_title()
 			else:
 				m.title()
+		"isles": show_title()
+		"orders": show_isles(chart.sel)
+		"sure": show_orders()
+		"isle_debrief": m.title(show_isles)
+		"isle_end": show_title()
 		"hangar":
-			if pick >= 0 and pick != Sorties.FREE:
+			if pick == Sorties.ISLE:
+				chart.open(m.isles, m.news)
+				show_orders(maxi(m.isles.plans(chart.sel).find(Orders.order.plan), 0))
+			elif pick >= 0 and pick != Sorties.FREE:
 				show_sorties(pick)
 			else:
 				show_title()
@@ -283,7 +379,7 @@ func _turn(way: int) -> void:
 		"SOUND": Snd.opt.sound = clampi(int(Snd.opt.sound) + way, 0, 10)
 		"VOICES": Snd.opt.voice = clampi(int(Snd.opt.voice) + way, 0, 10)
 		"GRAPHICS":
-			Snd.opt.look = 1 - int(Snd.opt.look)
+			Snd.opt.look = Look.ORDER[posmod(Look.ORDER.find(Look.level) + way, Look.ORDER.size())]
 			m.set_look(int(Snd.opt.look))
 		"RUMBLE":
 			Snd.opt.rumble = not Snd.opt.rumble
@@ -321,8 +417,17 @@ func _draw() -> void:
 		"controls": _controls(w, h)
 		"debrief": _debrief(w, h)
 		"ending": _ending(w, h)
+		"isles", "orders", "sure": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
+		"isle_debrief": _isle_debrief(w, h)
+		"isle_end": _isle_end(w, h)
 	if page == "hangar":
 		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    UP DOWN: TOWN" if pick == Sorties.FREE else "< >: CHOOSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+	elif page == "isles":
+		Pix.text(self, Vector2(mid, h - 11), "ARROWS: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")] if not Main.by_pad else "STICK: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+	elif page in ["orders", "sure"]:
+		Pix.text(self, Vector2(mid, h - 11), "UP DOWN: CHOOSE    %s: DO IT    %s: BACK" % [Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+	elif page in ["isle_debrief", "isle_end"]:
+		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "ways":
 		Pix.text(self, Vector2(mid, h - 14), "%s: CHOOSE" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "controls":
@@ -372,8 +477,9 @@ func _title(w: float, h: float) -> void:
 	for i in 5:
 		draw_rect(Rect2(0, h - 110 + i * 22, w, 22), Color(0.03, 0.03, 0.09, 0.12 * (i + 1)))
 	draw_texture(LOGO, Vector2(roundf(x + (1.0 - come) * w), 22))
-	draw_rect(Rect2(roundf(w * 0.5) - 64, h - 120, 128, 104), Color(0.03, 0.04, 0.10, 0.55))
-	_list(Vector2(roundf(w * 0.5), h - 113), 1)
+	var tall := items.size() * 14.0
+	draw_rect(Rect2(roundf(w * 0.5) - 64, h - tall - 22, 128, tall + 6), Color(0.03, 0.04, 0.10, 0.55))
+	_list(Vector2(roundf(w * 0.5), h - tall - 15), 1)
 	if int(m.save.best) > 0:
 		Pix.text(self, Vector2(w - 6, h - 12), "ENDLESS BEST %d  WAVE %d" % [int(m.save.best), int(m.save.best_wave)], Pix.GOLD, 1, 2)
 	Pix.text(self, Vector2(6, h - 12), "%s: SELECT" % Main.key("ok"), Pix.DIM)
@@ -459,14 +565,14 @@ func _options(w: float, h: float) -> void:
 		elif items[i] == "AIM SPEED":
 			Pix.bar(self, Vector2(mid + 14, y + 1), 10, float(Snd.opt.aim_speed) / 10.0, Color.WHITE if on else Pix.GOLD, Color(0.1, 0.11, 0.16, 0.8), Vector2(7, 5))
 		else:
-			var v: String = {"GRAPHICS": "HEAVY" if int(Snd.opt.look) == 1 else "NORMAL", "RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0],
+			var v: String = {"GRAPHICS": Look.NAMES[Look.level], "RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0],
 				"RIGHT STICK": ("THE CIRCLE" if Snd.aims() else ("RUDDER" if Snd.opt.rudder else "LOOK AROUND")), "AIM UP": "LOWERS" if Snd.opt.aim_invert else "RAISES"}[items[i]]
 			Pix.text(self, Vector2(mid + 104, y), v, Color.WHITE if on else Pix.GOLD, 1, 2)
 	var tip: String = ""
 	if items[sel] == "STEERING":
 		tip = " ".join(WAYS[int(Snd.opt.steer)][2])
 	elif items[sel] == "GRAPHICS":
-		tip = "HEAVY is for a PC with a big graphics card. NORMAL for a Steam Deck and everything else."
+		tip = "NORMAL is for a Steam Deck and older PCs, MEDIUM for newer ones. HEAVY needs a big graphics card."
 	elif items[sel] == "RIGHT STICK":
 		tip = "For ASSISTED and FULL REAL. Press the right stick in to change it in flight."
 	elif items[sel] == "STICK UP":
@@ -493,7 +599,7 @@ func _hangar(w: float, h: float) -> void:
 			for i in 4:
 				draw_rect(Rect2(tx - i, 21.0 + i if s < 0.0 else 24.0 - i, i * 2 + 1, 1), Pix.GOLD)
 	else:
-		Pix.text(self, Vector2(mid, 19), Sorties.LIST[pick].name if pick >= 0 else "ENDLESS", Pix.FIRE, 1, 1)
+		Pix.text(self, Vector2(mid, 19), _about().get("name", "ENDLESS") + (": " + Isles.PLANS[Orders.order.plan].name if pick == Sorties.ISLE else ""), Pix.FIRE, 1, 1)
 	for i in items.size():                            # one dot for each
 		draw_rect(Rect2(mid - items.size() * 5 + i * 10 + 2, 34, 6, 3), Pix.FIRE if i == sel else Color(0.75, 0.80, 0.88, 0.5))
 	var y := h - 121.0
@@ -502,11 +608,15 @@ func _hangar(w: float, h: float) -> void:
 	var x := maxf(mid - 205.0, 8.0)
 	Pix.text(self, Vector2(x, y), p.name, Pix.PAPER, 2)
 	Pix.text(self, Vector2(x + Pix.wide(p.name, 2) + 8, y + 8), p.role, Pix.FIRE)
-	if pick >= 0 and Sorties.LIST[pick].get("best", "") == p.id:
+	var about := _about()
+	var best: String = about.get("best", "")
+	if best != "" and best == p.id:
 		Pix.text(self, Vector2(x, y + 82), "BEST FOR THIS SORTIE", Pix.GREEN)
-	elif pick >= 0 and Sorties.LIST[pick].has("best") and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
-		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.HOMES[Sorties.LIST[pick].get("home", "field")]], Pix.GOLD)
-	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not Sorties.LIST[pick].has("best") and pick != Sorties.FREE:
+	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
+		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))], Pix.GOLD)
+	elif best != "" and pick == Sorties.ISLE:
+		Pix.text(self, Vector2(x, y + 82), "COMMAND SUGGESTS %s" % Planes.find(best).name, Pix.DIM)
+	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not p.has("trident") and best == "" and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + 82), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	var lines := Pix.wrap(p.text, 33)
 	for i in lines.size():
@@ -516,7 +626,7 @@ func _hangar(w: float, h: float) -> void:
 	for i in 3:
 		if int(limits[i]) > 0 and not p.get("jump", false):
 			steps.append("%d" % int(limits[i]))
-	Pix.text(self, Vector2(x, y + 60), "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	Pix.text(self, Vector2(x, y + 60), "76 M TALL, 27 ENGINES" if p.has("trident") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
 	Pix.text(self, Vector2(x, y + 70), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []
@@ -526,6 +636,10 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(bx0, y + 74.0), "25 MM   40 MM   105 MM", Pix.GOLD)
 	elif p.has("rocket"):
 		Pix.text(self, Vector2(bx0, y + 74.0), "4 CHAMBERS, %d S OF FUEL" % int(p.burn_s), Pix.GOLD)
+	elif p.has("trident"):
+		Pix.text(self, Vector2(bx0, y), "1. LAUNCH, KEEP THE NOSE STEADY", Pix.GOLD)
+		Pix.text(self, Vector2(bx0, y + 12.0), "2. DROP THE SIDE BOOSTERS", Pix.GOLD)
+		Pix.text(self, Vector2(bx0, y + 24.0), "3. LAND THE RIGHT ONE", Pix.GOLD)
 	elif p.has("stealth"):
 		Pix.text(self, Vector2(bx0, y + 94.0), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
 	elif p.has("seats"):
@@ -534,7 +648,7 @@ func _hangar(w: float, h: float) -> void:
 		var col: Color = Bomb.KINDS[parts[i][0]].col
 		var at := Vector2(bx0 + (i % 3) * 62.0, y + 74.0 + (i / 3) * 10.0)
 		Pix.text(self, at, "%d %s" % [parts[i][1], Bomb.KINDS[parts[i][0]].one], col)
-	var bars := Planes.bars(p)
+	var bars := Planes.bars(p) if not p.has("trident") else []
 	var bx := bx0
 	for i in bars.size():
 		var by := y - 3.0 + i * 9.0
@@ -567,7 +681,8 @@ func _controls(w: float, h: float) -> void:
 		["seat", "Back to the pilot's seat"], ["look", "Pilot, after a drop: hold for the bomb camera"], ["aim", "Bomb camera: look round the bomb"], ["steer", "Bomb camera: nearer and further"]]
 	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Lock on to the next target"],
 		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"],
-		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"]]
+		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"],
+		["rocket", "Trident: light it, drop boosters. Hold: landing engine"]]
 	if Snd.easy():
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
@@ -601,6 +716,9 @@ func _debrief(w: float, h: float) -> void:
 	if not (res.get("rocket", []) as Array).is_empty():
 		var x: Array = res.rocket
 		rows = [["HIGHEST POINT", "%.1f KM" % (x[0] / 1000.0)], ["TOP SPEED", "%d KM/H" % int(x[1] * 3.6)], ["HOTTEST SKIN", "%d C" % int(x[2])], ["TIME", long], ["SCORE", str(int(res.score))]]
+	if not (res.get("booster", []) as Array).is_empty():
+		var x: Array = res.booster
+		rows = [["HIGHEST POINT", "%.0f KM" % (x[0] / 1000.0)], ["TOUCHDOWN", "%.1f M/S" % x[1]], ["FROM THE MIDDLE", "%.1f M" % x[2]], ["TIME", long], ["SCORE", str(int(res.score))]]
 	for i in rows.size():
 		if t < 0.25 + i * 0.16:
 			break
@@ -635,6 +753,61 @@ func _wrecked(what: Dictionary) -> Array:
 	if line != "" and out.size() < 3:
 		out.append(line)
 	return out
+
+
+## A day of the island war: what it changed, and how he flew.
+func _isle_debrief(w: float, h: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.66))
+	var mid := roundf(w * 0.5)
+	var told: Array = res.get("news", [])
+	var y := 22.0
+	if not told.is_empty():
+		for l in Pix.wrap(told[0][0], 32):
+			Pix.text(self, Vector2(mid, y), l, WarMap.shade(told[0][1]), 2, 1)
+			y += 20.0
+	y += 4.0
+	for i in range(1, told.size()):
+		if t > 0.3 + i * 0.25:
+			Pix.text(self, Vector2(mid, y), told[i][0], WarMap.shade(told[i][1]), 1, 1)
+		y += 12.0
+	y = maxf(y + 6.0, 84.0)
+	var isle: Dictionary = res.get("isle", {})
+	var rows := [["TIME", "%d:%02d" % [int(res.time) / 60, int(res.time) % 60]], ["DESTROYED", str(int(res.kills))], ["JETS LOST", str(int(res.jets_lost))]]
+	if int(isle.get("of", 0)) > 0 and Orders.order.get("plan", "") in ["blind", "cut", "low"]:
+		rows.append(["SHIPS ASHORE", "%d OF %d" % [int(isle.get("ships", 0)), int(isle.of)]])
+	rows.append(["SCORE", str(int(res.score))])
+	Pix.panel(self, Rect2(mid - 120, y, 240, rows.size() * 16.0 + 12.0), Color(0.05, 0.06, 0.11, 0.88))
+	for i in rows.size():
+		if t > 0.4 + i * 0.16:
+			Pix.text(self, Vector2(mid - 108, y + 8 + i * 16), rows[i][0], Pix.DIM)
+			Pix.text(self, Vector2(mid + (108.0 if not res.won else 40.0), y + 8 + i * 16), rows[i][1], Pix.PAPER if i < rows.size() - 1 else Pix.GOLD, 1, 2)
+	if res.won and t > 1.3:
+		var gr: String = res.grade
+		var pop := int(maxf(6.0, 12.0 - (t - 1.3) * 30.0))
+		Pix.text(self, Vector2(mid + 84, y + rows.size() * 8.0 + 6.0 - pop * 4.5), gr, {"S": Pix.GOLD, "A": Pix.GREEN, "B": Pix.BLUE}.get(gr, Pix.DIM), pop, 1)
+	y += rows.size() * 16.0 + 22.0
+	Pix.text(self, Vector2(mid, y), "%d OURS, %d THEIRS" % [m.isles.count(Isles.OURS), m.isles.count(Isles.THEIRS)], Pix.PAPER, 1, 1)
+	_list(Vector2(mid, minf(y + 18.0, h - 32.0)), 1)
+
+
+## The island war is over, one way or the other.
+func _isle_end(w: float, h: float) -> void:
+	var d: Dictionary = m.isles.d
+	var won: bool = d.over == "won"
+	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.03, 0.08, clampf(t * 0.8, 0.0, 0.70)))
+	var mid := roundf(w * 0.5)
+	Pix.text(self, Vector2(mid, 34), "THE ISLANDS ARE FREE" if won else "THE WAR IS LOST", Pix.GOLD if won else Pix.RED, 3 if w > 400.0 else 2, 1)
+	var lines := Pix.wrap("No enemy flag anywhere, from one end of the map to the other. The engineers have painted your name on every runway." if won
+		else "There is no runway left to land on. The last ferry took everybody to the mainland. They are already asking when we go back.", 52)
+	for i in lines.size():
+		Pix.text(self, Vector2(mid, 68 + i * 11), lines[i], Color(Pix.PAPER, clampf(t * 1.2 - 0.6 - i * 0.4, 0.0, 1.0)), 1, 1)
+	var rows := [["DAYS", int(d.day) - 1], ["FLIGHTS", int(d.flown)], ["ISLANDS TAKEN", int(d.taken)], ["ATTACKS HELD", int(d.held)], ["ISLANDS LOST", int(d.lost)]]
+	Pix.panel(self, Rect2(mid - 90, 108, 180, 90), Color(0.05, 0.06, 0.11, 0.88))
+	for i in rows.size():
+		if t > 0.8 + i * 0.2:
+			Pix.text(self, Vector2(mid - 78, 117 + i * 16), rows[i][0], Pix.DIM)
+			Pix.text(self, Vector2(mid + 78, 117 + i * 16), str(rows[i][1]), Pix.PAPER, 1, 2)
+	_list(Vector2(mid, 212), 1, 16)
 
 
 func _ending(w: float, h: float) -> void:

@@ -1,10 +1,10 @@
 AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
-a robot eighty meters tall, dogfights, takeoffs and landings, and a rocket
-plane that goes to space. Seventeen planes, thirty-one missions, and four
-towns you can take apart: on the islands, in a desert, in the frozen north
-and in a jungle.
+a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
+plane that goes to space, and a rocket whose boosters come home. Seventeen
+planes, thirty-two missions, four towns you can take apart, and one long
+war for eight islands that change hands.
 
 
 STARTING IT (Linux PC)
@@ -60,9 +60,11 @@ Pause                     Esc or P             Menu / Start
 The game shows the same list under CONTROLS. How fast the circle moves is
 under OPTIONS, AIM SPEED.
 
-OPTIONS, GRAPHICS: NORMAL is for a Steam Deck and everything else. HEAVY is
-for a PC with a big graphics card: sharper, with bigger fireballs, more
-smoke and more wreckage.
+OPTIONS, GRAPHICS: NORMAL is for a Steam Deck and older PCs. MEDIUM is for
+newer PCs without a big graphics card: bigger fireballs and more smoke, and
+in its first seconds it finds out how sharp the picture can be. HEAVY is for
+a PC with a big graphics card: sharper, with bigger fireballs, more smoke and
+more wreckage.
 
 
 FOUR WAYS TO FLY
@@ -112,9 +114,35 @@ else is open from the start. You have three jets in every mission. Hitting
 the ground, a building, the sea or another aircraft costs you one.
 
 
+THE ISLAND WAR
+--------------
+Eight islands, seven of them theirs, and one long war for all of them. It
+takes an evening or two, and it stands still while the game is off.
+
+1. Pick an island on the map. Only those next to one of yours can be
+   reached.
+2. Pick a plan: blind their launchers first, cut the runway, or come in
+   from the sea below their radar. If there is a factory, you can also
+   just burn it down: then they attack less often. Take it whole, and it
+   works for you.
+3. Clear the way. You take off from your own island. When the flak is
+   silent, three landing ships come in, and two transports behind them.
+   Gunboats and fighters go for the ships. One has to reach the beach,
+   but the more get through, the more guns the island will have.
+4. It is yours. You can land on your new runway. If you bombed it, it
+   takes two days to repair.
+5. They come back. The radio warns you a day before. Meet their landing
+   ships at sea, or wait at the beach with your own flak. If two of them
+   get ashore, the island is lost. Or leave it to command and do something
+   else that day.
+
+An island that is cut off from its friends runs out of guns, theirs and
+yours. The last island is their headquarters: bring something heavy.
+
+
 THE WAR
 -------
-Eighteen missions, all open from the start. The first eight take the
+Nineteen missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -192,7 +220,7 @@ does coming too close.
 
 EDGE OF SPACE
 -------------
-The last mission of THE WAR, flown with the X-1B, a real rocket plane of
+A mission of THE WAR, flown with the X-1B, a real rocket plane of
 the 1950s. The real one never reached space; this one has a stronger
 rocket.
 
@@ -205,6 +233,23 @@ rocket.
    first and slow down high up. Watch SKIN: above 640 C it comes apart.
 5. No engine for the landing. Come in steep through the green gates, use
    the air brake (H, left bumper), wheels down late.
+
+
+TRIDENT HEAVY
+-------------
+The last mission of THE WAR: a big rocket on a platform in the sea.
+
+1. The countdown holds at three. Space (right bumper): light the engines.
+2. Arrow keys (left stick): bring the dot back into the ring.
+3. When the side boosters are empty, Space drops them.
+4. The left booster flies home by itself, the right one is yours. The
+   computer keeps it upright. Arrow keys (left stick): get over the
+   right-hand platform while it falls.
+5. When the screen says ENGINE, hold Space (right bumper) until it stands.
+   Too early: no fuel left. Too late: it can't stop. With SIMPLE steering
+   the computer lights the engine if you forget.
+
+You have three tries. If the landing goes wrong, you repeat only that.
 
 
 THE GUNSHIP

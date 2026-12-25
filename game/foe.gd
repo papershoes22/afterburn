@@ -74,6 +74,11 @@ const TYPES := {
 		"tips": Vector3(2.7, 0, 0)},
 	"dock": {"part": "destroyer", "size": 1.6, "hp": 320, "grow": 4.0, "pts": 800, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
 		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
+	"lander": {"part": "lander", "size": 1.6, "hp": 420, "grow": 3.0, "pts": 0, "go": [0.0, 25.0, 25.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "OUR SHIP"},
+	"lander_x": {"part": "lander_x", "size": 1.6, "hp": 270, "grow": 4.0, "pts": 700, "go": [0.0, 16.0, 16.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "LANDING SHIP",
+		"guns": [Vector3(-0.8, 4.6, 18.4), Vector3(-4.7, 3.9, 8.6)], "gun_size": 0.7, "sting": 0.8},
+	"cargo": {"part": "ferry", "size": 1.5, "hp": 260, "grow": 0.0, "pts": 0, "go": [66.0, 92.0, 100.0], "turn": 0.2, "kind": "path", "boom": 26.0, "camo": 0.5,
+		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
 	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
@@ -351,6 +356,9 @@ func _fighter(g: Game, dt: float) -> void:
 	mode_t -= dt
 	rest -= dt
 	rocket_t -= dt
+	if side == 1 and tag == "hunter" and g.beach.on == "landing":      # sent after our ships: whichever is still on its way
+		if not is_instance_valid(prey) or not (prey as Foe).alive() or (prey as Foe).mode in ["ashore", "parked", "gone"]:
+			prey = g.beach.any_of_ours(true)
 	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop") else (g.player as Craft)
 	if side == 0:
 		who = g.mark_for(self)
@@ -505,6 +513,12 @@ func _hover(g: Game, dt: float) -> void:
 
 
 func _path(g: Game, dt: float) -> void:
+	if type == "cargo":                               # ours, on its way to a new airfield
+		if mode == "cargo":
+			g.beach.bring_in(self, dt)
+		elif fled:
+			position += vel * dt
+		return
 	var to := goal - position
 	to.y = clampf(to.y, -80.0, 80.0)
 	aim_at(to, 1.2)
@@ -521,15 +535,19 @@ func settle() -> void:
 	position.y = World.floor_y(position.x, position.z) + float({"parked": 3.7, "jet": 3.5, "runway": 0.4}.get(type, 0.2)) if kind != "sea" else 0.0
 
 
-func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float) -> void:
-	## A crew with a gun that swings: bombers, boats, the boss's turrets.
+func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float, who: Craft = null) -> void:
+	## A crew with a gun that swings: bombers, boats, the boss's turrets. who: at whom, if not at the player.
 	rest -= dt
-	if not g.flying() or not g.veil.sees(self, reach * 1.25):
-		return
+	if who == null:
+		who = g.player
+		if not g.flying() or not g.veil.sees(self, reach * 1.25):
+			return
 	var from := body.global_position + Vector3.UP * (box.size.y * 0.3 if kind != "part" else 0.0)
-	var to := g.player.position - from
+	var to := who.position - from
+	if who != g.player and (who as Foe).kind == "sea":
+		to.y += 7.0
 	var dist := to.length()
-	var lead := to + g.player.vel * (dist / muzzle_v) * lead_k
+	var lead := to + who.vel * (dist / muzzle_v) * lead_k
 	for n in guns:
 		var aim := Basis.looking_at(lead.normalized(), Vector3.UP if absf(lead.normalized().y) < 0.97 else Vector3.BACK)
 		var s := n.scale.x
@@ -555,7 +573,48 @@ func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause:
 			rest = pause * randf_range(0.8, 1.5) * (1.35 - skill * 0.6)
 
 
+## A ship with somewhere to go. "sail": to its goal, and there it stays ("ashore"). "stalk": after one of our landing ships.
+func _sail(g: Game, dt: float) -> void:
+	twirl += dt
+	if mode == "stalk" and not fled:
+		if not is_instance_valid(prey) or not (prey as Foe).alive() or (prey as Foe).mode == "ashore":
+			prey = g.beach.any_of_ours()
+		if prey:
+			var side := (position - prey.position).normalized().rotated(Vector3.UP, 0.5)
+			goal = prey.position + side * 300.0
+	var to := goal - position
+	to.y = 0.0
+	var dist := to.length()
+	var go := 0.0 if mode == "ashore" else cruise * clampf(dist / 60.0, 0.35, 1.0) * (1.9 if mode == "stalk" else 1.0)
+	var f := Vector3(ahead().x, 0, ahead().z).normalized()
+	if dist > 1.0 and go > 0.0:
+		var on := to / dist
+		for i in 3:                                   # not onto the land
+			var q := position + on * (90.0 + 70.0 * i)
+			if mode == "stalk" and World.land(q.x, q.z) > -9.0:
+				on = on.rotated(Vector3.UP, 0.7)
+		f = f.rotated(Vector3.UP, f.signed_angle_to(on, Vector3.UP) * (1.0 - exp(-0.5 * dt))).normalized()
+	speed = move_toward(speed, go, 5.0 * dt)
+	frame = Basis.looking_at(f, Vector3.UP)
+	vel = f * speed
+	position += vel * dt
+	position.y = sin(twirl * 0.9) * 0.5 if mode != "ashore" else 0.5
+	bank = sin(twirl * 0.7) * 0.02 if mode != "ashore" else 0.0
+	att = frame * Basis(Vector3.BACK, bank)
+	if mode == "sail" and dist < 12.0:
+		mode = "ashore"
+		speed = 0.0
+		vel = Vector3.ZERO
+
+
 func _sea(g: Game, dt: float) -> void:
+	if mode in ["sail", "ashore", "stalk"]:
+		_sail(g, dt)
+		if side == 1 and not fled:
+			var near: Craft = prey if mode == "stalk" and is_instance_valid(prey) and prey.position.distance_to(position) < 900.0 else null
+			_gunner(g, dt, 1000.0, 3, 0.14, 1.7, 430.0, near)
+		_wake(g, dt)
+		return
 	var f := ahead()
 	f.y = 0.0
 	f = f.normalized()
@@ -572,8 +631,12 @@ func _sea(g: Game, dt: float) -> void:
 	att = frame * Basis(Vector3.BACK, bank)
 	var n := guns.size()
 	_gunner(g, dt, 900.0 + 180.0 * n, 2 + n, 0.13, 2.1 - n * 0.2, 430.0)
+	_wake(g, dt)
+
+
+func _wake(g: Game, dt: float) -> void:
 	smoke_t -= dt * 0.5
-	if fmod(twirl, 0.22) < dt and cruise > 0.0:
+	if fmod(twirl, 0.22) < dt and vel.length() > 2.0:
 		var back := position + frame.z * box.size.z * 0.46
 		back.y = 1.0
 		g.fx.puff(back, frame.x * randf_range(-3, 3), box.size.x * 0.25, box.size.x * 0.6, 1.8, Color(0.92, 0.97, 1.0), 4, 0.0, 0.8)
@@ -584,6 +647,20 @@ func _site(g: Game, dt: float) -> void:
 	twirl += dt
 	if type == "mast":
 		spin_part.rotation.y = twirl * 1.4
+		return
+	if side == 0:                                     # ours: it looks for one of theirs
+		if type == "flak":
+			mode_t -= dt
+			if mode_t <= 0.0 or not is_instance_valid(prey) or not (prey as Foe).alive():
+				mode_t = 0.8
+				prey = null
+				var far := 1700.0
+				for f in g.foes:
+					if f.side == 1 and f.alive() and f.kind in ["air", "path", "sea", "drone"] and f.position.distance_to(position) < far:
+						far = f.position.distance_to(position)
+						prey = f
+			if prey:
+				_gunner(g, dt, 1700.0, 6, 0.11, 1.5, 620.0, prey)
 		return
 	if type in ["flak", "roof_gun"]:
 		_gunner(g, dt, 1400.0, 5, 0.11, 2.2 if not dark else 5.0, 620.0)

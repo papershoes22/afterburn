@@ -154,10 +154,19 @@ const LIST := [
 		"tips": Vector3(4.25, -0.05, 0.0), "eye": Vector3(0, 0.74, -2.55), "nose": 7.1, "tail": 5.6, "leg": 1.9, "legs": [Vector3(0, -0.45, -3.4), Vector3(0.55, -0.45, 1.2)], "load": {}, "blast": 100.0,
 		"flaps": [0, 520, 430], "wheels": 470, "vne": 9000, "lag": 0.4, "para": false, "burner": false, "rocket": true, "special": true, "burn_s": 78.0, "cut": Vector3(0.42, 1.0, 0.62),
 	},
+	# ---- three boosters side by side (trident.gd flies it; of these numbers only the hangar uses any)
+	{
+		"id": "trident", "name": "TRIDENT", "role": "HEAVY ROCKET", "size": 1.0, "hull": 100.0, "rack": 0, "reload": 9.0,
+		"text": "Two of its three boosters come home and land standing up. You bring in the right one.",
+		"gmax": 4.0, "corner": 178.0, "mil": 34.0, "burn": 34.0, "top": 900.0, "ram": 0.0, "pk": 0.9, "roll": 1.0, "cruise": 150.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 1.0,
+		"tips": Vector3(7.3, 0.0, 0.0), "eye": Vector3(0, 0, -45.0), "nose": 49.2, "tail": 26.0, "leg": 28.4, "legs": [], "load": {}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 0, "vne": 27500, "lag": 1.0, "para": false, "burner": false, "cabin": "merlin", "trident": true, "special": true,
+	},
 ]
 
 ## The order in the hangar: fighters, the two for the ground, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
 
 
 static func find(id: String) -> Dictionary:

@@ -6,6 +6,7 @@ extends Stage
 
 
 const WAR_STEPS: Array[String] = ["siege", "town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home", "flood", "dark"]
+const ISLE_STEPS: Array[String] = ["trip", "ours", "landing", "take", "invasion", "repelled"]
 
 
 # ---------------------------------------------------------------- starting
@@ -14,7 +15,7 @@ func begin(which: int) -> void:
 	sortie = which
 	jets = 3
 	if which >= 0:
-		data = Sorties.LIST[which]
+		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -28,14 +29,15 @@ func begin(which: int) -> void:
 	if data.has("clouds"):
 		world.raise_clouds(data.clouds)
 	middle = place_of(data.near)
-	settle_home(data.get("home", "field"))
+	settle_home(data.get("home", "field"), middle if data.has("isle") else Vector3.INF)
 	_crew_in()
 	if data.start == "runway":
 		state = "fly"
 		player.ground = field.y + 0.8
-		player.position = field + Vector3(0, 0.8 + player.leg, 430)
+		var end := 1.0 if way_in <= 0.0 else -1.0     # (away from the mountain, if there is one)
+		player.position = field + Vector3(0, 0.8 + player.leg, 430 * end)
 		player.speed = 0.0
-		player.face(Vector3.FORWARD)
+		player.face(Vector3.FORWARD * end)
 		player.wheels = true
 		player.gear_out = true
 		player.gear = 1.0
@@ -43,15 +45,19 @@ func begin(which: int) -> void:
 	else:
 		state = "fly"
 		var from := middle + Vector3(0, 0, 2300).rotated(Vector3.UP, randf() * TAU)
+		if data.has("from_sea"):                      # an island of the war: in from the water
+			from = beach.off(minf(float(data.from_sea), beach.room() * 0.4 if data.has("high") else 1e9), randf_range(-500, 500))
 		if data.has("back"):                          # flying home, from the south
 			from = field + Vector3(0, 0, float(data.back)).rotated(Vector3.UP, randf_range(-0.12, 0.12))
-		elif data.has("out"):                         # a long way to a base: we come from Haven's side
+		elif data.has("out") and not data.has("from_sea"):      # a long way to a base: we come from Haven's side
 			from = middle + (Vector3(field.x - middle.x, 0, field.z - middle.z).normalized() * float(data.out)).rotated(Vector3.UP, randf_range(-0.5, 0.5))
 		elif data.has("from"):                        # from this side of it
 			from = middle + Vector3(data.from[0], 0, data.from[1])
 		from.y = maxf(World.floor_y(from.x, from.z) + 260.0, 520.0)
 		if data.has("from"):
 			from.y = World.floor_y(from.x, from.z) + float(data.from[2])
+		elif data.has("low"):
+			from.y = World.floor_y(from.x, from.z) + 120.0
 		player.position = from
 		if data.has("back"):
 			from.y = 1100.0
@@ -61,7 +67,7 @@ func begin(which: int) -> void:
 			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + 900.0
 			player.position = from
 		player.speed = player.cruise
-		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized())
+		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized() * (1.0 if not data.has("high") else -1.0))      # (an invasion comes from the sea)
 		if plane.has("gunship") and not data.has("back"):         # already on its circle
 			var out := ((from - middle) * Vector3(1, 0, 1)).normalized()
 			player.position = middle + out * 1150.0 + Vector3.UP * (from.y - middle.y)
@@ -73,9 +79,11 @@ func begin(which: int) -> void:
 		wing = spawn("bishop", player.position + player.frame.x * 55.0 + Vector3(0, 6, 22), player.ahead())
 		wing.side = 0
 		if player.wheels:
-			wing.position = field + Vector3(-160, 240, 1500)
+			wing.position = field + Vector3(-160, 240, 1500.0 * (1.0 if way_in <= 0.0 else -1.0))
 	banner = data.name if which != Sorties.FREE else data.town_name
 	banner_t = 3.2
+	if data.has("isle"):
+		beach.begin()
 	war.begin()
 	world.breathe(player.position, 0.0)
 
@@ -92,6 +100,8 @@ func _crew_in() -> void:
 	add_child(machines)
 	siege = Siege.new(self)
 	add_child(siege)
+	beach = Beach.new(self)
+	add_child(beach)
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -154,7 +164,11 @@ func tick(dt: float) -> void:
 		"pickup": _pickup(dt)
 		"crash": _crashed(dt)
 		"lost": _drift(dt)
-		"won", "demo": _cruise(dt)
+		"won", "demo":
+			if trident.has() and state == "won":
+				trident.coast(dt)
+			else:
+				_cruise(dt)
 	if player.visible:
 		player.show_body(dt, fx.now)
 		_show_legs()
@@ -167,6 +181,7 @@ func tick(dt: float) -> void:
 	town.tick(dt)
 	machines.tick(dt)
 	siege.tick(dt)
+	beach.tick(dt)
 	war.tick(dt)
 	if flood:
 		flood.tick(dt)
@@ -200,6 +215,9 @@ func tick(dt: float) -> void:
 
 func _fly(dt: float) -> void:
 	safe = maxf(safe - dt, 0.0)
+	if trident.has():
+		trident.fly(dt)
+		return
 	if not seats.gunning():
 		_view_keys()
 	var s: Vector2 = pad.steer
@@ -641,7 +659,7 @@ func _smash(at: Vector3, wet: bool, into := "ground") -> void:
 	fx.crash(wreck, player.vel, wet)
 	_scatter(at, player.vel, 13)
 	if jets > 0:
-		say(["crash1", "crash2"].pick_random())
+		say(["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn"))
 
 
 ## Pieces of a jet, tumbling and smoking.
@@ -655,7 +673,7 @@ func _crashed(dt: float) -> void:
 	var quick: bool = pad.fire or pad.rocket or pad.roll
 	if state == "crash" and state_t > (4.2 if not quick else 1.5):
 		if jets <= 0:
-			lose("lost")
+			lose("lost" if not trident.has() else "tm")
 		else:
 			_fresh_jet()
 
@@ -695,6 +713,7 @@ func _fresh_jet() -> void:
 	view_t = 1.0
 	say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
 	xplane.again()
+	trident.again()
 
 
 func _guns(dt: float) -> void:
@@ -893,7 +912,7 @@ func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false
 	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() if f.side == 1 else 0.02
 	s.vel = (dir + Fx.anywhere() * loose).normalized() * fast
 	s.life = 1.9 if heavy else 1.4
-	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else 2.0
+	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else (2.0 if f.kind != "site" else 5.0)      # (ours: Bishop, and the flak on our islands)
 	s.col = Color(1.0, 0.42, 0.24) if f.side == 1 else Color(0.6, 0.9, 1.0)
 	s.fat = 0.9 if heavy else 0.55
 	s.tall = 7.0 if heavy else 11.0
@@ -939,7 +958,7 @@ func _shots(dt: float) -> void:
 					else:
 						if s.credit and s.counts:
 							landed += 1
-						gun_harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and f.kind in ["sea", "part"] else 1.0), at, s.credit)
+						gun_harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and s.by != "flak" and f.kind in ["sea", "part"] else 1.0), at, s.credit)
 					break
 			if not spent and minf(a.y, b.y) < maxf(town.roofs, 80.0):
 				spent = _into_a_wall(s, a, b)
@@ -962,6 +981,13 @@ func _shots(dt: float) -> void:
 					spent = true
 					fx.sparks(hit, 3, 40.0, ferry.vel)
 					harm(ferry, s.dmg * 0.75, hit, false)
+			if beach.on == "landing" and not spent:   # our ships and transports
+				for f in beach.afloat():
+					if f.position.distance_squared_to(b) < 6400.0 and f.struck(a, b) != null:
+						spent = true
+						fx.sparks(b, 3, 40.0, f.vel)
+						harm(f, s.dmg * 1.1, b, false)
+						break
 		if not spent and b.y < 700.0:
 			var low := World.land(b.x, b.z)
 			if b.y < maxf(low, 0.0):
@@ -1367,7 +1393,7 @@ func _drift(dt: float) -> void:
 	else:
 		_cruise(dt)
 	if state_t > 6.0 and state_t - dt <= 6.0:
-		over.emit(result(false))
+		over.emit(result(data.has("isle") and beach.reached()))
 
 
 func _cruise(dt: float) -> void:
@@ -1414,7 +1440,7 @@ func win() -> void:
 		return
 	state = "won"
 	state_t = 0.0
-	banner = "SORTIE COMPLETE"
+	banner = "SORTIE COMPLETE" if not data.has("isle") else beach.outcome()
 	banner_t = 5.0
 	Snd.sting("win")
 
@@ -1427,6 +1453,8 @@ func lose(why: String) -> void:
 	radio.clear()
 	say(why)
 	banner = "SORTIE FAILED" if sortie >= 0 else "SHOT DOWN"
+	if data.has("isle") and beach.reached():          # the last jet, but the day is won all the same
+		banner = beach.outcome()
 	banner_t = 6.0
 	Snd.sting("lose")
 
@@ -1437,10 +1465,15 @@ func result(won: bool) -> Dictionary:
 	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
 	if landed_ok:
 		g += 5.0
+	if trident.has():
+		g -= trident.faults()
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
+	if data.has("isle"):
+		out["isle"] = beach.report(won)
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
+	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []
 	return out
 
 
@@ -1456,12 +1489,15 @@ func _refill(dt: float) -> void:
 
 
 func bombs_away(f: Foe) -> void:
+	if f.fled:                                        # it has dropped them already
+		return
 	if sortie < 0:                                    # nothing to defend in Endless: they circle for another pass
 		f.goal = player.position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 2200.0
 		f.goal.y = 520.0
 		return
 	f.fled = true
 	base_hits += 1
+	var isle := data.has("isle")
 	for i in 6:
 		var at := field + Vector3(randf_range(-40, 130), 3, randf_range(-300, 300))
 		var tw := create_tween()
@@ -1469,7 +1505,9 @@ func bombs_away(f: Foe) -> void:
 		tw.tween_callback(func() -> void:
 			fx.boom(at, 26.0)
 			bang(at, 1.0))
-	say_feed("RUNWAY HIT  %d OF 3" % base_hits, Pix.RED)
+	say_feed("RUNWAY HIT  %d OF %d" % [base_hits, 3 if not isle else 2] if base_hits < 3 else "RUNWAY HIT", Pix.RED)
+	if isle:                                          # (the war goes on without it: Beach.report)
+		return
 	if base_hits >= 3:
 		lose("lostb")
 	elif base_hits == 1:
@@ -1523,18 +1561,24 @@ func _step(s: Dictionary) -> bool:
 		strike.build(s)
 	elif s.has("x"):
 		return xplane.step(s)
+	elif s.has("t"):
+		return trident.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
+	elif s.keys()[0] in ISLE_STEPS:
+		return beach.step(s)
 	elif s.has("scramble"):                           # their fighters take off, one after another, until the runway is cut
-		strike.launch = {"type": s.scramble, "most": s.most, "every": s.every, "t": 6.0, "spare": s.spare, "at": s.at}
+		strike.launch = {"type": s.scramble, "most": s.most, "every": s.every, "t": s.get("first", 6.0), "spare": s.spare, "at": s.at}
 	elif s.has("timer"):
 		strike.clock_left = s.timer
 		strike.clock_of = s.of
 	elif s.has("land"):
+		if data.has("isle") and (data.isle.nowhere and (not beach.taken or beach.runway_gone()) or data.home == data.near and beach.runway_gone()):      # there is nothing left to land on
+			return true
 		if not landing:
 			landing = true
 			landed_ok = false
-			goal_text = "LAND AT %s" % Sorties.HOMES[home_at]
+			goal_text = "LAND AT %s" % Sorties.home_name(home_at)
 			goal_of = "home"
 			hint = "gear"
 			hint_t = 12.0
@@ -1702,6 +1746,8 @@ func _endless() -> void:
 func rig(which: String) -> Array:
 	## Where a camera would be right now: [place, basis, field of view].
 	var p := player.position
+	if trident.has() and state in ["fly", "won"]:
+		return trident.rig()
 	match which:
 		"cockpit":
 			var b := player.pose()
@@ -1887,6 +1933,8 @@ func _sounds(dt: float) -> void:
 	var rush := clampf(0.6125 * Craft.air(player.position.y) * player.speed * player.speed / 60000.0, 0.0, 1.0)
 	if plane.has("rocket"):
 		xplane.sounds()
+	if trident.has():
+		trident.sounds()
 	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
 	var falling_one: bool = strike.watching and strike.eye != null and strike.eye.fuse < 0.0
 	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)

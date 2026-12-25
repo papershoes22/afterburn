@@ -74,7 +74,7 @@ const BESIDE := {
 static func around(name_of: String, c: Vector3, targets: Array) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(name_of)
-	var strip := name_of in ["airbase", "airstrip"]
+	var strip := name_of in ["airbase", "airstrip"] or Isles.NAMES.has(name_of)
 	var half := Vector2(168, 470) if strip else Vector2(236, 236)
 	var out: Array = (BESIDE.get(name_of, []) as Array).duplicate()
 	if name_of in ["dam", "canyon_c", "domes"]:      # no room for camps there
@@ -93,7 +93,7 @@ static func around(name_of: String, c: Vector3, targets: Array) -> Array:
 		if absf(p.x) < half.x + 34 and absf(p.y) < half.y + 34:
 			continue
 		var size: float = {"huts": 34.0, "tents": 32.0, "trucks": 24.0, "dump": 24.0, "houses": 40.0, "sheds": 34.0, "radars": 12.0, "tanks": 22.0}[what]
-		if not _good_ground(c.x + p.x, c.z + p.y, size):
+		if not level(c.x + p.x, c.z + p.y, size):
 			continue
 		var free := true
 		for t: Array in taken:
@@ -126,7 +126,7 @@ static func _rows(out: Array, r: RandomNumberGenerator, kind: String, mid: Vecto
 
 
 ## Dry, nearly flat, no forest, no village.
-static func _good_ground(x: float, z: float, size: float) -> bool:
+static func level(x: float, z: float, size: float) -> bool:
 	var low := 1e9
 	var high := -1e9
 	for i in 9:

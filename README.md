@@ -1,10 +1,10 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, thirty-one missions, and four towns you can take apart:
-on the islands, in a desert, in the frozen north and in a jungle.
+takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Seventeen planes, thirty-two missions, four
+towns you can take apart, and one long war for eight islands that change hands.
 
-### [⬇ Download the game (71 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (72 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
 ![The title screen](pictures/title.png)
 
@@ -55,6 +55,9 @@ The game asks the first time, and you can change it any time under Options → *
 | X-1B: let go of the bomber, then light one more chamber | Space (or Shift) | Right bumper (or the throttle) |
 | X-1B: one chamber less | Ctrl | Left stick down (Aim), left bumper |
 | X-1B, coasting in space: time runs faster, and back | Z | A |
+| Trident Heavy: light the engines, drop the side boosters | Space | Right bumper |
+| Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
+| Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
 | Bomb camera after a drop; look at the target | C (hold) | B (hold) |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
@@ -66,7 +69,9 @@ The game asks the first time, and you can change it any time under Options → *
 
 The game shows the same list under **Controls**. How fast the circle moves is under Options → **Aim speed**.
 
-Options → **Graphics** has two levels. **Normal** is for a Steam Deck and everything else. **Heavy** is for a PC with a big graphics card:
+Options → **Graphics** has three levels. **Normal** is for a Steam Deck and older PCs. **Medium** is for newer PCs without a big graphics card: sharper where the
+PC can carry it, with bigger fireballs, more smoke and wreckage, sunbeams, and trees and houses further out. It finds out by itself how sharp the
+picture can be, which takes a few seconds. **Heavy** is for a PC with a big graphics card:
 a picture as sharp as your monitor, much bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and
 every tree and house much further out. If it's too much for your PC, the game notices after a few seconds and draws the picture coarser.
 
@@ -92,11 +97,31 @@ every tree and house much further out. If it's too much for your PC, the game no
 In the air campaign, finishing a mission opens the next one. Everything else is open from the start. You have three jets in every
 mission. Hitting the ground, a building, the sea or another aircraft costs you one.
 
+## The island war
+
+**Island War** on the title screen: eight islands, seven of them theirs, and one long war for all of them. It takes an evening or two. The war
+stands still while the game is off.
+
+![The map of the war](pictures/islands.png)
+
+1. **Pick an island** on the map. Only those next to one of yours can be reached.
+2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
+   burn it down: then they attack less often. Take it whole, and it works for you.
+3. **Clear the way.** You take off from your own island. When the flak is silent, three landing ships come in, and two transports behind them.
+   Gunboats and fighters go for the ships. One has to reach the beach, but the more get through, the more guns the island will have.
+4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
+5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, or wait for them at the beach with your own flak.
+   If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
+
+![Landing ships on their way in](pictures/landing.png)
+
+An island that is cut off from its friends runs out of guns, theirs and yours. The last island is their headquarters: bring something heavy.
+
 ## The war
 
 ![A street in Port Vesper](pictures/robots.png)
 
-**The War** on the title screen: eighteen missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: nineteen missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -260,7 +285,7 @@ afterburner, wheels and the air brake give you away, and so does coming too clos
 
 ![The Earth from the X-1B](pictures/space.png)
 
-**Edge of Space** is a mission of its own (The War, last in the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
+**Edge of Space** is a mission of its own (The War, near the end of the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
 flew from 1954 to 1958 hanging under a bomber, and it was the first to try small jets for steering where the air is too thin. The real one never
 reached space. This one has a stronger rocket.
 
@@ -271,6 +296,22 @@ reached space. This one has a stronger rocket.
 4. On the way down put the nose on the horizon and keep it there. The plane has to fall belly first, high up, so that it slows down before
    the air gets thick. Watch **SKIN**: above 640 degrees it comes apart.
 5. There is no engine for the landing. Come in steep through the green gates, use the air brake (H), and put the wheels down late.
+
+## Trident Heavy
+
+![Two boosters, home again](pictures/trident.png)
+
+The last mission of The War, and no plane at all: three boosters side by side on a platform in the sea, and twenty-seven engines.
+
+1. The countdown holds at three. Press Space to light the engines.
+2. The wind pushes the nose about. Bring the dot back into the ring with the arrow keys or the left stick.
+3. After a minute the two side boosters are empty. Press Space to drop them.
+4. The left booster flies home by itself. The right one is yours. The computer keeps it upright, you move it: get over the right-hand platform
+   while it falls.
+5. Wait until the screen says **ENGINE: HOLD SPACE**, then hold Space until the booster stands. Too early and it runs out of fuel, too late and
+   it can't stop. With SIMPLE steering the computer lights the engine if you forget.
+
+Then the middle one carries its satellite to space. You have three tries, and a booster you lose costs only the landing, not the launch.
 
 Things to try: hold Shift in level flight until you break the sound barrier. Or take Peregrine up to 12,000 meters, go flat
 out, and pull up.
@@ -284,6 +325,7 @@ It's saved in the folder `.local/share/afterburn` in your home folder. To remove
 
 Everything the game is made of is in this repository. If you work with Claude Code, open it in this folder: it reads
 [`CLAUDE.md`](CLAUDE.md), which explains how the game is put together, how to test it and how we work together.
+Where the game is going, what is decided and what is still open stands in [`VISION.md`](VISION.md).
 
 ### Getting started
 
@@ -299,6 +341,10 @@ godot --path game
 
 The third line lets Godot read all the files and is only needed the first time. The last one starts the game. To open it
 in Godot's editor, add `--editor`.
+
+### An idea, but no wish to build it?
+
+Write it down under [Issues](https://github.com/papershoes22/afterburn/issues/new/choose), *An idea for the game*. Or tell your Claude, which knows how to file it.
 
 ### Sending a change back
 

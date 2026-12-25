@@ -20,12 +20,15 @@ import army
 import buildings
 import city
 import fleet
+import navy
 import robots
 import towns
+import trident
 from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
                     Part, bar, fin_rudder, lamps, lamps_one, lid, merge, nozzle, roundel, stores)
 
 OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
+ALONE = {'trident': trident.make_all}                   # sets with a file of their own: models.py -- trident makes only that one
 
 
 def merlin():
@@ -947,7 +950,7 @@ def baked(bm, name):
         rays.append(Vector((r * math.cos(a), r * math.sin(a), z)))
     seen = {}
 
-    if name.startswith(('yard_city', 'yard_safran', 'yard_koldvik', 'yard_mokara', 'yard_refinery', 'yard_fjord', 'yard_silos', 'yard_domes')):      # flat; wide slabs with few corners would come out dark
+    if name.startswith(('yard_city', 'yard_safran', 'yard_koldvik', 'yard_mokara', 'yard_refinery', 'yard_fjord', 'yard_silos', 'yard_domes', 'trident_pad', 'trident_base')):      # flat; wide slabs with few corners would come out dark
         return lambda co, nor: 1.0
 
     def shade(co, nor):
@@ -981,7 +984,9 @@ def pack(rows, blob):
     return at
 
 
-def write():
+def write(to=OUT):
+    if to != OUT:
+        PARTS.pop('_', None)
     head, blob, moves = {}, bytearray(), {}
     for name, p in PARTS.items():
         bmesh.ops.triangulate(p.bm, faces=p.bm.faces[:])
@@ -1017,14 +1022,24 @@ def write():
         head[name] = pack(rows, blob)
         print(name, len(rows) // 3, 'triangles', len(p.moves), 'moving parts')
     h = json.dumps(head).encode()
-    with open(OUT, 'wb') as f:
+    with open(to, 'wb') as f:
         f.write(gzip.compress(struct.pack('<I', len(h)) + h + bytes(blob), 9, mtime=0))
+    if to != OUT:
+        print('wrote', os.path.getsize(to))
+        return
     json.dump(CABINS, open(os.path.join(os.path.dirname(OUT), 'cabins.json'), 'w'))
     with open(os.path.join(os.path.dirname(OUT), 'moves.json'), 'w') as f:
         json.dump({k: [{**m, 'at': [round(q, 4) for q in m['at']], 'axis': [round(q, 4) for q in m['axis']]} for m in v] for k, v in moves.items()}, f)
     print('wrote', os.path.getsize(OUT))
 
 
-for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan):
+only = [a for a in sys.argv[sys.argv.index('--') + 1:] if a in ALONE] if '--' in sys.argv else []
+for name in only or ALONE:
+    ALONE[name]()
+    write(os.path.join(os.path.dirname(OUT), name + '.bin.gz'))
+    PARTS.clear()
+if only:
+    sys.exit()
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan, navy.make_all):
     make()
 write()

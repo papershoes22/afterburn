@@ -76,7 +76,7 @@ func hands(dt: float) -> void:
 			gap_t = 0.35
 		elif g.pad.rocket:
 			Snd.play("empty", -8.0)
-			g.say_feed("NO BOMBS. LAND AT %s FOR MORE" % Sorties.HOMES[g.home_at], Pix.RED)
+			g.say_feed("NO BOMBS. LAND AT %s FOR MORE" % Sorties.home_name(g.home_at), Pix.RED)
 			if not g.used.has("nobombs"):
 				g.used["nobombs"] = true
 				g.say("nobombs" if g.home_at == "field" else "nobombs2")
@@ -597,6 +597,9 @@ func _take_offs(dt: float) -> void:
 		return
 	var c := g.place_of(launch.at)
 	var end := 1.0 if randf() < 0.5 else -1.0
+	var free := Stage.free_end(c)                     # not into the mountain
+	if free != 0.0:
+		end = -free
 	var f := g.spawn(launch.type, c, Vector3(0, 0, -end))
 	f.position = Vector3(c.x, World.floor_y(c.x, c.z + end * 410.0) + 4.2, c.z + end * 410.0)
 	f.start_roll()

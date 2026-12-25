@@ -1,6 +1,6 @@
 extends Node
 ## Staged pictures for choosing how the game should look: the same moment in several sizes of pixels, with the ordinary or the heavy effects.
-## res://dev/look_rich.tscn -- --out DIR --scene blast|night|low|street --look 0|1 [--sizes 480,720,1440] [--wide 2560]
+## res://dev/look_rich.tscn -- --out DIR --scene blast|night|low|street --look 0|1|2 [--sizes 480,720,1440] [--wide 2560]
 
 const DT := 1.0 / 60.0
 
@@ -64,7 +64,7 @@ func _ready() -> void:
 		if i % 6 == 0:
 			await get_tree().process_frame
 	await call("_" + scene)
-	var name := "%s_%s" % [scene, "heavy" if Look.rich() else "today"]
+	var name := "%s_%s" % [scene, ["today", "heavy", "medium"][Look.level]]
 	for l in sizes:
 		_size(int(l))
 		g.tall_px = sv.size.y

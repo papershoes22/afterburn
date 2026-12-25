@@ -18,6 +18,7 @@ var aim: Aim                      # the circle the player points with
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
+var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
 var war: War
 var shaded: Array = []            # places whose buildings throw shadows: [middle, half their size]
@@ -34,6 +35,7 @@ var hold_left := -1.0             # seconds to hold out
 var hold_word := "TIME LEFT"
 var machines: Machines
 var siege: Siege                  # the waves of Free Fire
+var beach: Beach                  # the island war's landings
 var strike: Strike
 var hands: Hands
 var cam: Camera3D
@@ -131,6 +133,7 @@ var spray_t := 0.0
 var smoke_t := 0.0
 var field := Vector3.ZERO         # the airfield that is ours in this sortie
 var home_at := "field"            # ... and which one that is (Sorties.HOMES)
+var way_in := 0.0                 # ... from which side it can be reached: 0 from both, 1 only from the south, -1 only from the north
 var strip: MeshInstance3D
 var strip_shade := []
 var exposed := 0.0                # how long their radar has seen us
@@ -201,6 +204,8 @@ func _ready() -> void:
 	veil = Veil.new(self)
 	xplane = XPlane.new(self)
 	add_child(xplane)
+	trident = Trident.new(self)
+	add_child(trident)
 	player = _new_jet()
 	aim.reset()
 	sun_cam = SunCam.new(self)
@@ -281,21 +286,42 @@ func _show_legs() -> void:
 			(m as Node3D).scale.y = float(m.get_meta("tall")) / 2.0 * maxf(k, 0.05)
 
 
-## Our airfield in this sortie: Haven, or the strip in one of the lands beyond the islands.
-func settle_home(which: String) -> void:
+## Our airfield in this sortie: Haven, or the strip in one of the lands beyond the islands. (In the island war: the copy of it nearest to
+## where we fight.)
+func settle_home(which: String, near := Vector3.INF) -> void:
 	home_at = which
-	var f: Array = World.sites[which]
-	field = Vector3(f[0], f[2], f[1])
+	field = site_at(which)
+	if near != Vector3.INF:
+		field = World.near(field, near)
+	strip.visible = true
+	way_in = free_end(field)
 	strip.position = field + Vector3(0, 0.3, 0)
 	strip_shade[0] = field
+
+
+## Some runways have a mountain at one end. 0: both ends are free, 1: only the southern one, -1: only the northern one.
+static func free_end(c: Vector3) -> float:
+	var worst := {1.0: 1e9, -1.0: 1e9}
+	for s: float in worst:
+		for i in 90:
+			var d := 60.0 + i * 50.0
+			for x: float in [-30.0, 30.0]:
+				worst[s] = minf(worst[s], c.y + 4.0 + d * 0.0612 - World.solid_y(c.x + x, c.z + s * (470.0 + d)))
+	if worst[1.0] > -8.0 and worst[-1.0] > -8.0 or worst[1.0] <= -8.0 and worst[-1.0] <= -8.0:
+		return 0.0
+	return 1.0 if worst[1.0] > -8.0 else -1.0
+
+
+static func site_at(which: String) -> Vector3:
+	var b: Array = World.sites[which]
+	return Vector3(b[0], b[2], b[1])
 
 
 ## A place by its name in data/sites.json, or by its number in one of the two lists there. (They all lie where the sorties need them: the
 ## islands' places round Haven, the others together in their own land.)
 func place_of(near: Variant) -> Vector3:
 	if near is String:
-		var b: Array = World.sites[near]
-		return Vector3(b[0], b[2], b[1])
+		return site_at(near)
 	if near[0] is String and near[0] == "mid":        # halfway between two places
 		var from := place_of(near[1])
 		return from.lerp(World.near(place_of(near[2]), from), 0.5)
@@ -494,7 +520,7 @@ func _corners() -> Array[Vector3]:
 
 func _in_a_building(q: Vector3) -> bool:
 	var d := q - field
-	if absf(d.x) > 200.0 or absf(d.z) > 260.0 or d.y > 40.0 or d.y < 0.0:
+	if absf(d.x) > 200.0 or absf(d.z) > 260.0 or d.y > 40.0 or d.y < 0.0 or not strip.visible:
 		return false
 	for b: Array in [[134, 90, 26, 28, 20], [134, 20, 26, 28, 20], [134, -50, 26, 28, 20], [128, -150, 13, 20, 12], [128, -186, 7, 7, 39], [136, 170, 8, 28, 15]]:
 		if absf(d.x - b[0]) < b[2] and absf(d.z - b[1]) < b[3] and d.y < b[4]:
@@ -567,7 +593,7 @@ func sight_dir() -> Vector3:
 
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.
 func grip() -> String:
-	if state != "fly":
+	if state != "fly" or trident.has():
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"
