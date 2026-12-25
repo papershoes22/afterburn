@@ -75,7 +75,7 @@ static func _attack(w: Isles, plan: String) -> void:
 	if isle.works:
 		_put(stands, taken, c, "works", 1, 66.0, r)
 	_put(stands, taken, c, "mast", 2, 20.0, r)
-	_put(stands, taken, c, "sam", 1 + roundi(guns * 3.0), 22.0, r)
+	_put(stands, taken, c, "sam", 1 + roundi(guns * 2.2), 22.0, r)
 	_put(stands, taken, c, "flak", flak - FLAK.size(), 20.0, r)
 	var many := func(what: String) -> int: return stands.reduce(func(n: int, s: Array) -> int: return n + int(s[0] == what), 0)
 	isle.head = many.call("hq") > 0
@@ -123,7 +123,7 @@ static func _defend(w: Isles, plan: String) -> void:
 	var guns := float(isle.guns)
 	data["home"] = data.near
 	data["skill"] = clampf(0.22 + 0.06 * int(isle.force) + 0.03 * (int(w.d.no) - 1), 0.2, 0.8)
-	data["best"] = "condor" if plan == "sea" else "merlin"
+	data["best"] = "condor"
 	var ships := int(isle.force)
 	var steps: Array = [{"goal": "TAKE OFF" if data.start == "runway" else "SINK THE LANDING SHIPS"}]
 	if plan == "beach":

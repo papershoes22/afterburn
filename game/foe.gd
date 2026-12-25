@@ -75,7 +75,7 @@ const TYPES := {
 	"dock": {"part": "destroyer", "size": 1.6, "hp": 320, "grow": 4.0, "pts": 800, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
 		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
 	"lander": {"part": "lander", "size": 1.6, "hp": 420, "grow": 3.0, "pts": 0, "go": [0.0, 25.0, 25.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "OUR SHIP"},
-	"lander_x": {"part": "lander_x", "size": 1.6, "hp": 270, "grow": 4.0, "pts": 700, "go": [0.0, 19.0, 19.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "LANDING SHIP",
+	"lander_x": {"part": "lander_x", "size": 1.6, "hp": 270, "grow": 4.0, "pts": 700, "go": [0.0, 16.0, 16.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "LANDING SHIP",
 		"guns": [Vector3(-0.8, 4.6, 18.4), Vector3(-4.7, 3.9, 8.6)], "gun_size": 0.7, "sting": 0.8},
 	"cargo": {"part": "ferry", "size": 1.5, "hp": 260, "grow": 0.0, "pts": 0, "go": [66.0, 92.0, 100.0], "turn": 0.2, "kind": "path", "boom": 26.0, "camo": 0.5,
 		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},

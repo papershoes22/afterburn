@@ -949,7 +949,7 @@ func _shots(dt: float) -> void:
 					else:
 						if s.credit and s.counts:
 							landed += 1
-						gun_harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and f.kind in ["sea", "part"] else 1.0), at, s.credit)
+						gun_harm(f, s.dmg * float(f.t.get("armor", 1.0)) * (0.35 if not s.credit and s.by != "flak" and f.kind in ["sea", "part"] else 1.0), at, s.credit)
 					break
 			if not spent and minf(a.y, b.y) < maxf(town.roofs, 80.0):
 				spent = _into_a_wall(s, a, b)
