@@ -98,11 +98,33 @@ stations and harbors apart. Then nobody answers from the city of Port Vesper any
 - **Colossus:** eighty meters tall. Bullets and small shells don't hurt it: bring bunker busters or the 105 millimeter gun. When its
   eye lights up, turn away.
 
-**Free Fire** is the same city with nobody in it, and bombs that never run out.
+### Free Fire
 
-Nearly everything can be destroyed: all 625 buildings of the city, the camps, truck parks and fuel dumps around every enemy base, and
-every house in every village. Towers fall over and take their neighbors with them. Fire spreads. Fuel and gas blow up whatever stands
-beside them. What is burnt stays burnt.
+The same city, bombs that never run out, and somebody who holds it. They come in waves: robots and tanks in the streets, guns and
+launchers on the roofs, helicopters, fighters, hives, striders, sooner or later a Colossus. Every wave is drawn anew, so no two are
+alike, and each is bigger than the one before. The list at the top right says who is left. When a wave is beaten the game asks:
+**Next wave**, **Just bomb the city**, or **Head home**.
+
+- A house with a gun on it is a house too many: bring it down, and the gun comes with it.
+- Tanks shell the buildings around them. They shrug off bullets. Bombs, missiles and the gunship's bigger guns are for them.
+- Any plane will do. The **AC-130** gets bigger waves than the others.
+
+### Things break where you hit them
+
+All 625 buildings of the city, the camps, truck parks and fuel dumps around every enemy base, the bases themselves, and every house in
+every village. A hit tears a hole, and you look into the rooms behind it. Whatever has lost its hold comes down: a corner, a few floors,
+the whole top of a tower. Rubble stays, fire eats its way up, fuel and gas blow up whatever stands beside them.
+
+What makes the hole matters, as in real life:
+
+| | |
+|---|---|
+| Bullets, and the gunship's **25 mm** | break windows, chip fronts, start small fires. They never bring a building down, however long you shoot. |
+| **40 mm** | wrecks small houses, and tears pieces off bigger ones |
+| **105 mm** | takes out whole sections. A few in the same place and the building goes, or loses its top. |
+| Bombs | all of that at once |
+
+Tents, trucks, fuel drums and oil tanks are not buildings: bullets will do.
 
 ### The gunship
 
@@ -121,7 +143,7 @@ The **AC-130** circles its target by itself, and you sit at the guns.
 | Flares | Z or A |
 | Fly it yourself | N, or press the left stick in. The crew keeps shooting. |
 
-The **25 mm** is for single robots, the **40 mm** for groups and vehicles, the **105 mm** for hives, striders and anything built of
+The **25 mm** is for single robots and helicopters, the **40 mm** for groups and vehicles, the **105 mm** for hives, striders and anything built of
 concrete. It takes four seconds to load.
 
 ### The tail gunner

@@ -355,7 +355,6 @@ func _drive(f: Foe, dt: float) -> void:
 	else:
 		_go(f, dt, f.cruise, 5.0)
 		if f.route.is_empty() and g.siege.on:         # on to the next corner
-			f.halt = randf_range(0.5, 2.5)
 			f.route = g.siege.march_on(f)
 	# it lies the way the ground does
 	var p := f.position

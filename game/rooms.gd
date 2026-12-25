@@ -354,10 +354,14 @@ func top() -> float:
 
 ## Is there anything at this place? (The model's metres.)
 func solid(q: Vector3) -> bool:
-	var c := Vector3i(((q - p.lo) / p.cell).floor())
-	if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= p.n.x or c.y >= p.n.y or c.z >= p.n.z:
+	return there(p, r, q)
+
+
+static func there(pl: Plan, of: PackedByteArray, q: Vector3) -> bool:
+	var c := Vector3i(((q - pl.lo) / pl.cell).floor())
+	if c.x < 0 or c.y < 0 or c.z < 0 or c.x >= pl.n.x or c.y >= pl.n.y or c.z >= pl.n.z:
 		return false
-	return r[(c.x + p.n.x * (c.z + p.n.z * c.y)) * 2] > 1
+	return of[(c.x + pl.n.x * (c.z + pl.n.z * c.y)) * 2] > 1
 
 
 ## Where a line from a to b first meets something that stands: a number 0 .. 1 along it, or -1. of: these rooms' bytes.

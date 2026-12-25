@@ -23,13 +23,14 @@ const UNITS := {
 	"hornet": {"cost": 3.6, "where": "air", "name": "FIGHTERS"},
 	"colossus": {"cost": 26.0, "where": "street", "name": "COLOSSUS"},
 }
-## from: not before this wave. mix: how often each is bought. first: at least one of these. jets: only for planes that can dogfight.
+## from: not before this wave. mix: how often each is bought. first: at least one of these. jets: not for bombers, which can't chase anybody;
+## sky: nor for the gunship.
 const THEMES := [
 	{"name": "MACHINES IN THE STREETS", "from": 1, "mix": {"marcher": 5, "crawler": 3}},
 	{"name": "ARMORED COLUMN", "from": 1, "mix": {"panzer": 4, "lorry": 3, "tanker": 2, "gun_truck": 2}},
 	{"name": "GUNS ON THE ROOFS", "from": 1, "mix": {"roof_gun": 5, "roof_sam": 1, "marcher": 2}},
-	{"name": "HELICOPTERS", "from": 2, "mix": {"heli": 5, "gun_truck": 2, "marcher": 1}, "first": "heli"},
-	{"name": "FIGHTER SWEEP", "from": 2, "mix": {"viper": 4, "hornet": 2}, "jets": true},
+	{"name": "HELICOPTERS", "from": 2, "mix": {"heli": 5, "gun_truck": 2, "marcher": 1}, "first": "heli", "jets": true},
+	{"name": "FIGHTER SWEEP", "from": 2, "mix": {"viper": 4, "hornet": 2}, "jets": true, "sky": true},
 	{"name": "MISSILE BATTERIES", "from": 3, "mix": {"roof_sam": 3, "gun_truck": 3, "roof_gun": 1}},
 	{"name": "THE HIVES", "from": 3, "mix": {"hive": 1, "marcher": 4, "crawler": 2}, "first": "hive"},
 	{"name": "STRIDERS", "from": 4, "mix": {"strider": 2, "marcher": 3, "crawler": 1}, "first": "strider"},
@@ -42,6 +43,7 @@ const LESS := 0.8                 # ... and less for whoever has to turn round f
 const MOST := 66                  # so many at the same time
 const WIDE := 620.0               # they come no further from the middle than this
 const FIRST := 9.0                # seconds until the first wave
+const HOLD := 11.0                # about so long a squad holds a crossing
 const DAYS: Array[String] = ["afternoon", "sunset", "burning", "dawn", "noon", "ash"]
 
 var g: Game
@@ -192,7 +194,7 @@ func _draw() -> Dictionary:
 	for n in 2:
 		for i in deck.size():
 			var t: Dictionary = deck[i]
-			if int(t.from) <= wave and not (t.has("jets") and (g.plane.has("gunship") or g.big_plane())):
+			if int(t.from) <= wave and not (t.has("jets") and g.big_plane()) and not (t.has("sky") and g.plane.has("gunship")):
 				deck.remove_at(i)
 				return t
 		deck = THEMES.duplicate()
@@ -216,7 +218,7 @@ func _shop(buy: Dictionary, t: Dictionary, purse: float) -> void:
 			if purse < 0.7:
 				break
 			continue
-		if type in ["hive", "heli", "strider", "hornet"] and int(buy.get(type, 0)) >= 2 + wave / 4:
+		if type in ["hive", "heli", "strider", "hornet"] and int(buy.get(type, 0)) >= (2 + wave / 4 if type != "heli" or not g.big_plane() else 1):
 			continue
 		buy[type] = int(buy.get(type, 0)) + many
 		purse -= float(u.cost) * many
@@ -291,6 +293,8 @@ func march_on(f: Foe) -> Array[Vector3]:
 	for p: Vector3 in legs[f.stretch]:
 		out.append(p + f.aside)
 	f.stretch += 1
+	if f.stretch > 1:                                 # they hold the crossing for a while before they go on
+		f.halt = HOLD * (0.6 + 0.8 * fposmod(f.squad * 0.37 + f.stretch * 0.61, 1.0))
 	return out
 
 

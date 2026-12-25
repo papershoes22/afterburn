@@ -124,7 +124,7 @@ class Fall:
 	var free := false
 	var vel := Vector3.ZERO
 	var wait := 0.0
-	var sinks := 10.0
+	var lands := -1e9             # it falls no lower than this: on what still stands below it
 	var mine := true
 	var puff := 0.0
 	var size := 1                 # rooms
@@ -355,7 +355,9 @@ func inside(p: Vector3) -> Block:
 		return null
 	for q: Block in cells.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []):
 		if absf(p.x - q.at.x) < q.half.x and absf(p.z - q.at.z) < q.half.y and p.y < q.at.y + q.top:
-			if q.rooms == null or p.y < q.at.y or q.rooms.solid(_own(q, p)):
+			if q.plan == null or p.y < q.at.y or (q.rooms == null and q.plan.hall):
+				return q
+			if Rooms.there(q.plan, q.rooms.r if q.rooms else q.plan.start, _own(q, p)):      # past a tower's steps, through a hole
 				return q
 	return null
 
@@ -653,7 +655,6 @@ func _send(f: Fall, over: bool, way: Vector3, wait: float, lean: float) -> void:
 	f.over = over
 	f.wait = wait
 	f.axis = Vector3.UP.cross(way).normalized()
-	f.sinks = f.half.y * 2.0 + maxf(f.mid.y - f.half.y - World.floor_y(f.mid.x, f.mid.z), 0.0)
 	if over:
 		var out := absf(way.x) * f.half.x + absf(way.z) * f.half.z
 		f.pivot = f.mid0 + way * out * 0.8 + Vector3.DOWN * f.half.y
@@ -687,7 +688,7 @@ func _come_down(dt: float) -> void:
 				f.vel.y = maxf(f.vel.y, -34.0)
 			f.mid += f.vel * dt
 			f.turn += f.spin * dt
-			there = f.mid.y < low + (minf(f.half.x, f.half.z) * 0.7 if f.over else -f.half.y)
+			there = f.mid.y < (low + minf(f.half.x, f.half.z) * 0.7 if f.over else maxf(low, f.lands) - f.half.y)
 			if f.over:                                # it can come down on another house first
 				var under := inside(f.mid + Vector3.DOWN * minf(f.half.x, f.half.z) * 0.6)
 				there = there or (under != null and under != f.of and under.kind != "c_trees")
@@ -715,6 +716,11 @@ func _arrives(f: Fall) -> void:
 	var low := World.floor_y(at.x, at.z)
 	g.fx.dust(Vector3(at.x, low, at.z), clampf(wide * 1.6, 12.0, 60.0))
 	g.shake = maxf(g.shake, clampf(1.0 - at.distance_to(g.cam.position) / (300.0 + wide * 12.0), 0.0, 0.6))
+	if not f.over and f.lands > low:                  # its own top, on the floors that were left
+		jobs.append([f.of, Vector3(at.x, f.lands - 2.0, at.z), clampf(wide * 0.8, 6.0, 14.0), 1.5, 0, 0.4, f.mine])
+		g.fx.debris(Vector3(at.x, f.lands, at.z), 16, 26.0, 2.2, f.of.k.dust, Vector3(wide, 3, wide))
+		Snd.at("collapse", at, g.cam, 0.0)
+		return
 	if not f.over:
 		if f.of.hp > 0.0:                             # a part of a building that still stands: it lies at its foot
 			_heap(Vector3(at.x, low, at.z), wide)
@@ -790,6 +796,9 @@ func _settle(q: Block) -> void:
 		if o:
 			var f := _fall_of(q, o, b[0], b[1], mine)
 			_send(f, cut >= 0 and randf() < 0.8, out.rotated(Vector3.UP, randf_range(-0.6, 0.6)), 0.0, randf_range(0.10, 0.5))
+			if cut >= 0 and not f.over:
+				f.lands = q.at.y + q.top
+				f.spin *= 0.4
 	else:
 		g.fx.debris(there, clampi(which.size() * 3, 4, 26), 10.0, 2.0, q.k.dust, (b[1] as Vector3) * 2.0)
 		var foot := there + out * 3.0

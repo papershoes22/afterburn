@@ -304,7 +304,8 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 		p.swap = true
 		swap_t = 0.2
 	swap_t -= dt
-	var to := who.position - me.position
+	var secs: float = float(g.drop_at[1]) if not g.drop_at.is_empty() else 9.0
+	var to := who.position + (who.vel * secs if g.siege.on else Vector3.ZERO) - me.position
 	var flat := Vector3(to.x, 0, to.z)
 	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
 	var dir := flat.normalized()
@@ -334,7 +335,7 @@ func _bomb(g: Game, who: Foe, dt: float) -> void:
 				var room := 1.0 if f2.t.has("flat") or kind == "deep" else (90.0 if kind == "smart" else 14.0)
 				on = on or f2.gap_to(hit) < room
 			elif f2.side == 1 and f2.alive() and f2.tag == "siege" and f2.kind in Foe.GROUND:
-				on = on or f2.gap_to(hit) < 22.0
+				on = on or f2.gap_to(hit - f2.vel * secs) < 30.0
 		for b in g.strike.drops:                      # one is on its way there already: see what it does first
 			if b.kind in ["deep", "giant", "smart", "cluster", "fire"] and (Bomb.aim(b.position, b.vel)[0] as Vector3).distance_to(hit) < 60.0:
 				on = false
@@ -412,10 +413,11 @@ func _gunner(g: Game, dt: float) -> void:
 	if prey == null:
 		if g.goal_of == "raze":                       # houses, then: the tallest near the sight
 			if block == null or block.hp <= 0.0:
-				var most := 0.0
-				for q in g.town.around(s.spot, 260.0):
-					if q.tall > most and not q.ours and q.kind != "c_trees":
-						most = q.tall
+				var best := INF
+				for q in g.town.around(s.spot, 420.0):  # small ones first: the 40 mm is enough for those
+					var d := q.at.distance_to(s.spot) + (0.0 if q.full <= 200.0 else 900.0)
+					if d < best and not q.ours and q.kind != "c_trees":
+						best = d
 						block = q
 				if block == null or block.hp <= 0.0:
 					block = g.town.blocks.pick_random()

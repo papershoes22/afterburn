@@ -495,7 +495,7 @@ func _process(dt: float) -> void:
 		for n in (bot.times() if bot else 1):
 			game.tick(dt)
 		think_ms = (Time.get_ticks_usec() - from) / 1000.0
-	hud.visible = game.state != "demo" and not (screens.up and not paused)
+	hud.visible = game.state != "demo" and not (screens.up and (not paused or screens.page == "wave"))
 	var then := Time.get_ticks_usec()
 	hud.tick(dt)
 	cabin.tick(dt, game.seated())

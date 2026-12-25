@@ -1574,8 +1574,8 @@ func _war_step(s: Dictionary) -> bool:
 			seats.sit(s.seat)
 	elif s.has("raze"):                               # so much of the city has to come down
 		goal_of = "raze"
-		goal_share = s.raze
-		return town.share() >= float(s.raze) and state == "fly"
+		goal_share = float(s.raze) * (0.3 if plane.has("gunship") else 1.0)      # (shells take a building apart piece by piece, bombs all at once)
+		return town.share() >= goal_share and state == "fly"
 	elif s.has("hold"):                               # stay alive, or keep somebody else alive, for so long
 		if state == "fly" or state == "crash" or state == "eject" or state == "chute" or state == "pickup":
 			hold_left = maxf(float(s.hold) - step_t, 0.0)
