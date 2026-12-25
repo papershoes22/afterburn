@@ -193,4 +193,6 @@ flights of up to a minute: NORMAL 0.29 to 0.42 ms. HEAVY was 0.58 to 1.22 at 720
 1.8 to 4.2 ms on average, 8.1 at worst, 200 to 425 frames a second.
 On a Steam Deck, NORMAL, five flights of 45 to 60 s (the city twice, the gunship at night, Safran, Koldvik): 90 frames a second, graphics 3.2 to
 4.5 ms on average, 16 at worst. The jungle, the dam, the silos, the canyon and space are not measured there yet.
+The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9. Not measured on
+a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

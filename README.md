@@ -1,8 +1,8 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, thirty-one missions, and four towns you can take apart:
-on the islands, in a desert, in the frozen north and in a jungle.
+takeoffs and landings, and a rocket plane that goes to space. Seventeen planes, thirty-one missions, four towns you can take apart, and
+one long war for eight islands that change hands.
 
 ### [⬇ Download the game (71 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
