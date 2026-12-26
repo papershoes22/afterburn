@@ -77,7 +77,8 @@ static func fresh(no: int, luck: int) -> Isles:
 
 
 static func _isle(site: String) -> Dictionary:
-	return {"site": site, "own": THEIRS, "guns": 0.5, "strip": 1.0, "works": 0, "head": false, "gives": "", "fit": 1.0, "crates": 0, "oil": 0, "fuel": 0, "route": -1, "posts": []}
+	return {"site": site, "own": THEIRS, "guns": 0.5, "strip": 1.0, "works": 0, "head": false, "gives": "", "fit": 1.0, "crates": 0, "oil": 0, "fuel": 0, "route": -1, "posts": [],
+		"tarmac": 0, "hangar": 0}
 
 
 ## A war out of a save, or null if something is missing or wrong. One that was begun before there were supplies (1.4) gets what it lacks.
@@ -126,14 +127,16 @@ func _mend() -> bool:
 		d.raid_in = 1
 	for q: Dictionary in d.isles:
 		var blank := _isle(q.site)
-		for k: String in ["fit", "crates", "oil", "fuel", "route"]:
+		for k: String in ["fit", "crates", "oil", "fuel", "route", "tarmac", "hangar"]:
 			if not _number(q.get(k)):
 				q[k] = blank[k]
 		if not q.get("gives") is String:
 			q["gives"] = ""
 		if not q.get("posts") is Array:
 			q["posts"] = []
-		q.posts = (q.posts as Array).filter(func(p: Variant) -> bool: return p is Array and (p as Array).size() == 3 and Supply.KINDS.has(p[0]) and _number(p[1]) and _number(p[2]))
+		for k: String in Supply.FIELD:
+			q[k] = clampi(int(q[k]), 0, (Supply.FIELD[k].cost as Array).size())
+		q.posts = (q.posts as Array).filter(func(p: Variant) -> bool: return p is Array and (p as Array).size() in [3, 4] and Supply.KINDS.has(p[0]) and _number(p[1]) and _number(p[2]) and _number((p as Array).back()))
 		if int(q.route) >= MANY:
 			q.route = -1
 	if old:
@@ -305,7 +308,12 @@ func hit() -> int:
 
 ## So many days until something broken here (its runway: "strip", its field or factory: "fit") is ready again.
 func days(i: int, what: String) -> int:
-	return ceili((1.0 - float(d.isles[i][what])) / (1.0 if ours(i) and Supply.many(self, i, "depot") > 0 else 0.5))
+	return ceili((1.0 - float(d.isles[i][what])) / _quick(i, what))
+
+
+## How much of it is repaired in a night.
+func _quick(i: int, what: String) -> float:
+	return 1.0 if ours(i) and (Supply.many(self, i, "depot") > 0 or what == "strip" and int(d.isles[i].tarmac) >= 2) else 0.5
 
 
 ## The runway can be used.
@@ -470,7 +478,7 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 				d.held = int(d.held) + 1
 				says.append(["%s HOLDS" % title(i), "good"])
 				if res.get("cut", false):
-					says.append(["BUT ITS RUNWAY IS HIT" + (": TWO DAYS" if Supply.many(self, i, "depot") == 0 else ""), "bad"])
+					says.append(["BUT ITS RUNWAY IS HIT" + (": TWO DAYS" if days(i, "strip") > 1 else ""), "bad"])
 			else:
 				_falls(i, says)
 	_night(says)
@@ -484,6 +492,8 @@ func _falls(i: int, says: Array) -> void:
 	q.own = THEIRS
 	q.guns = 0.35
 	q.posts = []
+	q.tarmac = 0                                      # (we blow up what we can't take along)
+	q.hangar = 0
 	for what: String in ["crates", "oil", "fuel"]:
 		q[what] = 0
 	q.route = -1
@@ -532,13 +542,12 @@ func _dig_in(i: int, says: Array) -> void:
 	var q: Dictionary = d.isles[i]
 	var mine := ours(i)
 	var guns := float(q.guns)
-	var quick := 1.0 if mine and Supply.many(self, i, "depot") > 0 else 0.5
 	if float(q.strip) < 1.0:
-		q.strip = minf(float(q.strip) + quick, 1.0)
+		q.strip = minf(float(q.strip) + _quick(i, "strip"), 1.0)
 		if mine and strip_ok(i):
 			says.append(["THE RUNWAY ON %s IS READY" % title(i), "good"])
 	if float(q.fit) < 1.0:
-		q.fit = minf(float(q.fit) + quick, 1.0)
+		q.fit = minf(float(q.fit) + _quick(i, "fit"), 1.0)
 	if mine:                                          # (its guns are real ones: supply.gd)
 		return
 	if cut_off(i):                                    # nothing gets through to it any more

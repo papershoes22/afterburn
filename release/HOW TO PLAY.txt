@@ -2,7 +2,7 @@ AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
-plane that goes to space, and a rocket whose boosters come home. Seventeen
+plane that goes to space, and a rocket whose boosters come home. Twenty-one
 planes, thirty-two missions, four towns you can take apart, and one long
 war for eight islands that change hands.
 
@@ -123,6 +123,11 @@ In the air campaign, finishing a mission opens the next one. Everything
 else is open from the start. You have three jets in every mission. Hitting
 the ground, a building, the sea or another aircraft costs you one.
 
+YOUR RANK: every flight brings points, in every part of the game, lost ones
+a little too, and nothing is ever taken away. Nine ranks lead from CADET to
+GENERAL, and three planes come with them. All the others are yours from the
+start.
+
 
 THE ISLAND WAR
 --------------
@@ -142,7 +147,8 @@ takes an evening or two, and it stands still while the game is off.
    Gunboats and fighters go for the ships. One has to reach the beach,
    but the more get through, the more guns the island will have.
 4. It is yours. You can land on your new runway. If you bombed it, it
-   takes two days to repair.
+   takes two days to repair. Every whole runway of yours repairs your
+   plane and brings new bombs: the nearest one is home.
 5. They come back. The radio warns you a day before. Meet their landing
    ships at sea, wait at the beach, or sit down at one of your own guns.
    If two of them get ashore, the island is lost. Or leave it to command
@@ -162,12 +168,23 @@ SEND SUPPLIES     Haven and the factories make crates, and crates pay for
                   everything. One route leaves every island: set it once,
                   and it runs every night. Oil goes to Haven's refinery,
                   fuel to the launch site.
+ESCORT OUR        Tonight's convoy takes twice as much, by sea or by air,
+SUPPLIES          and what you bring through arrives.
+HUNT THEIR        Stop what an island of theirs lives on: it has fewer
+SUPPLIES          guns, and they need longer for their next attack.
 ATTACKS           Crates also buy one more landing ship, a destroyer, or
                   bombers that are there before you.
+MAKE A GUN        In BUILD DEFENSES. Two steps for every gun and launcher:
+BETTER            they load faster, aim better and take more hits.
+HARD RUNWAY       It takes more bombs to break it.
+HANGARS           Four or five jets instead of three for every mission
+                  from that island.
 MAN THE GUNS      When they come: you sit at a gun. Aim and fire as in a
                   gunner's seat. L3 or N: another kind of gun. D-pad right
                   or T: the next one like it. If none of your big guns
                   sees their beach, the crews pull one there for you.
+TRY THE GUNS      The same as practice, on any day. It takes no day and
+                  costs nothing.
 THE BIG ROCKET    One island has the launch site, another one in every
                   war. Six fuel launch a satellite (you see every gun they
                   have, and hear of attacks a day earlier) or crates for
@@ -398,6 +415,13 @@ GANNET      Wings that swing: spread for turning and landing, swept back
 KINGFISHER  The jump jet. Turn the nozzles down (F, three times) and put
             the throttle in the middle, and it stands still in the air.
             More engine goes up, less goes down.
+
+Taken from the enemy, and earned:
+VIPER       As a CAPTAIN. Wings swept forward: it rolls like nothing else.
+HORNET      As a LIEUTENANT COLONEL. Its missiles are loaded again faster
+            than on any other plane.
+SABLE       As a COLONEL. The plane of the best pilot they had. Fast, and
+            turns with anybody.
 
 ALBATROSS and SHRIKE can't pass the speed of sound in level flight.
 

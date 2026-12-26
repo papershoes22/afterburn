@@ -24,6 +24,7 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
 | 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | **built** (1.5) |
+| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank | **built** |
 | 3 | Two players in one war | next, not started |
 | 4 | One shared war on a server | last |
 
@@ -52,6 +53,13 @@ What came out of trying it:
 - A launch takes no day. Otherwise it was never worth flying it yourself.
 - Whoever mans the guns gets a big one that sees their beach. Otherwise he often only watched.
 - Command builds and sends by itself until the player does. A launch waits for the player, who flies it or hands it to command.
+
+Then the owner asked for more of it, "make this a full game":
+
+- Supply runs are flown for real, by sea and by air: ours to escort, theirs to hunt. Whoever leaves them alone still has the routes that run every night.
+- Upgrades cost crates like everything else: two steps for guns, for the runway and for the hangars. A better gun shoots faster, not farther: what the map
+  shows stays true.
+- Ranks come from every part of the game, and nothing is ever taken away. Planes that everybody had stay everybody's; only new ones are earned.
 
 ### Ideas, not decided
 

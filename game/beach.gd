@@ -219,6 +219,7 @@ func _our_posts() -> void:
 	var sea := Vector3(way.x, 0, way.y)
 	for p: Array in g.data.isle.posts:
 		posts.append(_put(BUILT[p[0]], p[1], sea))
+		posts.back().improve(int(p[2]))
 	for q: Array in g.data.isle.gear:
 		gear.append(_put(q[0], Vector2(q[1], q[2]), Vector3.FORWARD.rotated(Vector3.UP, float(q[3]) if q.size() > 3 else 0.0)))
 	relight(true)
@@ -499,10 +500,14 @@ func _nearest_runway(dt: float) -> void:
 	g.say_feed("NEAREST AIRFIELD: %s" % Sorties.home_name(g.home_at), Pix.BLUE)
 
 
+func bombs_it_takes() -> int:
+	return Supply.TARMAC_HOLDS + int(g.data.isle.get("tarmac", 0))
+
+
 ## Nobody can land here: they bombed it, or we did.
 func runway_gone() -> bool:
 	if not g.data.isle.plan in ["blind", "cut", "low", "raid"]:
-		return not g.data.isle.strip or g.base_hits >= 2
+		return not g.data.isle.strip or g.base_hits >= bombs_it_takes()
 	return not g.data.isle.strip or g.count("runway") <= 2
 
 
@@ -802,7 +807,7 @@ func report(won: bool) -> Dictionary:
 	if isle.has("run"):
 		return g.convoy.report(won)
 	if not isle.plan in ["blind", "cut", "low", "raid"]:
-		out.cut = g.base_hits >= 2
+		out.cut = g.base_hits >= bombs_it_takes()
 		out["through"] = fate.count("ashore")
 		out.of = ships.size()
 		out["site"] = isle.gives != "" and _in_ruins(Cover.GEAR[isle.gives][0][0])

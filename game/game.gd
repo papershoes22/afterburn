@@ -1494,7 +1494,8 @@ func bombs_away(f: Foe) -> void:
 		tw.tween_callback(func() -> void:
 			fx.boom(at, 26.0)
 			bang(at, 1.0))
-	say_feed("RUNWAY HIT  %d OF %d" % [base_hits, 3 if not isle else 2] if base_hits < 3 else "RUNWAY HIT", Pix.RED)
+	var most := 3 if not isle else beach.bombs_it_takes()
+	say_feed("RUNWAY HIT  %d OF %d" % [base_hits, most] if base_hits <= (most if isle else 2) else "RUNWAY HIT", Pix.RED)
 	if isle:                                          # (the war goes on without it: Beach.report)
 		return
 	if base_hits >= 3:

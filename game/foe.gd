@@ -153,6 +153,7 @@ var lead_k := 1.0                 # how well this burst is led
 var corner_v := 150.0
 var dizzy := 0.0                  # how long we have been going round in circles
 var knows := 0.0                  # so many seconds more it knows where the player is (veil.gd)
+var level := 1                    # one of our guns: how good it is (Supply.RATE and the others)
 
 
 func set_up(what: String, how_good: float) -> void:
@@ -707,6 +708,15 @@ func _site(g: Game, dt: float) -> void:
 		g.foe_rocket(self, g.player, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
 
 
+## One of our guns that has been made better: it takes more, and there is more round it.
+func improve(to: int) -> void:
+	level = clampi(to, 1, Supply.BEST)
+	hp = float(t.hp) * Supply.TOUGH[level]
+	full = hp
+	for n in range(2, level + 1):
+		wear("ring_%d" % n, Vector3.ZERO, 1.0 if type == "flak" else 1.25, 0.0)
+
+
 ## Something of ours on the ground: it looks for one of theirs that it can reach and see.
 const OUR_GUNS := {"flak": [1700.0, ["air", "path", "sea", "drone"]], "coast": [3000.0, ["sea"]], "sam": [2400.0, ["air", "path"]], "guard": [950.0, ["sea"]]}
 
@@ -730,7 +740,7 @@ func _ours(g: Game, dt: float) -> void:
 	if prey == null:
 		return
 	if type == "flak":
-		_gunner(g, dt, 1700.0, 6, 0.11, 1.5, 620.0, prey)
+		_gunner(g, dt, 1700.0, 6 + level * 2 - 2, 0.11, 1.5 / Supply.RATE[level], 620.0, prey)
 		return
 	var it := prey as Foe
 	var to := it.position - position
@@ -738,7 +748,7 @@ func _ours(g: Game, dt: float) -> void:
 	if type == "sam":
 		spin_part.rotation.y = lerp_angle(spin_part.rotation.y, atan2(-to.x, -to.z) - body.rotation.y, 1.0 - exp(-2.5 * dt))
 		if rocket_t <= 0.0 and to.length() > 260.0 and g.beach.eyes():
-			rocket_t = randf_range(10.0, 15.0)
+			rocket_t = randf_range(10.0, 15.0) / Supply.RATE[level]
 			g.beach.post.launch(self, it)
 		return
 	if type == "guard":                               # a tank at the beach
@@ -754,8 +764,8 @@ func _ours(g: Game, dt: float) -> void:
 		var s := n.scale.x
 		n.global_basis = Basis(n.global_basis.orthonormalized().slerp(Basis.looking_at(way, Vector3.UP), 1.0 - exp(-2.0 * dt))).scaled_local(Vector3.ONE * s * float(t.size))
 	if rocket_t <= 0.0 and -guns[0].global_basis.z.normalized().dot(way) > 0.995:
-		rocket_t = Post.CREW_S * randf_range(0.85, 1.2)
-		var miss := 9.0 + to.length() * 0.013          # they aim well, not perfectly
+		rocket_t = Post.CREW_S * randf_range(0.85, 1.2) / Supply.RATE[level]
+		var miss := (9.0 + to.length() * 0.013) * Supply.AIM[level]      # they aim well, not perfectly
 		var at := Post.lead(position, it) + Vector3(randfn(0.0, miss), 0, randfn(0.0, miss))
 		var from := Post.muzzle(self, way)
 		g.beach.post.fire(from, Post.shot_at(from, at) * Post.FAST, Post.THEIRS, false)

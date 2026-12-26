@@ -415,8 +415,12 @@ func _corner(c: Control, w: float) -> void:
 		var low: bool = g.hull < g.plane.hull * 0.35
 		Pix.bar(c, Vector2(36, 8), 11, g.hull / float(g.plane.hull), Pix.RED if low and fmod(seen, 0.4) < 0.25 else (Pix.FIRE if low else Pix.PAPER))
 		Pix.text(c, Vector2(8, 17), "JETS", Pix.DIM)
-		for i in 3:
-			_mini_jet(c, Vector2(39 + i * 11, 20), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
+		if int(g.data.get("jets", 3)) > 3:            # (from an island with bigger hangars)
+			_mini_jet(c, Vector2(39, 20), Pix.FIRE if g.jets > 0 else Color(0.22, 0.24, 0.31))
+			Pix.text(c, Vector2(47, 17), "%d/%d" % [g.jets, int(g.data.jets)], Pix.PAPER)
+		else:
+			for i in 3:
+				_mini_jet(c, Vector2(39 + i * 11, 20), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
 		Pix.text(c, Vector2(93, 17), "K%d" % g.kills, Pix.PAPER, 1, 2)
 	var t := g.goal_text
 	var right := w - 5
@@ -844,11 +848,13 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 	var y := h - 37.0
 	Pix.panel(c, Rect2(w - 97, y - 4, 93, 35), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 	Pix.text(c, Vector2(w - 92, y), Post.GUNS[p.gun.type].name, Pix.PAPER)
+	for i in p.gun.level - 1:
+		c.draw_rect(Rect2(w - 11 - i * 5, y + 2, 3, 3), Pix.GOLD)
 	if p.gun.type == "flak":
 		Pix.text(c, Vector2(w - 92, y + 10), "HEAT", Pix.DIM)
 		Pix.bar(c, Vector2(w - 62, y + 11), 10, g.heat, Pix.RED if g.jammed else Pix.GOLD)
 	else:
-		var all := Post.LOAD_S if p.gun.type == "coast" else Post.MISSILE_S
+		var all := p.load_s()
 		Pix.text(c, Vector2(w - 92, y + 10), "LOAD", Pix.DIM)
 		Pix.bar(c, Vector2(w - 62, y + 11), 10, clampf(1.0 - p.wait / all, 0.0, 1.0), Pix.GREEN if ready else Pix.GOLD)
 	Pix.text(c, Vector2(w - 92, y + 20), "%d GUNS LEFT" % p.usable().size() if p.usable().size() > 1 else "THE LAST GUN", Pix.DIM if p.usable().size() > 1 else Pix.RED)

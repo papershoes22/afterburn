@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Eighteen planes, thirty-two missions, four
+takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Twenty-one planes, thirty-two missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (73 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -104,6 +104,9 @@ every tree and house much further out. If it's too much for your PC, the game no
 In the air campaign, finishing a mission opens the next one. Everything else is open from the start. You have three jets in every
 mission. Hitting the ground, a building, the sea or another aircraft costs you one.
 
+**Your rank.** Every flight brings points, in every part of the game, lost ones a little too, and nothing is ever taken away. Nine ranks lead from Cadet to
+General, and three planes come with them: the enemy's own, captured (see [The planes](#the-planes)). All the others are yours from the start.
+
 ## The island war
 
 **Island War** on the title screen: eight islands, seven of them theirs, and one long war for all of them. It takes an evening or two. The war
@@ -117,7 +120,8 @@ stands still while the game is off.
 3. **Clear the way.** You take off from your own island. Hold C (B on a pad) to skip the flight there; a short tap only puts that line away.
    When the flak is silent, three landing ships come in, and two transports behind them.
    Gunboats and fighters go for the ships. One has to reach the beach, but the more get through, the more guns the island will have.
-4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
+4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair. Every whole runway of yours
+   repairs your plane and brings new bombs: the nearest one is home, and the big map (M, or hold View) shows them all.
 5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, wait for them at the beach, or sit down at one of your own guns.
    If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
 
@@ -135,9 +139,13 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
 - **Power.** Coast guns, launchers and radar need generators. Too few, or one bombed, and all of them go dark at once.
 - **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
   Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.
+- **Fly along.** *Escort our supplies*: tonight's convoy takes twice as much, by sea or by air, and what you bring through arrives. *Hunt their
+  supplies*: sink or shoot down what an island of theirs lives on, and it has fewer guns, and they need longer for their next attack.
 - **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
+- **Make it better.** Guns and launchers have two more steps: they load faster, aim better and take more hits. A hard runway takes more bombs to break,
+  and bigger hangars give you four or five jets instead of three for every mission from that island.
 - **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like. If none of your big guns sees the beach they come
-  to, the crews pull one there for you.
+  to, the crews pull one there for you. *Try the guns* is the same as practice, on any day: it takes no day and costs nothing.
 - **The big rocket.** One island has the launch site, a different one in every war. For six fuel you launch a satellite (you see every gun they have, and hear
   of attacks a day earlier) or crates for an island in need. Land the booster, and the next rocket is ready in two days instead of three. If they hold
   the site, their satellite sees you: then nobody sneaks in below their radar, and they know where your guns are.
@@ -301,6 +309,14 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |
 
 ![The Kingfisher coming down on its engine](pictures/hover.png)
+
+**Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
+
+| Plane | |
+|---|---|
+| **Viper** (Captain) | Their everyday fighter. Wings swept forward: it rolls like nothing else. |
+| **Hornet** (Lieutenant Colonel) | Two booms, a broad back, and missiles that are loaded again faster than on any other plane. |
+| **Sable** (Colonel) | The plane of the best pilot they had. Fast, and turns with anybody. |
 
 **Heavy bombers**
 

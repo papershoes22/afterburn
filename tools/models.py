@@ -22,6 +22,7 @@ import city
 import fleet
 import forts
 import navy
+import prizes
 import robots
 import towns
 import trident
@@ -867,6 +868,13 @@ def cabins():
     cabin('x1b', wide=.36, bow=.50, top=.300, sill=-.150, thick=.060, deep=.10, inside=(.30, .34, .32), trim=(.62, .64, .65), dash=-.165, posts=((.20, 0),), old=True,
           mfds=((0, -.400, .150, .150), (.165, -.420, .120, .115)),
           dials=((-.205, -.285, .046), (-.085, -.275, .046), (.085, -.275, .046), (.205, -.285, .046), (-.215, -.400, .042), (-.140, -.500, .036)))
+    # ---- what the enemy built (prizes.py): his gauges, his colours
+    cabin('viper8', wide=.44, bow=.60, top=.42, sill=-.250, thick=.030, deep=.055, inside=(.42, .34, .30), trim=(.55, .40, .34), dash=-.195, old=True,
+          mfds=((-.190, -.345, .165, .155), (.190, -.345, .165, .155), (0, -.490, .150, .140)), dials=((-.335, -.305, .040), (.335, -.305, .040), (-.335, -.400, .040), (.335, -.400, .040)))
+    cabin('hornet8', wide=.50, bow=.62, top=.43, sill=-.240, thick=.040, deep=.075, inside=(.37, .40, .29), trim=(.52, .50, .34), dash=-.190, posts=((.27, 0),),
+          mfds=((-.225, -.345, .190, .170), (.225, -.345, .190, .170), (0, -.480, .155, .145)), dials=((-.395, -.300, .038), (.395, -.300, .038), (-.395, -.390, .038), (.395, -.390, .038)))
+    cabin('sable8', wide=.46, bow=.60, top=.43, sill=-.260, thick=.026, deep=.05, inside=(.27, .25, .34), trim=(.42, .36, .54), dash=-.200, rear=-.36,
+          mfds=((-.225, -.352, .205, .190), (.225, -.352, .205, .190), (0, -.430, .205, .180)), dials=((-.390, -.318, .032), (.390, -.318, .032)))
     p = Part('cab_pencil')                              # what floats up when nothing weighs anything any more
     p.loft([(.075, .001, .001, .001), (.062, .0045, .0045, .0045), (-.060, .0045, .0045, .0045), (-.072, .0045, .0045, .0045)], AMBER, .75, 8, cols=[SMOKE, AMBER, CRIMSON])
     p = Part('cab_card')
@@ -1042,6 +1050,6 @@ for name in only or ALONE:
     PARTS.clear()
 if only:
     sys.exit()
-for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan, navy.make_all):
+for make in (merlin, swift, peregrine, condor, albatross, ac130, shrike, gannet, kingfisher, fleet.make_all, prizes.make_all, bits, buildings.make_all, city.make_all, towns.make_all, robots.make_all, army.make_all, cabins, viper, hornet, vulture, drone, bomber, ferry, towns.planes, towns.sizes, missile, boats, ground, pilot, leviathan, navy.make_all):
     make()
 write()

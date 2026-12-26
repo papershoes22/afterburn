@@ -358,8 +358,11 @@ func _about(p: Vector2) -> void:
 	Pix.text(self, Vector2(p.x, y), "GUNS" if not mine else "DEFENSES", Pix.DIM)
 	Pix.bar(self, Vector2(p.x + SIDE - 16.0 - 99.0, y + 1), 20, clampf(float(q.guns), 0.05, 1.0), BLUE if mine else Pix.RED)
 	y += 11.0
-	_row(p.x, y, "RUNWAY", "READY" if w.strip_ok(sel) else ("BROKEN, 1 DAY" if w.days(sel, "strip") == 1 else "BROKEN, 2 DAYS"), Pix.PAPER if w.strip_ok(sel) else Pix.FIRE)
+	_row(p.x, y, "RUNWAY", ["READY", "HARD, READY", "VERY HARD, READY"][int(q.tarmac)] if w.strip_ok(sel) else ("BROKEN, 1 DAY" if w.days(sel, "strip") == 1 else "BROKEN, 2 DAYS"), Pix.PAPER if w.strip_ok(sel) else Pix.FIRE)
 	y += 11.0
+	if int(q.hangar) > 0:
+		_row(p.x, y, "HANGARS", "%d JETS" % (Supply.JETS + int(q.hangar)))
+		y += 11.0
 	if int(q.works) > 0:
 		if int(q.works) == 1 and float(q.fit) < 1.0:
 			_row(p.x, y, "FACTORY", "READY IN %d DAY%s" % [w.days(sel, "fit"), "S" if w.days(sel, "fit") > 1 else ""], Pix.PAPER)

@@ -11,7 +11,7 @@ const KINDS := {
 	"flak": {"name": "FLAK GUN", "cost": 1, "power": 0, "reach": 1700.0, "against": "air", "most": 8, "worth": 0.08, "size": 13.0,
 		"text": "Shoots at planes, and at ships that come close. Needs no power."},
 	"coast": {"name": "COAST GUN", "cost": 3, "power": -1, "reach": 3000.0, "against": "sea", "most": 4, "worth": 0.16, "size": 18.0,
-		"text": "Sinks ships from far away, if no mountain is in between. The arrows: where they can land, and for how many seconds your guns reach them."},
+		"text": "Sinks ships from far away, if it can see them. The arrows: where they can land, and for how many seconds your guns reach them."},
 	"sam": {"name": "LAUNCHER", "cost": 3, "power": -1, "reach": 2400.0, "against": "air", "most": 4, "worth": 0.13, "size": 16.0,
 		"text": "Missiles against planes. Blind without a radar on the island."},
 	"radar": {"name": "RADAR", "cost": 2, "power": -2, "reach": 4500.0, "against": "air", "most": 2, "worth": 0.05, "size": 13.0,
@@ -24,6 +24,22 @@ const KINDS := {
 		"text": "Repairs are done overnight instead of in two days, and the island can store more."},
 }
 const ORDER: Array[String] = ["flak", "coast", "power", "radar", "sam", "tanks", "depot"]      # as the list shows them
+
+## Guns can be made better, twice. All of these by level (there is no level 0): crates for the step up to it, how much faster it loads, how far off
+## its crew shoots, how much it takes, what it is worth to command.
+const BEST := 3
+const UP := {"flak": [0, 0, 1, 1], "coast": [0, 0, 2, 3], "sam": [0, 0, 2, 3]}
+const RATE: Array[float] = [1.0, 1.0, 1.35, 1.75]
+const AIM: Array[float] = [1.0, 1.0, 0.75, 0.55]
+const TOUGH: Array[float] = [1.0, 1.0, 1.5, 2.0]
+const WORTH: Array[float] = [1.0, 1.0, 1.4, 1.8]
+## The runway and the hangars of an island, two steps each. They are numbers of the island itself, under the same names.
+const FIELD := {
+	"tarmac": {"name": "HARD RUNWAY", "cost": [3, 5], "text": ["It takes 3 bombs to break it, not 2.", "It takes 4 bombs to break it, and it is repaired overnight.", "4 bombs to break it, repaired overnight. It can't get any better."]},
+	"hangar": {"name": "HANGARS", "cost": [4, 6], "text": ["4 jets instead of 3 for every mission you fly from here.", "5 jets for every mission you fly from here.", "5 jets for every mission you fly from here. It can't get any bigger."]},
+}
+const TARMAC_HOLDS := 2           # bombs that break an ordinary runway
+const JETS := 3                   # ... and the jets of an ordinary hangar
 const BASE := 0.10                # what an island without any defenses is worth to command
 const HAVEN := 2                  # crates a night
 const FACTORY := 2
@@ -91,8 +107,35 @@ static func strength(w: Isles, i: int) -> float:
 		var k: Dictionary = KINDS[p[0]]
 		if int(k.power) < 0 and not on or p[0] == "sam" and not eyes:
 			continue
-		sum += float(k.worth)
+		sum += float(k.worth) * WORTH[level(p)]
 	return clampf(sum, 0.0, 1.0)
+
+
+## How good one gun is, 1 to 3. p: as an island keeps it, [kind, east, south] or [kind, east, south, level].
+static func level(p: Array) -> int:
+	return clampi(int(p[3]), 1, BEST) if p.size() > 3 and UP.has(p[0]) else 1
+
+
+## Why this one can't be made better now; "" = it can.
+static func why_not_better(w: Isles, i: int, which: int) -> String:
+	var p: Array = isle(w, i).posts[which]
+	if not w.ours(i):
+		return "NOT OURS"
+	if not UP.has(p[0]):
+		return "ONLY GUNS AND LAUNCHERS"
+	if level(p) >= BEST:
+		return "THIS ONE IS AS GOOD AS IT GETS"
+	return "" if int(isle(w, i).crates) >= int(UP[p[0]][level(p) + 1]) else "NOT ENOUGH CRATES"
+
+
+## The same for the runway ("tarmac") and the hangars ("hangar").
+static func why_not_field(w: Isles, i: int, what: String) -> String:
+	if not w.ours(i):
+		return "NOT OURS"
+	var n := int(isle(w, i)[what])
+	if n >= (FIELD[what].cost as Array).size():
+		return "IT IS AS GOOD AS IT GETS"
+	return "" if int(isle(w, i).crates) >= int(FIELD[what].cost[n]) else "NOT ENOUGH CRATES"
 
 
 ## So many of their ships may get ashore before the island is lost.
@@ -188,10 +231,37 @@ static func build(w: Isles, i: int, kind: String, at := Vector2.ZERO, by_hand :=
 	return true
 
 
-## Taken down again: all but one of its crates come back.
+## One gun a step better.
+static func improve(w: Isles, i: int, which: int, by_hand := true) -> bool:
+	if why_not_better(w, i, which) != "":
+		return false
+	var p: Array = isle(w, i).posts[which]
+	var to := level(p) + 1
+	isle(w, i).crates = int(isle(w, i).crates) - int(UP[p[0]][to])
+	p.resize(4)
+	p[3] = to
+	isle(w, i).guns = strength(w, i)
+	if by_hand:
+		w.d.auto = false
+	return true
+
+
+## The runway or the hangars a step better. (Command goes on with the guns: this is none of its business.)
+static func extend(w: Isles, i: int, what: String) -> bool:
+	if why_not_field(w, i, what) != "":
+		return false
+	isle(w, i).crates = int(isle(w, i).crates) - int(FIELD[what].cost[int(isle(w, i)[what])])
+	isle(w, i)[what] = int(isle(w, i)[what]) + 1
+	return true
+
+
+## Taken down again: all but one of its crates come back, those that made it better, too.
 static func remove(w: Isles, i: int, which: int) -> void:
 	var p: Array = isle(w, i).posts[which]
-	_add(w, i, "crates", int(KINDS[p[0]].cost) - 1)
+	var paid := int(KINDS[p[0]].cost)
+	for n in range(2, level(p) + 1):
+		paid += int(UP[p[0]][n])
+	_add(w, i, "crates", paid - 1)
 	isle(w, i).posts.remove_at(which)
 	isle(w, i).guns = strength(w, i)
 	w.d.auto = false
@@ -411,5 +481,13 @@ static func _command_builds(w: Isles) -> void:
 					break
 			if next != "" and int(KINDS[next].power) < 0 and power(w, i)[0] - power(w, i)[1] < -int(KINDS[next].power):
 				next = "power"                        # first the electricity, then what needs it
-			if next == "" or not build(w, i, next, Vector2.ZERO, false):
+			if next == "":                            # everything stands: the guns get better, the worst one first
+				var worst := -1
+				for k in isle(w, i).posts.size():
+					var p: Array = isle(w, i).posts[k]
+					if UP.has(p[0]) and level(p) < BEST and (worst < 0 or level(p) < level(isle(w, i).posts[worst])):
+						worst = k
+				if worst < 0 or not improve(w, i, worst, false):
+					break
+			elif not build(w, i, next, Vector2.ZERO, false):
 				break

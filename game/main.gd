@@ -322,6 +322,9 @@ func _done(r: Dictionary) -> void:
 		r["record"] = int(r.score) > int(save.best)
 		save.best = maxi(int(save.best), int(r.score))
 		save.best_wave = maxi(int(save.best_wave), int(r.wave))
+	var had := int(save.pilot)
+	save.pilot = had + Ranks.earned(r, Orders.order.get("plan", "") if r.sortie == Sorties.ISLE else "")
+	r["rank"] = [had, int(save.pilot)]
 	store()
 	screens.show_debrief(r)
 
@@ -338,6 +341,9 @@ func _load() -> void:
 	Sorties.place = clampi(int(save.get("place", 0)), 0, Sorties.PLACES.size() - 1)
 	isles = Isles.from_save(save.get("isles"))
 	news = _news_of(save.get("isles_news"))
+	if not (save.get("pilot") is float or save.get("pilot") is int):
+		save["pilot"] = Ranks.from_past(save, isles)
+	save.pilot = maxi(int(save.pilot), 0)
 	for o: String in Snd.opt:
 		if save.opt.has(o):
 			Snd.opt[o] = save.opt[o]

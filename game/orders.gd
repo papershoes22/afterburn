@@ -40,6 +40,9 @@ static func give(w: Isles, o: Dictionary) -> void:
 	}, true)
 	data.erase("best")
 	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
+	data.isle["tarmac"] = int(q.tarmac)
+	if home >= 0 and not plan in ["guns", "drill"]:
+		data["jets"] = Supply.JETS + int(w.d.isles[home].hangar)
 	data.isle["gives"] = q.gives
 	data.isle["gear"] = Cover.gear(w, i)
 	if plan in ["sat", "lift"]:
