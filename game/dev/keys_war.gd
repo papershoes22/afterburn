@@ -129,6 +129,177 @@ func _better() -> void:
 	check("taken down: what made it better comes back, too", int(home.crates) == 3 + 3 + 2 - 1)
 
 
+## At the guns: the zoom in steps, the rangefinder, the camera that follows a shell or a missile, and the spotter.
+func _follow_the_shell() -> void:
+	var s := m.screens
+	var home := await _war_home([["flak", 0, 0], ["coast", 0, 0], ["sam", 0, 0], ["radar", 0, 0], ["power", 0, 0], ["power", 0, 0]], 5)
+	m.isles.d.raid = 0
+	m.isles.d.raid_in = 1
+	m.isles.d.force = 3
+	Orders.give(m.isles, {"at": 0, "plan": "guns"})
+	m.fly(Sorties.ISLE)
+	await wait(2.0)
+	var g := m.game
+	var q := g.beach.post
+	var e := q.eye
+	g.safe = 9999.0
+	for k: String in Post.steps:
+		Post.steps[k] = 0
+	for i in 3:
+		if q.gun.type != "coast":
+			await tap("seat")
+	await wait(1.0)
+	var ship: Foe = null
+	for far in 24:                                    # a ship that this gun can see
+		if ship == null or not g.beach.in_sight(q.gun, ship):
+			if ship:
+				g.foes.erase(ship)
+				ship.queue_free()
+			ship = g.spawn("lander_x", g.beach.off(500.0 + 110.0 * far), Vector3(g.beach.way.y, 0, -g.beach.way.x))
+			ship.speed = 0.0
+	check("there is a ship before this gun", g.beach.in_sight(q.gun, ship))
+	var at := func() -> void:
+		var to := Post.lead(g.player.position, ship) - g.player.position
+		q.yaw = atan2(-to.x, -to.z)
+		q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+	at.call()
+	await wait(0.4)
+	check("the rangefinder measures the ship he points at", q.pointed() == ship)
+	await shot("gun_range")
+	put("zoom", true)
+	await wait(1.1)
+	check("the zoom: five times nearer", roundi(q.power) == 5 and absf(g.cam.fov - 13.2) < 1.0)
+	var y := q.yaw
+	await sight("right", 0.3)
+	var slow := absf(wrapf(q.yaw - y, -PI, PI))
+	await tap("flap_up" if pad else "wheel_up")
+	await wait(0.4)
+	check("one step nearer: ten times", roundi(q.power) == 10 and g.cam.fov < 7.5)
+	y = q.yaw
+	await sight("right", 0.3)
+	check("and the gun turns more slowly", absf(wrapf(q.yaw - y, -PI, PI)) < slow * 0.72)
+	await tap("flap_up" if pad else "wheel_up")
+	check("a new gun has no third step", q.step() == 1 and q.many_steps() == 2)
+	at.call()
+	await wait(0.3)
+	await shot("gun_10x")
+	put("zoom", false)
+	await wait(0.5)
+	check("back to the bare eye", g.cam.fov > 40.0)
+	await tap("flap_up" if pad else "wheel_up")
+	put("zoom", true)
+	await wait(0.5)
+	check("it remembers the step, and changes it only while he zooms", roundi(q.power) == 10)
+	await tap("flap_down" if pad else "wheel_down")
+	await wait(0.3)
+	check("and back a step", roundi(q.power) == 5)
+	put("zoom", false)
+	await wait(0.3)
+	await tap("look")
+	check("nothing has been fired: nothing to follow", not e.on)
+	at.call()
+	await tap("fire")
+	check("his shell is on its way", e.flies() and e.left > 0.2)
+	put("look", true)
+	await wait(0.25)
+	check("holding look goes with the shell", e.on and (not e.flies() or g.cam.position.distance_to(e.head) < 60.0))
+	await shot("shell_camera")
+	y = q.yaw
+	if pad:
+		lean("right", true)
+	else:
+		await sight("right", 0.3)
+	await wait(0.3)
+	check("he looks round it, and the gun stays where it was", e.by_hand and q.yaw == y)
+	if pad:
+		lean("right", false)
+	put("fire", true)
+	await wait(0.2)
+	var fired := g.fired
+	for i in 60:
+		if not e.flies():
+			break
+		await wait(0.15)
+	await wait(0.8)
+	check("it stays and shows what the shell did", e.on and e.hit_age < 3.0 and e.call != "" and g.cam.position.distance_to(e.hit_at) < 950.0)
+	check("nobody fires from out there", g.fired == fired)
+	await shot("shell_hit")
+	put("look", false)
+	await wait(0.3)
+	check("letting go is back at the gun at once", not e.on and g.cam.position.distance_to(g.player.position) < 40.0)
+	if pad:
+		check("the trigger that has moved the camera fires nothing", g.fired == fired and q.wait <= 0.0)
+	put("fire", false)
+	await wait(0.2)
+	for i in 30:
+		if q.wait <= 0.0:
+			break
+		await wait(0.15)
+	at.call()
+	q.yaw += 0.17
+	q.pitch += 0.002
+	await tap("fire")
+	for i in 60:
+		if not e.flies():
+			break
+		await wait(0.15)
+	check("the spotter says by how much he has missed: " + e.call, e.call.contains(" M") and e.call_t > 0.0 and not e.marks.is_empty())
+	await shot("spotter")
+	q.gun.improve(3)
+	check("the best gun has four steps, up to twenty times", q.many_steps() == 4)
+	put("zoom", true)
+	await wait(0.2)
+	for i in 3:
+		await tap("flap_up" if pad else "wheel_up")
+	at.call()
+	await wait(0.4)
+	check("twenty times nearer", roundi(q.power) == 20 and g.cam.fov < 4.0)
+	await shot("gun_20x")
+	put("zoom", false)
+	await _follow_the_missile(g, q)
+	await _leave()
+	check("LEAVE: nothing has happened", s.page == "isles" and home.posts.size() == 6)
+	for k: String in Post.steps:
+		Post.steps[k] = 0
+
+
+func _follow_the_missile(g: Game, q: Post) -> void:
+	var e := q.eye
+	for i in 3:
+		if q.gun.type != "flak":
+			await tap("seat")
+	await wait(6.2)
+	await tap("look")
+	check("a flak gun has nothing to follow, and says so", not e.on and q.gun.type == "flak" and g.feed.any(func(l: Array) -> bool: return str(l[0]).contains("NOTHING TO FOLLOW")))
+	for i in 3:
+		if q.gun.type != "sam":
+			await tap("seat")
+	var plane := g.spawn("bomber", q.gun.position + q.dir() * 1500.0 + Vector3.UP * 160.0, Vector3.RIGHT)
+	plane.goal = plane.position + Vector3.RIGHT * 9000.0
+	for i in 60:
+		if g.mark == plane and g.lock >= 1.0:
+			break
+		var to := plane.position - g.player.position
+		q.yaw = atan2(-to.x, -to.z)
+		q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+		await wait(0.05)
+	await tap("fire")
+	put("look", true)
+	await wait(0.5)
+	check("holding look goes with the missile", e.on and e.what == "MISSILE" and (not e.flies() or g.cam.position.distance_to(e.head) < 80.0))
+	await shot("missile_camera")
+	for i in 70:
+		if not e.flies():
+			break
+		await wait(0.15)
+	await wait(0.5)
+	check("and shows what it did: " + e.call, e.on and e.call in ["HIT", "MISSED"])
+	await shot("missile_hit")
+	put("look", false)
+	await wait(0.3)
+	check("back at the launcher", not e.on and g.cam.position.distance_to(g.player.position) < 60.0)
+
+
 ## Every runway of ours repairs and reloads, not only the one he started from.
 func _land_there() -> void:
 	var s := m.screens

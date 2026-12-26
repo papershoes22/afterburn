@@ -526,13 +526,13 @@ func _list(p: Vector2) -> void:
 			y += 10.0
 		return
 	var text: String = {TAKE: "All its crates but one come back.", AUTO: "Command builds and sends supplies every night. As soon as you build something yourself, it stops.",
-		BETTER: "A better gun loads faster, aims better and takes more hits. Two steps for each: 1 crate for flak, 2 and 3 for the others."}.get(all[sel], "")
+		BETTER: "A better gun loads faster, aims and zooms better, takes more hits. Two steps each: 1 crate for flak, 2 and 3 for the others."}.get(all[sel], "")
 	if Supply.FIELD.has(all[sel]):
 		text = Supply.FIELD[all[sel]].text[int(w.d.isles[isle][all[sel]])]
 	if mode == BETTER:
 		var one: Array = posts[_nearest(spot)]
 		var to := int(one[2]) + 1
-		text = "%s: level %d of %d for %d crate%s. It loads %d%% faster than a new one and takes %s." % [Supply.KINDS[one[0]].name, to, Supply.BEST, Supply.UP[one[0]][to], "" if int(Supply.UP[one[0]][to]) == 1 else "s", roundi(Supply.RATE[to] * 100.0 - 100.0), "half as much again" if to == 2 else "twice as much"]
+		text = "%s: level %d of %d for %d crate%s. It loads %d%% faster than a new one, zooms %dX and takes %s." % [Supply.KINDS[one[0]].name, to, Supply.BEST, Supply.UP[one[0]][to], "" if int(Supply.UP[one[0]][to]) == 1 else "s", roundi(Supply.RATE[to] * 100.0 - 100.0), roundi(Post.POWER[one[0]][to]), "half as much again" if to == 2 else "twice as much"]
 	if Supply.KINDS.has(all[sel]):
 		var k: Dictionary = Supply.KINDS[all[sel]]
 		text = k.text

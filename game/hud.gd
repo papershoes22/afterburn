@@ -68,7 +68,7 @@ func tick(dt: float) -> void:
 	seen += dt
 	k = g.seated()
 	var h := size.y
-	map.visible = g.state == "fly" and k <= 0.0 and not g.strike.watching
+	map.visible = g.state == "fly" and k <= 0.0 and not g.strike.watching and not g.beach.post.eye.on
 	if g.trident.has():
 		map.visible = false
 	if g.seats.at == "guns":                          # his guns are listed there
@@ -328,6 +328,8 @@ func _front() -> void:
 	elif g.seats.dome() and g.state == "fly":
 		_marks(c)
 		_tail_sight(c, w, h)
+	elif g.beach.post.eye.on:
+		_shell_camera(c, w, h)
 	elif g.seats.at == "post" and g.state == "fly":
 		_marks(c)
 		_post_sight(c, w, h)
@@ -360,7 +362,7 @@ func _front() -> void:
 		c.draw_rect(Rect2(0, y - 7, w, 1), Color(Pix.FIRE, a))
 		c.draw_rect(Rect2(0, y + 24, w, 1), Color(Pix.FIRE, a))
 		Pix.text(c, Vector2(w * 0.5, y), g.banner, Color(Pix.PAPER, a), 2, 1)
-	if g.hint_t > 0.0 and g.state == "fly" and not g.strike.watching and not g.spy.on and not (g.used.has(g.hint) and g.hint_t < 7.5):
+	if g.hint_t > 0.0 and g.state == "fly" and not g.strike.watching and not g.beach.post.eye.on and not g.spy.on and not (g.used.has(g.hint) and g.hint_t < 7.5):
 		_hint(c, w, h)
 	if g.state == "chute" and g.state_t > 0.6:
 		Pix.text(c, Vector2(w * 0.5, h - 22), "%s: CALL THE JET NOW" % Main.key("fire") if g.jets > 0 else "NO JETS LEFT", Color(Pix.PAPER, 0.85), 1, 1)
@@ -841,8 +843,15 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 				if q.z > 0.0:
 					_ring(c, Vector2(q.x + 1, q.y + 1).round(), 5.0, Color(0.03, 0.03, 0.06, 0.75))
 					_ring(c, Vector2(q.x, q.y).round(), 5.0, Pix.GOLD)
+		_range(c, p, mid)
 	elif p.gun.type == "sam" and g.lock >= 1.0 and ready:
 		Pix.text(c, mid + Vector2(0, 40), "LOCKED", Pix.RED, 1, 1)
+	_spotted(c, p, mid)
+	if g.aim.zoom > 0.5:                              # how near, and how much nearer it can go
+		var x := mid.x - (76.0 if p.gun.type == "coast" else 44.0)
+		Pix.text(c, Vector2(x, mid.y + 7), "%dX" % roundi(p.power), tint, 1, 2)
+		for i in p.many_steps():
+			c.draw_rect(Rect2(x - 5 - i * 5, mid.y + 18, 3, 3), tint if p.many_steps() - 1 - i <= p.step() else Color(tint, 0.28))
 	blips(c, map.position + map.size * 0.5, map.size)
 	Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
 	var y := h - 37.0
@@ -858,7 +867,42 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(w - 92, y + 10), "LOAD", Pix.DIM)
 		Pix.bar(c, Vector2(w - 62, y + 11), 10, clampf(1.0 - p.wait / all, 0.0, 1.0), Pix.GREEN if ready else Pix.GOLD)
 	Pix.text(c, Vector2(w - 92, y + 20), "%d GUNS LEFT" % p.usable().size() if p.usable().size() > 1 else "THE LAST GUN", Pix.DIM if p.usable().size() > 1 else Pix.RED)
-	Pix.text(c, Vector2(w * 0.5, h - 13), "%s: OTHER KIND   %s: NEXT GUN" % [Main.key("seat"), Main.key("swap")], Color(Pix.DIM, 0.9), 1, 1)
+	var also := "%s: OTHER KIND   %s: NEXT GUN" % [Main.key("seat"), Main.key("swap")]
+	if g.aim.zoom > 0.5:
+		also = "%s: ZOOM" % ("DPAD UP DOWN" if Main.by_pad else "WHEEL")
+	elif p.gun.type != "flak" and (p.eye.flies() or p.eye.hit_age < ShellCam.FRESH):
+		also = "HOLD %s: FOLLOW THE %s" % [Main.key("look"), p.eye.what]
+	Pix.text(c, Vector2(w * 0.5, h - 13), also, Color(Pix.DIM, 0.9), 1, 1)
+
+
+## The rangefinder, to the right of the big gun's sight: how far the ship is that he points at, and how long a shell needs there.
+func _range(c: Control, p: Post, mid: Vector2) -> void:
+	var ship := p.pointed()
+	var x := mid.x + 78.0
+	if ship == null:
+		Pix.text(c, Vector2(x, mid.y + 7), "- - -", Color(Pix.DIM, 0.8))
+		return
+	var far := ship.position.distance_to(g.player.position)
+	Pix.text(c, Vector2(x, mid.y + 7), "%d M" % (roundi(far / 10.0) * 10), Pix.PAPER)
+	Pix.text(c, Vector2(x, mid.y + 17), "%.1f S" % (Post.lead(g.player.position, ship).distance_to(g.player.position) / Post.FAST), Pix.GOLD)
+
+
+## Where his last shells came down, and what the spotter says about the last one.
+func _spotted(c: Control, p: Post, mid: Vector2) -> void:
+	for q: Array in p.eye.marks:
+		var e := _see(q[0])
+		if e.z > 0.0:
+			var o := Vector2(e.x, e.y).round()
+			var a := clampf(ShellCam.MARK_S - float(q[1]), 0.0, 1.0)
+			for s: Vector2 in [Vector2.ONE, Vector2.ZERO]:
+				var col := Color(0.03, 0.03, 0.06, 0.7 * a) if s == Vector2.ONE else Color(Pix.PAPER, a)
+				Pix.line(c, o + s + Vector2(-3, -3), o + s + Vector2(3, 3), col)
+				Pix.line(c, o + s + Vector2(-3, 3), o + s + Vector2(3, -3), col)
+	if p.eye.call_t > 0.0 and p.gun.type != "flak":
+		var a := clampf(p.eye.call_t * 2.0, 0.0, 1.0)
+		var wide := Pix.wide(p.eye.call) + 8.0
+		c.draw_rect(Rect2(roundf(mid.x - wide * 0.5), mid.y + 42, wide, 12), Color(0.03, 0.04, 0.08, 0.6 * a))
+		Pix.text(c, mid + Vector2(0, 44), p.eye.call, Color(p.eye.call_col, a), 1, 1)
 
 
 func _gun_sight(c: Control, kind: String, o: Vector2, col: Color) -> void:
@@ -871,7 +915,8 @@ func _gun_sight(c: Control, kind: String, o: Vector2, col: Color) -> void:
 			_cross(c, o, col)
 		"coast":                                      # a line with marks for how far to aim ahead
 			for s: float in [-1.0, 1.0]:
-				Pix.line(c, o + Vector2(s * 6, 0), o + Vector2(s * 74, 0), col)
+				if g.aim.zoom < 0.5:                  # (zoomed in, the ships lie right behind this line)
+					Pix.line(c, o + Vector2(s * 6, 0), o + Vector2(s * 74, 0), col)
 				for i in 5:
 					Pix.line(c, o + Vector2(s * (14 + i * 14), -3 if i % 2 else -2), o + Vector2(s * (14 + i * 14), 3 if i % 2 else 2), col)
 			Pix.line(c, o + Vector2(0, 6), o + Vector2(0, 34), col)
@@ -1276,11 +1321,9 @@ func _chord(c: Control, mid: Vector2, big: float, o: Vector2, flat: bool, gap: f
 	c.draw_rect(Rect2(o, Vector2.ONE), col)
 
 
-## The picture from the bomb camera: a frame, how far it still has to fall, and afterwards what it did.
-func _bomb_camera(c: Control, w: float, h: float) -> void:
-	var s := g.strike
-	var ink := Color(0.90, 0.96, 0.92, 0.92)
-	if s.watch_t < 0.22:                              # the picture jumps over
+## What the pictures from the bomb camera and the shell camera have in common: how they jump in, lines, corners, a red lamp.
+func _far_picture(c: Control, w: float, h: float, since: float, ink: Color) -> void:
+	if since < 0.22:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(seen * 60.0)
 		for i in 26:
@@ -1293,14 +1336,54 @@ func _bomb_camera(c: Control, w: float, h: float) -> void:
 			var e := Vector2(lerpf(m.x, w - m.x - 1.0, sx), lerpf(m.y, h - 17.0, sy)).round()
 			Pix.line(c, e, e + Vector2(16.0 * (1.0 - 2.0 * sx), 0), ink)
 			Pix.line(c, e, e + Vector2(0, 11.0 * (1.0 - 2.0 * sy)), ink)
-	var falls: bool = s.eye != null and is_instance_valid(s.eye)
 	if fmod(seen, 1.0) < 0.6:
 		c.draw_rect(Rect2(24, h - 29, 5, 5), Pix.RED)
+
+
+func _round_it(c: Control, w: float, h: float, ink: Color) -> void:
+	Pix.text(c, Vector2(w * 0.5, h - 13), "LEFT STICK: ROUND IT   L2: NEARER   R2: FURTHER" if Main.by_pad else "MOUSE: ROUND IT   WHEEL: NEARER, FURTHER   RIGHT MOUSE: ZOOM", Color(ink, 0.8), 1, 1)
+
+
+## The picture that goes with his shell or his missile (shell_cam.gd): how far it still has to go, then what it did; and how the gun is doing meanwhile.
+func _shell_camera(c: Control, w: float, h: float) -> void:
+	var p := g.beach.post
+	var s := p.eye
+	var ink := Color(0.90, 0.96, 0.92, 0.92)
+	_far_picture(c, w, h, s.since, ink)
+	Pix.text(c, Vector2(33, h - 31), s.what + " CAMERA", ink)
+	if p.gun.type != "flak":
+		Pix.text(c, Vector2(w - 72, h - 31), "LOAD", Color(ink, 0.7), 1, 2)
+		Pix.bar(c, Vector2(w - 67, h - 30), 8, clampf(1.0 - p.wait / p.load_s(), 0.0, 1.0), Pix.GREEN if p.wait <= 0.0 else Pix.GOLD)
+	if s.since < 5.0 or not s.by_hand:
+		_round_it(c, w, h, ink)
+	if s.flies():
+		var q := _see(s.head)
+		if q.z > 0.0:
+			var o := Vector2(q.x, q.y).round()
+			_bracket(c, o, 9.0, ink, 4.0)
+			Pix.text(c, o + Vector2(14, -9), "%.1f S" % s.left, Pix.GOLD if s.left > 1.0 else Pix.RED)
+			Pix.text(c, o + Vector2(14, 1), "%d M" % (roundi(s.away / 10.0) * 10), ink)
+	elif s.hit_age < 90.0 and s.call != "":
+		var wide := Pix.wide(s.call, 2) + 14.0
+		var ship: bool = is_instance_valid(s.hit_ship)
+		c.draw_rect(Rect2(roundf(w * 0.5 - wide * 0.5), h - 74, wide, 33 if ship else 24), Color(0.02, 0.03, 0.05, 0.62))
+		Pix.text(c, Vector2(w * 0.5, h - 71), s.call, s.call_col, 2, 1)
+		if ship:                                      # what it has left
+			var cells := int((wide - 10.0) / 5.0)
+			Pix.bar(c, Vector2(roundf(w * 0.5 - cells * 2.5), h - 50), cells, clampf(s.hit_ship.hp / s.hit_ship.full, 0.0, 1.0), Pix.RED)
+
+
+## The picture from the bomb camera: a frame, how far it still has to fall, and afterwards what it did.
+func _bomb_camera(c: Control, w: float, h: float) -> void:
+	var s := g.strike
+	var ink := Color(0.90, 0.96, 0.92, 0.92)
+	_far_picture(c, w, h, s.watch_t, ink)
+	var falls: bool = s.eye != null and is_instance_valid(s.eye)
 	var what: String = Bomb.KINDS[s.eye.kind if falls else s.hit_kind].one
 	Pix.text(c, Vector2(33, h - 31), "BOMB CAMERA" + ("  " + what if what != "" else ""), ink)
 	Pix.text(c, Vector2(w - 24, h - 31), "ON AUTOPILOT  %d M" % int(g.player.position.y), Color(ink, 0.7), 1, 2)
 	if s.watch_t < 5.0 or not s.by_hand:
-		Pix.text(c, Vector2(w * 0.5, h - 13), "LEFT STICK: ROUND IT   L2: NEARER   R2: FURTHER" if Main.by_pad else "MOUSE: ROUND IT   WHEEL: NEARER, FURTHER   RIGHT MOUSE: ZOOM", Color(ink, 0.8), 1, 1)
+		_round_it(c, w, h, ink)
 	if falls:
 		var b := s.eye
 		var secs := b.left()
@@ -1485,6 +1568,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"pull": "%s: PULL UP AND FLY" % Main.key("climb") if not Snd.aims() else "%s: RAISE THE CIRCLE" % Main.key("aim"),
 		"steer": ("%s: POINT.  THE JET FLIES TO THE CIRCLE" % Main.key("aim")) if Snd.aims() else ("%s: STEER" % Main.key("steer")) if Snd.easy() else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),
 		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else ("%s DROPS A BOMB WHERE THE RING IS.  %s: OTHER BOMBS" % [Main.key("rocket"), Main.key("swap")] if g.view != "chase" or not g.big_plane() else "%s: BOMB SIGHT.  %s DROPS.  %s: OTHER BOMBS" % [Main.key("view"), Main.key("rocket"), Main.key("swap")]),
+		"shellcam": "HOLD %s: FOLLOW THE %s.  %s: LOOK ROUND IT" % [Main.key("look"), g.beach.post.eye.what, "LEFT STICK" if Main.by_pad else "MOUSE"],
 		"bombcam": "HOLD %s: FOLLOW THE BOMB.  %s: LOOK ROUND IT" % [Main.key("look"), "LEFT STICK" if Main.by_pad else "MOUSE"],
 		"gear": "%s: WHEELS.  FOLLOW THE GREEN GATES" % Main.key("gear"),
 		"gun": "HOLD %s: GUN.  AIM AT THE GOLD RING" % Main.key("fire"),

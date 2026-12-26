@@ -809,6 +809,7 @@ func _isles_built() -> void:
 	check("and back", s.page == "orders" and s.chart.sel == far)
 	await tap("no")
 	await _his_own_gun()
+	await _follow_the_shell()
 	await _way_there()
 	await _eyes()
 	await _aimed()
