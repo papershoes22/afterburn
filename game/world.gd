@@ -361,6 +361,14 @@ static func wet(x: float, z: float) -> bool:
 	return Vector2(fposmod(x - float(mid[0]) + W * 0.5, W) - W * 0.5, fposmod(z - float(mid[1]) + W * 0.5, W) - W * 0.5).length() < 3300.0
 
 
+## How high the trees reach here above their ground, 0 = there are none. (The shader's `crown`: what one can't look through.)
+static func treetops(x: float, z: float) -> float:
+	if woods[(posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 2] < 108:
+		return 0.0
+	var c := climate(x, z)
+	return 13.7 if c.y > 0.5 else (18.8 if c.z > 0.5 else (9.3 if c.x > 0.5 else 7.5))
+
+
 ## The height of whatever is solid here: ground, sea or treetops.
 static func solid_y(x: float, z: float) -> float:
 	var y := floor_y(x, z)

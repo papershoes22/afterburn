@@ -222,6 +222,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   whether `win` was called.
 - Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
 - An enemy that always knows the best way makes the player's work useless: nothing he built ever fired. Let him guess sometimes.
+- A line of sight has to ask for trees, too (`World.treetops`): command put its guns where the hills left the sea open and the forest didn't. And a way in
+  that no gun can see from anywhere is none (`Cover._can_be_held`). `look_cover.tscn` says so if one is left.
 - Near the horizon a line of sight meets the water far behind the ship: a gunner's shell has to be aimed at the distance of the ship, not of the water.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
