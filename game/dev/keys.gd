@@ -1,4 +1,4 @@
-extends "res://dev/keys_war.gd"
+extends "res://dev/keys_ship.gd"
 ## Presses every control the way the player does (--keys pad | --keys keys) and checks that it did its job. --shots DIR takes a
 ## picture of each screen.
 
@@ -94,6 +94,9 @@ func run() -> void:
 	await tap("right")
 	check("and again: gunners and cameras", s.sheet == 2)
 	await shot("controls_3")
+	await tap("right")
+	check("and the battleship", s.sheet == 3)
+	await shot("controls_ship")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)
@@ -550,6 +553,7 @@ func run() -> void:
 	await _unseen()
 	await _rocket()
 	await _trident()
+	await _ship()
 	await _siege()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()

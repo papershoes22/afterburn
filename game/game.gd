@@ -16,9 +16,7 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
-		if data.get("id", "") == "auk":               # ... through the waters he picked
-			data = data.duplicate()
-			data.merge(SeaFight.mission(), true)
+		data = SeaFight.mission(data)                 # (the battleship's: through the waters he picked)
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -121,7 +119,7 @@ func show_plane(id: String) -> void:
 	if is_instance_valid(wing):
 		drop(wing)
 		wing = null
-	if p.id == plane.id and state == "demo" and shown_id == id:
+	if p.id == plane.id and state == "demo" and shown_id == id and not p.has("ship"):
 		return
 	shown_id = id
 	plane = p
@@ -134,6 +132,8 @@ func show_plane(id: String) -> void:
 	dress_shade()
 	player.gear_out = false
 	player.gear = 0.0
+	if p.has("ship"):                                 # she lies in the waters he is looking at, in the weather of today
+		ship.pose()
 
 
 ## A quiet flight behind the title.
@@ -235,8 +235,7 @@ func _fly(dt: float) -> void:
 	if beach.post.on():
 		beach.post.work(dt)
 		return
-	if ship.aboard():
-		ship.work(dt)
+	if ship.flies(dt):
 		return
 	if not seats.gunning():
 		_view_keys()
@@ -462,7 +461,7 @@ func _touch(dt: float) -> void:
 					if state != "fly":
 						return
 	for f in foes:
-		if not f.alive() or f.t.has("flat"):
+		if not f.alive() or f.t.has("flat") or (f == ship.foe and ship.jet.over_pad(p)):
 			continue
 		var d := f.position.distance_to(p)
 		if not f.big():
@@ -703,7 +702,7 @@ func _crashed(dt: float) -> void:
 		fx.puff(wreck + o, Vector3.UP * 7.0, 3.5, 6.5, 0.7, Color.WHITE, 1, 7.0, 1.0)
 		fx.puff(wreck + o + Vector3.UP * 7.0, Vector3.UP * 11.0 + Vector3(2, 0, 1), 6.0, 24.0, 3.6, Color(0.13, 0.12, 0.14), 0, 11.0, 0.5)
 	var quick: bool = pad.fire or pad.rocket or pad.roll
-	if state == "crash" and state_t > (4.2 if not quick else 1.5):
+	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away:      # (the ship fishes him out: deck_jet.gd)
 		if jets <= 0:
 			lose("lost" if not trident.has() else "tm")
 		else:
@@ -1212,10 +1211,7 @@ func shelter_gone() -> void:
 
 
 func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
-	if state != "fly" or safe > 0.0:
-		return
-	if ship.aboard():
-		ship.hit(dmg * 0.02, player.position, "bullet")
+	if state != "fly" or safe > 0.0 or ship.struck(dmg):
 		return
 	if not crash:
 		dmg *= 0.8                                    # it takes a little more than it used to
@@ -1339,7 +1335,7 @@ func _chute(dt: float) -> void:
 	seat.position += seat_vel * dt
 	seat.rotation.z = sin(state_t * 1.7) * 0.13
 	var quick: bool = pad.fire or pad.rocket or pad.roll
-	if state_t > (3.4 if not quick else 1.0):
+	if state_t > (3.4 if not quick else 1.0) and not ship.away:
 		if jets <= 0:
 			lose("lost")
 			return
@@ -1396,9 +1392,7 @@ func _pickup(dt: float) -> void:
 
 
 func _drift(dt: float) -> void:
-	if ship.aboard():                                 # she goes down slowly, and everybody watches
-		if state_t > 11.0 and state_t - dt <= 11.0:
-			over.emit(result(data.has("isle") and beach.reached()))
+	if ship.ended(dt):
 		return
 	if in_pieces:
 		_crashed(dt)
@@ -1413,11 +1407,7 @@ func _drift(dt: float) -> void:
 
 
 func _cruise(dt: float) -> void:
-	if ship.aboard():
-		if state == "won" and state_t > 9.0 and state_t - dt <= 9.0:
-			over.emit(result(true))
-		return
-	if plane.has("ship"):                              # (in the hangar she lies on the water)
+	if ship.ended(dt) or plane.has("ship"):           # (in the hangar she lies on the water)
 		return
 	player.by_lever = false
 	player.notch = 0
@@ -1501,6 +1491,7 @@ func result(won: bool) -> Dictionary:
 	if data.has("isle"):
 		out["isle"] = beach.report(won)
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
+	out.ship = ship.tally() if ship.on else []
 	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []
 	return out
 
@@ -1597,10 +1588,8 @@ func _step(s: Dictionary) -> bool:
 		strike.build(s)
 	elif s.has("x"):
 		return xplane.step(s)
-	elif s.has("t"):
-		return trident.step(s)
-	elif s.has("s"):
-		return ship.step(s)
+	elif s.has("t") or s.has("s"):
+		return trident.step(s) if s.has("t") else ship.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
 	elif s.keys()[0] in ISLE_STEPS:

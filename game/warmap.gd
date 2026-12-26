@@ -18,6 +18,8 @@ const WORDS := {
 	"rebuild": ["REBUILD THE FACTORY", "Four crates. In two days it makes crates again."],
 	"rocket": ["LAUNCH THE ROCKET", "A satellite, or supplies from above. It goes up at first light: the day is still yours."],
 	"fly": ["FLY IT YOURSELF", "You launch it, and you bring the booster home. Land it, and the next rocket is ready a day sooner."],
+	"plane": ["FLY BESIDE THEM", "In a plane of your choice, over the open water between the two islands."],
+	"auk": ["TAKE GREAT AUK", "The last battleship. Guns, flak and wheel are yours, and command loads three times as much. What breaks on her stays broken until the dock has mended it."],
 	"leave": ["LEAVE IT TO COMMAND", "It goes up while you do something else. But they bring the booster home only every other time, and their satellite lasts a day less."],
 	"go": ["GO", "On to the plane."],
 	"stay": ["NOTHING LEAVES", "Everything stays on this island."],
@@ -178,7 +180,7 @@ func _draw() -> void:
 	Pix.panel(self, Rect2(beside - Vector2(0, 2), Vector2(SIDE, WIDE + 4)), Color(0.05, 0.06, 0.11, 0.92))
 	if page == "isles":
 		_about(beside + Vector2(8, 6))
-	elif page in ["orders", "with", "route", "how", "load"]:
+	elif page in ["orders", "with", "route", "how", "load", "beside"]:
 		_orders(beside + Vector2(8, 6))
 	else:
 		_sure(beside + Vector2(8, 6))
@@ -580,8 +582,14 @@ func _where_from(it: String) -> Array:
 		if it == "lift":
 			out.append(["THEY COME DOWN ON %s" % w.title(Supply.lift_to(w)), Pix.GOLD])
 		return out
-	if it == "escort":
-		var all := Supply.load_of(w, sel, true)
+	if it == "auk":
+		var why := Supply.why_no_auk(w)
+		out.append([why if why != "" else "SHE BURNS %d FUEL, WE HAVE %d" % [Supply.AUK, Supply.all_fuel(w)], Pix.GOLD if why == "" else Color(1.0, 0.45, 0.38)])
+		out.append(["HER HULL: %d%%" % roundi(float(w.d.auk) * 100.0), Pix.BLUE])
+		if w.d.big:
+			out.append(["BEHEMOTH IS OUT THERE", Color(1.0, 0.45, 0.38)])
+	if it in ["escort", "plane", "auk"]:
+		var all := Supply.load_of(w, sel, true, {}, it == "auk")
 		for k: String in all[1]:
 			out.append(["%d %s TO %s" % [int(all[1][k]), k.to_upper(), w.title(all[0])], Pix.GOLD])
 	elif it == "hunt":
@@ -607,7 +615,7 @@ func _where_from(it: String) -> Array:
 		out.append_array(_in_the_air(it))
 	if it == "intercept":
 		out.append(["WITHOUT YOU THE GUNS STOP %d%%" % roundi(w.umbrella(sel) * 100.0), Pix.GOLD])
-	if it in ["hunt", "escort", "intercept"]:
+	if it in ["hunt", "escort", "intercept", "plane", "auk"]:
 		out.append(["IT TAKES NO DAY", Pix.GREEN])
 	elif w.hit() >= 0 and w.hit() != sel and int(w.d.raid_in) <= 1 and Isles.PLANS.has(it):
 		out.append(["%s IS LEFT TO COMMAND THEN. CHANCES: %d%%" % [w.title(w.hit()), roundi(w.alone(w.hit()) * 100.0)], Color(1.0, 0.45, 0.38)])

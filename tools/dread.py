@@ -5,7 +5,7 @@ Metres, drawn at size 1. The ships' water lies at z = 0, midships at y = 0, the 
 (game/flagship.gd says where they sit: BIG, FIVES, QUADS there are the same places as here)."""
 import math
 
-from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, NAVY, OCHRE, ORANGE, RUST, SAND, SLATE, SMOKE, STEEL, WHITE, Part, bar, roundel)
+from shapes import (AMBER, CRIMSON, GLASS, GLOW, NAVY, OCHRE, ORANGE, SAND, SLATE, SMOKE, STEEL, WHITE, Part, bar, roundel)
 
 PALE, MIST, BLUE, INK = (.72, .77, .82), (.55, .62, .69), (.27, .41, .58), (.10, .16, .29)
 TEAK, TEAK2, IRON, BOOT, RED = (.60, .47, .33), (.52, .40, .28), (.30, .33, .38), (.09, .10, .13), (.47, .13, .12)

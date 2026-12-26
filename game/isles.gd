@@ -62,7 +62,7 @@ func _init(from := {}) -> void:
 static func fresh(no: int, luck: int) -> Isles:
 	var r := RandomNumberGenerator.new()
 	r.seed = luck
-	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "bombers": -1, "dark": false, "pad": 1, "auto": true, "auto_routes": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
+	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "bombers": -1, "dark": false, "pad": 1, "auto": true, "auto_routes": true, "auk": 1.0, "big": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
 	var others := NAMES.keys()
 	others.erase(HOME)
 	for n in 4000:
@@ -130,7 +130,9 @@ func _mend() -> bool:
 			d[k] = 0
 	if not _number(d.get("pad")):
 		d["pad"] = int(d.day)
-	for k: String in ["auto", "auto_routes", "knows"]:
+	if not _number(d.get("auk")):                     # (before 1.8 there was no battleship)
+		d["auk"] = 1.0
+	for k: String in ["auto", "auto_routes", "knows", "big"]:
 		if not d.get(k) is bool:
 			d[k] = true
 	if not _number(d.get("bombers")) or int(d.bombers) >= MANY:
@@ -521,7 +523,9 @@ func _run_over(i: int, hunted: bool, res: Dictionary, says: Array) -> void:
 	d["ran_from"] = -1 if hunted else i
 	if not hunted:
 		says.append(["THE CONVOY IS THROUGH: %d OF %d" % [n, of] if won else ("WE LOST MOST OF THE CONVOY" if n > 0 else "WE LOST THE CONVOY"), "good" if won else "bad"])
-		Supply.escorted(self, i, part, says)
+		if res.has("auk"):
+			Supply.auk_back(self, res, says)
+		Supply.escorted(self, i, part, says, res.has("auk"))
 	elif not won:
 		says.append(["THEIR SUPPLIES REACHED %s" % title(i), "bad"])
 	else:
@@ -709,6 +713,6 @@ func _gather(r: RandomNumberGenerator, says: Array) -> void:
 	d.raid_in = 2
 	d["dark"] = r.randf() < DARK
 	d.knows = int(d.sky_theirs) > 0 or r.randf() < 0.5
-	d.force = clampi(3 + int(int(d.day) / 6.0) + (int(d.no) - 1) + int(int(d.sky_theirs) > 0), 3, 6)      # (with their satellite they know how many it takes)
+	d.force = clampi(3 + int(int(d.day) / 6.0) + (int(d.no) - 1) + int(int(d.sky_theirs) > 0), 3, 6) - int(not d.big)      # (with their satellite they know how many it takes)
 	if int(d.sky_ours) > 0:
 		says.append(["OUR SATELLITE SEES SHIPS: THEY COME FOR %s IN TWO DAYS" % title(i), "bad"])

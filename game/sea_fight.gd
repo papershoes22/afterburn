@@ -19,13 +19,14 @@ const WHAT := {"skimmers": "TORPEDO PLANES", "divers": "DIVE BOMBERS", "boats": 
 const LONG := 6300.0              # how far the transports have to go ...
 const PACE := 15.0                # ... and how fast they are (m/s)
 const FAST := 34.0                # a torpedo
-const BIG_FAST := 640.0           # a big shell
+const BIG_FAST := 380.0           # a big shell: it climbs, hangs up there for a while, and comes down steeply
 const SCREEN := 95.0              # how wide one cloud of a smoke screen hides, and for how long
 const SCREEN_S := 48.0
 const NAMES: Array[String] = ["MARGUERITE", "OLD TOM", "SILVERFISH", "PATIENCE", "BOOKKEEPER", "LUCKY PENNY", "MILLSTONE", "DAISY MAY", "NIGHTINGALE", "HARD CHEESE"]
 const DYES := {"behemoth": Color(1.0, 0.22, 0.16), "cruiser": Color(1.0, 0.42, 0.72), "destroyer": Color(1.0, 0.86, 0.25), "auk": Color(1.0, 0.58, 0.16)}      # so that every ship knows its own splashes
 
 static var plan := {}             # what has been drawn for the next run: draw()
+static var plans := {}            # ... for each of the three ways, as long as he stands before the chart
 
 var g: Game
 var on := false
@@ -75,12 +76,28 @@ static func draw(which: String) -> void:
 	plan = {"lane": which, "sky": (l.sky as Array).pick_random(), "deck": deck}
 
 
-## What the mission is made of (Game.begin puts it over its entry in the list).
-static func mission() -> Dictionary:
+## The chart is laid out: another day at sea on each of the three ways.
+static func lay_out() -> void:
+	for l in ORDER:
+		draw(l)
+		plans[l] = plan
+	plan = plans[ORDER[randi() % 3]]
+
+
+static func turn_to(step: int) -> void:
+	plan = plans[ORDER[posmod(ORDER.find(plan.lane) + step, 3)]]
+
+
+## What the mission is made of: its entry in the list, and over it the way he picked. (Every other mission stays as it is.)
+static func mission(its: Dictionary) -> Dictionary:
+	if its.get("id", "") != "auk":
+		return its
 	if plan.is_empty():
 		draw(ORDER.pick_random())
 	var l: Dictionary = LANES[plan.lane]
-	return {"day": plan.sky[0], "murk": plan.sky[1], "night": plan.sky[2], "spot": [(l.mid as Vector2).x, (l.mid as Vector2).y], "sea": plan.lane}
+	var out := its.duplicate()
+	out.merge({"day": plan.sky[0], "murk": plan.sky[1], "night": plan.sky[2], "spot": [(l.mid as Vector2).x, (l.mid as Vector2).y], "sea": plan.lane}, true)
+	return out
 
 
 # ---------------------------------------------------------------- it begins
@@ -117,7 +134,10 @@ func begin(which: String, n: int, deck: Array, hard := 0.5) -> void:
 	for w: String in deck:
 		due.append([t, w])
 		t += 62.0 if w != "cruiser" else 78.0
-	due.append([minf(t, 345.0), "behemoth"])
+	var big := true                                   # (in the island war it can be at the bottom already)
+	if g.data.has("isle"):
+		big = bool(g.data.isle.run.get("big", true))
+	due.append([minf(t, 345.0), "behemoth" if big else "cruiser"])
 	due.append([104.0 + randf_range(-8, 8), "event"])
 	due.append([212.0 + randf_range(-8, 8), "event"])
 	g.skill = hard
@@ -231,7 +251,7 @@ func _event() -> void:
 				if first:
 					told["wait"] = age + 42.0
 				else:
-					told["left"] = true)
+					told["left"] = age + 100.0)               # (then they have mended it themselves)
 		"narrows":
 			g.say("a11")
 			ask("A SHORT CUT. MAYBE MINES", ["CUT ACROSS", "A minute saved. One in three hits a mine."], ["STAY IN THE LANE", "Slow and safe."], func(first: bool) -> void:
@@ -418,7 +438,7 @@ func _convoy(dt: float, puff: bool) -> void:
 			if many("lost") * 2 > ships.size():
 				g.lose("a51")
 			continue
-		var limps: bool = i == lame and (told.has("left") or not told.has("wait") or age < float(told.wait))
+		var limps: bool = i == lame and age < float(told.get("left", told.get("wait", 1e9)))
 		var at := heart + slot(i) + course * 140.0
 		var fast := pace + clampf((heart + slot(i) - f.position).dot(course) * 0.03, -4.0, 4.0)
 		_sail(f, at, minf(fast, 8.5) if limps else fast, dt, puff)
@@ -473,6 +493,8 @@ func _raid(dt: float) -> void:
 			raid.remove_at(i)
 			continue
 		q.t += dt
+		if q.has("gone") and q.t > float(q.gone):
+			f.fled = true                             # (Game._foes lets it go once it is far away)
 		var it: Foe = q.to if is_instance_valid(q.to) else null
 		if it == null or not it.alive() or it.side != 0:
 			it = _pick(f.position)
@@ -518,10 +540,7 @@ func _skim(q: Dictionary, f: Foe, it: Foe, dt: float) -> void:
 		Snd.at("splash", f.position, g.cam, 0.0)
 		q.act = "out"
 		q.way = lead.normalized().rotated(Vector3.UP, [-1.1, 1.1].pick_random())
-		f.fled = false
-		get_tree().create_timer(9.0).timeout.connect(func() -> void:
-			if is_instance_valid(f) and f.alive():
-				f.fled = true)
+		q["gone"] = q.t + 9.0
 
 
 ## High in, then nearly straight down.
@@ -546,9 +565,7 @@ func _dive(q: Dictionary, f: Foe, it: Foe, dt: float) -> void:
 		bombs.append([f.position, (at - f.position) / secs + Vector3.UP * 0.5 * Craft.G * secs])
 		q.act = "out"
 		q.way = Vector3(f.ahead().x, 0, f.ahead().z).normalized().rotated(Vector3.UP, randf_range(-0.9, 0.9))
-		get_tree().create_timer(11.0).timeout.connect(func() -> void:
-			if is_instance_valid(f) and f.alive():
-				f.fled = true)
+		q["gone"] = q.t + 11.0
 
 
 ## Fifty knots, zigzag, two torpedoes, and away.
@@ -663,6 +680,14 @@ func _bombs(dt: float) -> void:
 
 # ---------------------------------------------------------------- the big shells
 
+## In which direction a big shell has to leave to come down there. (As Post.shot_at, for something slower that flies further.)
+static func shot_at(from_at: Vector3, to: Vector3) -> Vector3:
+	var secs := from_at.distance_to(to) / BIG_FAST
+	for n in 3:
+		secs = from_at.distance_to(to + Vector3.UP * 0.5 * Craft.G * secs * secs) / BIG_FAST
+	return (to + Vector3.UP * 0.5 * Craft.G * secs * secs - from_at).normalized()
+
+
 ## A pillar of water as high as a mast, in the colour of whoever fired.
 func column(at: Vector3, high: float, dye: Color) -> void:
 	at.y = 0.5
@@ -703,7 +728,7 @@ func _worth(_f: Foe, _from: Vector3) -> float:
 
 
 func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
-	if b.y > 90.0 and a.y > 90.0:
+	if b.y > 70.0 and a.y > 70.0:
 		return false
 	var ours: bool = s[7] == 0
 	var could: Array[Foe] = g.foes.duplicate() if ours else targets()
@@ -718,7 +743,7 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.bang(q, 1.3 if s[6] > 60.0 else 0.8)
 		g.fx.debris(q, 7, 40.0, 1.6, Color(0.30, 0.30, 0.34))
 		if f == g.ship.foe:
-			g.ship.hit(float(s[6]) * 0.052, q, "shell", (s[1] as Vector3).normalized())
+			g.ship.hit(float(s[6]) * 0.031, q, "shell", (s[1] as Vector3).normalized())
 			if s[9]:
 				(s[9] as Rival).saw(0.0)
 		elif ours:

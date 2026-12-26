@@ -159,7 +159,7 @@ static func _hull(h: Hud, c: Control, tall: float) -> void:
 static func _convoy(h: Hud, c: Control, w: float, tall: float) -> void:
 	var s := h.g.ship
 	var sea := s.sea
-	var r := Rect2(w - 84, tall - 57, 80, 44)
+	var r := Rect2(w - 84, tall - 66, 80, 53)
 	Pix.panel(c, r, BACK, EDGE)
 	var p := r.position + Vector2(4, 4)
 	Pix.text(c, p, "CONVOY", Pix.DIM)
@@ -175,9 +175,28 @@ static func _convoy(h: Hud, c: Control, w: float, tall: float) -> void:
 	var done := clampf((sea.heart - sea.from).dot(sea.way) / SeaFight.LONG, 0.0, 1.0)
 	c.draw_rect(Rect2(p + Vector2(0, 23), Vector2(72, 3)), Color(0.2, 0.22, 0.28, 0.8))
 	c.draw_rect(Rect2(p + Vector2(0, 23), Vector2(roundf(72.0 * done), 3)), Pix.GOLD)
+	var jet := s.jet
+	Pix.text(c, p + Vector2(0, 38), "JET", Pix.DIM)
+	Pix.text(c, p + Vector2(38, 38), "LOST" if not jet.there else ("READY" if jet.wait <= 0.0 else "%d S" % ceili(jet.wait)), Pix.RED if not jet.there else (Pix.GREEN if jet.wait <= 0.0 else Pix.DIM))
 	Pix.text(c, p + Vector2(0, 29), "SMOKE", Pix.DIM)
 	for i in Flagship.SMOKES:
 		c.draw_rect(Rect2(p + Vector2(38 + i * 10, 30), Vector2(7, 5)), Pix.PAPER if i < s.smokes else Color(0.2, 0.22, 0.28, 0.8))
+
+
+## The same in three lines, for the captain in his jump jet. Returns where the next line goes.
+static func from_the_air(h: Hud, c: Control, y: float) -> float:
+	var s := h.g.ship
+	Pix.text(c, Vector2(8, y), "AUK", Pix.BLUE)
+	Pix.bar(c, Vector2(48, y + 1), 10, clampf(s.hull / 100.0, 0.0, 1.0), Pix.BLUE if s.hull > 40.0 else Pix.RED)
+	var off := s.foe.position.distance_to(h.g.player.position) if is_instance_valid(s.foe) else 0.0
+	Pix.text(c, Vector2(104, y), "%.1f KM" % (off / 1000.0), Pix.GREEN if off < DeckJet.NEAR else Pix.DIM)
+	Pix.text(c, Vector2(8, y + 10), "CONVOY", Pix.BLUE)
+	for i in s.sea.ships.size():
+		c.draw_rect(Rect2(48 + i * 9, y + 12, 7, 4), {"": Pix.PAPER, "through": Pix.GREEN, "lost": Color(0.45, 0.20, 0.20)}[s.sea.fate[i]])
+	if s.jet.act == "out" and off < DeckJet.NEAR:
+		Pix.text(c, Vector2(8, y + 20), "%s: LAND ON HER" % Main.key("seat"), Pix.GREEN)
+		return y + 30.0
+	return y + 20.0
 
 
 ## Which way a torpedo comes from, as an arrow round the middle, and how long there is to turn.
@@ -209,7 +228,7 @@ static func _card(h: Hud, c: Control, w: float, tall: float) -> void:
 	var q: Dictionary = h.g.ship.sea.card
 	if q.is_empty():
 		return
-	var y := tall - 78.0
+	var y := tall - 80.0
 	var x := roundf(w * 0.5)
 	var wide := 122.0
 	Pix.panel(c, Rect2(x - wide - 4, y - 13, wide * 2 + 8, 13), Color(Pix.FIRE, 0.92), Color(0.55, 0.20, 0.05))
@@ -220,7 +239,7 @@ static func _card(h: Hud, c: Control, w: float, tall: float) -> void:
 		Pix.panel(c, r, Color(0.04, 0.05, 0.10, 0.88), EDGE)
 		Pix.text(c, r.position + Vector2(5, 5), a[0], Pix.GOLD)
 		var l := Pix.wrap(a[1], 20)
-		for k in mini(l.size(), 2):
+		for k in mini(l.size(), 3):
 			Pix.text(c, r.position + Vector2(5, 16 + k * 9), l[k], Pix.PAPER)
-		Pix.text(c, r.position + Vector2(r.size.x - 4, 35), Main.key("swap_back") if i == 0 else Main.key("swap"), Pix.DIM, 1, 2)
+		Pix.text(c, Vector2(r.position.x + r.size.x * 0.5, y - 25), ("< %s" % Main.key("swap_back")) if i == 0 else ("%s >" % Main.key("swap")), Pix.PAPER, 1, 1)
 	c.draw_rect(Rect2(x - wide - 4, y + 45, roundf((wide * 2 + 8) * clampf(float(q.left) / float(q.of), 0.0, 1.0)), 2), Pix.FIRE)

@@ -2,9 +2,9 @@ AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
-plane that goes to space, and a rocket whose boosters come home. Twenty-one
-planes, thirty-two missions, four towns you can take apart, and one long
-war for eight islands that change hands.
+plane that goes to space, a rocket whose boosters come home, and the last
+battleship. Twenty-one planes, thirty-three missions, four towns you can
+take apart, and one long war for eight islands that change hands.
 
 
 STARTING IT (Linux PC)
@@ -189,6 +189,11 @@ SUBMARINES        They hunt your supply ships. A white streak on the water
                   to fire they have to come up.
 ATTACKS           Crates also buy one more landing ship, a destroyer, or
                   bombers that are there before you.
+GREAT AUK         ESCORT OUR SUPPLIES asks whether you fly or take the last
+                  battleship. She burns three fuel, and the convoy takes
+                  three times as much. What breaks on her stays broken for
+                  some days. Sunk, she is gone. Sink BEHEMOTH, and their
+                  landings have one ship less.
 MAKE A GUN        In BUILD DEFENSES. Two steps for every gun and launcher:
 BETTER            they load faster, aim better, zoom closer and take
                   more hits.
@@ -224,7 +229,7 @@ their headquarters: bring something heavy.
 
 THE WAR
 -------
-Nineteen missions, all open from the start. The first eight take the
+Twenty missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -257,6 +262,34 @@ LAST PLANE OUT    Three transports on a strip at night, and robots coming
 
 Each of these lands has a runway of ours. When you need bombs there,
 that's where you land.
+
+
+THE LAST BATTLESHIP
+-------------------
+The last mission of THE WAR. Five transports have to get through, and a
+ninety-year-old museum ship, GREAT AUK, goes with them. You are her captain.
+Pick one of three ways through; no two trips are alike. At the end comes
+BEHEMOTH, who is bigger than you are. Half of the transports are enough.
+
+Press the left stick in (N) to go from the bridge to the big guns, to the
+flak, and back. Whatever you don't sit at, her crew works, less well. The
+left stick or the arrow keys steer her from everywhere.
+
+THE BIG GUNS      Aim at the gold ring. One barrel first (right bumper,
+                  Space): see where it comes down, and the ring closes.
+                  Then all that are loaded (right trigger, left mouse
+                  button). Your splashes are orange.
+THEIR SHELLS      Each salvo falls closer. Turn hard, or make smoke (D-pad
+                  up, R), and they have to begin again. Shells that strike
+                  her at a slant bounce off.
+TORPEDOES         A white line in the water. Turn the bow towards it.
+                  D-pad left (Y): the whole convoy turns away.
+WHAT IS BROKEN    Turrets, engine, rudder, radar, fires, water. D-pad down
+                  (F): what the damage party does first.
+THE JUMP JET      D-pad right (T): fly it yourself, her crew runs the ship.
+                  Near her, the seat button brings you down. By hand onto
+                  the pad is worth points. There is only one.
+CHOICES           D-pad left or right. Say nothing, and the mate decides.
 
 
 FREE FIRE

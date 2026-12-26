@@ -3,7 +3,7 @@ extends Node3D
 ## GREAT AUK, the last battleship: three turrets with three barrels each, ten smaller guns, light flak, and whoever is told to run her. The left stick steers her
 ## from every seat. The seats (seats.at = "ship"; the same button goes round): "guns" = the director high up on the tower, "flak" = the flak director,
 ## "bridge" = outside, the whole ship before one's eyes. What nobody sits at, its own crews work, less well. Where she is hit decides what breaks. The
-## battle round her: sea_fight.gd. What she looks like: hulk.gd. Everything on the panel: ship_panel.gd.
+## battle round her: sea_fight.gd. What she looks like: hulk.gd. Everything on the panel: ship_panel.gd. The jump jet on her stern: deck_jet.gd.
 
 const SEATS: Array[String] = ["guns", "flak", "bridge"]
 const TITLES := {"guns": "MAIN BATTERY", "flak": "FLAK DIRECTOR", "bridge": "THE BRIDGE"}
@@ -22,7 +22,9 @@ const PLACES: Array[String] = ["BOW", "MIDSHIPS", "STERN"]
 
 var g: Game
 var sea: SeaFight
+var jet: DeckJet
 var on := false                   # is she part of this mission?
+var away := false                 # he has taken the jump jet, and she looks after herself
 var foe: Foe                      # her hull, for whoever shoots at her
 var hulk: Hulk
 var seat := "bridge"
@@ -80,6 +82,7 @@ var foam := 0.0
 var sinking := -1.0
 var hits := 0
 var salvos := 0
+var shells := 0                   # so many of the big ones he has fired himself
 
 
 func _init(game: Game) -> void:
@@ -87,6 +90,7 @@ func _init(game: Game) -> void:
 	sea = SeaFight.new(game)
 	add_child(sea)
 	eye = ShellCam.new(game, self)
+	jet = DeckJet.new(game)
 
 
 func has() -> bool:
@@ -95,7 +99,7 @@ func has() -> bool:
 
 ## He is aboard, at one of her posts (and not in the air).
 func aboard() -> bool:
-	return on and g.seats.at == "ship"
+	return on and not away
 
 
 func afloat() -> bool:
@@ -174,6 +178,9 @@ func step(s: Dictionary) -> bool:
 			return true
 		"last":                                       # what is said at the end
 			g.say("a34" if sea.last_word == "sunk" else "a33")
+			if aboard():                              # outside, with the transports behind her
+				sit(2)
+				orbit = Vector2(0.75, 0.10)
 			_salute()
 	return true
 
@@ -197,6 +204,9 @@ func _begin(s: Dictionary) -> void:
 	hulk = Hulk.new("auk", false)
 	foe.body.add_child(hulk)
 	foe.mats.append_array(hulk.mats)
+	away = false
+	jet.reset()
+	jet.park(hulk)
 	sea.begin(g.data.sea, int(s.get("ships", 5)), s.get("deck", SeaFight.plan.get("deck", ["skimmers", "boats", "destroyers", "divers", "cruiser"])), g.data.skill)
 	hull = 100.0 * float(g.data.isle.run.get("auk", 1.0)) if isle else 100.0
 	head = atan2(-way.x, -way.z)
@@ -210,9 +220,9 @@ func _begin(s: Dictionary) -> void:
 	g.ferry = null
 
 
-## Where she belongs when nobody says otherwise: ahead of the transports and to one side.
+## Where she belongs when nobody says otherwise: beside the transports, so that he has them before his eyes.
 func _station() -> Vector3:
-	return sea.course * 260.0 + sea.course.cross(Vector3.UP) * 380.0
+	return sea.course * -260.0 + sea.course.cross(Vector3.UP) * 380.0
 
 
 func sit(i: int) -> void:
@@ -230,6 +240,50 @@ func sit(i: int) -> void:
 		pitch = 0.16
 	g.say_feed(TITLES[seat], Pix.PAPER)
 	Snd.play("whoosh", -12.0, 1.2)
+
+
+## In the hangar: she lies in the waters he is looking at, in the weather of today.
+func pose() -> void:
+	var l: Dictionary = SeaFight.LANES[SeaFight.plan.lane]
+	var p := g.player
+	p.body.add_child(Hulk.new("auk", false))
+	p.speed = 0.0
+	p.vel = Vector3.ZERO
+	p.position = Vector3((l.mid as Vector2).x, 0, (l.mid as Vector2).y)
+	p.face(Vector3.RIGHT.rotated(Vector3.UP, -deg_to_rad(float(l.dir))))
+	p.show_body(0.0, g.fx.now)
+	g.world.set_day(SeaFight.plan.sky[0])
+	g.vapor.visible = false
+
+
+# ---------------------------------------------------------------- what game.gd asks
+
+## Is it her he moves right now, or the crane that has his jet? Then nobody flies.
+func flies(dt: float) -> bool:
+	if aboard():
+		work(dt)
+		return true
+	if away and jet.moves(dt):
+		g.veil.tick(dt)
+		return true
+	return false
+
+
+## Won or lost while he is aboard: everybody watches for a while (she goes down slowly), then come the results.
+func ended(dt: float) -> bool:
+	if not aboard():
+		return false
+	var secs := 11.0 if sinking >= 0.0 else (9.0 if g.state == "won" else 6.0)
+	if g.state in ["won", "lost"] and g.state_t > secs and g.state_t - dt <= secs:
+		g.over.emit(g.result(g.state == "won" or g.data.has("isle") and g.beach.reached()))
+	return true
+
+
+## Somebody shoots at him: that is, at her.
+func struck(dmg: float) -> bool:
+	if aboard():
+		hit(dmg * 0.02, g.player.position, "bullet")
+	return aboard()
 
 
 # ---------------------------------------------------------------- every frame
@@ -278,6 +332,8 @@ func work(dt: float) -> void:
 		yaw = wrapf(yaw - d.x, -PI, PI)
 		pitch = clampf(pitch + d.y, -0.38 if seat == "guns" else -0.30, 0.30 if seat == "guns" else 1.35)
 	_orders()
+	if away:                                          # (he has just walked over to the jet)
+		return
 	match seat:
 		"guns":
 			_find_mark()
@@ -314,6 +370,8 @@ func _orders() -> void:
 	if left:
 		sea.turn_away()
 		g.used["shipturn"] = true
+	elif right:
+		jet.launch()
 	if way < 0:
 		_smoke()
 	elif way > 0:
@@ -382,6 +440,7 @@ func tick(dt: float) -> void:
 	sea.tick(dt)
 	if not is_instance_valid(foe):
 		return
+	jet.tick(dt)
 	if sinking >= 0.0:
 		_go_under(dt)
 		return
@@ -393,6 +452,8 @@ func tick(dt: float) -> void:
 	_puffs(dt)
 	_put()
 	hulk.tick(dt, g.fx.now)
+	if g.state == "won":
+		orbit.x = wrapf(orbit.x + dt * 0.09, -PI, PI)
 	hulk.dish.visible = not (aboard() and seat == "guns")      # (it would turn right before his eyes)
 	eye.tick(dt)
 	_teach()
@@ -524,7 +585,7 @@ func _lay_guns(dt: float, mine: bool) -> void:
 	for i in 3:
 		out[i] = maxf(float(out[i]) - dt * (2.4 if PARTY[party] == "guns" else 1.0) * (2.0 if sea.help == "divers" else 1.0), 0.0)
 		var from := hulk.turrets[i].global_position + foe.att.y * 2.5
-		var way := b * Post.shot_at(from, at)
+		var way := b * SeaFight.shot_at(from, at)
 		var face := atan2(way.x, -way.z)
 		var lift := clampf(asin(clampf(way.y, -1.0, 1.0)), -0.03, 0.7)
 		var can := hulk.bears(i, face) and float(out[i]) <= 0.0
@@ -627,11 +688,12 @@ func _shoot(i: int, k: int, at: Vector3, mine: bool) -> void:
 	var loose := lerpf(1.6, 0.85, fix) * (1.0 if mine else CREW)
 	var wrong := dist * bias * (1.0 - fix) if is_instance_valid(mark) else 0.0
 	at += along * (wrong + randfn(0.0, dist * 0.0085 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0042 * loose)
-	var way := Post.shot_at(from, at)
+	var way := SeaFight.shot_at(from, at)
 	var s := sea.fire(from, way * SeaFight.BIG_FAST, HIT, 0, SeaFight.DYES.auk)
 	if mine and (k == 1 or volley == 1):              # (the camera goes with the middle barrel's)
 		eye.sent(s)
 	g.fired += 1
+	shells += 1
 	hulk.fired(i, k)
 	var out_there := (hulk.turrets[i].global_basis * Vector3(0, 0, -1)).normalized().lerp(way, 0.6).normalized()
 	g.fx.puff(from + out_there * 5.0, out_there * 40.0, 16.0, 34.0, 0.14, Color(1.0, 0.84, 0.56), 5)
@@ -684,8 +746,8 @@ func _flak(dt: float) -> void:
 		heat = 1.0
 		jammed = true
 		Snd.play("jam", -4.0)
-	var way := dir()
-	var side := 0 if way.dot(foe.att.x) > 0.0 else 1
+	var side := 0 if dir().dot(foe.att.x) > 0.0 else 1
+	var at := g.cam.position + dir() * 1500.0         # (every gun stands somewhere else: they all point at the same place)
 	var close := deg_to_rad(3.6)
 	var it: Foe = null
 	for f in g.foes:                                  # a little help, as for every other gunner
@@ -693,15 +755,15 @@ func _flak(dt: float) -> void:
 			var to := g.lead_to(f)
 			if to.length() < 2300.0 and dir().angle_to(to) < close:
 				close = dir().angle_to(to)
-				way = to.normalized()
+				at = g.player.position + to
 				it = f
 	next_five += 1
 	var q: Node3D = hulk.quads[(next_five % 4) * 2 + side]
-	_tracer(q.global_position + Vector3.UP * 2.0, way, 6.0, true)
+	_tracer(q.global_position + Vector3.UP * 2.0, (at - q.global_position - Vector3.UP * 2.0).normalized(), 6.0, true)
 	if next_five % 6 == 0:                            # and in between the heavy ones, which burst by themselves near a plane
 		var n: Node3D = hulk.fives[(next_five / 6 % 5) * 2 + side]
 		var far_off := (it.position - foe.position).length() if it else 1500.0
-		_heavy(n, way, far_off)
+		_heavy(n, (at - n.global_position - Vector3.UP * 2.2).normalized(), far_off)
 	Snd.play("gun", -10.0, randf_range(0.60, 0.70))
 	g.shake = maxf(g.shake, 0.10)
 
@@ -716,7 +778,7 @@ func _tracer(from: Vector3, way: Vector3, dmg: float, his: bool) -> void:
 	s.fat = 0.7
 	s.tall = 12.0
 	s.col = Color(1.0, 0.80, 0.42)
-	s.counts = his
+	s.counts = false                                  # (the accuracy is about the big guns)
 	g.shots.append(s)
 
 
@@ -814,14 +876,12 @@ func _crews(dt: float) -> void:
 			five_t[s] = randf_range(0.42, 0.62)
 			next_five += 1
 			var n: Node3D = hulk.fives[(next_five % 5) * 2 + s]
-			var lead := off + best.vel * (dist / 720.0) + Fx.anywhere() * dist * 0.030
-			if best.kind == "sea":
-				lead += Vector3.UP * (0.5 * Craft.G * pow(dist / 720.0, 2.0) * 0.0 + 1.0)
+			var lead := best.position - n.global_position + best.vel * (dist / 720.0) + Fx.anywhere() * dist * 0.030
 			_heavy(n, lead.normalized(), dist)
 		if quad_t[s] <= 0.0 and dist < QUAD_REACH * see:
 			quad_t[s] = 0.11
 			var n: Node3D = hulk.quads[(randi() % 4) * 2 + s]
-			var lead := off + best.vel * (dist / Stage.GUN_FAST)
+			var lead := best.position - n.global_position + best.vel * (dist / Stage.GUN_FAST)
 			n.global_basis = Basis.looking_at(lead.normalized(), foe.att.y)
 			_tracer(n.global_position + Vector3.UP * 1.5, lead.normalized(), 3.4, false)
 			if randf() < 0.3:
@@ -849,6 +909,7 @@ func hit(dmg: float, at: Vector3, what: String, from := Vector3.ZERO) -> void:
 			hull -= dmg
 			return
 	hull -= dmg
+	g.hurt_by[what] = float(g.hurt_by.get(what, 0.0)) + dmg
 	foe.blink = 0.5
 	g.shake = maxf(g.shake, 0.55 + dmg * 0.04)
 	g.hurt = minf(g.hurt + 0.15 + dmg * 0.02, 0.8)
@@ -904,6 +965,7 @@ func _repairs(dt: float) -> void:
 	for i in 3:
 		if float(fire[i]) > 0.0:
 			hull -= float(fire[i]) * 0.26 * dt
+			g.hurt_by["fire"] = float(g.hurt_by.get("fire", 0.0)) + float(fire[i]) * 0.26 * dt
 			fire[i] = clampf(float(fire[i]) + (0.012 if fire[i] > 0.6 else 0.0) * dt - hose * dt, 0.0, 1.6)
 			if randf() < dt * (3.0 + 9.0 * float(fire[i])):
 				var p := foe.position + foe.att * Vector3(randf_range(-9, 9), 12.0 if i != 1 else 18.0, [-70.0, 4.0, 78.0][i] + randf_range(-26, 26))
@@ -947,14 +1009,20 @@ func _salute() -> void:
 	var t := 0.4
 	for i in sea.ships.size():
 		if sea.fate[i] == "through" and is_instance_valid(sea.ships[i]) and sea.ships[i].alive():
-			var it := sea.ships[i]
+			var who := sea.ships[i].get_instance_id()
 			get_tree().create_timer(t).timeout.connect(func() -> void:
-				if is_instance_valid(it) and it.alive():
+				var it := instance_from_id(who) as Foe
+				if it and it.alive():
 					Snd.at("horn", it.position, g.cam, 6.0)
 					for n in 5:
 						g.fx.puff(it.position + Vector3.UP * 20.0, Vector3(randf_range(-9, 9), randf_range(48, 72), randf_range(-9, 9)), 1.8, 3.0, randf_range(1.8, 2.8), [Color(1.0, 0.45, 0.15), Color(1.0, 0.95, 0.8), Color(0.4, 0.8, 1.0)][n % 3], 1, -14.0, 0.5))
 			t += randf_range(0.7, 1.3)
 	get_tree().create_timer(t).timeout.connect(func() -> void: Snd.play("horn2", 0.0))
+
+
+## For the page with the results.
+func tally() -> Array:
+	return [sea.many("through"), sea.ships.size(), maxf(hull, 0.0), hits, shells, sea.last_word]
 
 
 ## The grade: how she looks, how many came through, and whether the big one is at the bottom.
@@ -984,6 +1052,8 @@ func _teach() -> void:
 		now = "shellcam"
 	elif seat == "flak" and not g.used.has("shipflak"):
 		now = "shipflak"
+	elif not g.used.has("shipjet") and sea.age > 45.0 and jet.ready_now():
+		now = "shipjet"
 	elif not g.used.has("shipsmoke") and sea.rivals.any(func(r: Rival) -> bool: return r.fix > 0.6):
 		now = "shipsmoke"
 	elif not g.used.has("shipparty") and float(fire[0]) + float(fire[1]) + float(fire[2]) + float(water[0]) + float(water[1]) + float(water[2]) > 0.7:

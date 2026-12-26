@@ -5,7 +5,7 @@ extends Node
 
 const KINDS := {
 	"destroyer": {"range": 2350.0, "reach": 3500.0, "load": 6.5, "barrels": 3, "dmg": 34.0, "fast": 16.5, "turn": 0.050, "learn": 0.030, "fish": 2, "tough": 1.15},
-	"cruiser": {"range": 3250.0, "reach": 4700.0, "load": 10.0, "barrels": 6, "dmg": 60.0, "fast": 14.5, "turn": 0.034, "learn": 0.030, "fish": 0, "tough": 1.9},
+	"cruiser": {"range": 3250.0, "reach": 4700.0, "load": 11.0, "barrels": 6, "dmg": 60.0, "fast": 14.5, "turn": 0.034, "learn": 0.030, "fish": 0, "tough": 1.9},
 	"behemoth": {"range": 3700.0, "reach": 5800.0, "load": 14.0, "barrels": 8, "dmg": 112.0, "fast": 13.5, "turn": 0.026, "learn": 0.028, "fish": 0, "tough": 1.0},
 }
 
@@ -159,7 +159,7 @@ func _aim(dt: float) -> void:
 		s._once("a27")
 	var secs := dist / SeaFight.BIG_FAST
 	var there := it.position + it.vel * secs
-	var dir := Post.shot_at(f.position + Vector3.UP * 10.0, there)
+	var dir := SeaFight.shot_at(f.position + Vector3.UP * 10.0, there)
 	if hulk:
 		var l := f.frame.inverse() * dir
 		var face := atan2(l.x, -l.z)
@@ -223,7 +223,7 @@ func _shoot(i: int) -> void:
 	var along := off.normalized()
 	var loose := lerpf(1.7, 0.9, fix) * lerpf(1.35, 0.85, g.skill)
 	var at := it.position + it.vel * secs + Vector3.UP * 6.0 + along * (dist * bias * (1.0 - fix) + randfn(0.0, dist * 0.013 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0085 * loose)
-	var dir := Post.shot_at(from, at)
+	var dir := SeaFight.shot_at(from, at)
 	s.fire(from, dir * SeaFight.BIG_FAST, k.dmg, 1, SeaFight.DYES[kind], self)
 	var big := 1.0 if kind == "destroyer" else (1.5 if kind == "cruiser" else 2.6)
 	g.fx.puff(from, dir * 30.0, 6.0 * big, 12.0 * big, 0.13, Color(1.0, 0.86, 0.6), 5)

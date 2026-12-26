@@ -115,7 +115,7 @@ func _glass() -> void:
 			var p := Vector2(w * 0.5, h * 0.45) + Vector2.from_angle(a) * r
 			Pix.line(c, p, p + Vector2.from_angle(a) * r * 0.30, Color(1, 1, 1, 0.20 * g.mist))
 	if g.seats.gunning():
-		if g.seats.dome():
+		if g.seats.dome() or g.ship.aboard():
 			_weather(c, w, h)
 		return
 	if g.state in ["fly", "eject", "chute", "pickup", "crash"] and g.player.position.y < 3000.0:
@@ -501,7 +501,7 @@ func _corner(c: Control, w: float) -> void:
 func _landing(c: Control, y: float) -> float:
 	var b := g.beach
 	if g.ship.on:                                     # (ship_panel.gd has them)
-		return y
+		return y if g.ship.aboard() else ShipPanel.from_the_air(self, c, y)
 	if b.on in ["landing", "convoy"]:
 		for i in b.ships.size():
 			Pix.text(c, Vector2(8, y), "SHIP %d" % (i + 1), Pix.BLUE if b.fate[i] != "lost" else Pix.DIM)
@@ -1078,7 +1078,7 @@ func _marks(c: Control) -> void:
 			elif f.side == 1:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
 			elif d > 60.0 and not f.mode in ["parked", "ashore"]:
-				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if not f.type in ["lander", "freighter", "airlift"] else "SHIP %d" % (g.beach.ships.find(f) + 1), Color(col, 0.8), 1, 1)      # (the number of its bar)
+				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if not f.type in ["lander", "freighter", "airlift"] else (g.ship.sea.named[g.beach.ships.find(f)] if g.ship.on else "SHIP %d" % (g.beach.ships.find(f) + 1)), Color(col, 0.8), 1, 1)      # (the number of its bar)
 		elif f == his:
 			_edge(c, p, Color.WHITE, w, base_y, 8.0)
 		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander", "freighter", "airlift"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
@@ -1566,6 +1566,8 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"shipflak": "HOLD %s: ALL GUNS ON THIS SIDE.  THE GOLD RINGS" % Main.key("fire"),
 		"shipsmoke": "THEY FIND THE RANGE.  TURN, OR %s: SMOKE" % Main.key("flap_up"),
 		"shipparty": "%s: FIRES, PUMPS OR GUNS FIRST" % Main.key("flap_down"),
+		"shipjet": "%s: TAKE THE JUMP JET ON THE STERN" % Main.key("swap"),
+		"jethome": "NEAR THE SHIP, %s: LAND ON HER" % Main.key("seat"),
 		"shipcard": "%s OR %s: YOUR CHOICE" % [Main.key("swap_back"), Main.key("swap")],
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],

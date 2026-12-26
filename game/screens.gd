@@ -12,7 +12,7 @@ const WAYS := [
 const ORDER: Array[int] = [3, 1, 2, 0]                     # how the four are listed; the first is what we suggest
 
 const GIVE_UP := "START A NEW WAR"
-const WAR_PAGES: Array[String] = ["isles", "orders", "sure", "with", "route", "how", "load"]      # those that lie on the war's map
+const WAR_PAGES: Array[String] = ["isles", "orders", "sure", "with", "route", "how", "load", "beside"]      # those that lie on the war's map
 
 var m: Main
 var up := false
@@ -65,6 +65,8 @@ func _ready() -> void:
 ## The hangar: pick a plane for the sortie. It stands in for the title's jet behind the screen.
 func show_hangar(which: int) -> void:
 	pick = which
+	if at_sea():
+		SeaFight.lay_out()
 	var about := _about()
 	fleet = Planes.fleet(about.get("only", []))
 	var names := []
@@ -78,6 +80,16 @@ func show_hangar(which: int) -> void:
 			at = i
 	_open("hangar", names, at)
 	m.game.show_plane(fleet[at].id)
+
+
+## Is it the battleship's mission? Then the ways through are chosen here, and not planes.
+func at_sea() -> bool:
+	return pick >= 0 and pick < Sorties.FREE and Sorties.LIST[pick].id == "auk"
+
+
+## The same page for a run of the island war, where the way and the weather are given.
+func _sails() -> bool:
+	return at_sea() or pick == Sorties.ISLE and Orders.data.has("sea")
 
 
 ## What the hangar has to know about the mission that was picked.
@@ -250,6 +262,12 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 		m.save["place"] = Sorties.place
 		t = maxf(t, 0.3)
 		Snd.play("move", -10.0, 1.1)
+	elif page == "hangar" and at_sea():
+		if step != Vector2i.ZERO:
+			SeaFight.turn_to(step.x if step.x != 0 else step.y)
+			t = maxf(t, 0.3)
+			Snd.play("move", -10.0, 1.1)
+			m.game.show_plane("auk")
 	elif page == "hangar" and step != Vector2i.ZERO:
 		sel = posmod(sel + (step.x if step.x != 0 else step.y), items.size())
 		t = maxf(t, 0.3)
@@ -262,7 +280,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	if step.x != 0 and page == "options":
 		_turn(step.x)
 	if step.x != 0 and page == "controls":
-		sheet = posmod(sheet + step.x, 3)
+		sheet = posmod(sheet + step.x, 4)
 		Snd.play("move", -10.0)
 	if ok and t > 0.25:
 		_ok()
@@ -308,6 +326,12 @@ func _ok() -> void:
 				show_orders()
 		"orders", "load": _order(it)
 		"with": _give(it)
+		"beside":
+			if it == "auk" and Supply.why_no_auk(m.isles) != "":
+				Snd.play("empty", -6.0)
+				return
+			asked["auk"] = it == "auk"
+			_fly_order()
 		"how":
 			if it == "fly":
 				_fly_order()
@@ -417,6 +441,8 @@ func _order(what: String) -> void:
 		asked = {"at": chart.sel, "plan": what, "with": []}
 		if what in ["sat", "lift"]:
 			_open("how", ["fly", "leave"])
+		elif what == "escort" and Supply.auk_here(m.isles):
+			_open("beside", ["plane", "auk"])
 		elif not _show_with():
 			_fly_order()
 
@@ -480,7 +506,7 @@ func _no() -> void:
 		"isles": show_title()
 		"orders": show_isles(chart.sel)
 		"sure": show_orders()
-		"with": show_orders(asked.plan)
+		"with", "beside": show_orders(asked.plan)
 		"how": _open("load", ["sat", "lift"], int(asked.plan == "lift"))
 		"load": show_orders("rocket")
 		"route": show_orders("send")
@@ -561,14 +587,14 @@ func _draw() -> void:
 		"controls": _controls(w, h)
 		"debrief": _debrief(w, h)
 		"ending": _ending(w, h)
-		"isles", "orders", "sure", "with", "route", "how", "load", "fort", "map": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
+		"isles", "orders", "sure", "with", "route", "how", "load", "beside", "fort", "map": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
 		"isle_debrief": _isle_debrief(w, h)
 		"isle_end": _isle_end(w, h)
 	if page == "hangar":
-		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    UP DOWN: TOWN" if pick == Sorties.FREE else "< >: CHOOSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    UP DOWN: TOWN" if pick == Sorties.FREE else ("< >: WAY THROUGH" if at_sea() else "< >: CHOOSE"), Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "isles":
 		Pix.text(self, Vector2(mid, h - 11), "ARROWS: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")] if not Main.by_pad else "STICK: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
-	elif page in ["orders", "sure", "with", "route", "how", "load"]:
+	elif page in ["orders", "sure", "with", "route", "how", "load", "beside"]:
 		Pix.text(self, Vector2(mid, h - 11), "UP DOWN: CHOOSE    %s: %s    %s: BACK" % [Main.key("ok"), "TICK" if page == "with" and it_is_extra() else "DO IT", Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "fort":
 		var how: String = {"list": "UP DOWN: CHOOSE    %s: DO IT    %s: BACK", "place": ("ARROWS" if not Main.by_pad else "STICK") + ": MOVE    %s: BUILD IT HERE    %s: BACK", "take": "ARROWS: CHOOSE    %s: TAKE IT DOWN    %s: BACK", "better": "ARROWS: CHOOSE    %s: MAKE IT BETTER    %s: BACK"}[fort.mode]
@@ -580,7 +606,7 @@ func _draw() -> void:
 	elif page == "map":
 		Pix.text(self, Vector2(mid, h - 11), "WHITE FRAME: LAND THERE    GOLD: WHERE YOU ARE SENT", Pix.DIM, 1, 1)
 	elif page == "controls":
-		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "THE BATTLESHIP", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "wave":
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page != "title":
@@ -707,7 +733,7 @@ func _sorties(w: float, h: float) -> void:
 	if unlocked(first + sel):
 		Pix.text(self, Vector2(px + 100, 124), s.name, Pix.GOLD, 1, 1)
 		var when: String = {"dawn": "DAWN", "noon": "MIDDAY", "afternoon": "AFTERNOON", "sunset": "SUNSET", "storm": "STORM", "night": "NIGHT", "ash": "UNDER SMOKE", "burning": "MIDNIGHT", "dusk": "DUSK", "heat": "THE HEAT OF THE DAY",
-			"polar": "A SHORT DAY", "whiteout": "SNOWSTORM", "steam": "AFTER THE RAIN", "rain": "NIGHT, RAIN"}[s.day]
+			"polar": "A SHORT DAY", "mist": "FOG", "sand": "SANDSTORM", "monsoon": "MONSOON", "whiteout": "SNOWSTORM", "steam": "AFTER THE RAIN", "rain": "NIGHT, RAIN"}[s.day]
 		Pix.text(self, Vector2(px + 100, 135), when, Pix.DIM, 1, 1)
 		var lines := Pix.wrap(s.brief, 31)
 		for i in lines.size():
@@ -763,6 +789,9 @@ func _options(w: float, h: float) -> void:
 func _hangar(w: float, h: float) -> void:
 	var p: Dictionary = fleet[sel]
 	var mid := roundf(w * 0.5)
+	if _sails():
+		_way_through(w, h, p, mid)
+		return
 	draw_rect(Rect2(0, 0, w, 30), Color(0.03, 0.04, 0.09, 0.62))
 	Pix.text(self, Vector2(mid, 9), "CHOOSE YOUR PLANE" if fleet.size() > 1 else "YOUR PLANE FOR THIS ONE", Pix.PAPER, 1, 1)
 	if pick == Sorties.FREE:
@@ -839,6 +868,48 @@ func _hangar(w: float, h: float) -> void:
 			draw_rect(Rect2(ax - s * i * 1.0, h * 0.44 - i, 1, i * 2 + 1), Color(1, 1, 1, 0.8))
 
 
+## The battleship before she puts to sea: which of the three ways, what the weather is like there today, and who has been seen.
+func _way_through(w: float, h: float, p: Dictionary, mid: float) -> void:
+	var l: Dictionary = SeaFight.LANES[SeaFight.plan.lane]
+	draw_rect(Rect2(0, 0, w, 30), Color(0.03, 0.04, 0.09, 0.62))
+	Pix.text(self, Vector2(mid, 9), "CHOOSE THE WAY THROUGH" if at_sea() else str(Orders.data.name), Pix.PAPER, 1, 1)
+	Pix.text(self, Vector2(mid, 19), l.name, Pix.FIRE, 1, 1)
+	for i in 3 if at_sea() else 0:
+		draw_rect(Rect2(mid - 15 + i * 10 + 2, 34, 6, 3), Pix.FIRE if SeaFight.ORDER[i] == SeaFight.plan.lane else Color(0.75, 0.80, 0.88, 0.5))
+	var y := h - 121.0
+	draw_rect(Rect2(0, y - 6, w, h - y + 6), Color(0.03, 0.04, 0.09, 0.70))
+	draw_rect(Rect2(0, y - 6, w, 1), Color(Pix.FIRE, 0.9))
+	var x := maxf(mid - 205.0, 8.0)
+	Pix.text(self, Vector2(x, y), p.name, Pix.PAPER, 2)
+	Pix.text(self, Vector2(x, y + 20), p.role, Pix.FIRE)
+	var lines := Pix.wrap(p.text, 33)
+	for i in lines.size():
+		Pix.text(self, Vector2(x, y + 33 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
+	Pix.text(self, Vector2(x, y + 82), "278 M   34 KNOTS   9 BIG GUNS", Pix.DIM)
+	Pix.text(self, Vector2(x, y + 92), "10 SMALLER ONES   32 FOR FLAK", Pix.DIM)
+	var bx := mid + 12.0
+	Pix.text(self, Vector2(bx, y), l.name, Pix.GOLD)
+	lines = Pix.wrap(l.text, 32)
+	for i in lines.size():
+		Pix.text(self, Vector2(bx, y + 12 + i * 10), lines[i], Color(0.82, 0.85, 0.92))
+	Pix.text(self, Vector2(bx, y + 46), "TODAY", Pix.DIM)
+	Pix.text(self, Vector2(bx + 46, y + 46), SeaFight.plan.sky[3], Pix.PAPER)
+	Pix.text(self, Vector2(bx, y + 58), "SEEN", Pix.DIM)
+	var seen := []                                    # what has been reported: most of it, never all
+	for k: String in (SeaFight.plan.deck as Array).slice(0, 4):
+		if not SeaFight.WHAT[k] in seen:
+			seen.append(SeaFight.WHAT[k])
+	for i in seen.size():
+		Pix.text(self, Vector2(bx + 46, y + 58 + i * 10), seen[i], Pix.PAPER)
+	Pix.text(self, Vector2(bx + 46, y + 58 + seen.size() * 10), "AND SOMETHING BIG" if at_sea() or m.isles.d.big else "BEHEMOTH IS GONE", Pix.RED if at_sea() or m.isles.d.big else Pix.GREEN)
+	if not at_sea():
+		return
+	for s: float in [-1.0, 1.0]:
+		var ax := mid + s * (mid - 14.0)
+		for i in 7:
+			draw_rect(Rect2(ax - s * i * 1.0, h * 0.44 - i, 1, i * 2 + 1), Color(1, 1, 1, 0.8))
+
+
 func _controls(w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))
 	var mid := roundf(w * 0.5)
@@ -866,8 +937,11 @@ func _controls(w: float, h: float) -> void:
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
 		flying[2][1] = "Air brake. On the ground: wheel brakes"
-	var rows: Array = [flying, fighting, guns][sheet]
-	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS"][sheet], Pix.FIRE, 1, 1)
+	var ship := [["steer", "The wheel: left and right. Up and down: faster, slower"], ["seat", "To the big guns, the flak, the bridge. In the jet: land"], ["aim", "Look round, aim"],
+		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
+		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
+	var rows: Array = [flying, fighting, guns, ship][sheet]
+	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "THE BATTLESHIP"][sheet], Pix.FIRE, 1, 1)
 	for i in rows.size():
 		var y := 43.0 + i * (16.0 if rows.size() < 13 else (15.0 if rows.size() < 14 else 14.0))
 		var label: String = Main.key(rows[i][0])
@@ -885,7 +959,7 @@ func _debrief(w: float, h: float) -> void:
 	_rank(mid)
 	Pix.text(self, Vector2(mid, 24), "SORTIE COMPLETE" if won else ("SHOT DOWN" if endless else "SORTIE FAILED"), Pix.PAPER if won else Pix.RED, 2, 1)
 	Pix.text(self, Vector2(mid, 45), "WAVE %d" % int(res.wave) if endless else Sorties.LIST[res.sortie].name, Pix.FIRE, 1, 1)
-	var war: bool = int(res.get("razed", 0)) + int(res.get("broken", 0)) > 0
+	var war: bool = int(res.get("razed", 0)) + int(res.get("broken", 0)) > 0 and (res.get("ship", []) as Array).is_empty()
 	var list := _wrecked(res.get("wrecked", {}))      # what it was that came down
 	Pix.panel(self, Rect2(mid - 120, 60, 240, 100 + (list.size() * 10 + 6 if war and not list.is_empty() else 0)), Color(0.05, 0.06, 0.11, 0.88))
 	var long := "%d:%02d" % [int(res.time) / 60, int(res.time) % 60]
@@ -899,6 +973,9 @@ func _debrief(w: float, h: float) -> void:
 	if not (res.get("booster", []) as Array).is_empty():
 		var x: Array = res.booster
 		rows = [["HIGHEST POINT", "%.0f KM" % (x[0] / 1000.0)], ["TOUCHDOWN", "%.1f M/S" % x[1]], ["FROM THE MIDDLE", "%.1f M" % x[2]], ["TIME", long], ["SCORE", str(int(res.score))]]
+	if not (res.get("ship", []) as Array).is_empty():
+		var x: Array = res.ship
+		rows = [["TRANSPORTS THROUGH", "%d OF %d" % [x[0], x[1]]], ["GREAT AUK", "HULL %d%%" % roundi(x[2]) if x[2] > 0.0 else "SUNK"], ["BEHEMOTH", {"sunk": "SUNK", "away": "GOT AWAY"}.get(x[5], "NOT SEEN")], ["BIG GUNS", "%d HITS OF %d" % [x[3], x[4]]], ["SCORE", str(int(res.score))]]
 	for i in rows.size():
 		if t < 0.25 + i * 0.16:
 			break

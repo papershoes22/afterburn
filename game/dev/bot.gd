@@ -266,9 +266,7 @@ func _play(g: Game, dt: float) -> void:
 			TYPE_FLOAT: p[k] = 0.0
 			TYPE_VECTOR2: p[k] = Vector2.ZERO
 			TYPE_VECTOR3: p[k] = Vector3.ZERO
-	if g.ship.aboard():
-		if g.state == "fly":
-			_captain(g, dt * fast)
+	if g.ship.on and _at_sea(g, dt * fast):
 		return
 	view_t += dt * fast
 	if o.has("head"):                                 # --head 0.4,0.1: look that way
@@ -299,9 +297,7 @@ func _play(g: Game, dt: float) -> void:
 		p.look = fmod(g.step_t, 5.0) > 2.0            # (letting go now and then: right after a drop the same button is the bomb camera)
 	elif g.state == "fly" and (g.landing or home):
 		_land(g, dt * fast)
-	if g.state != "fly" or g.landing or home:
-		return
-	if o.has("lose"):
+	if g.state != "fly" or g.landing or home or o.has("lose"):
 		return
 	if g.seats.at in ["guns", "post"]:
 		_gunner(g, dt * fast)
@@ -439,6 +435,24 @@ var one_t := 0.0
 var post_t := 0.0
 
 
+## Aboard the battleship, or on the way home to her in the jump jet. (Out there he flies like everybody else.)
+func _at_sea(g: Game, dt: float) -> bool:
+	if g.ship.aboard():
+		if g.state == "fly":
+			_captain(g, dt)
+		return true
+	if g.state != "fly":
+		return false
+	if g.ship.jet.act == "out" and g.ship.jet.out_t < 45.0 and g.hull > 45.0:
+		return false
+	if g.ship.jet.act == "out":                       # enough: back to the ship
+		var off := g.ship.foe.position - g.player.position
+		g.pad.seat = off.length() < 1300.0
+		_to(g, Vector3(off.x, 0, off.z).normalized() + Vector3.UP * clampf((380.0 - g.player.position.y) / 900.0, -0.25, 0.25), 2.0)
+		_hands(g)
+	return true
+
+
 ## Runs the battleship the way somebody would who has understood her: into torpedoes, out of a salvo's way, one barrel before all nine. --clumsy 0.02: a bad shot,
 ## who doesn't turn either.
 func _captain(g: Game, dt: float) -> void:
@@ -477,6 +491,9 @@ func _captain(g: Game, dt: float) -> void:
 	var boats := g.foes.filter(func(f: Foe) -> bool: return f.type == "stinger" and f.alive() and not f.fled and f.position.distance_to(s.foe.position) < 1900.0)
 	var big := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and f.kind == "sea" and not f.shut and f.type != "stinger")
 	var want := "flak" if not air.is_empty() or not boats.is_empty() else ("guns" if not big.is_empty() else "bridge")
+	if o.has("jet") and s.sea.age > float(o.jet) and s.jet.ready_now() and s.jet.trips < 2 and s.sea.card.is_empty() and s.sea.afloat().size() > 0:      # --jet 40: he flies himself after so many seconds
+		p.swap = true
+		return
 	if s.seat != want and post_t <= 0.0:
 		post_t = 0.6
 		p.seat = true
@@ -1104,6 +1121,10 @@ func after(dt: float) -> void:
 		ended = true
 		m.screens.res["hurt"] = m.game.hurt_by
 		print("AB RESULT ", JSON.stringify(m.screens.res))
+		if m.game.ship.on:
+			var s := m.game.ship
+			print("AB SEA %s hull %d water %.1f %s, through %d lost %d of %d, big one %s, deck %s, help %s, salvos %d hits %d of %d, hurt by %s" % ["WON" if m.screens.res.won else "LOST", int(s.hull), s.water[0] + s.water[1] + s.water[2], "SUNK" if s.sinking >= 0.0 else "afloat",
+				s.sea.many("through"), s.sea.many("lost"), s.sea.ships.size(), s.sea.last_word, ",".join(SeaFight.plan.deck), s.sea.help, s.salvos, s.hits, m.game.fired, str(m.game.hurt_by)])
 	if ended:
 		end_t += dt
 	if (ended and end_t > (2.5 if o.has("shots") else 0.1)) or clock > float(o.get("secs", "400")) or float(frames) * dt > float(o.get("secs", "400")) * 2.0 + 60.0:

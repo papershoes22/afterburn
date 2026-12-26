@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Twenty-one planes, thirty-two missions, four
+takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home, and the last battleship. Twenty-one planes, thirty-three missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (73 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -172,7 +172,7 @@ island is their headquarters: bring something heavy.
 
 ![A street in Port Vesper](pictures/robots.png)
 
-**The War** on the title screen: nineteen missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: twenty missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -264,6 +264,34 @@ In the **Albatross**, the **Vulture** and the **Pelican** press N (or the left s
 seats, on its back and under its belly, with guns that turn all the way round: press again. The plane keeps flying by itself; the arrow keys or the left
 stick still turn it and make it climb. Aim at the gold ring in front of a fighter, not at the fighter. **Long Way Home** is a whole
 mission from back there.
+
+## The last battleship
+
+![GREAT AUK fires a broadside](pictures/battleship.png)
+
+**The Last Battleship**, under *The War*: five transports have to get through, and a ninety-year-old museum ship is all that is left to go with them.
+You are her captain. Pick one of three ways through (the page says what the weather is like there today, and most of what has been seen), and no two trips
+are alike: torpedo planes, dive bombers, torpedo boats, destroyers, submarines, a cruiser, and at the end BEHEMOTH, who is bigger than you are.
+You win if at least half of the transports get through.
+
+Press the left stick in (N on a keyboard) to go from the bridge to the big guns, to the flak, and back. Whatever you don't sit at, her crew works, less well.
+The left stick or the arrow keys steer her from everywhere.
+
+- **The big guns.** Nine barrels in three turrets that need time to turn. Aim at the gold ring. The range is only a guess at first: fire one barrel
+  (right bumper, Space), see where it comes down, and the ring closes. Then fire everything that is loaded (right trigger, left mouse button). Every ship
+  colors her own splashes: yours are orange.
+- **Follow your shell,** hear the spotter, zoom in steps: all as at the coast guns.
+- **Don't let them find yours.** Their salvos come closer and closer. Turn hard, or make smoke (D-pad up, R), and they have to begin again.
+- **Show them the bow or a slant,** and most shells bounce off the armor. Your broadside has all nine guns, but it is a big target.
+- **Torpedoes** leave a white line. Turn the bow towards them, and they run past. D-pad left (Y) turns the whole convoy away.
+- **What is hit breaks:** turrets, engines, rudder, radar. Fires eat her up, water slows her down. D-pad down (F) says what the damage party does first.
+- **The jump jet on her stern** (D-pad right, T): fly it yourself while her crew runs the ship. Near her, the seat button brings you back down; landing on
+  the pad by hand is worth points. There is only one.
+- **Choices.** Wait for the one with engine trouble? Take the short cut with the old mines? D-pad left or right. Say nothing, and the mate decides.
+
+**In the island war** she lies at Haven, as long as the refinery is yours. *Escort our supplies* asks whether you fly or take her: she burns three fuel, half a
+rocket, but command loads three times as much. What breaks on her stays broken until the dock has mended it, and if she sinks, she is gone for that war. Sink
+BEHEMOTH, and every landing of theirs has one ship less.
 
 ## Finding your way, and your target
 
