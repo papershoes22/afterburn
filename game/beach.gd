@@ -1,12 +1,12 @@
 class_name Beach
 extends Node3D
-## What only the missions of the island war have: our landing ships and the transports behind them, their landing ships, our own flak, the
-## flight to the island, and the flag. orders.gd writes the steps, isles.gd gets the result (report).
+## What only the missions of the island war have: our landing ships and the transports behind them, their landing ships, everything we have built
+## on the island (and its electricity), the flight there, and the flag. orders.gd writes the steps, isles.gd gets the result (report).
 
 const DEEP := -4.0                # a landing ship needs so much water
 const LANES := [0.0, -90.0, 90.0, -180.0, 180.0, -270.0, 270.0, -360.0, 360.0]
 const OUT := 2500.0               # so far off the beach our ships come into the story
-const LOSE_AT := 2                # so many of their ships ashore, and the island is gone
+const BUILT := {"flak": "flak", "coast": "coast", "sam": "sam", "radar": "mast", "power": "gen", "tanks": "guard", "depot": "store"}      # Supply.KINDS -> Foe.TYPES
 const PARK := -56.0               # where a transport stops beside the runway
 
 var g: Game
@@ -26,10 +26,18 @@ var taken := false
 var held := false
 var pole: MeshInstance3D
 var crates: Array = []            # under their parachutes: [node, chute]
+var post: Post                    # the gun the player sits at, and the big shells
+var posts: Array[Foe] = []        # what we have built, in the order of the island's list
+var gear: Array[Foe] = []         # the oil field, the refinery, the launch site, the factory
+var escort: Foe                   # the destroyer that came along
+var out_of_power := false
+var field_gun: Foe                # a coast gun the crews have pulled to the beach, only for this battle
 
 
 func _init(game: Game) -> void:
 	g = game
+	post = Post.new(game)
+	add_child(post)
 
 
 # ---------------------------------------------------------------- the place
@@ -40,14 +48,14 @@ static func find(c: Vector3) -> Array:
 	for free: float in [7200.0, 6000.0, 4900.0, 3900.0]:
 		for i in 72:
 			var to := Vector2.from_angle(i * TAU / 72.0)
-			var at := _edge(c, to, 0.0, free)
-			if at < float(best[1]) - 200.0 * float(best[2] > free) and at < free - 2600.0 and maxf(_edge(c, to, -200.0, free), _edge(c, to, 200.0, free)) < at + 420.0:
+			var at := edge_of(c, to, 0.0, free)
+			if at < float(best[1]) - 200.0 * float(best[2] > free) and at < free - 2600.0 and maxf(edge_of(c, to, -200.0, free), edge_of(c, to, 200.0, free)) < at + 420.0:
 				best = [to, at, free]
 	return best
 
 
 ## Coming in from the open sea in this lane: how far from the middle there is no water any more.
-static func _edge(c: Vector3, to: Vector2, beside: float, free: float) -> float:
+static func edge_of(c: Vector3, to: Vector2, beside: float, free: float) -> float:
 	var off := to.orthogonal() * beside
 	var r := free
 	while r > 60.0:
@@ -61,7 +69,7 @@ func look() -> void:
 	if found:
 		return
 	found = true
-	var b := find(g.middle)
+	var b: Array = g.data.isle.way if g.data.has("isle") and g.data.isle.has("way") else find(g.middle)      # (they come where our guns see least: cover.gd)
 	way = b[0]
 	edge = b[1]
 	open = b[2]
@@ -76,7 +84,7 @@ func room() -> float:
 ## The lanes that are water all the way in, for so many ships that start so far out.
 func _lanes(n: int, far: float) -> Array:
 	look()
-	var good: Array = LANES.filter(func(x: float) -> bool: return _edge(g.middle, way, x, edge + far) < edge + 700.0)
+	var good: Array = LANES.filter(func(x: float) -> bool: return edge_of(g.middle, way, x, edge + far) < edge + 700.0)
 	if good.is_empty():
 		good = [0.0]
 	var many := good.size()
@@ -103,7 +111,7 @@ func begin() -> void:
 				(m.material_override as ShaderMaterial).set_shader_parameter("ground_k", 1.0)
 			m.position = at + Vector3(0, 0.3, 0)
 			add_child(m)
-	_flag("flag" if isle.plan in ["sea", "beach"] else "flag_x")
+	_flag("flag_x" if isle.plan in ["blind", "cut", "low", "raid"] else "flag")
 
 
 func _flag(which: String) -> void:
@@ -122,11 +130,21 @@ func step(s: Dictionary) -> bool:
 	if s.has("trip"):
 		return _trip(float(s.trip))
 	if s.has("ours"):
-		_our_guns(int(s.ours))
+		_our_posts()
+		return true
+	if s.has("man"):
+		_pull_a_gun()
+		if not post.man():
+			g.lose("i33")
+		return true
+	if s.has("bombed"):
+		_bombers_were_here(float(s.bombed))
 		return true
 	if s.has("landing"):
 		if on == "":
 			_send_ours(int(s.landing), int(s.planes), int(s.force))
+			if s.get("destroyer", false):
+				_send_destroyer()
 		return _landed()
 	if s.has("take"):
 		_take()
@@ -136,7 +154,7 @@ func step(s: Dictionary) -> bool:
 		return true
 	if s.has("repelled"):
 		g.goal_of = "invader"
-		if fate.count("") > 0 or fate.count("ashore") >= LOSE_AT or g.state != "fly":
+		if fate.count("") > 0 or fate.count("ashore") >= lose_at() or g.state != "fly":
 			return false
 		held = true
 		due.clear()
@@ -183,17 +201,149 @@ func _trip(far: float) -> bool:
 	return true
 
 
-## Our own flak on an island of ours.
-func _our_guns(n: int) -> void:
+# ---------------------------------------------------------------- what we have built
+
+## Everything on an island of ours, where the map shows it.
+func _our_posts() -> void:
+	look()
+	var sea := Vector3(way.x, 0, way.y)
+	for p: Array in g.data.isle.posts:
+		posts.append(_put(BUILT[p[0]], p[1], sea))
+	for q: Array in g.data.isle.gear:
+		gear.append(_put(q[0], Vector2(q[1], q[2]), Vector3.FORWARD.rotated(Vector3.UP, float(q[3]) if q.size() > 3 else 0.0)))
+	relight(true)
+
+
+## MAN THE GUNS, but no big gun of ours sees the beach they are coming to: the crews pull one there. (It has its own power, and is no part of
+## the island afterwards.)
+func _pull_a_gun() -> void:
+	var isle: Dictionary = g.data.isle
+	var guns: Array = isle.posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])
+	if not out_of_power and guns.any(func(p: Vector2) -> bool: return Cover.under_fire(g.data.near, isle.way, [p]) > 90.0):
+		return
+	field_gun = _put("coast", Cover.best_for(g.data.near, isle.way, isle.posts), Vector3(way.x, 0, way.y))
+	_say_once("i44")
+
+
+func _put(type: String, p: Vector2, to: Vector3) -> Foe:
+	var f := g.spawn(type, g.middle + Vector3(p.x, 0, p.y), to)
+	f.side = 0
+	f.settle()
+	f.show_body(0.0, g.fx.now)
+	return f
+
+
+func standing(what: String) -> int:
+	var n := 0
+	for f in posts:
+		n += int(is_instance_valid(f) and f.alive() and f.type == BUILT[what])
+	return n
+
+
+## Is there still enough electricity? (Everything that needs some goes dark together.)
+func relight(first := false) -> void:
+	if posts.is_empty():
+		return
+	var makes := 0
+	var needs := 0
+	for k: String in BUILT:
+		var each := int(Supply.KINDS[k].power)
+		makes += maxi(each, 0) * standing(k)
+		needs += maxi(-each, 0) * standing(k)
+	var now := needs > makes
+	if now == out_of_power and not first:
+		return
+	out_of_power = now
+	for i in posts.size():
+		var f := posts[i]
+		if is_instance_valid(f) and f.alive() and int(Supply.KINDS[g.data.isle.posts[i][0]].power) < 0:
+			f.dark = now
+			for m in f.mats:
+				m.set_shader_parameter("glow", -0.64 if now else 0.0)
+	if now:
+		g.say_feed("NO POWER: %s" % ("TOO MUCH HANGS ON THE GENERATORS" if first else "COAST GUNS, LAUNCHERS AND RADAR ARE DEAD"), Pix.RED)
+		if not first:
+			_say_once("i30")
+			Snd.play("empty", -4.0, 0.6)
+	elif not first:
+		g.say_feed("THE POWER IS BACK", Pix.GREEN)
+
+
+## Is there a radar for our launchers?
+func eyes() -> bool:
+	return standing("radar") > 0 and not out_of_power
+
+
+## Can this coast gun see that ship? (Asked now and then for each gun, not at every frame.)
+func in_sight(f: Foe, ship: Foe) -> bool:
 	var c := g.middle
-	for i in n:
-		var p: Vector2 = Orders.FLAK[i % Orders.FLAK.size()]
-		if i >= Orders.FLAK.size():
-			p = Vector2(-p.x * 1.55, p.y * 0.6)
-		var f := g.spawn("flak", c + Vector3(p.x, 0, p.y), Vector3.FORWARD)
-		f.side = 0
-		f.settle()
-		f.show_body(0.0, g.fx.now)
+	return Cover.sees(c, Vector2(f.position.x - c.x, f.position.z - c.z), "coast", Vector2(ship.position.x - c.x, ship.position.z - c.z), Cover.SHIP)
+
+
+func any_post() -> Foe:
+	var all := posts.filter(func(f: Foe) -> bool: return is_instance_valid(f) and f.alive())
+	return all.pick_random() if not all.is_empty() else null
+
+
+## What their bombers want most: the generators, then what the island is good for; null = the runway.
+func _dearest(i: int) -> Foe:
+	if i % 3 == 0:
+		for f in posts:
+			if is_instance_valid(f) and f.alive() and f.type == "gen":
+				return f
+	if i % 3 != 2 and not gear.is_empty() and is_instance_valid(gear[0]) and gear[0].alive():
+		return gear[0]
+	return null
+
+
+## One of their bombers has let go over this.
+func bombed(f: Foe) -> void:
+	var at := f.position
+	g.say_feed("BOMBS ON THE %s" % f.t.title, Pix.RED)
+	for i in 5:
+		var q := at + Vector3(randf_range(-55, 55), 3, randf_range(-55, 55))
+		var tw := create_tween()
+		tw.tween_interval(0.22 * i + 1.0)
+		tw.tween_callback(func() -> void:
+			g.fx.boom(q, 24.0)
+			g.bang(q, 1.0))
+	var last := create_tween()
+	last.tween_interval(1.5)
+	last.tween_callback(func() -> void:
+		for o: Foe in posts + gear:
+			if is_instance_valid(o) and o.alive() and o.position.distance_to(at) < 60.0:
+				g.harm(o, 9999.0, o.position, false))
+
+
+## Our bombers have been here before us: some of the guns are gone, and maybe there is a hole in the runway.
+func _bombers_were_here(share: float) -> void:
+	for f in g.foes.duplicate():
+		if f.side == 1 and f.alive() and (f.type in ["flak", "sam"] and randf() < share):
+			g.harm(f, 9999.0, f.position, false)
+	if randf() < 0.5:
+		for f in g.foes.duplicate():
+			if f.type == "runway" and f.alive() and randf() < 0.4:
+				g.harm(f, 9999.0, f.position, false)
+
+
+## So many of their ships ashore, and the island is gone: two, and one more for each group of tanks that still stands.
+func lose_at() -> int:
+	return 2 + standing("tanks")
+
+
+# ---------------------------------------------------------------- ships
+
+## One of our destroyers comes along and shoots at whatever goes for the landing ships.
+func _send_destroyer() -> void:
+	var f := g.spawn("destroyer", g._sea_spot(off(minf(OUT + 300.0, open - edge), 380.0), 30.0, 0), Vector3(-way.x, 0, -way.y))
+	f.side = 0
+	f.goal = _berth(700.0, 380.0)
+	f.mode = "sail"
+	f.cruise = 22.0
+	f.speed = f.cruise
+	escort = f
+	g.say_feed("OUR DESTROYER IS WITH THE SHIPS", Pix.BLUE)
+	_say_once("i35")
 
 
 ## Three ships of ours with everything an airfield needs, and the enemy's answer.
@@ -218,15 +368,29 @@ func _send_theirs(s: Dictionary) -> void:
 	for i in int(s.invasion):
 		_ship("lander_x", lanes[i], far + 130.0 * (i % 3) - 130.0)
 		ships[i].cruise *= clampf(far / float(s.far), 0.5, 1.0)      # (where there is less water they take their time)
+		if g.data.isle.plan == "guns":                # one after another
+			ships[i].cruise *= 1.0 - 0.45 * i / float(s.invasion)
+		elif i >= 3:                                  # the fourth and those after it are a second wave: five at once were more than anybody could stop
+			ships[i].cruise *= 0.62
 	g.goal_of = "invader"
 	due = [[2.0, "guard", int(s.escort)], [16.0, "jets", 1 + int(int(s.invasion) / 3.0)], [48.0, "bombers", int(s.bombers)], [95.0, "jets", 1 + int(int(s.invasion) / 4.0)]]
 	if int(s.invasion) > 4:
 		due.append([130.0, "bombers", 1])
+	if posts.size() > 2:                              # they have seen that somebody has been building
+		due.append([30.0, "raiders", 1 + int(posts.size() > 7)])
+	if field_gun == null and standing("coast") > 0 and not out_of_power and Cover.under_fire(g.data.near, g.data.isle.way, g.data.isle.posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])) < 40.0:
+		_say_once("i41")
+
+
+## So near the beach, so far beside the middle lane, but still on the water.
+func _berth(near: float, beside: float) -> Vector3:
+	var at := edge_of(g.middle, way, beside, minf(edge + 3600.0, open))
+	return off(maxf(near, at - edge + 140.0), beside)
 
 
 func _ship(type: String, beside: float, far: float) -> void:
 	var from := off(far, beside)
-	var at := _edge(g.middle, way, beside, edge + far)       # where this lane ends
+	var at := edge_of(g.middle, way, beside, edge + far)       # where this lane ends
 	if at > edge + 700.0 or at < 100.0:
 		at = edge
 	var f := g.spawn(type, from, Vector3(-way.x, 0, -way.y))
@@ -276,7 +440,7 @@ func _they_leave() -> void:
 
 ## Nobody can land here: they bombed it, or we did.
 func runway_gone() -> bool:
-	if g.data.isle.plan in ["sea", "beach"]:
+	if not g.data.isle.plan in ["blind", "cut", "low", "raid"]:
 		return not g.data.isle.strip or g.base_hits >= 2
 	return not g.data.isle.strip or g.count("runway") <= 2
 
@@ -285,6 +449,7 @@ func runway_gone() -> bool:
 
 func tick(dt: float) -> void:
 	_crates(dt)
+	post.tick(dt)
 	if on == "":
 		return
 	var goes_on := not g.state in ["won", "lost", "demo"]
@@ -311,7 +476,7 @@ func tick(dt: float) -> void:
 		elif f.mode == "ashore":
 			fate[i] = "ashore"
 			_ashore(f)
-	if goes_on and on == "invasion" and fate.count("ashore") >= LOSE_AT:
+	if goes_on and on == "invasion" and not held and fate.count("ashore") >= lose_at():
 		g.lose("i24" if not g.data.isle.last else "i26")
 
 
@@ -326,8 +491,8 @@ func _ashore(f: Foe) -> void:
 	else:
 		f.side = 0                                    # it has done what it came for: nothing to shoot at any more
 		f.tag = ""
-		g.say_feed("THEY ARE ASHORE  %d OF %d" % [n, LOSE_AT], Pix.RED)
-		if n < LOSE_AT:
+		g.say_feed("THEY ARE ASHORE  %d OF %d" % [n, lose_at()], Pix.RED)
+		if n < lose_at():
 			_say_once("i22")
 
 
@@ -342,7 +507,23 @@ func _landed() -> bool:
 	return fate.count("") == 0 and fate.count("ashore") > 0 and due.is_empty() and cargo.is_empty() and g.state == "fly"
 
 
-## Everything of ours that can be shot at.
+## Whatever of ours their rounds can hit now.
+func exposed() -> Array[Foe]:
+	if on == "landing":
+		var some := afloat()
+		if is_instance_valid(escort) and escort.alive():
+			some.append(escort)
+		return some
+	var out: Array[Foe] = []
+	for f in posts:
+		if is_instance_valid(f) and f.alive():
+			out.append(f)
+	if field_gun and field_gun.alive():
+		out.append(field_gun)
+	return out
+
+
+## Everything of ours that is on its way.
 func afloat() -> Array[Foe]:
 	var out: Array[Foe] = []
 	for i in ships.size():
@@ -368,7 +549,7 @@ func _comes(what: String, n: int) -> void:
 		"guard":                                      # gunboats beside their landing ships
 			for i in n:
 				var f := g.spawn("gunboat", g._sea_spot(off(minf(3200.0, open - edge - 300.0), 330.0 * (1.0 if i % 2 == 0 else -1.0)), 40.0, i), Vector3(-way.x, 0, -way.y))
-				f.goal = off(500.0, 420.0 * (1.0 if i % 2 == 0 else -1.0))
+				f.goal = _berth(500.0, 420.0 * (1.0 if i % 2 == 0 else -1.0))
 				f.mode = "sail"
 		"jets":
 			var from := off(minf(3600.0, open - edge)) + Vector3(randf_range(-700, 700), 620, randf_range(-700, 700))
@@ -384,7 +565,16 @@ func _comes(what: String, n: int) -> void:
 				var f := g.spawn("bomber", off(minf(5200.0, open - edge)) + Vector3(way.orthogonal().x * 160.0 * i, 560.0, way.orthogonal().y * 160.0 * i), Vector3(-way.x, 0, -way.y))
 				f.goal = g.field + Vector3(0, 520, 0)
 				f.tag = "invader"
-			_say_once("i21")
+				f.prey = _dearest(i + int(age > 100.0))
+				if f.prey:
+					f.goal = f.prey.position + Vector3(0, 520, 0)
+			_say_once("i32" if posts.any(func(f: Foe) -> bool: return is_instance_valid(f) and f.alive() and f.type == "gen") else "i21")
+		"raiders":                                    # fighters that go for the guns
+			var from := off(minf(3900.0, open - edge)) + Vector3(randf_range(-900, 900), 560, randf_range(-900, 900))
+			for i in n:
+				var f := g.spawn("viper", from + Vector3(way.orthogonal().x, 0, way.orthogonal().y) * 90.0 * i, Vector3(-way.x, 0, -way.y))
+				f.tag = "raider"
+				f.prey = any_post()
 		"cargo":
 			for i in n:
 				_send_cargo(i)
@@ -508,12 +698,25 @@ func _crates(dt: float) -> void:
 
 ## Has the day been won, whatever happens to the player afterwards?
 func reached() -> bool:
-	if on != "" and fate.count("") == 0 and (fate.count("ashore") < LOSE_AT if on == "invasion" else fate.count("ashore") > 0):
+	if rocket():
+		return g.trident.land_v > 0.0
+	if on != "" and fate.count("") == 0 and (fate.count("ashore") < lose_at() if on == "invasion" else fate.count("ashore") > 0):
 		return true
 	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0
 
 
+## Is this day about the big rocket?
+func rocket() -> bool:
+	return g.data.isle.plan in ["sat", "lift"]
+
+
+func _in_ruins(type: String) -> bool:
+	return gear.any(func(f: Foe) -> bool: return is_instance_valid(f) and f.type == type and not f.alive())
+
+
 func outcome() -> String:
+	if rocket():
+		return ("THE SATELLITE IS UP" if g.data.isle.plan == "sat" else "THE CRATES ARE ON THEIR WAY") + (", THE BOOSTER IS LOST" if g.trident.land_v <= 0.0 else "")
 	return ("%s HOLDS" if on == "invasion" else ("%s IS OURS" if taken or on == "landing" else "%s: ORDER CARRIED OUT")) % g.data.name
 
 
@@ -522,9 +725,19 @@ func report(won: bool) -> Dictionary:
 	won = won or reached()
 	var isle: Dictionary = g.data.isle
 	var out := {"won": won, "ships": 0, "of": 0, "planes": came, "guns": 0.0, "works": false, "cut": false}
-	if isle.plan in ["sea", "beach"]:
+	if rocket():
+		out["up"] = g.trident.dropped
+		return out
+	if not isle.plan in ["blind", "cut", "low", "raid"]:
 		out.cut = g.base_hits >= 2
 		out["through"] = fate.count("ashore")
+		out["site"] = isle.gives != "" and _in_ruins(Cover.GEAR[isle.gives][0][0])
+		out["works"] = bool(isle.works) and _in_ruins("works")
+		var gone := []
+		for i in posts.size():
+			if not is_instance_valid(posts[i]) or not posts[i].alive():
+				gone.append(i)
+		out["posts"] = gone
 		return out
 	if ships.size() > 0:
 		out.ships = fate.count("ashore")
@@ -536,4 +749,5 @@ func report(won: bool) -> Dictionary:
 	out.guns = 1.0 - float(left) / maxf(float(isle.defences), 1.0)
 	out.works = bool(isle.works) and g.count("works") == 0
 	out.cut = bool(isle.strip) and g.count("runway") <= 2
+	out["site"] = isle.gives != "" and g.count(Cover.GEAR[isle.gives][0][0]) == 0
 	return out

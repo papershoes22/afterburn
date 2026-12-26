@@ -328,6 +328,9 @@ func _front() -> void:
 	elif g.seats.dome() and g.state == "fly":
 		_marks(c)
 		_tail_sight(c, w, h)
+	elif g.seats.at == "post" and g.state == "fly":
+		_marks(c)
+		_post_sight(c, w, h)
 	elif g.scoped() > 0.0:
 		_eyepiece(c, w, h)
 	elif g.trident.has():
@@ -399,6 +402,10 @@ func _corner(c: Control, w: float) -> void:
 		Pix.text(c, Vector2(8, 7), "TRIES", Pix.DIM)
 		for i in 3:
 			c.draw_rect(Rect2(42 + i * 10, 7, 4, 8), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
+	elif g.beach.post.gun:
+		Pix.panel(c, Rect2(4, 4, 92, 14), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+		Pix.text(c, Vector2(8, 7), "GUN", Pix.DIM)
+		Pix.bar(c, Vector2(36, 8), 11, g.hull / float(g.plane.hull), Pix.RED if g.hull < g.plane.hull * 0.35 else Pix.PAPER)
 	elif k < 0.5:                                       # in the cockpit the right-hand screen says all this
 		Pix.panel(c, Rect2(4, 4, 92, 24), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 		Pix.text(c, Vector2(8, 7), "HULL", Pix.DIM)
@@ -454,6 +461,9 @@ func _corner(c: Control, w: float) -> void:
 		Pix.bar(c, Vector2(42, y + 1), 10, g.ferry.hp / g.ferry.full, Pix.BLUE)
 		y += 11
 	y = _landing(c, y)
+	if g.beach.out_of_power and g.state == "fly":
+		Pix.text(c, Vector2(8, y), "NO POWER", Pix.RED if fmod(seen, 0.8) < 0.5 else Pix.DIM)
+		y += 10.0
 	for f in g.foes:
 		if (f.type in ["vulture", "cruiser", "lev_core", "colossus"] or (f.type in ["hq", "pens", "dam"] and f.meant(g.goal_of))) and f.alive() and not f.shut and f.position.distance_to(g.player.position) < 3000.0:
 			var top := 0.0 if g.scoped() <= 0.0 else 12.0
@@ -481,7 +491,7 @@ func _landing(c: Control, y: float) -> float:
 				Pix.text(c, Vector2(48, y), "ASHORE" if b.fate[i] == "ashore" else "LOST", Pix.GREEN if b.fate[i] == "ashore" else Pix.RED)
 			y += 10.0
 	elif b.on == "invasion" and b.fate.count("ashore") > 0:
-		Pix.text(c, Vector2(8, y), "ASHORE  %d OF %d" % [b.fate.count("ashore"), Beach.LOSE_AT], Pix.RED)
+		Pix.text(c, Vector2(8, y), "ASHORE  %d OF %d" % [b.fate.count("ashore"), b.lose_at()], Pix.RED)
 		y += 10.0
 	return y
 
@@ -805,6 +815,61 @@ func _tail_sight(c: Control, w: float, h: float) -> void:
 	Pix.text(c, Vector2(w * 0.5, h - 13), "%s   %s: %s   %s: TURN AND CLIMB" % [Seats.DOMES[g.seats.at].name, Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name, Main.key("steer")], Color(Pix.DIM, 0.9), 1, 1)
 
 
+## One of the guns on our own island: its sight, how it is loaded, and what stands beside it. (post.gd)
+func _post_sight(c: Control, w: float, h: float) -> void:
+	var p := g.beach.post
+	if p.gun == null:
+		return
+	var mid := (Vector2(w, h) * 0.5).round()
+	var ready := p.wait <= 0.0 and not g.jammed
+	var tint := Color(1.0, 0.78, 0.38) if ready else Color(1.0, 0.50, 0.34, 0.85)
+	for o: Vector2 in [mid + Vector2.ONE, mid]:       # (a dark one behind it: it has to be seen before a bright sky, too)
+		_gun_sight(c, p.gun.type, o, tint if o == mid else Color(0.03, 0.03, 0.06, 0.75))
+	if p.gun.type == "coast":
+		for f in g.foes:                              # where the shell and the ship meet
+			if f.side == 1 and f.alive() and f.kind == "sea" and f.position.distance_to(g.player.position) < 4200.0:
+				var q := _see(Post.lead(g.player.position, f))
+				if q.z > 0.0:
+					_ring(c, Vector2(q.x + 1, q.y + 1).round(), 5.0, Color(0.03, 0.03, 0.06, 0.75))
+					_ring(c, Vector2(q.x, q.y).round(), 5.0, Pix.GOLD)
+	elif p.gun.type == "sam" and g.lock >= 1.0 and ready:
+		Pix.text(c, mid + Vector2(0, 40), "LOCKED", Pix.RED, 1, 1)
+	blips(c, map.position + map.size * 0.5, map.size)
+	Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
+	var y := h - 37.0
+	Pix.panel(c, Rect2(w - 97, y - 4, 93, 35), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.text(c, Vector2(w - 92, y), Post.GUNS[p.gun.type].name, Pix.PAPER)
+	if p.gun.type == "flak":
+		Pix.text(c, Vector2(w - 92, y + 10), "HEAT", Pix.DIM)
+		Pix.bar(c, Vector2(w - 62, y + 11), 10, g.heat, Pix.RED if g.jammed else Pix.GOLD)
+	else:
+		var all := Post.LOAD_S if p.gun.type == "coast" else Post.MISSILE_S
+		Pix.text(c, Vector2(w - 92, y + 10), "LOAD", Pix.DIM)
+		Pix.bar(c, Vector2(w - 62, y + 11), 10, clampf(1.0 - p.wait / all, 0.0, 1.0), Pix.GREEN if ready else Pix.GOLD)
+	Pix.text(c, Vector2(w - 92, y + 20), "%d GUNS LEFT" % p.usable().size() if p.usable().size() > 1 else "THE LAST GUN", Pix.DIM if p.usable().size() > 1 else Pix.RED)
+	Pix.text(c, Vector2(w * 0.5, h - 13), "%s: OTHER KIND   %s: NEXT GUN" % [Main.key("seat"), Main.key("swap")], Color(Pix.DIM, 0.9), 1, 1)
+
+
+func _gun_sight(c: Control, kind: String, o: Vector2, col: Color) -> void:
+	match kind:
+		"flak":
+			for r: float in [13.0, 34.0]:
+				var n := int(r * 2.6)
+				for i in n:
+					c.draw_rect(Rect2((o + Vector2.from_angle(i * TAU / n) * r).round(), Vector2.ONE), Color(col, col.a * (0.6 if r > 20.0 else 1.0)))
+			_cross(c, o, col)
+		"coast":                                      # a line with marks for how far to aim ahead
+			for s: float in [-1.0, 1.0]:
+				Pix.line(c, o + Vector2(s * 6, 0), o + Vector2(s * 74, 0), col)
+				for i in 5:
+					Pix.line(c, o + Vector2(s * (14 + i * 14), -3 if i % 2 else -2), o + Vector2(s * (14 + i * 14), 3 if i % 2 else 2), col)
+			Pix.line(c, o + Vector2(0, 6), o + Vector2(0, 34), col)
+			c.draw_rect(Rect2(o, Vector2.ONE), col)
+		"sam":
+			_bracket(c, o, 30.0, col, 8.0)
+			_cross(c, o, col)
+
+
 ## The gunship's picture: white hot, black hot or plain, three sights, three guns.
 func _gunner_picture(c: Control, w: float, h: float) -> void:
 	var s := g.seats
@@ -913,7 +978,8 @@ func _marks(c: Control) -> void:
 		var col := Pix.BLUE if f.side == 0 else (Pix.GOLD if f.meant(g.goal_of) or (g.goal_of == "" and f.type == "vulture") else Pix.RED)
 		var is_gun := f.type == "lev_gun"
 		var aim_here: bool = f.meant(g.goal_of) or f == g.mark or f == g.strike.pick
-		if f.kind == "site" and (f.side == 0 or not aim_here) and (f.side == 0 or d > 1500.0 or f.type in ["runway", "barracks", "store", "crane"]):      # a base has too many to frame them all
+		var known: bool = f.side == 1 and f.type in ["flak", "sam", "mast"] and g.data.get("seen", false)      # our satellite has found it
+		if f.kind == "site" and not known and (f.side == 0 or not aim_here) and (f.side == 0 or d > 1500.0 or f.type in ["runway", "barracks", "store", "crane"]):      # a base has too many to frame them all
 			continue
 		if p.z > 0.0 and p.x > 5 and p.x < w - 5 and p.y > 5 and p.y < base_y - 5:
 			if is_gun and d > 900.0:
@@ -1334,6 +1400,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
 		"trip": "HOLD %s: SKIP THE FLIGHT" % Main.key("look"),
+		"post": "%s: AIM  %s: FIRE  %s: ZOOM.  AHEAD OF THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire"), Main.key("zoom")],
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],
@@ -1364,7 +1431,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		return
 	var y := (h - 62.0 if not g.aim.on() or g.player.wheels else h - 22.0) if k < 0.35 else h - 89.0
 	if g.seats.gunning():
-		y = h - 34.0
+		y = h - 34.0 if g.seats.at != "post" else h - 66.0
 	if g.trident.has():
 		y = h - 92.0
 	if g.scoped() > 0.0:                              # inside the eyepiece, clear of its numbers

@@ -19,6 +19,6 @@ func _ready() -> void:
 			if s.has("targets"):
 				for q: Array in s.targets:
 					all[q[0]] = all.get(q[0], 0) + 1
-		print("BEACH %-12s way %4d deg, edge %5d m, open %5d m, lanes %s, %d ms | flak %d sam %d mast %d hq %d works %d, %d ms" % [site, int(rad_to_deg((b[0] as Vector2).angle())), int(b[1]), int(b[2]), Beach.LANES.map(func(o: float) -> int: return int(Beach._edge(c, b[0], o, b[2]))), ms,
+		print("BEACH %-12s way %4d deg, edge %5d m, open %5d m, lanes %s, %d ms | flak %d sam %d mast %d hq %d works %d, %d ms" % [site, int(rad_to_deg((b[0] as Vector2).angle())), int(b[1]), int(b[2]), Beach.LANES.map(func(o: float) -> int: return int(Beach.edge_of(c, b[0], o, b[2]))), ms,
 			all.get("flak", 0), all.get("sam", 0), all.get("mast", 0), all.get("hq", 0), all.get("works", 0), Time.get_ticks_msec() - from])
 	get_tree().quit()

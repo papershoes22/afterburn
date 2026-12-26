@@ -84,19 +84,40 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach"]
+	var hold: bool = a[1] in ["sea", "beach", "guns", "sat", "lift"]
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
-	war.d.raid = at if hold else -1
+	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
+		q["posts"] = []
+		if o.has("posts"):
+			for s: String in (o.posts as String).split(","):
+				for n in int(s.get_slice(":", 1)):
+					q.posts.append([s.get_slice(":", 0), 0, 0])
+		else:
+			for k in Supply.WANTS:
+				if Supply.strength(war, at) >= float(q.guns):
+					break
+				q.posts.append([k, 0, 0])
+		q.guns = Supply.strength(war, at)
+		q.fuel = 9
+	if o.has("gives"):
+		q["gives"] = o.gives
+	if o.has("seen"):
+		war.d.sky_ours = 2
+	war.d.raid_in = 1
+	war.d.raid = at if a[1] in ["sea", "beach", "guns"] else -1
 	war.d.force = int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 3
 	if at != 0 and war.base_for(at) < 0:
 		war.d.links.append([0, at])
 	if a[0] == Isles.HOME and not hold:               # (somebody else's island has to be ours then)
 		war.d.isles[war.beside(at)[0]].own = 0
-	_fly_order({"at": at, "plan": a[1]})
+	_fly_order({"at": at, "plan": a[1], "with": Array((o.get("with", "") as String).split(",", false))})
 
 
 func _next_order() -> void:
-	_fly_order(load("res://dev/look_isles.gd").choose(war))
+	var rules: GDScript = load("res://dev/look_isles.gd")
+	if o.has("all"):                                  # --all: he builds himself, launches rockets, sits at guns, asks for support
+		rules._build(war, {"built": 0})
+	_fly_order(rules.choose_all(war) if o.has("all") else rules.choose(war))
 
 
 func _fly_order(order: Dictionary) -> void:
@@ -259,7 +280,7 @@ func _play(g: Game, dt: float) -> void:
 		return
 	if o.has("lose"):
 		return
-	if g.seats.at == "guns":
+	if g.seats.at in ["guns", "post"]:
 		_gunner(g, dt * fast)
 		return
 	if g.seats.dome():
@@ -385,6 +406,48 @@ func _play(g: Game, dt: float) -> void:
 	for r in g.rockets:
 		if not r.mine and not r.lost and r.target == me and r.position.distance_to(me.position) < 200.0 and randf() < 0.25:
 			p.roll = true
+
+
+var amiss := Vector2.ZERO
+var shots_was := -1
+var gun_t := 0.0                  # how long he has had nothing to shoot at with this one
+
+
+## A gun on one of our islands: ships with the big one, planes with the others, and on to another kind when there is nothing for this one.
+func _man_the_gun(g: Game, dt: float) -> void:
+	var q := g.beach.post
+	var p := g.pad
+	var from := g.player.position
+	var ships := q.gun.type == "coast"
+	var who: Foe = null
+	var far := 3000.0 if ships else (1500.0 if q.gun.type == "flak" else 2100.0)
+	for f in g.foes:
+		if f.side == 1 and f.alive() and not f.fled and (f.kind == "sea") == ships and f.kind in ["sea", "air", "path"]:
+			var d := f.position.distance_to(from) * (0.6 if f.type == "lander_x" else 1.0)
+			if d < far and (not ships or g.beach.in_sight(q.gun, f)):
+				far = d
+				who = f
+	if who == null and q.gun.type == "flak":          # nothing in the air: ships that come close
+		for f in g.foes:
+			if f.type == "lander_x" and f.alive() and f.side == 1 and f.position.distance_to(from) < 1500.0:
+				who = f
+	gun_t = gun_t + dt if who == null else 0.0
+	if gun_t > 3.0:
+		gun_t = 0.0
+		p.seat = true
+		return
+	if who == null:
+		return
+	var to := Post.lead(from, who) - from if ships else (g.lead_to(who) if q.gun.type == "flak" else who.position - from)
+	if o.has("clumsy"):                               # --clumsy 0.012: he misses by so much (radians, on average), another way with every shot
+		if g.fired != shots_was:
+			shots_was = g.fired
+			amiss = Vector2(randfn(0.0, float(o.clumsy)), randfn(0.0, float(o.clumsy) * 0.4))
+		to = to.rotated(Vector3.UP, amiss.x).rotated(to.cross(Vector3.UP).normalized(), amiss.y)
+	_mouse(g, q.yaw, q.pitch, to, (0.35 + 0.13 * float(Snd.opt.aim_speed)), 0.03 if not o.has("clumsy") else 0.008)
+	p.zoom = ships and to.length() > 900.0
+	var off := q.dir().angle_to(to)
+	p.fire = off < (0.006 if ships else 0.05) and (q.gun.type != "sam" or g.lock >= 1.0) and g.heat < 0.9
 
 
 ## Trucks between high walls: down at them steeply, a burst, and up again before the ground comes.
@@ -516,6 +579,9 @@ func _dive(g: Game, who: Foe, dt: float) -> void:
 
 ## At the gunship's guns: the sight on the worst of them, the gun that fits.
 func _gunner(g: Game, dt: float) -> void:
+	if g.seats.at == "post":
+		_man_the_gun(g, dt)
+		return
 	var s := g.seats
 	var p := g.pad
 	shell_t -= dt

@@ -11,6 +11,7 @@ var turn := 1.9
 var lost := false
 var puff_t := 0.0
 var by := ""
+var credit := true                # what it hits counts for the player
 
 
 func _ready() -> void:

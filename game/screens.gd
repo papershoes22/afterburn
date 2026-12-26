@@ -12,6 +12,7 @@ const WAYS := [
 const ORDER: Array[int] = [3, 1, 2, 0]                     # how the four are listed; the first is what we suggest
 
 const GIVE_UP := "START A NEW WAR"
+const WAR_PAGES: Array[String] = ["isles", "orders", "sure", "with", "route", "how", "load"]      # those that lie on the war's map
 
 var m: Main
 var up := false
@@ -23,6 +24,8 @@ var res := {}
 var back_to := ""
 var map: ColorRect
 var chart: WarMap                 # the island war's map
+var fort: FortMap                 # ... and one of its islands from close up
+var asked := {}                   # the order he is putting together: Orders.order
 var pick := 0
 var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
 var sheet := 0                    # which page of the controls
@@ -51,6 +54,8 @@ func _ready() -> void:
 		add_child(map)
 		chart = WarMap.new()
 		add_child(chart)
+		fort = FortMap.new()
+		add_child(fort)
 
 
 ## The hangar: pick a plane for the sortie. It stands in for the title's jet behind the screen.
@@ -83,6 +88,7 @@ func off() -> void:
 	page = ""
 	map.visible = false
 	chart.visible = false
+	fort.visible = false
 	queue_redraw()
 
 
@@ -93,7 +99,7 @@ func _open(p: String, list: Array, at := 0) -> void:
 	sel = clampi(at, 0, maxi(list.size() - 1, 0))
 	t = 0.0
 	map.visible = p == "sorties"
-	if p in ["isles", "orders", "sure"]:
+	if p in WAR_PAGES:
 		chart.page = p
 		chart.plans = list
 		chart.plan = sel
@@ -133,17 +139,32 @@ func show_isles(at := -1) -> void:
 	chart.open(m.isles, m.news)
 	chart.sel = at if at >= 0 else chart.likely()
 	_open("isles", [])
-	if int(m.isles.d.raid) >= 0 and warned != int(m.isles.d.day):      # once for each day
+	if (m.isles.hit() >= 0 or int(m.isles.d.sky_theirs) == 2) and warned != int(m.isles.d.day):      # once for each day
 		warned = int(m.isles.d.day)
-		Snd.voice("i27", Sorties.LINES.i27[1])
+		var line := "i36" if m.isles.hit() < 0 else ("i27" if int(m.isles.d.raid_in) <= 1 else "i43")
+		Snd.voice(line, Sorties.LINES[line][1])
 
 
-## What can be done with the chosen island. On one of ours the war can also be given up.
-func show_orders(at := 0) -> void:
-	var list: Array = m.isles.plans(chart.sel)
-	if m.isles.ours(chart.sel):
-		list.append(GIVE_UP)
-	_open("orders", list, at)
+## What can be done with the chosen island. On one of ours the war can also be given up. at: the row to start on.
+func show_orders(at: Variant = 0) -> void:
+	var w := m.isles
+	var i := chart.sel
+	var list: Array = w.plans(i)
+	if list.has("sat"):
+		list.erase("sat")
+		list.erase("lift")
+		list.append("rocket")
+	if w.ours(i):
+		list.append("build")
+		if not Supply.ways(w, i).is_empty():
+			list.append("send")
+		if Supply.can_rebuild(w, i):
+			list.append("rebuild")
+		if w.hit() != i or w.count(Isles.OURS) == 1:      # (where they are coming there is enough to choose from)
+			list.append(GIVE_UP)
+	elif int(w.d.sky_ours) > 0:
+		list.append("above")
+	_open("orders", list, at if at is int else maxi(list.find(at), 0))
 
 
 func show_pause() -> void:
@@ -188,7 +209,15 @@ func unlocked(i: int) -> bool:
 
 func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	t += dt
-	chart.tick(dt, page in ["isles", "orders", "sure"])
+	chart.tick(dt, page in WAR_PAGES)
+	fort.tick(dt, page == "fort", chart.at)
+	if page == "fort":
+		if not fort.steer(dt, step, m.held(), ok and t > 0.25, no and t > 0.15):
+			m.store()
+			Snd.play("move", -10.0, 0.8)
+			show_orders("above" if fort.theirs else "build")
+		queue_redraw()
+		return
 	if page == "isles" and step != Vector2i.ZERO:                             # on to the nearest island in that direction
 		var to := WarMap.toward(m.isles, chart.sel, step)
 		Snd.play("move" if to != chart.sel else "tick", -12.0)
@@ -250,11 +279,27 @@ func _ok() -> void:
 			else:
 				Snd.play("empty", -6.0)
 		"isles":
-			if m.isles.plans(chart.sel).is_empty():
+			if m.isles.plans(chart.sel).is_empty() and int(m.isles.d.sky_ours) <= 0:
 				Snd.play("empty", -6.0)
 			else:
 				show_orders()
-		"orders": _order(it)
+		"orders", "load": _order(it)
+		"with": _give(it)
+		"how":
+			if it == "fly":
+				_fly_order()
+			else:
+				m.news = Supply.command_launches(m.isles, asked.plan)
+				m.store()
+				show_isles(chart.sel)
+		"route":
+			if it == "auto":
+				m.isles.d.auto_routes = true
+				Supply.command_routes(m.isles)
+			else:
+				Supply.send(m.isles, chart.sel, -1 if it == "stay" else int(it))
+			m.store()
+			show_orders("send")
 		"sure":
 			if it == "YES, START OVER":
 				m.new_isles(int(m.isles.d.no))
@@ -322,12 +367,72 @@ func _order(what: String) -> void:
 		_open("sure", ["NO, GO ON", "YES, START OVER"])
 	elif what == "wait":
 		var at := chart.sel
-		m.news = m.isles.after({"at": at, "plan": "wait"}, {})
+		m.news = m.next_day({"at": at, "plan": "wait"}, {})
 		m.store()
-		show_isles(at if int(m.isles.d.raid) < 0 else -1)
+		show_isles(at if m.isles.hit() < 0 else -1)
+	elif what in ["build", "above"]:
+		fort.open(m.isles, chart.sel)
+		_open("fort", [])
+	elif what == "send":
+		var list: Array = Supply.ways(m.isles, chart.sel).map(func(k: int) -> String: return str(k))
+		_open("route", list + ["stay", "auto"], 0)
+		var now := "auto" if m.isles.d.auto_routes else ("stay" if int(m.isles.d.isles[chart.sel].route) < 0 else str(int(m.isles.d.isles[chart.sel].route)))
+		sel = maxi(items.find(now), 0)
+		chart.plan = sel
+	elif what == "rocket":
+		_open("load", ["sat", "lift"])
+	elif what == "rebuild":
+		Supply.rebuild(m.isles, chart.sel)
+		m.store()
+		Snd.play("clunk", -4.0, 0.9)
+		show_orders()
 	else:
-		Orders.give(m.isles, {"at": chart.sel, "plan": what})
+		asked = {"at": chart.sel, "plan": what, "with": []}
+		if what in ["sat", "lift"]:
+			_open("how", ["fly", "leave"])
+		elif not _show_with():
+			_fly_order()
+
+
+## The page where an attack gets something on the way. False: there is nothing to give, or nothing to pay it with.
+func _show_with() -> bool:
+	if not asked.plan in ["blind", "cut", "low"] or not m.isles.support(chart.sel).any(func(q: Array) -> bool: return q[1]):
+		return false
+	chart.extras = asked.with
+	_open("with", ["go"] + Supply.SUPPORT.keys())
+	return true
+
+
+## Ticks a box on the page of what an attack is given on the way, if there are crates left for it.
+func _give(what: String) -> void:
+	if what == "go":
+		_fly_order()
+		return
+	var with: Array = asked.with
+	if with.has(what):
+		with.erase(what)
+		return
+	var left := int(m.isles.d.isles[m.isles.base_for(chart.sel)].crates)
+	for k: String in with + [what]:
+		left -= int(Supply.SUPPORT[k].cost)
+	if left < 0:
+		Snd.play("empty", -6.0)
+	else:
+		with.append(what)
+
+
+func _fly_order() -> void:
+	Orders.give(m.isles, asked)
+	if asked.plan == "guns":                          # nobody needs a plane for that
+		pick = Sorties.ISLE
+		m.game.plane = Planes.fleet([])[0]
+		m.fly(pick)
+	else:
 		show_hangar(Sorties.ISLE)
+
+
+func it_is_extra() -> bool:
+	return Supply.SUPPORT.has(items[sel])
 
 
 ## Back to the list this sortie came from. (Free fire has none.)
@@ -348,12 +453,19 @@ func _no() -> void:
 		"isles": show_title()
 		"orders": show_isles(chart.sel)
 		"sure": show_orders()
+		"with": show_orders(asked.plan)
+		"how": _open("load", ["sat", "lift"], int(asked.plan == "lift"))
+		"load": show_orders("rocket")
+		"route": show_orders("send")
 		"isle_debrief": m.title(show_isles)
 		"isle_end": show_title()
 		"hangar":
 			if pick == Sorties.ISLE:
 				chart.open(m.isles, m.news)
-				show_orders(maxi(m.isles.plans(chart.sel).find(Orders.order.plan), 0))
+				if _show_with():                      # (with the boxes as he has ticked them)
+					Snd.play("move", -10.0, 0.8)
+					return
+				show_orders(Orders.order.plan if not Orders.order.plan in ["sat", "lift"] else "rocket")
 			elif pick >= 0 and pick != Sorties.FREE:
 				show_sorties(pick)
 			else:
@@ -417,15 +529,17 @@ func _draw() -> void:
 		"controls": _controls(w, h)
 		"debrief": _debrief(w, h)
 		"ending": _ending(w, h)
-		"isles", "orders", "sure": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
+		"isles", "orders", "sure", "with", "route", "how", "load", "fort": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
 		"isle_debrief": _isle_debrief(w, h)
 		"isle_end": _isle_end(w, h)
 	if page == "hangar":
 		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    UP DOWN: TOWN" if pick == Sorties.FREE else "< >: CHOOSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "isles":
 		Pix.text(self, Vector2(mid, h - 11), "ARROWS: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")] if not Main.by_pad else "STICK: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
-	elif page in ["orders", "sure"]:
-		Pix.text(self, Vector2(mid, h - 11), "UP DOWN: CHOOSE    %s: DO IT    %s: BACK" % [Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
+	elif page in ["orders", "sure", "with", "route", "how", "load"]:
+		Pix.text(self, Vector2(mid, h - 11), "UP DOWN: CHOOSE    %s: %s    %s: BACK" % [Main.key("ok"), "TICK" if page == "with" and it_is_extra() else "DO IT", Main.key("no")], Pix.DIM, 1, 1)
+	elif page == "fort":
+		Pix.text(self, Vector2(mid, h - 11), {"list": "UP DOWN: CHOOSE    %s: DO IT    %s: BACK", "place": ("ARROWS" if not Main.by_pad else "STICK") + ": MOVE    %s: BUILD IT HERE    %s: BACK", "take": "ARROWS: CHOOSE    %s: TAKE IT DOWN    %s: BACK"}[fort.mode] % [Main.key("ok"), Main.key("no")] if not fort.theirs else "%s: BACK" % Main.key("no"), Pix.DIM, 1, 1)
 	elif page in ["isle_debrief", "isle_end"]:
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "ways":

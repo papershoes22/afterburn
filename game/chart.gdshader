@@ -5,13 +5,14 @@ uniform sampler2D world_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cover_map : filter_linear_mipmap, repeat_enable;
 uniform vec2 mid;                 // the place in the middle (metres)
 uniform float per = 157.0;        // metres for one pixel
+uniform float fine = 0.0;         // 1 = one island from close up (fort_map.gd)
 uniform vec2 size = vec2(224.0, 224.0);
 uniform vec2 corner = vec2(1656.0, -3904.0);      // where the islands' quarter begins (World.LEFT, World.TOP)
 
 const float W = 32768.0;
 
 float high(vec2 p) {
-	return textureLod(world_map, p / W, 2.6).r;
+	return textureLod(world_map, p / W, fine > 0.5 ? 0.6 : 2.6).r;
 }
 
 // The same sums as World.climate: x = the desert, y = the frozen north, z = the jungle.
@@ -34,7 +35,7 @@ void fragment() {
 		vec3 low = vec3(0.35, 0.47, 0.24) * (1.0 - k.x - k.y - k.z) + vec3(0.74, 0.58, 0.34) * k.x + vec3(0.74, 0.80, 0.86) * k.y + vec3(0.17, 0.38, 0.21) * k.z;
 		vec3 up = vec3(0.50, 0.48, 0.38) * (1.0 - k.x - k.y - k.z) + vec3(0.60, 0.40, 0.25) * k.x + vec3(0.93, 0.95, 0.98) * k.y + vec3(0.30, 0.44, 0.27) * k.z;
 		c = mix(low, up, floor(smoothstep(40.0, 420.0, h + odd * 26.0) * 4.0) / 4.0);
-		if (textureLod(cover_map, p / W, 4.0).r > 0.42) c *= 0.80;
+		if (textureLod(cover_map, p / W, fine > 0.5 ? 0.0 : 4.0).r > 0.42) c *= 0.80;
 		float s = (h - high(p + vec2(-per, -per))) / per;      // the light comes from the north-west
 		c *= 1.0 + clamp(floor(s * 7.0 + 0.5) * 0.16, -0.34, 0.26);
 		if (min(min(high(p + vec2(per, 0.0)), high(p - vec2(per, 0.0))), min(high(p + vec2(0.0, per)), high(p - vec2(0.0, per)))) <= 1.0) c = mix(c, vec3(0.88, 0.80, 0.60), 0.62);

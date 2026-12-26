@@ -106,8 +106,14 @@ func sight(way: String, secs := 0.5) -> void:
 func lean(way: String, down: bool, stick := STICK) -> void:
 	if pad and stick == LOOK:
 		look_now = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "up": Vector2.DOWN, "down": Vector2.UP}[way] * (1.0 if down else 0.0)
-	elif pad and not m.screens.up:
+	elif pad and (not m.screens.up or m.screens.page == "fort"):
 		left_now = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "up": Vector2.DOWN, "down": Vector2.UP}[way] * (1.0 if down else 0.0)
+		for j in Input.get_connected_joypads():       # there is a real stick here (a Steam Deck): then it is that one that moves
+			var e := InputEventJoypadMotion.new()
+			e.device = j
+			e.axis = STICK[way][0]
+			e.axis_value = float(STICK[way][1]) if down else 0.0
+			Input.parse_input_event(e)
 	elif pad:
 		var e := InputEventJoypadMotion.new()
 		e.axis = stick[way][0]
@@ -706,6 +712,20 @@ func _isles() -> void:
 	await tap("ok")
 	await tap("down")
 	await tap("ok")
+	check("then what it can be given on the way", s.page == "with" and s.items == ["go", "ship", "destroyer", "bombs"] and s.asked.with == [])
+	await tap("down")
+	await tap("ok")
+	check("ok ticks a box", s.page == "with" and s.asked.with == ["ship"])
+	await tap("down")
+	await tap("ok")
+	check("but there are not enough crates for everything", s.asked.with == ["ship"] and int(m.isles.d.isles[m.isles.base_for(goal)].crates) < 5)
+	await shot("with")
+	await tap("up")
+	await tap("ok")
+	check("and once more takes it back", s.asked.with == [])
+	await tap("ok")
+	await tap("up")
+	await tap("ok")
 	await wait(0.5)
 	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
 	check("with every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
@@ -715,7 +735,10 @@ func _isles() -> void:
 	check("right takes the next plane", m.game.plane.id != mine)
 	await tap("left")
 	await tap("no")
-	check("back to the same plan", s.page == "orders" and s.sel == 1 and s.chart.sel == goal)
+	check("back to the boxes, as they were ticked", s.page == "with" and s.asked.with == ["ship"])
+	await tap("no")
+	check("and to the same plan", s.page == "orders" and s.sel == 1 and s.chart.sel == goal)
+	await tap("ok")
 	await tap("ok")
 	await tap("ok")
 	await wait(1.8)
@@ -734,24 +757,25 @@ func _isles() -> void:
 	check("LEAVE goes back to the map, and no day has passed", s.page == "isles" and s.chart.sel == goal and int(m.isles.d.day) == 1 and int(m.isles.d.flown) == 0)
 	await _walk_to(0)
 	await tap("ok")
-	check("at home: wait, or a new war", s.page == "orders" and s.items == ["wait", Screens.GIVE_UP])
+	check("at home: wait, build, or a new war", s.page == "orders" and s.items == ["wait", "build", Screens.GIVE_UP])
 	await shot("orders_home")
 	await tap("ok")
 	check("waiting lets a day go by", s.page == "isles" and int(m.isles.d.day) == 2 and int(m.isles.d.flown) == 0)
 	await _walk_to(0)
 	await tap("ok")
-	await tap("down")
+	await tap("up")
 	await tap("ok")
 	check("a new war: it asks first", s.page == "sure" and s.sel == 0)
 	await shot("sure")
 	await tap("ok")
 	check("NO goes back", s.page == "orders" and int(m.isles.d.day) == 2)
-	await tap("down")
+	await tap("up")
 	await tap("ok")
 	await tap("down")
 	var seed_was := int(m.isles.d.seed)
 	await tap("ok")
 	check("YES begins another one", s.page == "isles" and int(m.isles.d.seed) != seed_was and int(m.isles.d.day) == 1 and int(m.isles.d.no) == 1)
+	await _isles_built()
 	await _isles_flown()
 	await _isles_saved()
 	await tap("no")
@@ -775,6 +799,265 @@ func _walk_to(goal: int) -> bool:
 	return m.screens.chart.sel == goal
 
 
+## Down (or up) to this row.
+func _row(what: String) -> void:
+	var s := m.screens
+	for i in 12:
+		if (s.fort.rows()[s.fort.sel] if s.page == "fort" else str(s.items[s.sel]) if s.sel < s.items.size() else "") == what:
+			return
+		await tap("down")
+
+
+## Building on the map, routes, the rocket by command, a look from above, and a gun of his own.
+func _isles_built() -> void:
+	var s := m.screens
+	var w := m.isles
+	var home: Dictionary = w.d.isles[0]
+	home.crates = 12
+	home.posts = [["flak", 0, 0], ["power", 0, 0]]
+	await _walk_to(0)
+	await tap("ok")
+	await _row("build")
+	await tap("ok")
+	var f := s.fort
+	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + 2)
+	await _row("coast")
+	await shot("fort")
+	await tap("ok")
+	check("a gun in his hand", f.mode == "place" and f.spot != Vector2.ZERO)
+	for j in Input.get_connected_joypads():
+		print("AB MAP stick %d \"%s\" at rest: %.6f %.6f" % [j, Input.get_joy_name(j), Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y)])
+	var worst := 0.0
+	var beside := 0.0
+	for i in 60:                                      # does the cursor stutter while the shading follows it?
+		f.spot += Vector2(12, 0) * (1.0 if i < 30 else -1.0)
+		await m.get_tree().process_frame
+		worst = maxf(worst, m.think_ms)
+		var t_was := Time.get_ticks_usec()
+		f._shading()
+		worst = maxf(worst, (Time.get_ticks_usec() - t_was) / 1000.0)
+		beside = maxf(beside, f.paint_ms)
+	print("AB MAP the cursor: at most %.2f ms of a picture, the shading beside it %.1f ms" % [worst, beside])
+	check("the shading follows the cursor without holding up the picture", worst < 6.0)
+	var from := f.spot
+	lean("up", true)
+	await wait(0.7)
+	lean("up", false)
+	lean("left", true)
+	await wait(0.7)
+	lean("left", false)
+	check("the stick moves it, up is north and left is west", f.spot.y < from.y - 60.0 and f.spot.x < from.x - 60.0 and f.mode == "place")
+	f.spot = Vector2(0, 50)
+	await wait(0.3)
+	await shot("fort_no")
+	await tap("ok")
+	check("not on the runway", f.mode == "place" and int(home.crates) == 12 and f.says == "THE RUNWAY IS HERE")
+	f.spot = from
+	await wait(0.3)
+	await shot("fort_place")
+	await tap("ok")
+	check("here it can stand: three crates less, and it stands there", f.mode == "list" and int(home.crates) == 9 and home.posts.size() == 3 and home.posts[2][0] == "coast" and Vector2(home.posts[2][1], home.posts[2][2]).distance_to(from) < 2.0)
+	check("from now on he builds himself", not w.d.auto)
+	await _row("radar")
+	await tap("ok")
+	await tap("no")
+	check("NO puts it back", f.mode == "list" and int(home.crates) == 9)
+	await _row("take")
+	await tap("ok")
+	check("taking down: the first one is chosen", f.mode == "take")
+	for i in 6:
+		if home.posts[f._nearest(f.spot)][0] == "coast":
+			break
+		await tap(["up", "right", "down", "left"][i % 4])
+	var it := f._nearest(f.spot)
+	var kind: String = home.posts[it][0]
+	await shot("fort_take")
+	await tap("ok")
+	check("it goes, and all but one of its crates come back", f.mode == "list" and home.posts.size() == 2 and int(home.crates) == 9 + int(Supply.KINDS[kind].cost) - 1)
+	await _row("auto")
+	await tap("ok")
+	check("COMMAND BUILDS: yes", w.d.auto and w.d.auto_routes)
+	await tap("ok")
+	check("and no again", not w.d.auto)
+	await tap("no")
+	check("back to the orders, on the same row", s.page == "orders" and s.items[s.sel] == "build")
+	await tap("no")
+	# ---- a second island, and what travels between them
+	var near: int = w.beside(0)[0]
+	w.d.isles[near].own = Isles.OURS
+	w.d.auto_routes = true
+	s.show_isles(0)
+	await wait(0.4)
+	await tap("ok")
+	await _row("send")
+	await tap("ok")
+	check("SEND SUPPLIES: where to", s.page == "route" and s.items == [str(near), "stay", "auto"] and s.items[s.sel] == "auto")
+	await shot("route")
+	await _row(str(near))
+	await tap("ok")
+	check("the route is set", s.page == "orders" and int(home.route) == near and not w.d.auto_routes)
+	await tap("ok")
+	await _row("stay")
+	await tap("ok")
+	check("and taken back", int(home.route) == -1)
+	await tap("no")
+	# ---- the rocket
+	for q: Dictionary in w.d.isles:
+		q.gives = ""
+	home.gives = "launch"
+	home.fuel = 7
+	s.show_isles(0)
+	await wait(0.4)
+	await tap("ok")
+	await _row("rocket")
+	await tap("ok")
+	check("the rocket: a satellite or supplies", s.page == "load" and s.items == ["sat", "lift"])
+	await tap("down")
+	await tap("ok")
+	check("he flies it, or command does", s.page == "how" and s.items == ["fly", "leave"] and s.asked.plan == "lift")
+	await shot("rocket_how")
+	await tap("no")
+	check("back to what it carries", s.page == "load" and s.sel == 1)
+	await tap("up")
+	await tap("ok")
+	await tap("ok")
+	await wait(0.4)
+	check("FLY: only the big rocket", s.page == "hangar" and s.fleet.size() == 1 and m.game.plane.id == "trident")
+	await tap("no")
+	check("and back to the orders", s.page == "orders" and s.items[s.sel] == "rocket")
+	await tap("ok")
+	await tap("ok")
+	await tap("down")
+	await tap("ok")
+	check("command launches it: the satellite is up, the day is still ours", s.page == "isles" and int(w.d.sky_ours) == Supply.SEES_LESS and int(home.fuel) == 1 and int(w.d.day) == 1 and not m.news.is_empty())
+	await shot("satellite")
+	var far := 1
+	for i in Isles.MANY:
+		if not w.ours(i) and w.plans(i).is_empty():
+			far = i
+	await _walk_to(far)
+	await tap("ok")
+	check("now every island of theirs can be looked at", s.page == "orders" and s.items == ["above"])
+	await tap("ok")
+	check("from above", s.page == "fort" and f.theirs and f.visible)
+	await wait(0.4)
+	await shot("above")
+	await tap("no")
+	check("and back", s.page == "orders" and s.chart.sel == far)
+	await tap("no")
+	await _his_own_gun()
+
+
+## MAN THE GUNS: every kind of gun, how it turns, zooms and fires, and what happens when it is shot from under him.
+func _his_own_gun() -> void:
+	var s := m.screens
+	var w := m.isles
+	var home: Dictionary = w.d.isles[0]
+	home.posts = [["flak", 0, 0], ["flak", 0, 0], ["coast", 0, 0], ["coast", 0, 0], ["sam", 0, 0], ["radar", 0, 0], ["power", 0, 0], ["power", 0, 0]]
+	w.d.raid = 0
+	w.d.raid_in = 1
+	w.d.force = 3
+	s.show_isles()
+	await wait(0.4)
+	await tap("ok")
+	await _row("guns")
+	await shot("orders_guns")
+	await tap("ok")
+	await wait(2.0)
+	var g := m.game
+	var q := g.beach.post
+	check("MAN THE GUNS: no plane, he sits at a gun", g.state == "fly" and g.seats.at == "post" and q.gun != null and not g.player.visible and g.grip() == "gun" and g.beach.posts.size() == 8)
+	g.safe = 9999.0
+	for i in 3:                                       # (he starts where he can see something, so that depends on where they come from)
+		if q.gun.type != "coast":
+			await tap("seat")
+	await wait(1.0)
+	await shot("gun_coast")
+	var y := q.yaw
+	await sight("right", 0.5)
+	check("it turns", wrapf(q.yaw - y, -PI, PI) < -0.08)
+	var p := q.pitch
+	await sight("up", 0.4)
+	check("and rises", q.pitch > p + 0.04)
+	var fov := g.cam.fov
+	put("zoom", true)
+	await wait(0.6)
+	check("it zooms", g.cam.fov < fov * 0.6)
+	put("zoom", false)
+	var f := g.fired
+	put("fire", true)
+	await wait(0.4)
+	await shot("gun_coast_fires")
+	put("fire", false)
+	check("one shell, then it has to be loaded", g.fired == f + 1 and q.wait > 1.0 and q.shells.any(func(z: Array) -> bool: return not z[4]))
+	var was := q.gun
+	await tap("swap")
+	check("the next one like this", q.gun != was and q.gun.type == "coast")
+	await tap("seat")
+	check("another kind: flak", q.gun.type == "flak")
+	await wait(0.6)
+	f = g.fired
+	put("fire", true)
+	await wait(0.6)
+	await shot("gun_flak")
+	put("fire", false)
+	check("it fires fast and gets hot", g.fired > f + 6 and g.heat > 0.02)
+	await tap("seat")
+	check("another kind: the launcher", q.gun.type == "sam")
+	var plane := g.spawn("bomber", q.gun.position + q.dir() * 1300.0 + Vector3.UP * 60.0, Vector3.RIGHT)
+	plane.goal = plane.position + Vector3.RIGHT * 9000.0
+	for i in 40:
+		var to := plane.position - g.player.position
+		q.yaw = atan2(-to.x, -to.z)
+		q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+		await wait(0.05)
+	check("it locks on to a plane", g.mark != null and g.lock >= 1.0)
+	await shot("gun_launcher")
+	var many := g.rockets.size()
+	await tap("fire")
+	check("and a missile goes up", g.rockets.size() == many + 1 and q.wait > 1.0)
+	was = q.gun
+	g.harm(was, 9999.0, was.position, false)
+	await wait(0.6)
+	check("his gun is gone: on to another one", q.gun != was and q.gun != null and g.state == "fly")
+	for z in g.beach.posts:
+		if z.type == "gen" and z.alive():
+			g.harm(z, 9999.0, z.position, false)
+	await wait(0.8)
+	var extra := g.beach.field_gun                    # (the one the crews have pulled to the beach, if they had to: it has its own power)
+	check("no generator: everything that needs power is dark, and he sits at a gun that needs none", g.beach.out_of_power and (q.gun.type == "flak" or q.gun == extra) and q.usable().size() == 2 + int(extra != null))
+	await shot("gun_dark")
+	await tap("pause")
+	for i in 4:
+		await tap("down")
+	await tap("ok")
+	await wait(1.6)
+	check("LEAVE: back on the map, nothing has happened", s.page == "isles" and int(w.d.day) == 1 and home.posts.size() == 8)
+	m.fly(Sorties.ISLE)
+	await wait(2.0)
+	g = m.game
+	q = g.beach.post
+	g.safe = 9999.0
+	g.hull = float(g.plane.hull) * 0.4
+	was = q.gun
+	await tap("swap")
+	await tap("swap")
+	for i in 8:
+		if q.gun != was:
+			await tap("swap")
+	check("coming back to a damaged gun it is still damaged", q.gun == was and g.hull < float(g.plane.hull) * 0.45)
+	g.win()
+	await wait(0.5)
+	await tap("pause")
+	check("what is won stays won: no pause any more, so nobody can leave it", not m.paused and g.state == "won")
+	await wait(7.0)
+	check("and the day counts", s.page == "isle_debrief" and int(m.isles.d.day) == 2)
+	await tap("ok")
+	await wait(1.4)
+	m.new_isles(1)
+	s.show_isles()
+
+
 ## What comes after a flight, won and lost, and the end of the war.
 func _isles_flown() -> void:
 	var s := m.screens
@@ -791,13 +1074,14 @@ func _isles_flown() -> void:
 	check("back to the map, with the news", s.page == "isles" and not m.news.is_empty())
 	await shot("isles_taken")
 	m.isles.d.raid = goal
+	m.isles.d.raid_in = 1
 	m.isles.d.force = 3
 	s.show_isles()
 	check("an attack: the map is on that island", s.chart.sel == goal)
 	await wait(0.4)
 	await shot("isles_raid")
 	await tap("ok")
-	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", Screens.GIVE_UP])
+	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", "guns", "build", "send"])
 	Orders.give(m.isles, {"at": goal, "plan": "beach"})
 	m._done(res.merged({"won": false, "grade": "-", "isle": {"won": false}}, true))
 	await wait(1.6)
@@ -1684,3 +1968,33 @@ func _bomber() -> void:
 	await tap("view")
 	await wait(1.0)
 	check("and round to the chase view", g.view == "chase")
+
+
+## Only this: does a real stick move the cursor on the island's map? (--part stick, for a machine that has one)
+func _stick() -> void:
+	var s := m.screens
+	m.new_isles(1)
+	m.isles.d.isles[0].crates = 12
+	s.show_isles(0)
+	await wait(0.6)
+	s.fort.open(m.isles, 0)
+	s._open("fort", [])
+	await wait(0.4)
+	s.fort.sel = 1
+	s.fort._pick("coast")
+	for way: String in ["up", "left", "down", "right"]:
+		s.fort.spot = Vector2(300, 300)
+		var asked := 0.0
+		for i in 60:
+			for j in Input.get_connected_joypads():
+				for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+					var e := InputEventJoypadMotion.new()
+					e.device = j
+					e.axis = axis
+					e.axis_value = float(STICK[way][1]) if axis == STICK[way][0] else 0.0
+					Input.parse_input_event(e)
+			await m.get_tree().process_frame
+			asked = maxf(asked, m.held().length())
+		var by := s.fort.spot - Vector2(300, 300)
+		print("AB STICK %s: the game sees %.2f, the cursor went %d m east, %d m south" % [way, asked, int(by.x), int(by.y)])
+		check("the stick moves it " + way, by.dot({"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[way]) > 100.0)

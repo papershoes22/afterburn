@@ -306,7 +306,7 @@ func title(then := Callable()) -> void:
 
 func _done(r: Dictionary) -> void:
 	if r.sortie == Sorties.ISLE:                      # a day of the island war: it goes on, however this went
-		news = isles.after(Orders.order, r.get("isle", {"won": r.won}))
+		news = next_day(Orders.order, r.get("isle", {"won": r.won}))
 		r["news"] = news
 	elif r.sortie >= 0 and r.won:
 		var k: String = Sorties.LIST[r.sortie].id
@@ -331,7 +331,7 @@ func _load() -> void:
 			save.done[["first", "patrol", "bombers", "gunboats", "shepherd", "sable", "thunder", "night", "fleet", "leviathan"][i]] = save.done[str(i)]
 			save.done.erase(str(i))
 	Sorties.place = clampi(int(save.get("place", 0)), 0, Sorties.PLACES.size() - 1)
-	isles = _war_of(save.get("isles"))
+	isles = Isles.from_save(save.get("isles"))
 	news = _news_of(save.get("isles_news"))
 	for o: String in Snd.opt:
 		if save.opt.has(o):
@@ -340,41 +340,24 @@ func _load() -> void:
 		Snd.opt.steer = 0 if save.opt.easy else 1
 
 
-## The island war out of the save, or null if there is none or something is missing: then there will be a new one.
-static func _war_of(v: Variant) -> Isles:
-	if not v is Dictionary:
-		return null
-	var d: Dictionary = v
-	for k: String in ["no", "seed", "day", "anger", "raid", "force", "flown", "taken", "lost", "held"]:
-		if not (d.get(k) is float or d.get(k) is int):
-			return null
-	if not d.get("over") is String or not d.get("isles") is Array or not d.get("links") is Array or (d.isles as Array).size() != Isles.MANY or int(d.raid) >= Isles.MANY:
-		return null
-	var seen := {}
-	for q: Variant in d.isles:
-		if not q is Dictionary or not Isles.NAMES.has(q.get("site")) or not q.get("head") is bool:
-			return null
-		for k: String in ["own", "guns", "strip", "works"]:
-			if not (q.get(k) is float or q.get(k) is int):
-				return null
-		seen[q.site] = true
-	for l: Variant in d.links:
-		if not l is Array or (l as Array).size() != 2:
-			return null
-		for e: Variant in l:
-			if not (e is float or e is int) or int(e) < 0 or int(e) >= Isles.MANY:
-				return null
-	return Isles.new(d) if seen.size() == Isles.MANY and not d.links.is_empty() else null
-
-
 static func _news_of(v: Variant) -> Array:
 	if v is Array:
 		return (v as Array).filter(func(l: Variant) -> bool: return l is Array and (l as Array).size() == 2 and l[0] is String and l[1] is String)
 	return []
 
 
+## An order has been carried out: the rules say what comes of it.
+func next_day(order: Dictionary, how: Dictionary) -> Array:
+	var hit := int(isles.d.raid)
+	if hit >= 0 and isles.ours(hit):                  # where they come something may be lost: the rest stays where it stands
+		Cover.settle(isles, hit)
+	return isles.after(order, how)
+
+
 ## Another island war, on other islands.
 func new_isles(no: int) -> void:
+	if screens:
+		screens.warned = -1
 	isles = Isles.fresh(no, randi())
 	news = []
 	store()
@@ -441,6 +424,13 @@ func _left() -> Vector2:
 	return s.normalized() * pow(clampf((l - 0.13) / 0.82, 0.0, 1.0), 1.25) if l > 0.13 else Vector2.ZERO
 
 
+## The stick or the arrows as they are held right now, up is up: for the cursor on the island's map.
+func held() -> Vector2:
+	var hand := _left()
+	var keys := _keys()
+	return hand if hand.length() > keys.length() else keys
+
+
 func _keys() -> Vector2:
 	var d := Vector2(Input.get_axis("left", "right"), Input.get_axis("down", "up")) if screens.up else Vector2(Input.get_axis("fly_left", "fly_right"), Input.get_axis("fly_down", "fly_up"))
 	return d.limit_length(1.0)
@@ -503,7 +493,7 @@ func _process(dt: float) -> void:
 	stick_was = s
 	if screens.up:
 		screens.tick(dt, step, Input.is_action_just_pressed("ok"), Input.is_action_just_pressed("no") or (paused and Input.is_action_just_pressed("pause")))
-	elif Input.is_action_just_pressed("pause") and game.state != "demo" and fade < 0.5:
+	elif Input.is_action_just_pressed("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
 	if not paused:
 		var p := game.pad

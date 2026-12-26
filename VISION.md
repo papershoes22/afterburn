@@ -23,13 +23,13 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 | Step | What | |
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
-| 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | next, not started |
-| 3 | Two players in one war | later |
+| 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | **built** (1.5) |
+| 3 | Two players in one war | next, not started |
 | 4 | One shared war on a server | last |
 
 The missions, Free Fire and Endless stay beside it as they are.
 
-### Decided for step 2
+### Step 2, as it was decided and built
 
 - Placing defenses feels like a tower defense game on a real map: high ground and lines of crossfire count, mountains really block guns and
   radar, the map shows what a gun covers while you place it, and the enemy looks for the gap.
@@ -43,6 +43,15 @@ The missions, Free Fire and Endless stay beside it as they are.
   - **Boosters that come home fly again:** land yours, and the next launch comes sooner; lose it, and it takes longer.
   - The enemy wants the site too. If he has it, his satellite sees us.
   - It never takes an island by itself: that is what planes are for.
+- Decided with it: the launch site is on a different island in every war; three days between two launches, two if the booster lands; a launch costs fuel
+  from the islands you hold.
+
+What came out of trying it:
+
+- The enemy only knows where the gap is when his satellite is up, otherwise he guesses. If he always knew, no coast gun would ever fire.
+- A launch takes no day. Otherwise it was never worth flying it yourself.
+- Whoever mans the guns gets a big one that sees their beach. Otherwise he often only watched.
+- Command builds and sends by itself until the player does. A launch waits for the player, who flies it or hands it to command.
 
 ### Ideas, not decided
 
