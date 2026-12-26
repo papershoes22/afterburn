@@ -135,7 +135,8 @@ func _mend() -> bool:
 		if not q.get("posts") is Array:
 			q["posts"] = []
 		for k: String in Supply.FIELD:
-			q[k] = clampi(int(q[k]), 0, (Supply.FIELD[k].cost as Array).size())
+			if int(q[k]) < 0 or int(q[k]) > (Supply.FIELD[k].cost as Array).size():
+				q[k] = clampi(int(q[k]), 0, (Supply.FIELD[k].cost as Array).size())
 		q.posts = (q.posts as Array).filter(func(p: Variant) -> bool: return p is Array and (p as Array).size() in [3, 4] and Supply.KINDS.has(p[0]) and _number(p[1]) and _number(p[2]) and _number((p as Array).back()))
 		if int(q.route) >= MANY:
 			q.route = -1
