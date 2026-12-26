@@ -29,6 +29,7 @@ var away := 0.0
 var diving := false
 var dive_t := 0.0
 var home := false
+var empty := false                # it has said that the bombs are gone
 var lane := 0.0
 var final := false
 var watch := 0.0
@@ -360,8 +361,9 @@ func _play(g: Game, dt: float) -> void:
 		bombs_for = g.data.has("isle") and g.bombs > 0
 	if bombs_for and not o.has("nobombs") and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
 		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
-			if not home:                              # (said once, not in every picture)
+			if not empty:                             # (said once, not in every picture: a plane without bombs of its own never gets there)
 				print("AB %6.1f out of bombs, going home" % g.clock)
+			empty = true
 			home = true
 		elif g.bombs > 0:
 			if g.siege.on and not g.big_plane():
@@ -723,6 +725,7 @@ func _land(g: Game, dt: float) -> void:
 		p.steer = Vector2(clampf((g.field.x - me.position.x) * 0.05 * -signf(me.ahead().z) - me.ahead().x * -signf(me.ahead().z) * 2.0, -0.5, 0.5), 0)
 		if home and (g.service < 0.0 or me.speed < 1.0 and g.bombs >= Planes.bombs(g.plane) and g.hull >= float(g.plane.hull)):
 			home = false
+			empty = false
 			lane = 0.0
 			print("AB %6.1f loaded up again, bombs %d" % [g.clock, g.bombs])
 		return
