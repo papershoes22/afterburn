@@ -45,6 +45,8 @@ func _init(fight: SeaFight, what: String, at: Vector3, going: Vector3) -> void:
 	f.speed = k.fast
 	f.hp *= float(k.tough)
 	f.full = f.hp
+	if not f.t.has("box"):                            # (their masts are part of the model: shells went off in the air beside them)
+		f.box.size.y *= 0.56
 	side = signf((at - s.heart).dot(s.way.cross(Vector3.UP)))
 	if what == "behemoth":
 		hulk = Hulk.new(what, false)

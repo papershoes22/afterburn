@@ -804,12 +804,14 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.bang(q, 1.3 if s[6] > 60.0 else 0.8)
 		g.fx.debris(q, 7, 40.0, 1.6, Color(0.30, 0.30, 0.34))
 		if f == g.ship.foe:
-			g.ship.hit(float(s[6]) * 0.034, q, "shell", (s[1] as Vector3).normalized())
+			g.ship.hit(float(s[6]) * 0.038, q, "shell", (s[1] as Vector3).normalized())
 			if s[9]:
 				(s[9] as Rival).saw(0.0)
 		elif ours:
 			g.landed += 1
 			g.harm(f, float(s[6]) * _worth(f, s[1]), q, true)
+			if f.type == "behemoth":                  # (300 metres of steel don't blink)
+				f.blink = 0.0
 			g.ship.saw_hit(s, f, q)
 		else:
 			g.harm(f, float(s[6]) * 0.6, q, false)
@@ -819,7 +821,7 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		return false
 	var at := Vector3(b.x, y, b.z)
 	if World.wet(at.x, at.z):
-		column(at, clampf(float(s[6]) * 0.48, 18.0, 70.0), s[8])
+		column(at, clampf(float(s[6]) * 0.65, 20.0, 72.0), s[8])
 		Snd.at("splash", at, g.cam, 5.0)
 	else:
 		g.fx.boom(at + Vector3.UP * 2.0, 16.0)

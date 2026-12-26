@@ -324,8 +324,11 @@ func gap_to(at: Vector3) -> float:
 func think(g: Game, dt: float) -> void:
 	knows = maxf(knows - dt, 0.0)
 	if mode == "led":                                 # somebody else moves it (sea_fight.gd, rival.gd, flagship.gd)
-		if type in ["destroyer", "cruiser"] and side == 1 and g.flying() and not g.ship.aboard():      # (its light guns, when the jump jet comes near)
-			_gunner(g, dt, 1500.0, 5, 0.13, 1.6, 430.0)
+		if side == 1 and g.flying() and not g.ship.aboard():      # (their light guns, when the jump jet comes near)
+			if type == "behemoth":
+				_gunner(g, dt, 1900.0, 9, 0.09, 0.9, 480.0)
+			elif type in ["destroyer", "cruiser"]:
+				_gunner(g, dt, 1500.0, 5, 0.13, 1.6, 430.0)
 		if kind == "path" and hp < full * 0.6 and fmod(twirl + g.fx.now, 0.08) < dt:
 			g.fx.puff(position, vel * 0.2 + Fx.anywhere() * 3.0, 2.0, 6.0, 1.3, Color(0.24, 0.23, 0.26), 0, 5.0, 1.2)
 		return

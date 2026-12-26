@@ -74,9 +74,9 @@ static func _battery(h: Hud, c: Control, o: Vector2) -> void:
 	h._spotted(c, s.eye, o, true)
 	if h.g.aim.zoom > 0.5:                            # how near, and how much nearer it can go
 		var all: Array = Flagship.POWER.guns
-		Pix.text(c, o + Vector2(-8, 34), "%dX" % roundi(s.power), tint, 1, 2)
+		Pix.text(c, o + Vector2(-8, 12), "%dX" % roundi(s.power), tint, 1, 2)
 		for i in all.size():
-			c.draw_rect(Rect2(o.x - 13 - i * 5, o.y + 45, 3, 3), tint if all.size() - 1 - i <= int(Flagship.steps.guns) else Color(tint, 0.28))
+			c.draw_rect(Rect2(o.x - 13 - i * 5, o.y + 23, 3, 3), tint if all.size() - 1 - i <= int(Flagship.steps.guns) else Color(tint, 0.28))
 
 
 static func _director(h: Hud, c: Control, o: Vector2) -> void:

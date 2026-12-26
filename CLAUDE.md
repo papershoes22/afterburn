@@ -118,7 +118,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   ways through (`LANES`), convoy, what comes when (`due`), planes, boats, torpedoes, smoke, choices (`ask`), and all big shells: `_lands` is the only place where they hit ships, `_worth` the
   only one that says how much more a hit counts. `rival.gd` = a ship that shoots back. `deck_jet.gd` (`ship.jet`) = the jump jet: while `ship.away`, `game.player` is an ordinary plane and
   the ship runs herself. `hulk.gd` = her looks and BEHEMOTH's, turrets that turn. `ship_panel.gd` = her panel. Ask `ship.aboard()` (he is at one of her posts) or `ship.on` (she is part of the mission).
-  Both sides find the range the same way: `fix` (0 to 1, how well it is known) and `bias` (how far off until then); turning and smoke take it away. Models: `tools/dread.py`,
+  Both sides find the range the same way: `fix` (0 to 1, how well it is known) and `bias` (how far off until then); turning and smoke take it away. `BIG_FAST` and `FALL` = how high a shell's arc is: with a flat one nearly every shell strikes a ship's side, and nobody has to
+  find the range. Nobody to fight for 7 s: `_hurry` brings what comes next. Models: `tools/dread.py`,
   `data/dread.bin.gz`, alone with `-- dread`. In the war's dictionary: `auk` (what is left of her), `big` (BEHEMOTH still sails); the rules are in `supply.gd` (`why_no_auk`, `auk_back`).
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
   attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
@@ -248,6 +249,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - Glass and its frames: `canopy` in `shapes.py` lays the bars on the curve of the glass. Straight strips over it stuck out like a gate.
 - What is cut away round the pilot (`cut`) is counted from his seat, not from the plane's middle: in a long plane he saw the inside of its nose.
+- `Fx.puff`: a puff comes to rest after speed / drag metres and goes on at `rise` metres a second all the while: that is a speed, no pull. And look at a colour in
+  front of the sky it will stand before: orange splashes in an evening haze were invisible.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
 ## Making a release
@@ -278,4 +281,6 @@ attacks), the rocket 2.3; MEDIUM 6.2 to 9.7, once one step coarser by itself, on
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 With weather, raids and submarines, same chip: the land alone in seven frozen views on MEDIUM at 1280 x 720 takes 3.03 ms together instead of 3.35, on HEAVY 2 percent more
 than without the exact house walls. Test flights in storm, fog and night on NORMAL at 1280 x 800: 0.23 to 0.27 ms a frame. Whole flights side by side with the version before, and a Steam Deck: not measured.
+The battleship's fight, same chip, flat out: 0.18 to 0.20 ms at 1280 x 800, at 3440 x 1440 0.58 on MEDIUM and 2.8 to 3.1 on HEAVY (an old mission beside them: 0.19, 0.67, 3.3).
+Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
