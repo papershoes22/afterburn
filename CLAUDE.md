@@ -250,6 +250,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
+- A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.
 - A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.
 
 ## Making a release
@@ -280,4 +281,7 @@ attacks), the rocket 2.3; MEDIUM 6.2 to 9.7, once one step coarser by itself, on
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 With weather, raids and submarines, same chip: the land alone in seven frozen views on MEDIUM at 1280 x 720 takes 3.03 ms together instead of 3.35, on HEAVY 2 percent more
 than without the exact house walls. Test flights in storm, fog and night on NORMAL at 1280 x 800: 0.23 to 0.27 ms a frame. Whole flights side by side with the version before, and a Steam Deck: not measured.
+The helicopters and OSPREY, same chip, flat out, the same mission over the city at 1280 x 800 (MERLIN beside them): NORMAL 0.27 to 0.28 ms a frame (0.23), MEDIUM 0.66 to 0.71
+(0.69), HEAVY 1.09 to 1.17 (1.03). They fly lower and slower, so they see more of the city. The veil of the blades first cost 0.11 ms on MEDIUM because it worked out the haze for
+every pixel; now it does that at its corners and costs nothing that can be measured. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

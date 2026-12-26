@@ -18,10 +18,15 @@ uniform float hurt = 0.0;
 global uniform float thermal;
 varying vec3 at;
 varying vec3 wp;
+varying float far;                 // the air between it and us: for each corner, not for each pixel (it cost more than all the rest)
+varying vec3 air_col;
 
 void vertex() {
 	at = VERTEX - hub;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 way = wp - CAMERA_POSITION_WORLD;
+	far = haze(CAMERA_POSITION_WORLD, wp, length(way));
+	air_col = haze_col(normalize(way), CAMERA_POSITION_WORLD.y);
 }
 
 void fragment() {
@@ -51,7 +56,6 @@ void fragment() {
 	float glint = pow(max(dot(n, normalize(v + sun_dir)), 0.0), 24.0);
 	vec3 col = c * (amb_col * 0.95 + sun_col * (0.35 + 0.65 * max(dot(n, sun_dir), 0.0)) * shade + flash * 0.7) + sun_col * glint * 0.30 * shade;
 	col = mix(col, vec3(1.0), hurt * 0.7);
-	float far = haze(CAMERA_POSITION_WORLD, wp, length(CAMERA_POSITION_WORLD - wp));
-	col = thermal > 0.5 ? vec3(0.32) : mix(col, haze_col(-v, CAMERA_POSITION_WORLD.y), far);
+	col = thermal > 0.5 ? vec3(0.32) : mix(col, air_col, far);
 	ALBEDO = pow(max(col, 0.0), vec3(2.2));
 }

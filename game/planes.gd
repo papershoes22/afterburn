@@ -203,7 +203,7 @@ const LIST := [
 	# crew: gunners of ours who shoot by themselves (crew.gd): which seats, and their gun
 	{
 		"id": "cobra", "name": "COBRA", "role": "ATTACK HELICOPTER", "size": 1.6, "look": 8.6, "hull": 170.0, "rack": 8, "reload": 6.0,
-		"text": "Hides behind a hill, comes up, fires, and is gone. A gunner in front has the turret. Or take that seat yourself.",
+		"text": "Rockets, missiles, and a turret under the nose: leave it to your gunner, or take it yourself.",
 		"gmax": 2.6, "corner": 60.0, "mil": 9.0, "burn": 9.0, "top": 90.0, "ram": 0.0, "pk": 3.0, "roll": 1.7, "cruise": 62.0,
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(1.10, -0.54, -1.1),
 		"tips": Vector3(7.3, 2.28, 0.0), "eye": Vector3(0, 0.83, -1.30), "nose": 5.4, "tail": 8.7, "leg": 1.82, "legs": [], "load": {"rocket": 38}, "blast": 100.0,
@@ -213,7 +213,7 @@ const LIST := [
 	},
 	{
 		"id": "heron", "name": "HERON", "role": "TRANSPORT HELICOPTER", "size": 1.6, "look": 9.6, "hull": 250.0, "rack": 4, "reload": 7.0,
-		"text": "Two doors, a gun in each, and room for anything. Fly past with your side to them and the gunners do the rest.",
+		"text": "A gun in each open door. Fly past with your side to them, and your gunners do the rest.",
 		"gmax": 2.3, "corner": 58.0, "mil": 8.0, "burn": 8.0, "top": 82.0, "ram": 0.0, "pk": 3.0, "roll": 1.35, "cruise": 58.0,
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(2.76, 0.21, -1.1),
 		"tips": Vector3(8.15, 2.46, 0.0), "eye": Vector3(0, 0.62, -3.02), "nose": 4.9, "tail": 10.4, "leg": 2.19, "legs": [], "load": {"rocket": 14}, "blast": 100.0,
@@ -224,7 +224,7 @@ const LIST := [
 	},
 	{
 		"id": "osprey", "name": "OSPREY", "role": "TILTROTOR", "size": 1.6, "look": 12.5, "hull": 270.0, "rack": 2, "reload": 8.0,
-		"text": "Rotors up: a helicopter. Rotors forward: a plane, and twice as fast. You turn them. Guns under its belly and in its tail.",
+		"text": "Rotors up, it hovers. Rotors forward, it is a plane and twice as fast. You turn them.",
 		"gmax": 3.4, "corner": 98.0, "mil": 13.4, "burn": 13.4, "top": 157.0, "ram": -1.45, "pk": 3.0, "roll": 1.15, "cruise": 118.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2,
 		"tips": Vector3(12.9, 2.3, 0.0), "eye": Vector3(0, 0.74, -4.28), "nose": 6.6, "tail": 11.3, "leg": 2.45, "legs": [Vector3(0, -1.0, -4.9), Vector3(1.62, -0.95, 2.5)], "load": {"iron": 4, "smart": 2}, "blast": 280.0,
