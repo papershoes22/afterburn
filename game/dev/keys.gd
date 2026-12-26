@@ -825,6 +825,8 @@ func _isles_built() -> void:
 ## MAN THE GUNS: every kind of gun, how it turns, zooms and fires, and what happens when it is shot from under him.
 func _his_own_gun() -> void:
 	var s := m.screens
+	if m.isles == null:
+		m.new_isles(1)
 	var w := m.isles
 	var home: Dictionary = w.d.isles[0]
 	home.posts = [["flak", 0, 0], ["flak", 0, 0], ["coast", 0, 0], ["coast", 0, 0], ["sam", 0, 0], ["radar", 0, 0], ["power", 0, 0], ["power", 0, 0]]

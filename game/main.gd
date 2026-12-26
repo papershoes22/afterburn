@@ -24,7 +24,7 @@ const KEYS := {
 	"flap_down": [[KEY_F], [JOY_BUTTON_DPAD_DOWN], -1, "F", "DPAD DOWN"],
 	"flap_up": [[KEY_R], [JOY_BUTTON_DPAD_UP], -1, "R", "DPAD UP"],
 	"gear": [[KEY_G], [], -1, "G", "VIEW BUTTON"],
-	"map": [[KEY_M], [], -1, "M", "HOLD VIEW BUTTON"],
+	"map": [[KEY_M], [], -1, "M", "HOLD VIEW"],
 	"gear_or_map": [[], [JOY_BUTTON_BACK], -1, "", "VIEW BUTTON"],
 	"stick": [[], [JOY_BUTTON_RIGHT_STICK], -1, "Q  E", "R3"],
 	"roll": [[KEY_Z], [JOY_BUTTON_A], -1, "Z", "A"],
