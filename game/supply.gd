@@ -82,11 +82,6 @@ static func lit(w: Isles, i: int) -> bool:
 	return p[1] <= p[0]
 
 
-## Is there a gun one could sit at?
-static func armed(w: Isles, i: int) -> bool:
-	return many(w, i, "flak") > 0 or lit(w, i) and (many(w, i, "coast") > 0 or many(w, i, "sam") > 0)
-
-
 ## How strong an island of ours is, 0 to 1, as command sees it.
 static func strength(w: Isles, i: int) -> float:
 	var sum := BASE

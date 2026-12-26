@@ -71,6 +71,25 @@ static func under_fire(site: String, way: Array, guns: Array) -> float:
 	return sum
 
 
+## The best place for a big gun against ships on this way. others: what stands there already.
+static func best_for(site: String, way: Array, others: Array) -> Vector2:
+	var c := middle(site)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([site, "field gun"])
+	var best := Vector2.INF
+	var good := 0.0
+	for n in 160:
+		var a := (way[0] as Vector2).angle() + r.randf_range(-0.8, 0.8)
+		var p := (Vector2.from_angle(a) * r.randf_range(230.0, minf(float(way[1]) - 25.0, FAR_OUT))).round()
+		if why_not(site, "coast", p, others) != "":
+			continue
+		var worth := under_fire(site, way, [p]) + World.land(c.x + p.x, c.z + p.y) * 0.1
+		if worth > good:
+			good = worth
+			best = p
+	return best if best != Vector2.INF else _anywhere(site, "coast", others)
+
+
 ## Which way they take: where the fewest coast guns reach them. Returns its number in `ways`.
 static func gap(w: Isles, i: int) -> int:
 	var site: String = w.d.isles[i].site

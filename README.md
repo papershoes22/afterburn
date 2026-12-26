@@ -128,7 +128,8 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
 - **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
   Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.
 - **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
-- **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like.
+- **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like. If none of your big guns sees the beach they come
+  to, the crews pull one there for you.
 - **The big rocket.** One island has the launch site, a different one in every war. For six fuel you launch a satellite (you see every gun they have, and hear
   of attacks a day earlier) or crates for an island in need. Land the booster, and the next rocket is ready in two days instead of three. If they hold
   the site, their satellite sees you: then nobody sneaks in below their radar, and they know where your guns are.

@@ -101,7 +101,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   it lies in the same dictionary: an island's `posts` are `[kind, east, south]` from its runway's middle, `(0, 0)` = command finds a place.
   `cover.gd` = what the ground does to them: `ways` (where ships can land), `sees` and `fan` (what a gun reaches), `why_not` and `slots` (where something can stand),
   `gap` and `way_taken` (where they come), `gear` (where the factory, oil field, launch site stand). Everything about an island is worked out once and kept.
-  `post.gd` (`game.beach.post`) = MAN THE GUNS: one more seat (`seats.at = "post"`), and the shells of all coast guns. `fort_map.gd` = one island from close up, with the
+  `post.gd` (`game.beach.post`) = MAN THE GUNS: one more seat (`seats.at = "post"`), and the shells of all coast guns (`Beach._pull_a_gun` = the one the crews bring if none sees the beach). `fort_map.gd` = one island from close up, with the
   cursor. `beach.gd` puts it all on the ground (`_our_posts`), switches the power (`relight`) and says what is left. Their models: `tools/forts.py`, `data/forts.bin.gz`.
   How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
 - A war from 1.4 goes on: `Isles.from_save` checks what it reads and `_mend` adds what is missing. Whatever is added to the dictionary has to go there.
@@ -166,7 +166,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
   outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
-  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
+  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
@@ -227,5 +227,7 @@ On a Steam Deck, NORMAL, five flights of 45 to 60 s (the city twice, the gunship
 4.5 ms on average, 16 at worst. Version 1.4 there: the island war 2.7 to 3.9 ms, Trident Heavy 2.8,
 the jungle, the dam, the silos and the canyon 3.1 to 4.5, space 1.1: 90 frames a second in all of them (space fell to 72 for one second). MEDIUM (`--look 2`): the
 island war 9.5 to 9.7 ms and still 90; over the burning city it got one step coarser by itself.
+With step 2 (version 1.5), same chip, flat out: at 1280 x 800 a gun battle, a beach and an attack with everything 0.19 to 0.23 ms (an old mission beside them 0.22); at
+3440 x 1440 MEDIUM 0.64 to 0.70, HEAVY 2.5 to 2.9. Not measured on a Deck yet.
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

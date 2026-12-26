@@ -408,6 +408,8 @@ func _play(g: Game, dt: float) -> void:
 			p.roll = true
 
 
+var amiss := Vector2.ZERO
+var shots_was := -1
 var gun_t := 0.0                  # how long he has had nothing to shoot at with this one
 
 
@@ -437,7 +439,12 @@ func _man_the_gun(g: Game, dt: float) -> void:
 	if who == null:
 		return
 	var to := Post.lead(from, who) - from if ships else (g.lead_to(who) if q.gun.type == "flak" else who.position - from)
-	_mouse(g, q.yaw, q.pitch, to, (0.35 + 0.13 * float(Snd.opt.aim_speed)), 0.03)
+	if o.has("clumsy"):                               # --clumsy 0.012: he misses by so much (radians, on average), another way with every shot
+		if g.fired != shots_was:
+			shots_was = g.fired
+			amiss = Vector2(randfn(0.0, float(o.clumsy)), randfn(0.0, float(o.clumsy) * 0.4))
+		to = to.rotated(Vector3.UP, amiss.x).rotated(to.cross(Vector3.UP).normalized(), amiss.y)
+	_mouse(g, q.yaw, q.pitch, to, (0.35 + 0.13 * float(Snd.opt.aim_speed)), 0.03 if not o.has("clumsy") else 0.008)
 	p.zoom = ships and to.length() > 900.0
 	var off := q.dir().angle_to(to)
 	p.fire = off < (0.006 if ships else 0.05) and (q.gun.type != "sam" or g.lock >= 1.0) and g.heat < 0.9

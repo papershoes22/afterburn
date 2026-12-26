@@ -31,6 +31,7 @@ var posts: Array[Foe] = []        # what we have built, in the order of the isla
 var gear: Array[Foe] = []         # the oil field, the refinery, the launch site, the factory
 var escort: Foe                   # the destroyer that came along
 var out_of_power := false
+var field_gun: Foe                # a coast gun the crews have pulled to the beach, only for this battle
 
 
 func _init(game: Game) -> void:
@@ -132,7 +133,8 @@ func step(s: Dictionary) -> bool:
 		_our_posts()
 		return true
 	if s.has("man"):
-		if not post.man():                            # (the map doesn't offer it without a gun)
+		_pull_a_gun()
+		if not post.man():
 			g.lose("i33")
 		return true
 	if s.has("bombed"):
@@ -210,6 +212,17 @@ func _our_posts() -> void:
 	for q: Array in g.data.isle.gear:
 		gear.append(_put(q[0], Vector2(q[1], q[2]), Vector3.FORWARD.rotated(Vector3.UP, float(q[3]) if q.size() > 3 else 0.0)))
 	relight(true)
+
+
+## MAN THE GUNS, but no big gun of ours sees the beach they are coming to: the crews pull one there. (It has its own power, and is no part of
+## the island afterwards.)
+func _pull_a_gun() -> void:
+	var isle: Dictionary = g.data.isle
+	var guns: Array = isle.posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])
+	if not out_of_power and guns.any(func(p: Vector2) -> bool: return Cover.under_fire(g.data.near, isle.way, [p]) > 90.0):
+		return
+	field_gun = _put("coast", Cover.best_for(g.data.near, isle.way, isle.posts), Vector3(way.x, 0, way.y))
+	_say_once("i44")
 
 
 func _put(type: String, p: Vector2, to: Vector3) -> Foe:
@@ -363,7 +376,7 @@ func _send_theirs(s: Dictionary) -> void:
 		due.append([130.0, "bombers", 1])
 	if posts.size() > 2:                              # they have seen that somebody has been building
 		due.append([30.0, "raiders", 1 + int(posts.size() > 7)])
-	if standing("coast") > 0 and not out_of_power and Cover.under_fire(g.data.near, g.data.isle.way, g.data.isle.posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])) < 40.0:
+	if field_gun == null and standing("coast") > 0 and not out_of_power and Cover.under_fire(g.data.near, g.data.isle.way, g.data.isle.posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])) < 40.0:
 		_say_once("i41")
 
 
@@ -503,6 +516,8 @@ func exposed() -> Array[Foe]:
 	for f in posts:
 		if is_instance_valid(f) and f.alive():
 			out.append(f)
+	if field_gun and field_gun.alive():
+		out.append(field_gun)
 	return out
 
 

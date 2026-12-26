@@ -46,6 +46,8 @@ func on() -> bool:
 ## All he could sit at now: those that stand, and have power if they need any.
 func usable() -> Array[Foe]:
 	var out: Array[Foe] = []
+	if g.beach.field_gun and g.beach.field_gun.alive():
+		out.append(g.beach.field_gun)
 	for k in ORDER:
 		for f in g.beach.posts:
 			if is_instance_valid(f) and f.alive() and f.type == k and not f.dark:

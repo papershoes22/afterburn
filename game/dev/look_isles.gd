@@ -204,7 +204,7 @@ static func choose_all(w: Isles) -> Dictionary:
 	var o := choose(w)
 	if o.plan in ["blind", "cut", "low"]:
 		o["with"] = _support(w, o.at)
-	elif o.plan in ["sea", "beach"] and Supply.armed(w, o.at) and randf() < 0.4:
+	elif o.plan in ["sea", "beach"] and randf() < 0.4:
 		o.plan = "guns"
 	return o
 

@@ -154,7 +154,8 @@ ATTACKS           Crates also buy one more landing ship, a destroyer, or
                   bombers that are there before you.
 MAN THE GUNS      When they come: you sit at a gun. Aim and fire as in a
                   gunner's seat. L3 or N: another kind of gun. D-pad right
-                  or T: the next one like it.
+                  or T: the next one like it. If none of your big guns
+                  sees their beach, the crews pull one there for you.
 THE BIG ROCKET    One island has the launch site, another one in every
                   war. Six fuel launch a satellite (you see every gun they
                   have, and hear of attacks a day earlier) or crates for

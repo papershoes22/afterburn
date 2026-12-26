@@ -28,7 +28,7 @@ const PLANS := {
 	"raid": {"name": "BURN THE FACTORY", "text": "Bomb the factory and get out. The island stays theirs, but they attack less often. Take the island with its factory whole, and it works for us instead."},
 	"sea": {"name": "MEET THEM AT SEA", "text": "You are in the air when they come, and catch their landing ships far out. More time, but only your coast guns reach that far."},
 	"beach": {"name": "HOLD THE BEACH", "text": "From the island's own runway, with everything you have built beside you. They are close when you take off."},
-	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun on the island, and change to another one whenever you like. The other crews shoot by themselves, and Bishop is in the air."},
+	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun yourself, and change whenever you like. If none of the big ones sees their beach, the crews pull one there."},
 	"sat": {"name": "LAUNCH A SATELLITE", "text": "Fly the big rocket. For three days we see every gun they have and hear of their attacks a day earlier. Land the booster, and the next rocket is ready sooner. It goes up at first light: the day is still yours."},
 	"lift": {"name": "SUPPLIES FROM ABOVE", "text": "Fly the big rocket. Six crates come down where they are needed most, even if no ship gets through. Land the booster, and the next rocket is ready sooner. The day is still yours."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
@@ -321,7 +321,7 @@ func plans(i: int) -> Array[String]:
 		return out
 	if ours(i):
 		out.assign(["sea", "beach"] if int(d.raid) == i and int(d.raid_in) <= 1 else ["wait"])
-		if out[0] == "sea" and Supply.armed(self, i):
+		if out[0] == "sea":
 			out.append("guns")
 		if Supply.pad(self) == i and Supply.why_no_launch(self) == "":
 			out.append_array(["sat", "lift"])
