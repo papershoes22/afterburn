@@ -227,6 +227,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
   `look_medium.tscn -- --look 2` changes one of these numbers at a time and prints what it costs. The clouds are a third of the land's time: most of it goes
   into the small steps inside a cloud (`PUFF_S`, `SKIP`), not into the empty air between them.
+- Whether a village's house stands is asked once, at its middle (`stands` in the shader = `World.house`), never where the ray happens to be: houses at a
+  village's edge were drawn as torn halves that no bomb could hit. Nearer than `WALL_T` a ray meets the walls exactly (`free_way`); `look_house.tscn` compares it
+  with the slow, exact picture.
 - A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - Glass and its frames: `canopy` in `shapes.py` lays the bars on the curve of the glass. Straight strips over it stuck out like a gate.

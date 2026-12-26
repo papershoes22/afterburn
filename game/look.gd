@@ -25,7 +25,7 @@ const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_DISABLED
 ## edges, finer clouds, mountains in the water from further away.
 const LAND := {
 	"int STEPS": 420, "float NEAT": 0.45, "float HURRY": 240.0, "int PUFFS": 190, "float PUFF_HURRY": 110.0,
-	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
+	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float WALL_T": 1200.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
 	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0,
 }
 
@@ -48,12 +48,12 @@ static func of(what: Array) -> Variant:
 	return what[level]
 
 
-static func land_shader() -> Shader:
-	if not rich():
+static func land_shader(anew := false) -> Shader:
+	if not rich() and not anew:
 		return PLAIN
 	if not lands.has(level):
 		var code := PLAIN.code
-		var with: Dictionary = (LAND if heavy() else LAND_MEDIUM).merged(tried, true)
+		var with: Dictionary = ((LAND if heavy() else LAND_MEDIUM) if rich() else {}).merged(tried, true)
 		for k: String in with:
 			var at := code.find("const %s = " % k)
 			assert(at >= 0, "terrain.gdshader has no " + k)

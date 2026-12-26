@@ -29,6 +29,7 @@ const float VEIL_Y = 9500.0;             // the thin ice clouds
 // ---- what costs time. All of it stands here, so that it can be turned up or down in one place. (A big graphics card gets other numbers:
 // look.gd, LAND. It writes them over these before the shader is built.)
 const int STEPS = 170;                   // the longest walk of one ray over the land
+const float WALL_T = 350.0;              // nearer than this the walls of houses are met exactly, not by feeling the way
 const float CARE = 1.0;                  // 1 = the game. Smaller = the slow, exact walk that tools/land_check.py compares with
 const float NEAT = 1.0;                  // smaller = shorter steps close to the ground: smoother trees, dearer
 const float HURRY = 90.0;                // after so many steps a ray begins to run, so that it gets there at all
@@ -145,6 +146,36 @@ vec3 house(vec2 p, vec3 cl) {
 	}
 	vec2 form = roof_form(cl);
 	return vec3(form.x + form.y * (1.0 - abs(z)), r, z);
+}
+
+// where a house stands in its square of 30 m
+vec2 middle(vec2 c, float r) { return (c + 0.5 + 0.2 * (vec2(fract(r * 31.0), fract(r * 77.0)) - 0.5)) * 30.0; }
+
+// Beside a house, below its roof: how far a ray can go before it meets the wall, or the next square of 30 m. 0 = it is in the house already.
+float free_way(vec2 p, vec2 to, out vec2 at) {
+	vec2 c = floor(p / 30.0);
+	to += vec2(1e-5);
+	vec2 edge = ((c + step(vec2(0.0), to)) * 30.0 - p) / to;
+	float next = min(edge.x, edge.y) + 0.05;
+	float r = hash(c + 1200.0);
+	if (r < 0.52) return next;
+	at = middle(c, r);
+	vec2 q = p - at;
+	if (fract(r * 13.0) > 0.5) { q = q.yx; to = to.yx; }
+	vec2 half_s = vec2(5.0 + 2.0 * fract(r * 19.0), 7.0 + 4.0 * fract(r * 53.0));
+	vec2 mid = -q / to;
+	vec2 wide = half_s / abs(to);
+	float a = max(mid.x - wide.x, mid.y - wide.y);
+	float b = min(mid.x + wide.x, mid.y + wide.y);
+	if (a > b || b < 0.0) return next;
+	return a > 0.0 ? a + 0.02 : 0.0;
+}
+
+// Does a house with its middle here stand? The same sums as World.village: a house at the edge of its village is drawn whole or not at all.
+bool stands(vec2 at) {
+	vec4 c = texelFetch(cover_map, ivec2(floor(mod(at, W) / 8.0)), 0);
+	float h = textureLod(world_map, at / W, 0.0).r;
+	return h > 7.0 && h < 62.0 && c.r < 0.2529 && c.g < 0.3 && texelFetch(noise_map, ivec2(floor(mod(at, 2048.0) / 8.0)), 0).g > 0.60;
 }
 
 // How much of the sun reaches a place among trees and houses: a few steps towards it, over what stands there.
@@ -467,6 +498,7 @@ void fragment() {
 		float gap = p.y - h;
 		woods = false;
 		town = false;
+		float most_s = 1e9;
 		if (t < HOUSE_T && h > 5.0) {              // what stands on the land only counts near by, and low down
 			if (gap > 60.0) {
 				gap -= 20.0;
@@ -477,10 +509,24 @@ void fragment() {
 					cl = climate(p.xz);
 					float most = crown(cl);
 					if (gap < most + 1.5) gap -= tree(p.xz, c.r, cl); else gap -= most;
-				} else if (village(vec4(raw, c.rgb), p.xz)) {
-					town = true;
+				} else {
+					town = village(vec4(raw, c.rgb), p.xz);
+				}
+				if (!woods && (town || t < WALL_T)) {   // (a step over the grass beside a village may not end behind its first house)
 					cl = climate(p.xz);
-					if (gap < 9.7) gap -= house(p.xz, cl).x; else gap -= 9.2;
+					if (gap > 9.7) {
+						gap -= 9.2;
+						most_s = 2.5 + gap;
+					} else {
+						vec2 at;
+						most_s = t < WALL_T ? free_way(p.xz, d.xz, at) : 2.5 + gap;
+						if (most_s == 0.0) town = stands(at);
+						if (town && (t > WALL_T || most_s == 0.0)) {
+							vec3 hs = house(p.xz, cl);
+							if (t < WALL_T || hs.x < gap || stands(middle(floor(p.xz / 30.0), hs.y))) gap -= hs.x;
+						}
+						if (most_s == 0.0) most_s = town ? 0.4 + gap * 0.4 : 3.0;
+					}
 				}
 			}
 		}
@@ -488,7 +534,7 @@ void fragment() {
 		float cn = texelFetch(cone_map, ivec2(floor(mod(p.xz, W) / 16.0)), 0).r;
 		if (CARE < 1.0) cn = 1.0;
 		float s = gap / max(cn * cn * 6.0 * hl - dy, 0.004);
-		if (town) s = min(s, 2.5 + gap);
+		s = min(s, most_s);
 		last = t;
 		t += max(s, (0.35 + t * (woods || town ? 0.0022 : 0.0040)) * CARE * NEAT * rush);
 	}
