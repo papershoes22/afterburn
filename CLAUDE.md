@@ -115,6 +115,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   and it follows; the ship's size and strength stand there again). `Cover.lane` = a way in piece by piece: who sees it, from how far apart. Crossfire: `Cover.CROSS`,
   `Post.CROSS_MORE`, `Post._crossed`. An island's `ground` = how well the player's guns stand (`Cover.worth`), which `Isles.alone` adds.
   How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
+- `shell_cam.gd` (`game.beach.post.eye`) = at those guns: the camera that follows his last shell or missile while the look button is held (`on`), and the
+  spotter (`missed_by`, `marks`). Whatever draws or steers there asks `eye.on` as well as `strike.watching`. The zoom's steps: `Post.POWER`, one more for
+  each level of the gun; `clear` = how much haze good glass takes away, much less in bad weather and at night, so that `veil.gd` keeps the last word.
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
   attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
   guns: `Main.next_day` lets the war know nothing of it.
@@ -192,7 +195,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
   outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map; `look_table.tscn -- --out DIR` = every island as a model, `--page` = the whole page with guns, a card and a rehearsal. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
-  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
+  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four, `--shellcam` = he goes with every shell, `--glass 2` = the zoom's third step, `coast:2:3` = two of level 3; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.

@@ -4,13 +4,15 @@ extends Node3D
 ## launcher) and changes to another whenever he likes; the rest shoot by themselves (foe.gd: _ours). To everybody else he is one more seat
 ## (seats.at = "post"), so sticks, triggers and camera do what they do for the other gunners. The big shells of all coast guns fly here, too.
 
-## eye, back: where he looks from, above the gun's foot and behind it. low, high: how far it turns up and down. zoom: field of view, wide and close.
+## eye, back: where he looks from, above the gun's foot and behind it. low, high: how far it turns up and down. wide: field of view without zoom.
 const GUNS := {
-	"flak": {"name": "FLAK GUN", "eye": 9.5, "back": 11.0, "low": -0.35, "high": 1.35, "wide": 64.0, "close": 30.0},
-	"coast": {"name": "COAST GUN", "eye": 9.5, "back": 7.0, "low": -0.45, "high": 0.60, "wide": 46.0, "close": 13.0},
-	"sam": {"name": "LAUNCHER", "eye": 29.0, "back": 24.0, "low": -0.20, "high": 1.35, "wide": 60.0, "close": 28.0},
+	"flak": {"name": "FLAK GUN", "eye": 9.5, "back": 11.0, "low": -0.35, "high": 1.35, "wide": 64.0},
+	"coast": {"name": "COAST GUN", "eye": 9.5, "back": 7.0, "low": -0.45, "high": 0.60, "wide": 46.0},
+	"sam": {"name": "LAUNCHER", "eye": 29.0, "back": 24.0, "low": -0.20, "high": 1.35, "wide": 60.0},
 }
 const ORDER: Array[String] = ["coast", "flak", "sam"]
+## What each gun's sight can do, so many times nearer than the bare eye (Spy.WIDE): two steps for a new gun, one more for each step it is made better.
+const POWER := {"flak": [2.15, 4.0, 6.0, 8.0], "coast": [5.0, 10.0, 15.0, 20.0], "sam": [2.15, 4.0, 6.0, 8.0]}
 const FAST := 620.0               # m/s of a coast gun's shell
 const LOAD_S := 3.4               # seconds between two of his ...
 const CREW_S := 8.5               # ... and of the others' (foe.gd)
@@ -20,6 +22,7 @@ const NEAR_MISS := 15.0           # this close beside a ship it still tears hole
 const CROSS_S := 14.0             # a ship that has been hit from another side (Cover.CROSS) so shortly before is in crossfire ...
 const CROSS_MORE := 1.5           # ... and takes so much more
 const LOCK_FAR := 2400.0
+const SHELL_S := 9.0              # a shell that has come down nowhere by then is gone
 const MISSILE_S := 4.5
 
 var g: Game
@@ -35,11 +38,18 @@ var loaded := {}                  # gun -> when it is ready again (each has its 
 var hot := {}                     # gun -> [how hot it was, whether it had jammed, when he left it]
 var views := {}                   # gun -> how much of it all it sees
 var struck := {}                  # ships: from which sides they have been hit, and when
+var eye: ShellCam                 # the camera that follows what he has fired, and the spotter
+var power := 5.0                  # what the sight does now, on its way to the step he has chosen
+var hold_fire := false            # the trigger has moved that camera: it has to be let go first
+var near_him: Foe                 # the ship he points at (pointed)
+var look_at := 0.0
+static var steps := {"flak": 0, "coast": 0, "sam": 0}      # the step he last used, for each kind
 var shells: Array = []            # laid out like the gunship's: [place, speed, how it looks, seconds, not his, how bright, what it does]
 
 
 func _init(game: Game) -> void:
 	g = game
+	eye = ShellCam.new(game, self)
 
 
 func on() -> bool:
@@ -89,6 +99,8 @@ func _view(f: Foe) -> float:
 
 
 func _sit(f: Foe) -> void:
+	eye.shut()
+	near_him = null
 	if gun and gun != f and is_instance_valid(gun) and gun.alive():      # it keeps its holes and its heat
 		gun.hp = gun.full * clampf(g.hull / float(g.plane.hull), 0.02, 1.0)
 		hot[gun] = [g.heat, g.jammed, g.clock]
@@ -161,10 +173,18 @@ func work(dt: float) -> void:
 		g.used["post"] = true
 		change(true)
 	var k: Dictionary = GUNS[gun.type]
-	var d := g.seats._turn(dt, Vector2(1.5, 1.05) if gun.type != "coast" else Vector2(0.85, 0.6), lerpf(1.0, 0.36, g.aim.zoom))
-	yaw = wrapf(yaw - d.x, -PI, PI)
-	pitch = clampf(pitch + d.y, k.low, k.high)
 	g.aim.zoom = move_toward(g.aim.zoom, 1.0 if g.pad.zoom else 0.0, dt * 5.0)
+	if eye.hold(dt):                                  # his hands are on that camera now, and nobody fires
+		g.pad.fire = false
+		g.pad.rocket = false
+	else:
+		hold_fire = hold_fire and g.pad.fire
+		if hold_fire:
+			g.pad.fire = false
+		_glass(dt)
+		var d := g.seats._turn(dt, Vector2(1.5, 1.05) if gun.type != "coast" else Vector2(0.85, 0.6), lerpf(1.0, 0.36 * steady(), g.aim.zoom))
+		yaw = wrapf(yaw - d.x, -PI, PI)
+		pitch = clampf(pitch + d.y, k.low, k.high)
 	kick = maxf(kick - dt * 4.0, 0.0)
 	if wait > 0.0:
 		wait -= dt
@@ -178,6 +198,65 @@ func work(dt: float) -> void:
 		"coast": _coast()
 		"sam": _launcher()
 	_turn_it()
+
+
+## Its sight: while he zooms, up and down (or the wheel) change how near it brings everything.
+func _glass(dt: float) -> void:
+	var way := -int(g.pad.flaps) + int(signf(float(g.pad.wheel)))
+	g.pad.flaps = 0
+	g.pad.wheel = 0.0
+	if way != 0 and g.pad.zoom:
+		var to := clampi(step() + way, 0, many_steps() - 1)
+		Snd.play("tick" if to != step() else "empty", -8.0, 1.2)
+		steps[gun.type] = to
+	var want: float = POWER[gun.type][step()]
+	power = lerpf(power, want, 1.0 - exp(-10.0 * dt)) if g.aim.zoom > 0.0 else want
+
+
+func many_steps() -> int:
+	return mini(1 + gun.level, (POWER[gun.type] as Array).size())
+
+
+func step() -> int:
+	return mini(int(steps[gun.type]), many_steps() - 1)
+
+
+## The nearer it brings everything, the slower the gun turns and the less it shakes the picture: 1 = as with the first step.
+func steady() -> float:
+	return minf(float(POWER[gun.type][0]) / power, 1.0)
+
+
+## How much of a jolt gets through to the picture.
+func jolt() -> float:
+	return 1.0 if gun == null or eye.on else lerpf(1.0, steady(), g.aim.zoom)
+
+
+## Good glass cuts through some of the haze. In fog, storm and darkness much less: there he sees little more than his crews (veil.gd).
+func clear() -> float:
+	if gun == null or eye.on:
+		return 1.0
+	return 1.0 + g.aim.zoom * 0.22 * (step() + 1) * (1.0 if not g.veil.dim() else 0.4 * g.veil.murk)
+
+
+## The ship he is pointing at, or ahead of, if nothing stands before it: null = none. (A few times a second is enough.)
+func pointed() -> Foe:
+	if not is_instance_valid(near_him) or not near_him.alive() or g.clock > look_at:
+		near_him = _pointed()
+		look_at = g.clock + 0.12
+	return near_him
+
+
+func _pointed() -> Foe:
+	var best: Foe = null
+	var way := dir()
+	var close := deg_to_rad(5.0) * lerpf(1.0, steady(), g.aim.zoom)
+	for f in g.foes:
+		if f.side == 1 and f.alive() and f.kind == "sea" and f.position.distance_to(g.player.position) < 5200.0 * g.veil.crews():      # (in fog and at night no further than his crews)
+			var a := minf(way.angle_to(f.position - g.player.position), way.angle_to(lead(g.player.position, f) - g.player.position))
+			if a < close and g.beach.in_sight(gun, f):
+				close = a
+				best = f
+	return best
 
 
 ## The gun we see from outside looks where he looks.
@@ -282,7 +361,18 @@ func launch(from: Foe, at: Foe, his := false) -> void:
 	m.target = at
 	g.add_child(m)
 	g.rockets.append(m)
+	if his:
+		eye.launched(m, at)
+		_tell_him()
 	Snd.at("missile", m.position, g.cam, 0.0)
+
+
+## Once: there is a camera that goes with it.
+func _tell_him() -> void:
+	if not g.used.has("shellcam") and not g.used.has("shelltold"):
+		g.used["shelltold"] = true
+		g.hint = "shellcam"
+		g.hint_t = 5.0
 
 
 # ---------------------------------------------------------------- the big shells
@@ -332,7 +422,11 @@ func _seen(from: Vector3, way: Vector3) -> Vector3:
 
 
 func fire(from: Vector3, vel: Vector3, dmg: float, his: bool) -> void:
-	shells.append([from, vel, 2, 9.0, not his, 1.0, dmg])
+	var s := [from, vel, 2, SHELL_S, not his, 1.0, dmg]
+	shells.append(s)
+	if his:
+		eye.sent(s)
+		_tell_him()
 	var way := vel.normalized()
 	g.fx.light(from, 110.0, 0.2)
 	if his:                                           # right before his eyes: a wisp, no more
@@ -355,10 +449,14 @@ func tick(dt: float) -> void:
 		var b: Vector3 = a + (s[1] as Vector3) * dt
 		s[0] = b
 		s[3] -= dt
-		if s[3] <= 0.0 or _lands(s, a, b):
+		if s[3] <= 0.0:
+			eye.gone(s)
+			continue
+		if _lands(s, a, b):
 			continue
 		keep.append(s)
 	shells = keep
+	eye.tick(dt)
 
 
 ## Has it hit something between a and b?
@@ -374,6 +472,8 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 			if not s[4]:
 				g.landed += 1
 			g.harm(f, float(s[6]) * _crossed(f, s), q, not s[4])
+			if not s[4]:
+				eye.landed(s, q, f, true)
 			return true
 	var y := World.floor_y(b.x, b.z)
 	if b.y > y:
@@ -386,9 +486,13 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.fx.boom(at + Vector3.UP * 2.0, 13.0)
 		g.fx.dust(at, 26.0)
 		g.bang(at, 1.0)
+	var near := false
 	for f in g.foes.duplicate():
 		if f.side == 1 and f.alive() and f.kind == "sea" and f.gap_to(at) < NEAR_MISS:
+			near = true
 			g.harm(f, float(s[6]) * 0.35 * _crossed(f, s), at, not s[4])
+	if not s[4]:
+		eye.landed(s, at, null, near)
 	return true
 
 
@@ -416,6 +520,7 @@ func gone() -> void:
 	lost += 1
 	g.shake = 1.0
 	Snd.rumble(1.0, 1.0, 0.5)
+	eye.shut()
 	if man():
 		g.say_feed("YOUR GUN IS GONE. ON TO THE NEXT", Pix.RED)
 		return
@@ -429,4 +534,5 @@ func rig() -> Array:
 	var k: Dictionary = GUNS[gun.type]
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	var back := (float(k.back) + kick * 0.8) * (1.0 if gun.type == "sam" else 1.0 - g.aim.zoom)      # (zoomed in, he looks over it)
-	return [g.player.position + Basis(Vector3.UP, yaw) * Vector3(0, 0, back), b, lerpf(k.wide, k.close, g.aim.zoom)]
+	var close := rad_to_deg(2.0 * atan(tan(deg_to_rad(Spy.WIDE) * 0.5) / power))
+	return [g.player.position + Basis(Vector3.UP, yaw) * Vector3(0, 0, back), b, lerpf(k.wide, close, g.aim.zoom)]

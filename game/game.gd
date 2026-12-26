@@ -1863,6 +1863,10 @@ func _camera(dt: float) -> void:
 		r = strike.rig()
 		if strike.watch_t < 0.1:                      # a cut, not a flight
 			cam.fov = r[2]
+	elif beach.post.eye.on:
+		r = beach.post.eye.rig()
+		if beach.post.eye.since < 0.1:
+			cam.fov = r[2]
 	elif spy.on:
 		r = spy.rig()
 		if spy.since < 0.1:
@@ -1873,7 +1877,7 @@ func _camera(dt: float) -> void:
 		var wall := town.inside(at)
 		if wall != null and wall.kind != "c_trees":
 			at.y = maxf(at.y, wall.at.y + wall.tall + 3.0)
-	var jolt := shake * shake * (0.30 if seats.at == "guns" else 1.0) * (0.5 / spy.power if spy.on else 1.0)
+	var jolt := shake * shake * (0.30 if seats.at == "guns" else 1.0) * (0.5 / spy.power if spy.on else 1.0) * beach.post.jolt()
 	var b: Basis = r[1]
 	b = b * Basis(Vector3.RIGHT, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.UP, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.BACK, randf_range(-1, 1) * 0.03 * jolt)
 	cam.transform = Transform3D(b.orthonormalized(), at + Fx.anywhere() * jolt * 0.5)

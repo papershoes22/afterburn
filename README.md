@@ -154,10 +154,16 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
   island's flak and launchers; the map says how many they stop.
 - **Submarines** hunt your supply ships. Look for the white streak of a periscope. A bomb close by hurts them under water, but they have to come up to fire.
 - **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
-- **Make it better.** Guns and launchers have two more steps: they load faster, aim better and take more hits. A hard runway takes more bombs to break,
+- **Make it better.** Guns and launchers have two more steps: they load faster, aim and zoom better and take more hits. A hard runway takes more bombs to break,
   and bigger hangars give you four or five jets instead of three for every mission from that island.
 - **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like. If none of your big guns sees the beach they come
   to, the crews pull one there for you. *Try the guns* is the same as practice, on any day: it takes no day and costs nothing.
+  - **Follow your shell.** Hold B (C on a keyboard) after a shot, and the camera flies along with it, or with the launcher's missile, and stays to show
+    what it did. The left stick or the mouse looks round it. The gun loads meanwhile; let go, and you are back at it.
+  - **Correct the next one.** The spotter calls out where a shell came down (SHORT 40 M, BEHIND 60 M), a cross marks the place, and the rangefinder
+    beside the sight says how far the ship is and how long a shell needs.
+  - **Zoom in steps.** While you zoom, D-pad up and down or the wheel go nearer and back: 5 and 10 times at a coast gun, 2 and 4 at the others. Every
+    step of *make it better* adds one, up to 20 and 8 times.
 - **The big rocket.** One island has the launch site, a different one in every war. For six fuel you launch a satellite (you see every gun they have, and hear
   of attacks a day earlier) or crates for an island in need. Land the booster, and the next rocket is ready in two days instead of three. If they hold
   the site, their satellite sees you: then nobody sneaks in below their radar, and they know where your guns are.
