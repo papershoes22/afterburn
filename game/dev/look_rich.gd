@@ -26,6 +26,7 @@ func _ready() -> void:
 	sv.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(sv)
 	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), true)
+	sv.msaa_3d = Look.of(Look.EDGES) if not a.has("--rough") else Viewport.MSAA_DISABLED
 	_size(int(sizes[0]))
 	g = Game.new()
 	g.tall_px = sv.size.y

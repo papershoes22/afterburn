@@ -19,6 +19,7 @@ const BURNING_SEEN := [14, 45, 24]               # burning buildings that show f
 const COLUMNS := [26, 90, 45]                    # so many big fires at once send up a column of smoke
 const LINES := [420.0, 1440.0, 720.0]            # the picture is about so many pixels tall (HEAVY: as sharp as a big monitor)
 const COARSER := [1, 1, 3]                       # so many steps coarser it may get if the graphics chip can't keep up
+const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_DISABLED]      # HEAVY has no ink lines: its edges are smoothed instead
 
 ## The land's shader (terrain.gdshader) gets these numbers instead of its own: every tree and house by itself much further out, smoother
 ## edges, finer clouds, mountains in the water from further away.

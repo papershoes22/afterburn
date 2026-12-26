@@ -206,6 +206,8 @@ func _fit() -> void:
 		game.tall_px = sv.size.y
 		Look.spill(game.cam.environment, sv.size.y)
 		cabin.sv.size = sv.size
+		cabin.sv.msaa_3d = Look.of(Look.EDGES)
+	sv.msaa_3d = Look.of(Look.EDGES)
 
 
 ## NORMAL, MEDIUM or HEAVY (options): at once, also in the middle of a flight.

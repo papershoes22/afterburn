@@ -63,6 +63,7 @@ float bayer(vec2 f) {
 }
 
 float steps(float x, float n, float dith) {
+	if (lavish > 0.5) return clamp(x, 0.0, 1.0);
 	return (floor(clamp(x, 0.0, 1.0) * n + 0.5 + dith * 0.8)) / n;
 }
 
@@ -265,7 +266,7 @@ vec3 sky(vec3 o, vec3 d, float dith) {
 	float dip = sqrt(4.0 * BEND * max(o.y, 0.0));
 	float e = clamp((d.y + dip) * (1.0 + 2.2 * up), 0.0, 1.0);
 	float g = pow(e, 0.62);
-	g = (floor(g * 44.0 + dith * 0.9) + 0.5) / 44.0;
+	g = lavish > 0.5 ? g + dith / 255.0 : (floor(g * 44.0 + dith * 0.9) + 0.5) / 44.0;
 	vec3 deep = vec3(0.008, 0.014, 0.045);
 	vec3 top = mix(sky_top, deep, up);
 	vec3 mid = mix(sky_mid, mix(sky_top * 0.75, deep, up * 0.5), min(up * 1.5, 1.0));
@@ -615,7 +616,7 @@ void fragment() {
 				if (w > FINE_W * 0.6) col = mix(col, above, steps(much * 0.85, 6.0, dith) * smoothstep(FINE_W * 0.6, FINE_W, w));
 			}
 			fires = fire_glow(pw, vec3(0.0, 0.7, 0.0)) * (0.25 + 0.5 * fr);
-			col += floor(fires * 6.0 + 0.5 + dith * 0.8) / 6.0 * 0.6;
+			col += band3(fires, 6.0, dith * 0.8) * 0.6;
 			warm = 0.06 + 0.10 * (a1.r - 0.5) * calm;
 			// the sun on the water
 			vec3 rs = reflect(d, normalize(vec3((a1.b - 0.5) * 0.16 + (a2.b - 0.5) * 0.10, 1.0, (a1.g - 0.5) * 0.16 + (a2.a - 0.5) * 0.10)));
@@ -832,7 +833,7 @@ void fragment() {
 				}
 			}
 			fires = fire_glow(pw, n);
-			col = lit(col, steps((k + d2) * sun, 9.0, dith), ao) + col * floor(fires * 7.0 + 0.5 + dith * 0.8) / 7.0 * 1.2 + glow;
+			col = lit(col, steps((k + d2) * sun, 9.0, dith), ao) + col * band3(fires, 7.0, dith * 0.8) * 1.2 + glow;
 			warm += 0.05 * k;
 			// lamps along the coast at night
 			if (night > 0.5 && m.r > 4.0 && m.r < 62.0 && n3.g > 0.60) {

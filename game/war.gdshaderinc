@@ -19,7 +19,6 @@ global uniform vec4 fire_8;
 global uniform vec4 fire_9;
 global uniform vec4 fire_10;
 global uniform vec4 fire_11;
-global uniform float lavish;             // 1 = a big graphics card
 global uniform float thermal;            // 1 = the gunner's thermal picture
 
 const float SUN_FAR = 4096.0;

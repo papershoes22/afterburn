@@ -79,7 +79,7 @@ The game shows the same list under **Controls**. How fast the circle moves is un
 Options → **Graphics** has three levels. **Normal** is for a Steam Deck and older PCs. **Medium** is for newer PCs without a big graphics card: sharper where the
 PC can carry it, with bigger fireballs, more smoke and wreckage, sunbeams, and trees and houses further out. It finds out by itself how sharp the
 picture can be, which takes a few seconds. **Heavy** is for a PC with a big graphics card:
-a picture as sharp as your monitor, much bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and
+a picture as sharp as your monitor, smooth light instead of drawn lines and steps, much bigger fireballs, thick smoke that throws shadows, more wreckage and fire, soft shadows, sunbeams, and
 every tree and house much further out. If it's too much for your PC, the game notices after a few seconds and draws the picture coarser.
 
 - **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up. Keep pushing

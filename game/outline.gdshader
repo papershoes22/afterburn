@@ -1,4 +1,4 @@
-// A dark edge one pixel wide, whatever the distance: the model again, inside out, pushed outwards on the screen.
+// A dark edge one pixel wide, whatever the distance: the model again, inside out, pushed outwards on the screen. (Not on HEAVY.)
 shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 
@@ -41,7 +41,7 @@ void vertex() {
 	float far = distance(CAMERA_POSITION_WORLD, (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz) / max(length(MODEL_MATRIX[0].xyz), 0.01);
 	if (l > 0.0001) c.xy += d / l * wide * (1.0 - smoothstep(170.0 * reach, 420.0 * reach, far)) * 2.0 / VIEWPORT_SIZE * c.w;
 	c.z -= 0.00002 * c.w;
-	if (CAMERA_VISIBLE_LAYERS == 524288u) c = vec4(0.0, 0.0, -2.0, 1.0);      // nothing for the sun's camera
+	if (CAMERA_VISIBLE_LAYERS == 524288u || lavish > 0.5) c = vec4(0.0, 0.0, -2.0, 1.0);      // nothing for the sun's camera
 	POSITION = c;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
