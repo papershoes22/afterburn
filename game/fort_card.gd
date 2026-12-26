@@ -17,8 +17,8 @@ static func facts(site: String, kind: String, p: Vector2, guns: Array, ways: Arr
 	# ---- the ways in, before and after
 	var most := -1.0
 	for i in ways.size():
-		var was := Cover.seconds(so_far.lanes[i])
-		var now := Cover.seconds(so_far.with[i])
+		var was := Cover.seconds(so_far.lanes[i], ways[i])
+		var now := Cover.seconds(so_far.with[i], ways[i])
 		out.rows.append([LONG[AirMap.compass(ways[i][0])], was, now])
 		var worth: float = (now[0] - was[0]) if sea else -absf(Cover.on_way(ways[i], 0.0).angle_to(p))
 		if worth > most or out.look < 0:

@@ -3,7 +3,7 @@ extends RefCounted
 ##   --sortie N (0-12 air campaign, 13-31 the war (30 = the X-1B, 31 = the big rocket), 32 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
-##   --sky storm | fog | clear, --with night, --dark (they come at night)
+##   --sky storm | fog | clear, --with night, --dark (they come at night), --watch (to defend: no planes, and he only looks on, on the runway (beach) or at a flak gun (guns): what the coast guns' crews do alone)
 ##   --war 5 (a whole war with this seed, order after order; --no 2: the second war; --hurry: skips the landings)  --walk (doesn't skip the way there)
 
 var m: Main
@@ -229,13 +229,25 @@ func _give(g: Game, dt: float) -> void:
 		flap_t = 0.5
 
 
+## --watch: he stays on the runway, no planes come, and it ends when every ship is ashore or sunk.
+func _only_looks_on(g: Game, dt: float) -> bool:
+	if g.beach.on != "invasion" or g.seats.at != "pilot" or g.state != "fly":
+		return false
+	g.beach.due.clear()
+	if g.beach.fate.count("") == 0:
+		print("AB WATCH %d of %d ashore after %d s" % [g.beach.fate.count("ashore"), g.beach.fate.size(), g.clock])
+		m.get_tree().quit()
+	clock += dt * fast
+	return true
+
+
 func _play(g: Game, dt: float) -> void:
 	if not started:
 		started = true
 		if o.has("sortie"):
 			m.fly(int(o.sortie))
 		return
-	if g.state == "demo":
+	if g.state == "demo" or o.has("watch") and _only_looks_on(g, dt):
 		return
 	clock += dt * fast
 	if g.step_i != step_was:
@@ -432,6 +444,13 @@ var gun_t := 0.0                  # how long he has had nothing to shoot at with
 func _man_the_gun(g: Game, dt: float) -> void:
 	var q := g.beach.post
 	var p := g.pad
+	if o.has("watch"):
+		g.beach.due.clear()
+		for f in g.beach.post.usable() if q.gun.type != "flak" else []:
+			if f.type == "flak":
+				q._sit(f)
+				break
+		return
 	var from := g.player.position
 	var ships := q.gun.type == "coast"
 	var who: Foe = null

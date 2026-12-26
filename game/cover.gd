@@ -10,6 +10,7 @@ const FAR_OUT := 1500.0           # nobody builds further away from the runway t
 const APART := deg_to_rad(48.0)   # two ways in are two only if so much lies between them
 const RUNWAY := Vector2(62.0, 540.0)      # half its size, with room for whoever takes off
 const HIT_S := 16.0               # m/s of a landing ship: how long it is under fire
+const START := 4300.0             # so far out a landing begins, where there is so much water; where there is less, they come slower (`pace`)
 const HELD_S := 45.0              # a way in on which no gun, wherever it stands, sees a ship for so long is none they take
 const PIECE := 150.0              # a way in is looked at in pieces of so many metres
 const CROSS := deg_to_rad(45.0)   # guns that far apart, as a ship sees them, hit two sides of it: crossfire
@@ -117,13 +118,20 @@ static func lane(site: String, way: Array, guns: Array) -> Array:
 	return out
 
 
-## ... and in seconds: [under fire, all guns together (as `under_fire` counts), hit from two sides, seen by nobody].
-static func seconds(of_lane: Array) -> Array:
+## A landing on this way in: [how far off the beach it begins, how fast the ships come (m/s)]. beach.gd sends them so.
+static func pace(way: Array) -> Array:
+	var far := minf(START, float(way[2]) - float(way[1]) - 130.0)
+	return [far, HIT_S * clampf(far / START, 0.5, 1.0)]
+
+
+## ... and in seconds: [under fire, all guns together, hit from two sides, seen by nobody], at the pace they really come.
+static func seconds(of_lane: Array, way: Array) -> Array:
 	var out := [0.0, 0.0, 0.0]
+	var one: float = PIECE / float(pace(way)[1])
 	for q: Array in of_lane:
-		out[0] += float(q[0]) * PIECE / HIT_S
-		out[1] += PIECE / HIT_S if q[1] >= CROSS else 0.0
-		out[2] += PIECE / HIT_S if q[0] == 0 else 0.0
+		out[0] += float(q[0]) * one
+		out[1] += one if q[1] >= CROSS else 0.0
+		out[2] += one if q[0] == 0 else 0.0
 	return out
 
 
@@ -139,9 +147,9 @@ static func worth(w: Isles, i: int) -> float:
 	var at_worst := [1e9, 1e9]
 	var cross := 0.0
 	for way: Array in ways(site):
-		var mine := seconds(lane(site, way, his))
+		var mine := seconds(lane(site, way, his), way)
 		at_worst[0] = minf(at_worst[0], mine[0])
-		at_worst[1] = minf(at_worst[1], seconds(lane(site, way, theirs))[0])
+		at_worst[1] = minf(at_worst[1], seconds(lane(site, way, theirs), way)[0])
 		cross += mine[1]
 	return clampf((at_worst[0] - at_worst[1]) / 900.0 + cross / 1500.0, -0.08, 0.12)
 
