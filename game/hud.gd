@@ -430,6 +430,8 @@ func _corner(c: Control, w: float) -> void:
 					n += 1
 		if n > 0:
 			Pix.text(c, Vector2(right, 25), "%d %s" % [n, "LEFT" if g.goal_spare == 0 else ("MORE HITS" if n > 1 else "MORE HIT")], Pix.DIM, 1, 2)
+		elif g.goal_of == "trip" and g.state == "fly" and not g.beach.hushed:      # small and out of the way: it stays for the whole flight
+			Pix.text(c, Vector2(right, 25), "HOLD %s: SKIP" % Main.key("look"), Pix.DIM, 1, 2)
 	if g.strike.clock_left >= 0.0:
 		var secs := int(ceilf(g.strike.clock_left))
 		var late := secs <= 60
@@ -1234,7 +1236,7 @@ func _bomb_camera(c: Control, w: float, h: float) -> void:
 	Pix.text(c, Vector2(33, h - 31), "BOMB CAMERA" + ("  " + what if what != "" else ""), ink)
 	Pix.text(c, Vector2(w - 24, h - 31), "ON AUTOPILOT  %d M" % int(g.player.position.y), Color(ink, 0.7), 1, 2)
 	if s.watch_t < 5.0 or not s.by_hand:
-		Pix.text(c, Vector2(w * 0.5, h - 13), "%s: ROUND IT   %s: NEARER, FURTHER   %s: ZOOM" % [Main.key("aim"), "LEFT STICK" if Main.by_pad else "WHEEL", Main.key("zoom")], Color(ink, 0.8), 1, 1)
+		Pix.text(c, Vector2(w * 0.5, h - 13), "LEFT STICK: ROUND IT   L2: NEARER   R2: FURTHER" if Main.by_pad else "MOUSE: ROUND IT   WHEEL: NEARER, FURTHER   RIGHT MOUSE: ZOOM", Color(ink, 0.8), 1, 1)
 	if falls:
 		var b := s.eye
 		var secs := b.left()
@@ -1399,7 +1401,6 @@ func _hint(c: Control, w: float, h: float) -> void:
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
-		"trip": "HOLD %s: SKIP THE FLIGHT" % Main.key("look"),
 		"post": "%s: AIM  %s: FIRE  %s: ZOOM.  AHEAD OF THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire"), Main.key("zoom")],
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
@@ -1420,7 +1421,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"pull": "%s: PULL UP AND FLY" % Main.key("climb") if not Snd.aims() else "%s: RAISE THE CIRCLE" % Main.key("aim"),
 		"steer": ("%s: POINT.  THE JET FLIES TO THE CIRCLE" % Main.key("aim")) if Snd.aims() else ("%s: STEER" % Main.key("steer")) if Snd.easy() else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),
 		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else ("%s DROPS A BOMB WHERE THE RING IS.  %s: OTHER BOMBS" % [Main.key("rocket"), Main.key("swap")] if g.view != "chase" or not g.big_plane() else "%s: BOMB SIGHT.  %s DROPS.  %s: OTHER BOMBS" % [Main.key("view"), Main.key("rocket"), Main.key("swap")]),
-		"bombcam": "HOLD %s: FOLLOW THE BOMB.  %s: LOOK ROUND IT" % [Main.key("look"), Main.key("aim")],
+		"bombcam": "HOLD %s: FOLLOW THE BOMB.  %s: LOOK ROUND IT" % [Main.key("look"), "LEFT STICK" if Main.by_pad else "MOUSE"],
 		"gear": "%s: WHEELS.  FOLLOW THE GREEN GATES" % Main.key("gear"),
 		"gun": "HOLD %s: GUN.  AIM AT THE GOLD RING" % Main.key("fire"),
 		"missile": "WAIT FOR THE LOCK, THEN %s: MISSILE" % Main.key("rocket"),

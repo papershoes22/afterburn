@@ -792,7 +792,7 @@ func _controls(w: float, h: float) -> void:
 			flying[6][1] = "Rudder"
 			flying.insert(3, ["brake", "Air brake"])
 	var guns := [["aim", "Aim: tail, top and belly guns, the gunship's sight"], ["fire", "Fire"], ["zoom", "Zoom in"], ["guns", "Gunship: 25, 40 or 105 millimeters"], ["view", "Gunship: thermal picture or plain"], ["steer", "The plane flies itself. This nudges it"], ["roll", "Flares"],
-		["seat", "Back to the pilot's seat"], ["look", "Pilot, after a drop: hold for the bomb camera"], ["aim", "Bomb camera: look round the bomb"], ["steer", "Bomb camera: nearer and further"]]
+		["seat", "Back to the pilot's seat"], ["look", "Pilot, after a drop: hold for the bomb camera"], ["steer" if Main.by_pad else "aim", "Bomb camera: look round the bomb"], ["zoom", "Bomb camera: nearer. %s: further" % Main.key("fire")] if Main.by_pad else ["steer", "Bomb camera: nearer and further"]]
 	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Lock on to the next target"],
 		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"],
 		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"],

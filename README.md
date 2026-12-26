@@ -59,6 +59,8 @@ The game asks the first time, and you can change it any time under Options → *
 | Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
 | Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
 | Bomb camera after a drop; look at the target | C (hold) | B (hold) |
+| Bomb camera: look round the bomb | Mouse | Left stick (or the right one) |
+| Bomb camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
 | Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
@@ -107,7 +109,8 @@ stands still while the game is off.
 1. **Pick an island** on the map. Only those next to one of yours can be reached.
 2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
    burn it down: then they attack less often. Take it whole, and it works for you.
-3. **Clear the way.** You take off from your own island. When the flak is silent, three landing ships come in, and two transports behind them.
+3. **Clear the way.** You take off from your own island. Hold C (B on a pad) to skip the flight there; a short tap only puts that line away.
+   When the flak is silent, three landing ships come in, and two transports behind them.
    Gunboats and fighters go for the ships. One has to reach the beach, but the more get through, the more guns the island will have.
 4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
 5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, wait for them at the beach, or sit down at one of your own guns.
@@ -244,8 +247,8 @@ mission from back there.
 2. Press V for the **bomb sight** (all bombers, Condor and Nightjar). The cross lies where a bomb dropped now would land. The plane keeps level and
    holds its height by itself: ← → steers it, ↑ ↓ changes the height. With the other planes, aim with the ring on the ground.
 3. Fly so that the target runs down the line to the cross. When it turns red, press Space.
-4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the right stick) to look
-   round it, and use the wheel (or the left stick) to get nearer. Your plane flies on by itself. Let go, and you're back in it.
+4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the left stick) to look
+   round it, and use the wheel (or the left trigger) to get nearer. Your plane flies on by itself. Let go, and you're back in it.
 
 Out of bombs? Land at Haven (or at the strip of the land you're in), stop on the runway, and the ground crew loads you up again.
 

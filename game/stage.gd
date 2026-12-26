@@ -50,7 +50,7 @@ var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
 var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
-	"more": 0.0, "less": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "gun_1": false, "gun_2": false, "gun_3": false}
+	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "gun_1": false, "gun_2": false, "gun_3": false}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo

@@ -41,6 +41,8 @@ var report: Array = []            # what the bombs did: [text, colour, who]
 var by_hand := false              # the player moves this camera himself: round it (turn), up and down (lift), nearer (far)
 var lift := 0.4
 var focus := Vector3.ZERO
+var left_free := false            # the left stick and the triggers have been let go since: what is still held from flying must not swing the camera
+var near_free := false
 
 # ---- the bomb sight
 var hold := 500.0                 # the height the plane keeps by itself
@@ -642,8 +644,9 @@ func _countdown(dt: float) -> void:
 
 # ---------------------------------------------------------------- the camera that follows a bomb
 
-## Hold the look button after a drop: the picture jumps to the last bomb, follows it down and stays to see what it did. The right stick (or
-## the mouse) then takes the camera round it, the left stick (or the wheel) nearer and further, the left trigger zooms.
+## Hold the look button after a drop: the picture jumps to the last bomb, follows it down and stays to see what it did. On a pad the right thumb
+## holds that button, so the left stick takes the camera round it (the right one does, too), the triggers nearer and further. On a PC the
+## mouse, its wheel, and its right button to zoom.
 func _watch(dt: float) -> void:
 	watch_t += dt
 	var on: bool = g.state == "fly" and g.pad.look and not g.pad.release and not g.player.wheels and g.seats.at == "pilot"
@@ -660,6 +663,8 @@ func _watch(dt: float) -> void:
 		watching = true
 		watch_t = 0.0
 		by_hand = false
+		left_free = false
+		near_free = false
 		g.used["bombcam"] = true
 		high = g.player.position.y
 		Snd.play("click", -8.0)
@@ -701,7 +706,17 @@ func _move_by_hand(dt: float) -> bool:
 	if not falls:
 		eye = null
 	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
-	var near: float = float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0) + float(g.pad.more) - float(g.pad.less)
+	var near: float = float(g.pad.more) - float(g.pad.less)
+	if Main.by_pad:
+		var l: Vector2 = g.pad.left
+		left_free = left_free or l.length() < 0.15
+		near_free = near_free or absf(g.pad.near) < 0.15
+		if left_free:                                 # up and down the way the right stick has it
+			s += Vector2(l.x, -l.y if Snd.opt.aim_invert else l.y) * pow(l.length(), 0.4) * dt * 2.2
+		if near_free:
+			near += float(g.pad.near)
+	else:
+		near += float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
 	var goal := eye.position if falls else hit_at + Vector3.UP * (60.0 if hit_kind == "giant" else 9.0)
 	if not by_hand:
 		if s.length() < 0.004 and absf(near) < 0.25 and g.pad.wheel == 0.0:

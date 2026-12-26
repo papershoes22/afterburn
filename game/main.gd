@@ -505,11 +505,13 @@ func _process(dt: float) -> void:
 		var trigger := Input.get_action_strength("left_trigger") if live else 0.0
 		var bumper := live and Input.is_action_pressed("left_bumper")
 		var how := game.grip()
+		p.left = hand if live else Vector2.ZERO       # the left stick as it is, and the triggers: the bomb camera's (Strike._move_by_hand)
+		p.near = trigger - Input.get_action_strength("fire") if live and by_pad else 0.0
 		if how == "stick":                            # both sticks as ever, the engine on the left trigger and bumper
 			p.more = maxf(p.more, trigger)
 			p.less = maxf(p.less, 1.0 if bumper else 0.0)
 		else:                                         # War Thunder's way, and all gunners: left trigger zooms, left bumper brakes
-			p.zoom = p.zoom or trigger > 0.35
+			p.zoom = p.zoom or (trigger > 0.35 and not game.strike.watching)
 			p.brake = p.brake or bumper
 			if how == "point":                        # and the left stick is the throttle, up and down
 				if live:
