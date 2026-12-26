@@ -1004,7 +1004,8 @@ func _his_own_gun() -> void:
 		if z.type == "gen" and z.alive():
 			g.harm(z, 9999.0, z.position, false)
 	await wait(0.8)
-	check("no generator: everything that needs power is dark, and he sits at a flak gun", g.beach.out_of_power and q.gun.type == "flak" and q.usable().size() == 2)
+	var extra := g.beach.field_gun                    # (the one the crews have pulled to the beach, if they had to: it has its own power)
+	check("no generator: everything that needs power is dark, and he sits at a gun that needs none", g.beach.out_of_power and (q.gun.type == "flak" or q.gun == extra) and q.usable().size() == 2 + int(extra != null))
 	await shot("gun_dark")
 	await tap("pause")
 	for i in 4:

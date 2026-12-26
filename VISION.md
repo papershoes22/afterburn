@@ -46,10 +46,12 @@ The missions, Free Fire and Endless stay beside it as they are.
 - Decided with it: the launch site is on a different island in every war; three days between two launches, two if the booster lands; a launch costs fuel
   from the islands you hold.
 
-What came out of trying it: the enemy only knows where the gap is when his satellite is up, otherwise he guesses (if he always knew, no coast gun would
-ever fire); a launch takes no day (otherwise it was never worth flying it yourself);
-whoever mans the guns always gets a big one that sees their beach (otherwise he often only watched); command builds and sends by itself until the player does. A
-launch waits for the player, who flies it or hands it to command.
+What came out of trying it:
+
+- The enemy only knows where the gap is when his satellite is up, otherwise he guesses. If he always knew, no coast gun would ever fire.
+- A launch takes no day. Otherwise it was never worth flying it yourself.
+- Whoever mans the guns gets a big one that sees their beach. Otherwise he often only watched.
+- Command builds and sends by itself until the player does. A launch waits for the player, who flies it or hands it to command.
 
 ### Ideas, not decided
 
