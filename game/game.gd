@@ -6,7 +6,7 @@ extends Stage
 
 
 const WAR_STEPS: Array[String] = ["siege", "town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home", "flood", "dark"]
-const ISLE_STEPS: Array[String] = ["trip", "ours", "landing", "take", "invasion", "repelled", "bombed", "man", "run", "through"]
+const ISLE_STEPS: Array[String] = ["trip", "ours", "landing", "take", "invasion", "repelled", "bombed", "man", "run", "through", "airraid", "stopped"]
 
 
 # ---------------------------------------------------------------- starting
@@ -27,6 +27,8 @@ func begin(which: int) -> void:
 		steps = []
 		skill = 0.15
 	world.set_day(data.day)
+	veil.murk = data.get("murk", 1.0)
+	veil.dark = data.get("night", false)
 	if data.has("clouds"):
 		world.raise_clouds(data.clouds)
 	middle = place_of(data.near) if not data.has("spot") else Vector3(data.spot[0], 0, data.spot[1])      # (a convoy is nowhere in particular)
@@ -105,6 +107,8 @@ func _crew_in() -> void:
 	add_child(beach)
 	convoy = Convoy.new(self)
 	add_child(convoy)
+	raiders = Raiders.new(self)
+	add_child(raiders)
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -187,6 +191,7 @@ func tick(dt: float) -> void:
 	siege.tick(dt)
 	beach.tick(dt)
 	convoy.tick(dt)
+	raiders.tick(dt)
 	war.tick(dt)
 	if flood:
 		flood.tick(dt)
@@ -276,6 +281,8 @@ func _fly(dt: float) -> void:
 		xplane.carry(dt)
 	else:
 		player.fly(dt)
+	if data.has("gusts") and not player.wheels:
+		_gusts(dt)
 	xplane.tick(dt)
 	veil.tick(dt)
 	_look_ahead()
@@ -548,6 +555,16 @@ func _gear(out: bool) -> void:
 		set_view("chase")
 	Snd.play("gear", -3.0, 1.0 if out else 1.12)
 	say_feed("WHEELS DOWN" if out else "WHEELS UP", Pix.PAPER)
+
+
+## A storm throws the plane about: up, down and sideways, and it rolls a little. Near the ground less, so that one can still land.
+func _gusts(dt: float) -> void:
+	var t := clock
+	var low := clampf((player.position.y - World.floor_y(player.position.x, player.position.z)) / 160.0, 0.35, 1.0)
+	var hit := (0.55 + 0.45 * sin(t * 0.37)) * low * float(data.gusts) * clampf(14.0 / float(plane.gmax), 0.6, 1.3)
+	player.position += (player.frame.x * sin(t * 1.9 + 2.0 * sin(t * 0.7)) * 4.0 + Vector3.UP * sin(t * 2.7 + 1.0 + 1.7 * sin(t * 1.1)) * 5.0) * hit * dt
+	player.att = (player.att * Basis(Vector3.BACK, sin(t * 2.3 + 1.6 * sin(t * 0.9)) * 0.16 * hit * dt)).orthonormalized()
+	shake = maxf(shake, 0.10 * hit * absf(sin(t * 3.1)))
 
 
 ## Standing still at Haven: repaired, reloaded, and off again.
@@ -1483,6 +1500,8 @@ func bombs_away(f: Foe) -> void:
 		return
 	f.fled = true
 	var isle := data.has("isle")
+	if raiders.on:
+		raiders.dropped(f)
 	if isle and is_instance_valid(f.prey) and (f.prey as Foe).kind == "site":
 		beach.bombed(f.prey as Foe)
 		return
@@ -1494,6 +1513,8 @@ func bombs_away(f: Foe) -> void:
 		tw.tween_callback(func() -> void:
 			fx.boom(at, 26.0)
 			bang(at, 1.0))
+	if raiders.on:                                    # (what it has cost the rules say afterwards)
+		return
 	var most := 3 if not isle else beach.bombs_it_takes()
 	say_feed("RUNWAY HIT  %d OF %d" % [base_hits, most] if base_hits <= (most if isle else 2) else "RUNWAY HIT", Pix.RED)
 	if isle:                                          # (the war goes on without it: Beach.report)
@@ -1558,7 +1579,7 @@ func _step(s: Dictionary) -> bool:
 	elif s.keys()[0] in ISLE_STEPS:
 		return beach.step(s)
 	elif s.has("scramble"):                           # their fighters take off, one after another, until the runway is cut
-		strike.launch = {"type": s.scramble, "most": s.most, "every": s.every, "t": s.get("first", 6.0), "spare": s.spare, "at": s.at}
+		strike.launch = {"type": s.scramble, "most": s.most if not data.has("gusts") else maxi(int(s.most) / 2, 1), "every": s.every if not data.has("gusts") else float(s.every) * 1.6, "t": s.get("first", 6.0), "spare": s.spare, "at": s.at}
 	elif s.has("timer"):
 		strike.clock_left = s.timer
 		strike.clock_of = s.of

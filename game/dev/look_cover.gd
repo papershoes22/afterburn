@@ -19,8 +19,9 @@ func _ready() -> void:
 		for k: String in Supply.ORDER:
 			for n in int(Supply.KINDS[k].most):
 				w.d.isles[0].posts.append([k, 0, 0])
-		var slots_ms := Time.get_ticks_msec() - from
+		from = Time.get_ticks_msec()
 		var all := Cover.posts(w, 0)
+		var slots_ms := Time.get_ticks_msec() - from
 		var close := 0
 		var wrong := []
 		for i in all.size():
@@ -32,6 +33,8 @@ func _ready() -> void:
 		var guns := all.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])
 		var fire := []
 		for v: Array in ways:
+			if Cover.under_fire(site, v, guns) < Cover.HELD_S:
+				wrong.append("no gun sees who comes from %d deg" % roundi(rad_to_deg((v[0] as Vector2).angle())))
 			fire.append("%d deg, beach at %d m, water to %d: 1 gun %d s, all %d s" % [roundi(rad_to_deg((v[0] as Vector2).angle())), v[1], v[2], Cover.under_fire(site, v, guns.slice(0, 1)), Cover.under_fire(site, v, guns)])
 		from = Time.get_ticks_usec()
 		if not guns.is_empty():

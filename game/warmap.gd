@@ -32,6 +32,7 @@ var news: Array = []              # what happened last: [text, "good" / "bad" / 
 var plans: Array = []             # on the page "orders": what can be done here, and which of it is chosen
 var plan := 0
 var extras: Array = []            # what the attack is given on the way: Supply.SUPPORT
+var left_over := 99.0             # so much room is left below the words of an order (the control test looks at it)
 var chart: ColorRect
 var at := Vector2.ZERO            # the map's upper left corner, and the panel's
 var beside := Vector2.ZERO
@@ -69,6 +70,8 @@ func open(war: Isles, told: Array) -> void:
 func likely() -> int:
 	if w.hit() >= 0:
 		return w.hit()
+	if int(w.d.bombers) >= 0:
+		return int(w.d.bombers)
 	var best := 0
 	var least := 9.0
 	for i in w.d.isles.size():
@@ -360,6 +363,9 @@ func _about(p: Vector2) -> void:
 	y += 11.0
 	_row(p.x, y, "RUNWAY", ["READY", "HARD, READY", "VERY HARD, READY"][int(q.tarmac)] if w.strip_ok(sel) else ("BROKEN, 1 DAY" if w.days(sel, "strip") == 1 else "BROKEN, 2 DAYS"), Pix.PAPER if w.strip_ok(sel) else Pix.FIRE)
 	y += 11.0
+	var next := w.sky_name(sel, 1)
+	_row(p.x, y, "WEATHER", w.sky_name(sel) + (", THEN %s" % next if next != w.sky_name(sel) else ", TOMORROW TOO"), Pix.PAPER if w.sky(sel) == "clear" else Pix.GOLD)
+	y += 11.0
 	if int(q.hangar) > 0:
 		_row(p.x, y, "HANGARS", "%d JETS" % (Supply.JETS + int(q.hangar)))
 		y += 11.0
@@ -409,8 +415,10 @@ func _notes(q: Dictionary, mine: bool) -> Array:
 		out.append(["THEIR HEADQUARTERS", Pix.FIRE])
 	if w.cut_off(sel):
 		out.append(["CUT OFF: NO SUPPLIES COME" if mine else "CUT OFF: WEAKER EVERY DAY", Pix.RED if mine else Pix.GREEN])
+	if int(w.d.bombers) == sel and Supply.may_run(w):
+		out.append(["BOMBERS COME AT FIRST LIGHT", Pix.RED])
 	if w.hit() == sel:
-		out.append(["ENEMY SHIPS OFF THE COAST" if int(w.d.raid_in) <= 1 else "THEY COME IN TWO DAYS", Pix.RED])
+		out.append([("ENEMY SHIPS OFF THE COAST" if int(w.d.raid_in) <= 1 else "THEY COME IN TWO DAYS") + (", AT NIGHT" if w.d.dark else ""), Pix.RED])
 	return out
 
 
@@ -510,11 +518,12 @@ func _orders(p: Vector2) -> void:
 	elif page == "route":
 		Pix.text(self, Vector2(p.x, y), "WHERE TO, EVERY NIGHT?", Pix.GOLD)
 		y += 13.0
-	var row := 17.0 if plans.size() < 7 else 15.0
+	var row := 17.0 if plans.size() < 7 else (15.0 if plans.size() < 8 else 13.0)
+	var high := minf(row, 15.0)
 	for i in plans.size():
 		var on := i == plan
 		var what: String = plans[i]
-		Pix.panel(self, Rect2(p.x, y, SIDE - 16, 15), Color(Pix.FIRE, 0.92) if on else Color(0.10, 0.12, 0.20, 0.9))
+		Pix.panel(self, Rect2(p.x, y, SIDE - 16, high), Color(Pix.FIRE, 0.92) if on else Color(0.10, 0.12, 0.20, 0.9))
 		if Supply.SUPPORT.has(what):                  # a box to tick, and its price
 			draw_rect(Rect2(p.x + 5, y + 4, 7, 7), Color(0.02, 0.03, 0.06))
 			if extras.has(what):
@@ -522,22 +531,37 @@ func _orders(p: Vector2) -> void:
 			Pix.text(self, Vector2(p.x + 17, y + 4), label(what), Color.WHITE if on else Pix.PAPER)
 			Pix.text(self, Vector2(p.x + SIDE - 21, y + 4), str(int(Supply.SUPPORT[what].cost)), Color.WHITE if on else Pix.GOLD, 1, 2)
 		else:
-			Pix.text(self, Vector2(p.x + 6, y + 4), label(what), Color.WHITE if on else Pix.PAPER)
+			Pix.text(self, Vector2(p.x + 6, y + 4 - (15.0 - high) * 0.5), label(what), Color.WHITE if on else Pix.PAPER)
 			if page == "route" and (what == "auto" and w.d.auto_routes or not w.d.auto_routes and (what == str(int(w.d.isles[sel].route)) or what == "stay" and int(w.d.isles[sel].route) < 0)):
 				Pix.text(self, Vector2(p.x + SIDE - 21, y + 4), "NOW", Color.WHITE if on else Pix.GREEN, 1, 2)
 		y += row
 	y += 4.0
 	var it: String = plans[plan]
-	var lines := Pix.wrap(_meaning(it), 29)
-	for l in lines:
+	var notes := _where_from(it)
+	var need := 5.0
+	for l: Array in notes:
+		need += Pix.wrap(l[0], 29).size() * 10.0 + 2.0
+	for l in _that_fits(_meaning(it), beside.y + WIDE - y - need):
 		Pix.text(self, Vector2(p.x, y), l, Color(0.86, 0.88, 0.94))
 		y += 10.0
 	y += 5.0
-	for l: Array in _where_from(it):
+	for l: Array in notes:
 		for one in Pix.wrap(l[0], 29):
 			Pix.text(self, Vector2(p.x, y), one, l[1])
 			y += 10.0
 		y += 2.0
+	left_over = beside.y + WIDE + 2.0 - y
+
+
+## So many whole sentences of it as there is room for, in lines. (What an order costs and what it means today stands below, and that has to be seen.)
+func _that_fits(words: String, room: float) -> PackedStringArray:
+	var all := words.split(". ", false)
+	for n in range(all.size(), 0, -1):
+		var some := ". ".join(all.slice(0, n))
+		var lines := Pix.wrap(some if some.ends_with(".") or some.ends_with("?") else some + ".", 29)
+		if lines.size() * 10.0 <= room:
+			return lines
+	return PackedStringArray()
 
 
 ## Crates that the ticked boxes cost.
@@ -566,6 +590,7 @@ func _where_from(it: String) -> Array:
 		return [["IT TAKES NO DAY", Pix.GREEN]]
 	if it == "guns":
 		out.append(["%d SHIPS, ONE MORE THAN USUAL" % (int(w.d.force) + 1), Pix.GOLD])
+		out.append_array(_in_the_air(it))
 		return out
 	if it == "wait" and Supply.pad(w) == sel and Supply.why_no_launch(w) != "":
 		out.append([Supply.why_no_launch(w), Pix.GOLD])
@@ -574,11 +599,29 @@ func _where_from(it: String) -> Array:
 		if it == "low" or it == "sea":
 			out.append(["YOU START IN THE AIR", Pix.GOLD])
 		elif w.strip_ok(b):
-			out.append(["YOU START FROM %s" % w.title(b), Pix.GOLD])
+			if b != sel:
+				out.append(["YOU START FROM %s" % w.title(b), Pix.GOLD])
 		else:
 			out.append(["THE RUNWAY ON %s IS BROKEN: YOU START IN THE AIR" % w.title(b), Pix.FIRE])
-	if w.hit() >= 0 and w.hit() != sel and int(w.d.raid_in) <= 1 and Isles.PLANS.has(it):
+	if Isles.PLANS.has(it) and it != "wait":
+		out.append_array(_in_the_air(it))
+	if it == "intercept":
+		out.append(["WITHOUT YOU THE GUNS STOP %d%%" % roundi(w.umbrella(sel) * 100.0), Pix.GOLD])
+	if it in ["hunt", "escort", "intercept"]:
+		out.append(["IT TAKES NO DAY", Pix.GREEN])
+	elif w.hit() >= 0 and w.hit() != sel and int(w.d.raid_in) <= 1 and Isles.PLANS.has(it):
 		out.append(["%s IS LEFT TO COMMAND THEN. CHANCES: %d%%" % [w.title(w.hit()), roundi(w.alone(w.hit()) * 100.0)], Color(1.0, 0.45, 0.38)])
+	return out
+
+
+## What the weather and the night mean for this order.
+func _in_the_air(it: String) -> Array:
+	var out := []
+	var sky := w.sky(sel)
+	if sky != "clear":
+		out.append(["%s: %s" % [w.sky_name(sel), "FEW FIGHTERS FLY" if sky == "storm" else "THEY SEE HALF AS FAR"], Pix.BLUE])
+	if it in ["sea", "beach", "guns"] and w.d.dark:
+		out.append(["THEY COME AT NIGHT. OUR RADAR SEES THEM" if Supply.eyes(w, sel) else "THEY COME AT NIGHT. OUR GUNS NEED A RADAR", Pix.GREEN if Supply.eyes(w, sel) else Pix.FIRE])
 	return out
 
 

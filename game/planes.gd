@@ -166,7 +166,7 @@ const LIST := [
 	# ---- the SR-71. The real one carried cameras and never a bomb; its brother, the YF-12, had three missiles in its belly
 	{
 		"id": "sr71", "name": "BLACKBIRD", "role": "MACH 3", "size": 1.6, "hull": 105.0, "rack": 3, "reload": 7.0,
-		"text": "The SR-71, with missiles and guided bombs. Go high: up there nothing on earth catches it. Turns take half a country.",
+		"text": "The SR-71, with missiles and guided bombs. Up high nothing catches it. Turns very wide.",
 		"gmax": 5.6, "corner": 210.0, "mil": 8.4, "burn": 15.0, "top": 395.0, "ram": 2.1, "pk": 0.60, "roll": 1.9, "cruise": 250.0, "looks": [445.0, 19.0],
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(-3.62, 0, 10.4), Vector3(3.62, 0, 10.4)], "wide": 0.62,
 		"tips": Vector3(6.8, 0.0, 8.5), "eye": Vector3(0, 0.80, -8.35), "nose": 13.5, "tail": 12.8, "leg": 3.1, "legs": [Vector3(0, -0.6, -5.2), Vector3(2.1, -0.4, 3.9)], "load": {"smart": 6, "deep": 1}, "blast": 330.0,

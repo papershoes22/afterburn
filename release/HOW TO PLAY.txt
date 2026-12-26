@@ -168,10 +168,25 @@ SEND SUPPLIES     Haven and the factories make crates, and crates pay for
                   everything. One route leaves every island: set it once,
                   and it runs every night. Oil goes to Haven's refinery,
                   fuel to the launch site.
-ESCORT OUR        Tonight's convoy takes twice as much, by sea or by air,
-SUPPLIES          and what you bring through arrives.
+ESCORT OUR        One supply run a day, at first light: the day is still
+SUPPLIES          yours after it. The convoy takes twice as much, by sea or
+                  by air, and what you bring through arrives.
 HUNT THEIR        Stop what an island of theirs lives on: it has fewer
 SUPPLIES          guns, and they need longer for their next attack.
+WEATHER           Each land has its own; the map says what today and
+                  tomorrow bring. Storm: half the fighters stay on the
+                  ground, gusts throw you about, enemy ships wait. Fog:
+                  everybody sees half as far, and no convoy is found.
+NIGHT             GO IN AT NIGHT: they see you half as far, until your
+                  burner or your gun gives you away, but no transports
+                  land. Some of their attacks come at night, too. With a
+                  radar your guns see in the dark, in fog and in storms.
+AIR RAIDS         You hear the evening before which island their bombers
+                  want. STOP THEIR BOMBERS at first light, or leave it to
+                  that island's flak and launchers.
+SUBMARINES        They hunt your supply ships. A white streak on the water
+                  is a periscope. A bomb close by hurts them under water;
+                  to fire they have to come up.
 ATTACKS           Crates also buy one more landing ship, a destroyer, or
                   bombers that are there before you.
 MAKE A GUN        In BUILD DEFENSES. Two steps for every gun and launcher:

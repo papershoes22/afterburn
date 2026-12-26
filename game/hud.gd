@@ -160,7 +160,7 @@ func _see_glass(v: Vector3) -> Vector2:
 
 ## The sun in the lens, when nothing stands before it.
 func _flare(c: Control, w: float, h: float) -> void:
-	if g.world.day in ["storm", "night", "burning", "ash", "whiteout", "rain"] or g.state == "demo":
+	if g.world.day in ["storm", "night", "burning", "ash", "whiteout", "rain", "mist", "sand", "monsoon"] or g.state == "demo":
 		return
 	var s := g.world.sun()
 	var far := g.cam.position + s * 9000.0
@@ -455,7 +455,7 @@ func _corner(c: Control, w: float) -> void:
 	if g.razed > 0 and not g.seats.thermal():
 		Pix.text(c, Vector2(right, under), "%d BUILDINGS" % g.razed, Pix.DIM, 1, 2)
 	var y := 38.0
-	if g.veil.hides() and k < 0.5:
+	if (g.veil.hides() or g.veil.dim()) and k < 0.5 and g.seats.at != "post":
 		_seen(c, Vector2(4, 30))
 		y += 10.0
 	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
@@ -660,10 +660,10 @@ func _call_out(c: Control, mid: float, y: float, t: String, back: Color) -> void
 ## How much of a stealth plane they see right now, and how many of them know where it is.
 func _seen(c: Control, at: Vector2) -> void:
 	var v := g.veil
-	var col := Pix.GREEN if v.now < 0.35 and v.watched == 0 else (Pix.GOLD if v.now < 0.7 else Pix.RED)
+	var col := Pix.GREEN if v.share() < 0.35 and v.watched == 0 else (Pix.GOLD if v.share() < 0.7 else Pix.RED)
 	Pix.panel(c, Rect2(at, Vector2(75, 13)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 	Pix.text(c, at + Vector2(4, 3), "SEEN", Pix.DIM)
-	Pix.bar(c, at + Vector2(30, 4), 4, v.now, col, Color(0.2, 0.22, 0.28, 0.8), Vector2(3, 5))
+	Pix.bar(c, at + Vector2(30, 4), 4, v.share(), col, Color(0.2, 0.22, 0.28, 0.8), Vector2(3, 5))
 	Pix.text(c, at + Vector2(73, 3), veil_word(), col, 1, 2)
 
 
@@ -671,7 +671,7 @@ func veil_word() -> String:
 	var v := g.veil
 	if v.watched > 0:
 		return "BY %d" % v.watched
-	return "NO" if v.now < 0.35 else "%d%%" % int(v.now * 100.0)
+	return "NO" if v.share() < 0.35 else "%d%%" % int(v.share() * 100.0)
 
 
 ## The throttle: how far the lever is open, a mark where the engine really is, and the afterburner's stretch at the end.
@@ -719,10 +719,10 @@ func levers() -> Array:
 		out.append(["BRAKES" if p.wheels else "AIR BRAKE", Pix.FIRE])
 	if p.para:
 		out.append(["PARACHUTE", Pix.FIRE])
-	if g.veil.hides():
+	if g.veil.hides() or g.veil.dim():
 		var v := g.veil
 		if k >= 0.5:
-			out.append(["SEEN: %s" % veil_word(), Pix.GREEN if v.now < 0.35 and v.watched == 0 else (Pix.GOLD if v.now < 0.7 else Pix.RED)])
+			out.append(["SEEN: %s" % veil_word(), Pix.GREEN if v.share() < 0.35 and v.watched == 0 else (Pix.GOLD if v.share() < 0.7 else Pix.RED)])
 		if v.why != "":
 			out.append(["%s GIVE YOU AWAY" % v.why if v.why in ["DOORS", "WHEELS"] else "%s GIVES YOU AWAY" % v.why, Pix.GOLD])
 	if p.swings and p.swing < 0.98:

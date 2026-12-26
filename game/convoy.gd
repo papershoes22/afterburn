@@ -20,10 +20,13 @@ var due: Array = []               # [seconds, what comes then, how many]
 var way := Vector3.FORWARD        # where the lane leads
 var goals: Array[Vector3] = []
 var told := {}
+var subs: Subs
 
 
 func _init(game: Game) -> void:
 	g = game
+	subs = Subs.new(game)
+	add_child(subs)
 
 
 # ---------------------------------------------------------------- the lane
@@ -108,7 +111,7 @@ func _send(ours: bool) -> void:
 		g.beach.fate = fate
 		due = [[5.0, "jets", mini(1 + hard / 2, 3)], [52.0, "jets", mini(hard, 3)], [96.0, "jets", 1 + hard / 3]]
 		if not run.air:
-			due.append_array([[20.0, "boats", 1 + hard / 2], [78.0, "boats", hard]])
+			due.append_array([[20.0, "boats", 1 + hard / 2], [46.0, "subs", 1 + int(hard > 2)], [92.0, "boats", maxi(hard - 1, 1)]])
 		else:
 			due[1][0] = 34.0
 			due[2][0] = 62.0
@@ -145,6 +148,8 @@ func _comes(what: String, n: int) -> void:
 	var a := randf_range(-0.7, 0.7)
 	match what:
 		"jets":
+			if g.data.has("gusts"):                   # (in a storm half of them stay on the ground)
+				n = n / 2
 			var from := mid + way.rotated(Vector3.UP, a) * 3300.0
 			from.y = maxf(mid.y + 260.0, 620.0)
 			for i in n:
@@ -154,6 +159,9 @@ func _comes(what: String, n: int) -> void:
 					f.prey = ships.filter(func(s: Foe) -> bool: return is_instance_valid(s) and s.alive()).pick_random()
 			if on == "ours":
 				_once("i55")
+		"subs":
+			for i in n:
+				subs.send(mid, way, -1.0 if (i + int(g.clock)) % 2 == 0 else 1.0)
 		"boats":
 			for i in n:
 				var s := -1.0 if (i + int(age)) % 2 == 0 else 1.0
@@ -192,6 +200,7 @@ func tick(dt: float) -> void:
 	if on == "" or g.state in ["won", "lost", "demo"]:
 		return
 	age += dt
+	subs.tick(dt)
 	for d: Array in due.duplicate():
 		if age >= float(d[0]):
 			due.erase(d)

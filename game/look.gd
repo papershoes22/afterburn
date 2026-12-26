@@ -25,13 +25,14 @@ const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_DISABLED
 ## edges, finer clouds, mountains in the water from further away.
 const LAND := {
 	"int STEPS": 420, "float NEAT": 0.45, "float HURRY": 240.0, "int PUFFS": 190, "float PUFF_HURRY": 110.0,
-	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
+	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float WALL_T": 1200.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
 	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0,
 }
 
 ## The same for MEDIUM: trees and houses further out than on a Steam Deck, the rest nearly as cheap.
 const LAND_MEDIUM := {
-	"int STEPS": 220, "float NEAT": 0.8, "float HURRY": 120.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
+	"float SKIP": 0.9, "float PUFF_S": 2.0,      # (wider steps through the clouds: nobody sees it at this size, and they were a third of the land's time)
+	"int STEPS": 220, "float NEAT": 0.9, "float HURRY": 100.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
 	"int MIRROR_STEPS": 13, "float MIRROR_T": 7000.0, "float MIRROR_GROW": 1.45, "float FINE_W": 8.0,
 }
 
@@ -40,18 +41,19 @@ const PLAIN := preload("res://terrain.gdshader")
 static var level := 0
 static var lands := {}                           # the dearer versions by level, each built once
 static var lines := 0.0                          # another height, to try it out
+static var tried := {}                           # other numbers for the land's shader, to try them out (dev/look_medium.gd)
 
 
 static func of(what: Array) -> Variant:
 	return what[level]
 
 
-static func land_shader() -> Shader:
-	if not rich():
+static func land_shader(anew := false) -> Shader:
+	if not rich() and not anew:
 		return PLAIN
 	if not lands.has(level):
 		var code := PLAIN.code
-		var with: Dictionary = LAND if heavy() else LAND_MEDIUM
+		var with: Dictionary = ((LAND if heavy() else LAND_MEDIUM) if rich() else {}).merged(tried, true)
 		for k: String in with:
 			var at := code.find("const %s = " % k)
 			assert(at >= 0, "terrain.gdshader has no " + k)

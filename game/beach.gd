@@ -138,6 +138,8 @@ func step(s: Dictionary) -> bool:
 		return _trip(float(s.trip))
 	if s.has("run") or s.has("through"):              # a supply run
 		return g.convoy.step(s)
+	if s.has("airraid") or s.has("stopped"):
+		return g.raiders.step(s)
 	if s.has("ours"):
 		_our_posts()
 		return true
@@ -619,6 +621,8 @@ func _comes(what: String, n: int) -> void:
 				f.goal = _berth(500.0, 420.0 * (1.0 if i % 2 == 0 else -1.0))
 				f.mode = "sail"
 		"jets":
+			if g.data.has("gusts"):                   # (in a storm half of them stay on the ground)
+				n = n / 2
 			var from := off(minf(3600.0, open - edge)) + Vector3(randf_range(-700, 700), 620, randf_range(-700, 700))
 			for i in n:
 				var f := g.spawn("viper" if g.skill < 0.5 or i > 0 else "hornet", from + Vector3(way.orthogonal().x, 0, way.orthogonal().y) * 80.0 * i, Vector3(-way.x, 0, -way.y))
@@ -769,6 +773,8 @@ func reached() -> bool:
 		return g.trident.land_v > 0.0
 	if g.data.isle.has("run"):
 		return not g.convoy.ships.is_empty() and g.convoy.many("") == 0 and g.convoy.won()
+	if g.data.isle.plan == "intercept":
+		return g.raiders.won()
 	if on != "" and fate.count("") == 0 and (fate.count("ashore") < lose_at() if on == "invasion" else fate.count("ashore") > 0):
 		return true
 	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0
@@ -793,6 +799,8 @@ func outcome() -> String:
 		return ("THE SATELLITE IS UP" if g.data.isle.plan == "sat" else "THE CRATES ARE ON THEIR WAY") + (", THE BOOSTER IS LOST" if g.trident.land_v <= 0.0 else "")
 	if g.data.isle.has("run"):
 		return "THE CONVOY IS THROUGH" if g.data.isle.plan == "escort" else "THEIR CONVOY IS GONE"
+	if g.data.isle.plan == "intercept":
+		return "THEIR BOMBERS ARE GONE"
 	return "PRACTICE IS OVER" if drill() else ("%s HOLDS" if on == "invasion" else ("%s IS OURS" if taken or on == "landing" else "%s: ORDER CARRIED OUT")) % g.data.name
 
 
@@ -806,6 +814,8 @@ func report(won: bool) -> Dictionary:
 		return out
 	if isle.has("run"):
 		return g.convoy.report(won)
+	if isle.plan == "intercept":
+		return g.raiders.report(won)
 	if not isle.plan in ["blind", "cut", "low", "raid"]:
 		out.cut = g.base_hits >= bombs_it_takes()
 		out["through"] = fate.count("ashore")

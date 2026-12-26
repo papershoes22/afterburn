@@ -1,4 +1,4 @@
-"""What takes an island and feeds it: our landing ship and theirs, the supply ships of both, crates that come down on parachutes, and the two flags. Called from models.py;
+"""What takes an island and feeds it: our landing ship and theirs, the supply ships of both, their submarine, crates that come down on parachutes, and the two flags. Called from models.py;
 shapes.py has the parts.
 
 Same axes and the same alpha rules as there. A ship's water lies at z = 0, its bow points forward (y). The two ships are made for a size of 1.6
@@ -217,6 +217,29 @@ def freighter(name, hull, belt, house, trim, loads, theirs):
             p.solid([(r * a, -19.8 + r * b, z + o) for o in (0, -.1) for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], c, .75)
 
 
+def sub():
+    """Theirs: long, black and round, with a tower, two periscopes and a stripe of rust. The periscopes are so long that they still look out of the water
+    while everything else is under it (subs.gd: DEEP)."""
+    BLACK, HULL, TOP = (.075, .085, .100), (.115, .130, .150), (.170, .185, .205)
+    p = Part('sub')
+    p.loft([(27.0, .10, .10, .10, 0, -.6), (25.5, 1.10, .90, 1.10, 0, -.6), (21.0, 2.10, 1.55, 2.10, 0, -.6), (12.0, 2.60, 1.80, 2.60, 0, -.6), (-10.0, 2.60, 1.80, 2.60, 0, -.6),
+            (-19.0, 1.90, 1.40, 1.90, 0, -.5), (-25.0, .70, .60, .70, 0, -.3), (-27.5, .10, .10, .10, 0, -.2)], HULL, .75, 14, cols=[BLACK, HULL, HULL, HULL, BLACK, HULL, BLACK])
+    p.box(0, 1.0, 1.16, 2.5, 38.0, .30, TOP)
+    p.loft([(6.2, .15, 1.55, .2, 0, 2.4), (5.2, .95, 1.60, 1.3, 0, 2.6), (1.5, 1.10, 1.62, 1.3, 0, 2.6), (-2.0, .85, 1.55, 1.3, 0, 2.6), (-3.4, .10, 1.4, .2, 0, 2.5)], BLACK, .75, 12, 3.0)
+    p.box(0, 3.2, 4.25, 1.5, 3.0, .20, TOP)
+    for s in (-1, 1):
+        p.slab([(s * .9, 3.6, 3.2, .16), (s * 3.6, 2.9, 3.2, .10), (s * 3.6, 1.6, 3.2, .10), (s * .9, 1.4, 3.2, .16)], HULL, .75)
+        p.slab([(s * .5, -22.0, -.3, .20), (s * 3.4, -23.6, -.3, .12), (s * 3.4, -25.0, -.3, .12), (s * .5, -25.4, -.3, .20)], HULL, .75)
+        p.box(s * 2.32, 2.0, -.05, .12, 26.0, .34, RUST)
+        p.box(s * .8, 5.3, 3.6, .22, .12, .22, AMBER, 0.0)
+    p.slab([(0, -22.0, .4, .24), (0, -23.4, 2.7, .14), (0, -25.4, 2.7, .14), (0, -25.6, .2, .24)], BLACK, .75, (1, 0, 0))
+    p.post(.25, 2.6, 4.2, 9.6, .16, .13, STEEL, .75, 8)
+    p.box(.25, 2.72, 9.65, .34, .40, .34, SMOKE)
+    p.post(-.30, 1.5, 4.2, 8.9, .12, .10, STEEL, .75, 8)
+    p.box(0, 11.0, 1.9, .7, 3.4, .9, TOP)                 # the gun before the tower
+    p.tube(0, 2.0, 12.6, 16.0, .14, .11, SMOKE, .75, 8)
+
+
 def crate():
     """2.4 wide, 2.2 high, standing on z = 0. The ring for its parachute is at z = 3.0."""
     p = Part('crate')
@@ -282,6 +305,7 @@ def make_all():
     lander_x()
     freighter('freighter', NAVY, ORANGE, WHITE, AMBER, ((.86, .47, .16), (.30, .50, .66), (.88, .86, .78), (.36, .52, .36)), False)
     freighter('freighter_x', (.21, .22, .25), CRIMSON, (.44, .44, .46), RUST, ((.42, .16, .15), (.34, .34, .30), (.52, .42, .22), (.27, .29, .33)), True)
+    sub()
     crate()
     banner('flag', ours)
     banner('flag_x', theirs)
