@@ -370,6 +370,8 @@ func _send_theirs(s: Dictionary) -> void:
 		ships[i].cruise *= clampf(far / float(s.far), 0.5, 1.0)      # (where there is less water they take their time)
 		if g.data.isle.plan == "guns":                # one after another
 			ships[i].cruise *= 1.0 - 0.45 * i / float(s.invasion)
+		elif i >= 3:                                  # the fourth and those after it are a second wave: five at once were more than anybody could stop
+			ships[i].cruise *= 0.62
 	g.goal_of = "invader"
 	due = [[2.0, "guard", int(s.escort)], [16.0, "jets", 1 + int(int(s.invasion) / 3.0)], [48.0, "bombers", int(s.bombers)], [95.0, "jets", 1 + int(int(s.invasion) / 4.0)]]
 	if int(s.invasion) > 4:
