@@ -133,9 +133,14 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
 
 ![Placing a coast gun](pictures/defenses.png)
 
-- **Build defenses** on any island of yours: flak, coast guns, launchers with a radar, generators, tanks, a depot. You put each one where you want it. The
-  map shows what it reaches from there: mountains are in the way, high ground helps, and gold means crossfire. The arrows are the
-  beaches where ships can land, with the seconds your coast guns have them in their sights. The enemy likes the red ones.
+- **Build defenses** on any island of yours: flak, coast guns, launchers with a radar, generators, tanks, a depot. You put each one where you want it, on a
+  model of the island: colors and lines show how high the ground is, and you can tilt it, turn it and go closer (right stick and triggers; I J K L and
+  the wheel). The arrows are the sides from which ships can land, with the seconds your coast guns have them in their sights. The enemy likes the red ones.
+- **Read the ground before you build.** With a gun in your hand, only the land where it can stand keeps its color. Its card says whether that is a hilltop
+  or a valley, cuts the land open along its line of sight, and shows what it can't see (red) and what it changes on every side.
+- **Crossfire.** Two coast guns that stand far apart hit both sides of a ship: half as much damage again. The water where that happens is gold. Where you
+  put your guns also counts when command holds the island without you.
+- **Rehearse their landing.** Watch their ships run into your guns on the model, from every side in turn, before they really come.
 - **Power.** Coast guns, launchers and radar need generators. Too few, or one bombed, and all of them go dark at once.
 - **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
   Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.

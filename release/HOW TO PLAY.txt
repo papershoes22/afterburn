@@ -158,10 +158,20 @@ Building and supplies take no day, and you don't have to: as long as you
 don't touch them, command does it by itself.
 
 BUILD DEFENSES    Pick an island of yours, then what to build, then where.
-                  The map shows what a gun reaches from there: mountains
-                  are in the way, high ground helps, gold is crossfire.
-                  Arrows: where ships can land, and for how many seconds
-                  your coast guns reach them. They like the red ones.
+                  The island lies before you as a model: tilt and turn it
+                  with the right stick (I J K L), go closer with R2 and
+                  L2 (the wheel). Arrows: where ships can land, and for
+                  how many seconds your coast guns reach them. They like
+                  the red ones.
+A GUN IN YOUR     Only where it can stand the land keeps its color. The
+HAND              card beside it: hilltop or valley, the land cut open
+                  along its line of sight, and what it changes on every
+                  side. Red water: it can't see that.
+CROSSFIRE         Two coast guns far apart hit both sides of a ship: half
+                  as much damage again. The water there is gold. Good
+                  places also help when command holds the island alone.
+REHEARSE THEIR    Watch their ships run into your guns, from every side in
+LANDING           turn, before they really come.
 POWER             Coast guns, launchers and radar need generators. Too
                   few, or one bombed, and all of them go dark at once.
 SEND SUPPLIES     Haven and the factories make crates, and crates pay for

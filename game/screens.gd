@@ -235,6 +235,11 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	fort.tick(dt, page == "fort", chart.at)
 	air.tick(dt, page == "map")
 	if page == "fort":
+		var by := m._right()
+		if by == Vector2.ZERO:
+			by = Vector2(Press.axis("head_left", "head_right"), Press.axis("head_down", "head_up"))
+		fort.look(dt, by, Press.strength("fire") - Press.strength("left_trigger") if Main.by_pad else Press.axis("less", "boost") + m.wheel * 14.0)
+		m.wheel = 0.0
 		if not fort.steer(dt, step, m.held(), ok and t > 0.25, no and t > 0.15):
 			m.store()
 			Snd.play("move", -10.0, 0.8)
@@ -571,8 +576,8 @@ func _draw() -> void:
 	elif page in ["orders", "sure", "with", "route", "how", "load"]:
 		Pix.text(self, Vector2(mid, h - 11), "UP DOWN: CHOOSE    %s: %s    %s: BACK" % [Main.key("ok"), "TICK" if page == "with" and it_is_extra() else "DO IT", Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "fort":
-		var how: String = {"list": "UP DOWN: CHOOSE    %s: DO IT    %s: BACK", "place": ("ARROWS" if not Main.by_pad else "STICK") + ": MOVE    %s: BUILD IT HERE    %s: BACK", "take": "ARROWS: CHOOSE    %s: TAKE IT DOWN    %s: BACK", "better": "ARROWS: CHOOSE    %s: MAKE IT BETTER    %s: BACK"}[fort.mode]
-		Pix.text(self, Vector2(mid, h - 11), how % [Main.key("ok"), Main.key("no")] if not fort.theirs else "%s: BACK" % Main.key("no"), Pix.DIM, 1, 1)
+		var how: String = {"list": "UP DOWN: CHOOSE  %s: DO IT  %s: BACK", "place": ("ARROWS" if not Main.by_pad else "STICK") + ": MOVE  %s: BUILD IT  %s: BACK", "take": "ARROWS: CHOOSE  %s: TAKE DOWN  %s: BACK", "better": "ARROWS: CHOOSE  %s: BETTER  %s: BACK", "show": "%s: NEXT SIDE  %s: BACK"}[fort.mode]
+		Pix.text(self, Vector2(mid, h - 11), (how % [Main.key("ok"), Main.key("no")] if not fort.theirs else "%s: BACK" % Main.key("no")) + ("  R STICK: TILT  L2 R2: ZOOM" if Main.by_pad else "  I J K L: TILT  WHEEL: ZOOM"), Pix.DIM, 1, 1)
 	elif page in ["isle_debrief", "isle_end"]:
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "ways":

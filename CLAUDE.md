@@ -109,6 +109,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `gap` and `way_taken` (where they come), `gear` (where the factory, oil field, launch site stand). Everything about an island is worked out once and kept.
   `post.gd` (`game.beach.post`) = MAN THE GUNS: one more seat (`seats.at = "post"`), and the shells of all coast guns (`Beach._pull_a_gun` = the one the crews bring if none sees the beach). `fort_map.gd` = one island from close up, with the
   cursor. `beach.gd` puts it all on the ground (`_our_posts`), switches the power (`relight`) and says what is left. Their models: `tools/forts.py`, `data/forts.bin.gz`.
+  The island in it is a model (`table.gd`, `table.gdshader`: a mesh lifted by the shader from the game's own heights; tints, lines, light from the north-north-west, what
+  the guns see as rows of a picture made by `Cover.fan`), in a viewport of its own that `Main._lay_table` puts under a hole in the lettering (`hole.gdshader`).
+  `fort_card.gd` = what there is to know about the gun in his hand, `rehearsal.gd` = their landing played through with the crews' own numbers (change those in `foe.gd` or `post.gd`,
+  and it follows; the ship's size and strength stand there again). `Cover.lane` = a way in piece by piece: who sees it, from how far apart. Crossfire: `Cover.CROSS`,
+  `Post.CROSS_MORE`, `Post._crossed`. An island's `ground` = how well the player's guns stand (`Cover.worth`), which `Isles.alone` adds.
   How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
   attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
@@ -186,7 +191,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill (`--who command`, `player`, `nothing` or `old`: who builds);
   `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
-  outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
+  outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map; `look_table.tscn -- --out DIR` = every island as a model, `--page` = the whole page with guns, a card and a rehearsal. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
   (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.

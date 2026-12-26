@@ -11,7 +11,7 @@ const KINDS := {
 	"flak": {"name": "FLAK GUN", "cost": 1, "power": 0, "reach": 1700.0, "against": "air", "most": 8, "worth": 0.08, "size": 13.0,
 		"text": "Shoots at planes, and at ships that come close. Needs no power."},
 	"coast": {"name": "COAST GUN", "cost": 3, "power": -1, "reach": 3000.0, "against": "sea", "most": 4, "worth": 0.16, "size": 18.0,
-		"text": "Sinks ships from far away, if it can see them. The arrows: where they can land, and for how many seconds your guns reach them."},
+		"text": "Sinks ships up to 3 km out, if it can see them. Two that stand far apart hit both sides of a ship: crossfire, half as much damage again."},
 	"sam": {"name": "LAUNCHER", "cost": 3, "power": -1, "reach": 2400.0, "against": "air", "most": 4, "worth": 0.13, "size": 16.0,
 		"text": "Missiles against planes. Blind without a radar on the island."},
 	"radar": {"name": "RADAR", "cost": 2, "power": -2, "reach": 4500.0, "against": "air", "most": 2, "worth": 0.05, "size": 13.0,

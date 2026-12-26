@@ -397,10 +397,10 @@ func haven_for(i: int) -> int:
 	return best
 
 
-## The chance that command holds an island without the player.
+## The chance that command holds an island without the player. (ground: how well its guns stand, Cover.worth; only where the player has placed them.)
 func alone(i: int) -> float:
 	var q: Dictionary = d.isles[i]
-	return clampf((-0.08 if i == int(d.raid) and bool(d.dark) and not Supply.eyes(self, i) else 0.0) +0.20 + 0.55 * float(q.guns) + (0.10 if strip_ok(i) else 0.0) - 0.06 * (maxi(int(d.force), 3) - 3), 0.10, 0.85)
+	return clampf(float(q.get("ground", 0.0)) + (-0.08 if i == int(d.raid) and bool(d.dark) and not Supply.eyes(self, i) else 0.0) +0.20 + 0.55 * float(q.guns) + (0.10 if strip_ok(i) else 0.0) - 0.06 * (maxi(int(d.force), 3) - 3), 0.10, 0.85)
 
 
 # ---------------------------------------------------------------- a day of the war

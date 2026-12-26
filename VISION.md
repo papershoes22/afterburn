@@ -33,7 +33,8 @@ The missions, Free Fire and Endless stay beside it as they are.
 ### Step 2, as it was decided and built
 
 - Placing defenses feels like a tower defense game on a real map: high ground and lines of crossfire count, mountains really block guns and
-  radar, the map shows what a gun covers while you place it, and the enemy looks for the gap.
+  radar, the map shows what a gun covers while you place it, and the enemy looks for the gap. The player is the commander here: the ground has to be readable at a
+  glance (a model of the island, heights, dead ground), every gun says what it changes before it is built, and what is planned can be rehearsed.
 - You can sit down at any gun and fire it yourself.
 - Supplies from the islands you hold pay for it. Only three things: **supply routes** you set once and that repeat, **a power grid** that goes dark
   when it's overloaded or bombed, and **short chains** such as oil field, refinery, fuel.

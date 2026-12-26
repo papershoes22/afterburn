@@ -57,6 +57,7 @@ var shown_c: TextureRect          # the cockpit, between the two (cabin.gd)
 var cabin: Cabin
 var sv2: SubViewport              # everything flat on top of it, about 267 lines, so the lettering stays easy to read
 var shown2: TextureRect
+var shown_t: TextureRect          # one island as a model (table.gd), seen through a hole in the lettering
 var game: Game
 var hud: Hud
 var screens: Screens
@@ -162,6 +163,11 @@ func _ready() -> void:
 	shown_c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shown_c.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(shown_c)
+	shown_t = TextureRect.new()                       # the commander's table: finer than the lettering on it
+	shown_t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shown_t.stretch_mode = TextureRect.STRETCH_SCALE
+	shown_t.visible = false
+	add_child(shown_t)
 	sv2 = SubViewport.new()
 	sv2.transparent_bg = true
 	sv2.disable_3d = true
@@ -233,6 +239,21 @@ func _keep_up(dt: float) -> void:
 		slow_t = 0.0
 		print("The picture took %.1f ms: one step coarser from here on." % ms)
 		_fit()
+
+
+## The table lies exactly under its place in the lettering, in its own, finer pixels.
+func _lay_table() -> void:
+	var f := screens.fort
+	shown_t.visible = screens.up and f.visible
+	if not shown_t.visible:
+		return
+	var n := shown2.size.y / sv2.size.y
+	var wide := FortMap.WIDE * n
+	var px := maxi(int(wide / 620.0), 1)
+	f.table.size = Vector2i.ONE * ceili(wide / px)
+	shown_t.texture = f.table.get_texture()
+	shown_t.position = f.at * n + shown2.position
+	shown_t.size = Vector2.ONE * wide
 
 
 ## From a place in the world's picture to the same place in the lettering's.
@@ -366,7 +387,11 @@ func next_day(order: Dictionary, how: Dictionary) -> Array:
 	var hit := int(isles.d.raid)
 	if hit >= 0 and isles.ours(hit):                  # where they come something may be lost: the rest stays where it stands
 		Cover.settle(isles, hit)
-	return isles.after(order, how)
+	var told := isles.after(order, how)
+	for i in Isles.MANY:                              # (guns may be gone, islands may have changed hands)
+		if isles.d.isles[i].has("ground"):
+			isles.d.isles[i].ground = Cover.worth(isles, i) if isles.ours(i) else 0.0
+	return told
 
 
 ## Another island war, on other islands.
@@ -552,6 +577,7 @@ func _process(dt: float) -> void:
 	if screens.up:
 		var shut: bool = screens.page == "map" and (Press.hit("map") or Press.hit("gear_or_map"))
 		screens.tick(dt, step, Press.hit("ok"), shut or Press.hit("no") or (paused and Press.hit("pause")))
+		_lay_table()
 	elif Press.hit("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
 	var back := _tap_or_hold("gear_or_map", dt)
@@ -622,6 +648,7 @@ func _process(dt: float) -> void:
 		for n in (bot.times() if bot else 1):
 			game.tick(dt)
 		think_ms = (Time.get_ticks_usec() - from) / 1000.0
+	shown_t.visible = shown_t.visible and screens.up
 	hud.visible = game.state != "demo" and not (screens.up and (not paused or screens.page in ["wave", "map"]))
 	var then := Time.get_ticks_usec()
 	hud.tick(dt)

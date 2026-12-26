@@ -11,6 +11,8 @@ const APART := deg_to_rad(48.0)   # two ways in are two only if so much lies bet
 const RUNWAY := Vector2(62.0, 540.0)      # half its size, with room for whoever takes off
 const HIT_S := 16.0               # m/s of a landing ship: how long it is under fire
 const HELD_S := 45.0              # a way in on which no gun, wherever it stands, sees a ship for so long is none they take
+const PIECE := 150.0              # a way in is looked at in pieces of so many metres
+const CROSS := deg_to_rad(45.0)   # guns that far apart, as a ship sees them, hit two sides of it: crossfire
 const LOOK := 14.0                # so many metres apart a line of sight is looked at near the gun, where trees and banks hide the most
 
 static var _ways := {}            # site -> what `ways` found
@@ -88,6 +90,92 @@ static func under_fire(site: String, way: Array, guns: Array) -> float:
 				sum += 150.0 / HIT_S
 			off += 150.0
 	return sum
+
+
+## The way in, piece by piece from the beach out to sea (each 150 m of it): [how many of these coast guns see a ship there, how far apart the
+## two directions lie from which it is hit (radians; 0 = from one side only), which guns those are].
+static func lane(site: String, way: Array, guns: Array) -> Array:
+	var c := middle(site)
+	var most := minf(4200.0, float(way[2]) - float(way[1]) - 100.0)
+	var reach: float = Supply.KINDS.coast.reach
+	var out := []
+	var off := PIECE
+	while off < most:
+		var q := on_way(way, off)
+		var from: Array[Vector2] = []
+		var which := []
+		var wide := 0.0
+		for i in guns.size():
+			var p: Vector2 = guns[i]
+			if q.distance_to(p) < reach and sees(c, p, "coast", q, SHIP):
+				for o in from:
+					wide = maxf(wide, absf(o.angle_to(p - q)))
+				from.append(p - q)
+				which.append(i)
+		out.append([from.size(), wide, which])
+		off += PIECE
+	return out
+
+
+## ... and in seconds: [under fire, all guns together (as `under_fire` counts), hit from two sides, seen by nobody].
+static func seconds(of_lane: Array) -> Array:
+	var out := [0.0, 0.0, 0.0]
+	for q: Array in of_lane:
+		out[0] += float(q[0]) * PIECE / HIT_S
+		out[1] += PIECE / HIT_S if q[1] >= CROSS else 0.0
+		out[2] += PIECE / HIT_S if q[0] == 0 else 0.0
+	return out
+
+
+## How much better (or worse) this island's coast guns stand than command would have put them: what `Isles.alone` adds to its chance. Counted where they
+## are weakest, for that is where they are attacked; crossfire anywhere counts, too. 0: command has placed them.
+static func worth(w: Isles, i: int) -> float:
+	var q: Dictionary = w.d.isles[i]
+	var site: String = q.site
+	if not Supply.lit(w, i) or not (q.posts as Array).any(func(p: Array) -> bool: return p[0] == "coast" and (int(p[1]) != 0 or int(p[2]) != 0)):
+		return 0.0
+	var his := posts(w, i).filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])
+	var theirs := slots(site, "coast").slice(0, his.size())
+	var at_worst := [1e9, 1e9]
+	var cross := 0.0
+	for way: Array in ways(site):
+		var mine := seconds(lane(site, way, his))
+		at_worst[0] = minf(at_worst[0], mine[0])
+		at_worst[1] = minf(at_worst[1], seconds(lane(site, way, theirs))[0])
+		cross += mine[1]
+	return clampf((at_worst[0] - at_worst[1]) / 900.0 + cross / 1500.0, -0.08, 0.12)
+
+
+## What kind of ground this is, for somebody who can't see it: "HILLTOP", "RIDGE", "SLOPE", "VALLEY", "HOLLOW" or "FLAT GROUND"; and how far above (or below) the
+## land around it.
+static func form(site: String, p: Vector2) -> Array:
+	var c := middle(site)
+	var h := maxf(World.land(c.x + p.x, c.z + p.y), 0.0)
+	var higher := 0
+	var sum := 0.0
+	var steep := 0.0
+	var up := []
+	for i in 16:
+		var to := Vector2.from_angle(i * TAU / 16.0)
+		var near := maxf(World.land(c.x + p.x + to.x * 45.0, c.z + p.y + to.y * 45.0), 0.0)
+		var y := maxf(World.land(c.x + p.x + to.x * 210.0, c.z + p.y + to.y * 210.0), 0.0)
+		steep = maxf(steep, absf(near - h) / 45.0)
+		higher += int(y > h + 4.0)
+		up.append(y > h + 4.0)
+		sum += y / 16.0
+	var above := h - sum
+	var what := "SLOPE"
+	if absf(above) < 6.0 and steep < 0.16:
+		what = "FLAT GROUND"
+	elif higher <= 2 and above > 6.0:
+		what = "HILLTOP"
+	elif higher >= 13:
+		what = "HOLLOW"
+	elif above > 5.0 and range(8).any(func(i: int) -> bool: return not up[i] and not up[i + 8] and up[(i + 4) % 16] == up[(i + 12) % 16]) and higher <= 6:
+		what = "RIDGE"
+	elif above < -5.0 and range(8).any(func(i: int) -> bool: return up[i] and up[i + 8]):
+		what = "VALLEY"
+	return [what, above, h]
 
 
 ## The best place for a big gun against ships on this way. others: what stands there already.
@@ -240,7 +328,12 @@ static func why_not(site: String, kind: String, p: Vector2, others: Array) -> St
 			return "SOMETHING STANDS HERE"
 	if World.village(c.x + p.x, c.z + p.y):
 		return "PEOPLE LIVE HERE"
-	return "" if Bases.level(c.x + p.x, c.z + p.y, size) else "TOO STEEP, OR FOREST"
+	if Bases.level(c.x + p.x, c.z + p.y, size):
+		return ""
+	for i in 9:                                       # (say which of the two it is)
+		if World.treetops(c.x + p.x + (i % 3 - 1) * size * 0.8, c.z + p.y + (floorf(i / 3.0) - 1.0) * size * 0.8) > 0.0:
+			return "TREES ARE IN THE WAY"
+	return "THE GROUND IS TOO STEEP HERE"
 
 
 ## Where everything on an island of ours stands: [[kind, place], ...], one for each of its posts, in the same order. Those nobody has given a

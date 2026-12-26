@@ -680,7 +680,7 @@ func _isles_built() -> void:
 	await _row("build")
 	await tap("ok")
 	var f := s.fort
-	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + Supply.FIELD.size() + 3)
+	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + Supply.FIELD.size() + 4)
 	await _row("coast")
 	await shot("fort")
 	await tap("ok")
@@ -721,6 +721,7 @@ func _isles_built() -> void:
 	await tap("ok")
 	check("here it can stand: three crates less, and it stands there", f.mode == "list" and int(home.crates) == 9 and home.posts.size() == 3 and home.posts[2][0] == "coast" and Vector2(home.posts[2][1], home.posts[2][2]).distance_to(from) < 2.0)
 	check("from now on he builds himself", not w.d.auto)
+	await _table(f)
 	await _row("radar")
 	await tap("ok")
 	await tap("no")
@@ -820,6 +821,51 @@ func _isles_built() -> void:
 	await _air_raid()
 	await _submarine()
 	await _ranks()
+
+
+## The commander's table: tilting, turning, going closer, what the card says, and their landing played through on it.
+func _table(f: FortMap) -> void:
+	var tb := f.table
+	var was := [tb.tilt, tb.turn, tb.near]
+	lean("up", true, LOOK)
+	await wait(0.5)
+	lean("up", false, LOOK)
+	check("the right stick tilts the table: up looks more from above", tb.tilt < was[0] - 0.2)
+	lean("right", true, LOOK)
+	await wait(0.5)
+	lean("right", false, LOOK)
+	check("... and turns it", absf(wrapf(tb.turn - was[1], -PI, PI)) > 0.3)
+	put("fire" if pad else "boost", true)
+	await wait(0.6)
+	put("fire" if pad else "boost", false)
+	check("closer", tb.near > was[2] * 1.3)
+	var close := tb.near
+	put("boost" if pad else "less", true)
+	await wait(0.5)
+	put("boost" if pad else "less", false)
+	check("... and further away again", tb.near < close * 0.85)
+	await _row("coast")
+	await tap("ok")
+	await wait(0.6)
+	var card: Dictionary = f.known.get("card", {})
+	check("the card of the gun in his hand: what ground it is, and what it changes on every side", card.get("kind", "") == "coast" and card.rows.size() == f.ways.size() and card.cut.size() == FortCard.COLS)
+	var there := f.dot(f.spot)
+	f.spot += Vector2(300, 0)
+	await wait(0.4)
+	check("turned, the cursor is drawn where the place is", f.dot(f.spot).distance_to(there) > 8.0 or tb.near < 0.7)
+	await shot("fort_card")
+	await tap("no")
+	await _row("try")
+	await tap("ok")
+	check("REHEARSE THEIR LANDING", f.mode == "show" and f.show != null and f.show.ends.size() == f.ways.size())
+	var side := f.show.way
+	await wait(1.6)
+	await shot("fort_show")
+	check("the ships are on their way", f.show.t > 20.0)
+	await tap("ok")
+	check("the next side", f.show.way != side or f.ways.size() == 1)
+	await tap("no")
+	check("back to the list, the table as he had it", f.mode == "list" and f.show == null and is_equal_approx(tb.near, f.before[2]))
 
 
 ## MAN THE GUNS: every kind of gun, how it turns, zooms and fires, and what happens when it is shot from under him.

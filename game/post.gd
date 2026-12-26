@@ -17,6 +17,8 @@ const CREW_S := 8.5               # ... and of the others' (foe.gd)
 const HIS := 66.0                 # what one shell does to a ship, his and the others'
 const THEIRS := 72.0
 const NEAR_MISS := 15.0           # this close beside a ship it still tears holes
+const CROSS_S := 14.0             # a ship that has been hit from another side (Cover.CROSS) so shortly before is in crossfire ...
+const CROSS_MORE := 1.5           # ... and takes so much more
 const LOCK_FAR := 2400.0
 const MISSILE_S := 4.5
 
@@ -32,6 +34,7 @@ var lost := 0                     # guns shot from under him
 var loaded := {}                  # gun -> when it is ready again (each has its own crew: changing guns loads none of them faster)
 var hot := {}                     # gun -> [how hot it was, whether it had jammed, when he left it]
 var views := {}                   # gun -> how much of it all it sees
+var struck := {}                  # ships: from which sides they have been hit, and when
 var shells: Array = []            # laid out like the gunship's: [place, speed, how it looks, seconds, not his, how bright, what it does]
 
 
@@ -370,7 +373,7 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 			g.bang(q, 1.2)
 			if not s[4]:
 				g.landed += 1
-			g.harm(f, s[6], q, not s[4])
+			g.harm(f, float(s[6]) * _crossed(f, s), q, not s[4])
 			return true
 	var y := World.floor_y(b.x, b.z)
 	if b.y > y:
@@ -385,8 +388,23 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.bang(at, 1.0)
 	for f in g.foes.duplicate():
 		if f.side == 1 and f.alive() and f.kind == "sea" and f.gap_to(at) < NEAR_MISS:
-			g.harm(f, float(s[6]) * 0.35, at, not s[4])
+			g.harm(f, float(s[6]) * 0.35 * _crossed(f, s), at, not s[4])
 	return true
+
+
+## Crossfire: a ship can turn its strong side to one gun, not to two. How much more this shell does because another one came from a different side just before.
+func _crossed(f: Foe, s: Array) -> float:
+	if f.kind != "sea":
+		return 1.0
+	var v: Vector3 = s[1]
+	var side := Vector2(v.x, v.z).normalized()
+	var all: Array = (struck.get(f.get_instance_id(), []) as Array).filter(func(o: Array) -> bool: return g.clock - float(o[1]) < CROSS_S)
+	var cross := all.any(func(o: Array) -> bool: return absf((o[0] as Vector2).angle_to(side)) >= Cover.CROSS)
+	all.append([side, g.clock])
+	struck[f.get_instance_id()] = all
+	if cross and gun:
+		g.say_feed("CROSSFIRE", Pix.GOLD)
+	return CROSS_MORE if cross else 1.0
 
 
 # ---------------------------------------------------------------- when it is hit
