@@ -160,7 +160,7 @@ func show_orders(at: Variant = 0) -> void:
 		list.erase("lift")
 		list.append("rocket")
 	if w.ours(i):
-		if not Supply.load_of(w, i, true).is_empty() and w.hit() != i:
+		if Supply.may_run(w) and not Supply.load_of(w, i, true).is_empty() and w.hit() != i:
 			list.append("escort")
 		if not list.has("guns") and w.d.isles[i].posts.any(func(p: Array) -> bool: return p[0] in ["flak", "coast"]):
 			list.append("drill")
@@ -172,7 +172,7 @@ func show_orders(at: Variant = 0) -> void:
 		if w.hit() != i or w.count(Isles.OURS) == 1:      # (where they are coming there is enough to choose from)
 			list.append(GIVE_UP)
 	else:
-		if w.front(i) and Supply.feeds(w, i) >= 0:
+		if Supply.may_run(w) and w.front(i) and Supply.feeds(w, i) >= 0:
 			list.append("hunt")
 		if int(w.d.sky_ours) > 0:
 			list.append("above")
@@ -780,6 +780,8 @@ func _hangar(w: float, h: float) -> void:
 	var x := maxf(mid - 205.0, 8.0)
 	Pix.text(self, Vector2(x, y), p.name, Pix.PAPER, 2)
 	Pix.text(self, Vector2(x + Pix.wide(p.name, 2) + 8, y + 8), p.role, Pix.FIRE)
+	var lines := Pix.wrap(p.text, 33)
+	var low := maxf(60.0, 27.0 + lines.size() * 11.0)      # the numbers stand below the words, however many there are
 	var about := _about()
 	var best: String = about.get("best", "")
 	if Ranks.locked(p, int(m.save.pilot)):
@@ -787,14 +789,13 @@ func _hangar(w: float, h: float) -> void:
 		Pix.panel(self, Rect2(mid - Pix.wide(need) * 0.5 - 8, 46, Pix.wide(need) + 16, 17), Color(0.05, 0.06, 0.11, 0.90))
 		Pix.text(self, Vector2(mid, 51), need, Pix.GOLD, 1, 1)
 	if best != "" and best == p.id:
-		Pix.text(self, Vector2(x, y + 82), "BEST FOR THIS SORTIE", Pix.GREEN)
+		Pix.text(self, Vector2(x, y + low + 22), "BEST FOR THIS SORTIE", Pix.GREEN)
 	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
-		Pix.text(self, Vector2(x, y + 82), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))], Pix.GOLD)
+		Pix.text(self, Vector2(x, y + low + 22), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))], Pix.GOLD)
 	elif best != "" and pick == Sorties.ISLE:
-		Pix.text(self, Vector2(x, y + 82), "COMMAND SUGGESTS %s" % Planes.find(best).name, Pix.DIM)
+		Pix.text(self, Vector2(x, y + low + 22), "COMMAND SUGGESTS %s" % Planes.find(best).name, Pix.DIM)
 	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not p.has("trident") and best == "" and pick != Sorties.FREE:
-		Pix.text(self, Vector2(x, y + 82), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
-	var lines := Pix.wrap(p.text, 33)
+		Pix.text(self, Vector2(x, y + low + 22), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
 	var limits: Array = p.flaps                       # how fast is too fast for what (km/h)
@@ -802,8 +803,8 @@ func _hangar(w: float, h: float) -> void:
 	for i in 3:
 		if int(limits[i]) > 0 and not p.get("jump", false):
 			steps.append("%d" % int(limits[i]))
-	Pix.text(self, Vector2(x, y + 60), "76 M TALL, 27 ENGINES" if p.has("trident") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
-	Pix.text(self, Vector2(x, y + 70), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
+	Pix.text(self, Vector2(x, y + low), "76 M TALL, 27 ENGINES" if p.has("trident") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	Pix.text(self, Vector2(x, y + low + 10), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []
 	for k: String in p.load:
@@ -829,7 +830,7 @@ func _hangar(w: float, h: float) -> void:
 	for i in bars.size():
 		var by := y - 3.0 + i * 9.0
 		Pix.text(self, Vector2(bx, by), bars[i][0], Pix.DIM)
-		Pix.bar(self, Vector2(bx + 54, by + 1), 20, clampf(bars[i][1], 0.03, 1.0) * clampf(t * 3.0, 0.0, 1.0), Pix.GOLD)
+		Pix.bar(self, Vector2(bx + 54, by + 1), 20, (clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") else 0.0) * clampf(t * 3.0, 0.0, 1.0), Pix.GOLD)
 	for s: float in [-1.0, 1.0] if fleet.size() > 1 else []:              # arrows at the sides
 		var ax := mid + s * (mid - 14.0)
 		for i in 7:

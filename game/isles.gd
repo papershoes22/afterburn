@@ -31,8 +31,8 @@ const PLANS := {
 	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun yourself, and change whenever you like. If none of the big ones sees their beach, the crews pull one there."},
 	"sat": {"name": "LAUNCH A SATELLITE", "text": "Fly the big rocket. For three days we see every gun they have and hear of their attacks a day earlier. Land the booster, and the next rocket is ready sooner. It goes up at first light: the day is still yours."},
 	"lift": {"name": "SUPPLIES FROM ABOVE", "text": "Fly the big rocket. Six crates come down where they are needed most, even if no ship gets through. Land the booster, and the next rocket is ready sooner. The day is still yours."},
-	"hunt": {"name": "HUNT THEIR SUPPLIES", "text": "Catch what is on its way to this island, by sea or by air. Stop more than half of it, and the island has fewer guns, and they need longer for their next attack."},
-	"escort": {"name": "ESCORT OUR SUPPLIES", "text": "Fly beside what leaves this island tonight. With you there command loads twice as much, and only what gets hit is lost."},
+	"hunt": {"name": "HUNT THEIR SUPPLIES", "text": "Catch what is on its way to this island, by sea or by air. Stop more than half of it, and the island has fewer guns, and they need longer for their next attack. At first light, once a day: the day is still yours."},
+	"escort": {"name": "ESCORT OUR SUPPLIES", "text": "Fly beside what leaves this island. With you there command loads twice as much, and only what gets hit is lost. At first light, once a day: the day is still yours."},
 	"drill": {"name": "TRY THE GUNS", "text": "Sit down at any gun on this island and shoot at a practice raid. Nothing here gets hurt, it costs nothing, and it takes no day."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
@@ -52,7 +52,7 @@ func _init(from := {}) -> void:
 static func fresh(no: int, luck: int) -> Isles:
 	var r := RandomNumberGenerator.new()
 	r.seed = luck
-	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "pad": 1, "auto": true, "auto_routes": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
+	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "pad": 1, "auto": true, "auto_routes": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
 	var others := NAMES.keys()
 	others.erase(HOME)
 	for n in 4000:
@@ -115,7 +115,7 @@ static func _number(v: Variant) -> bool:
 ## What a war from 1.4 lacks. False: what is there makes no sense.
 func _mend() -> bool:
 	var old: bool = not d.has("auto")
-	for k: String in ["raid_in", "sky_ours", "sky_theirs"]:
+	for k: String in ["raid_in", "sky_ours", "sky_theirs", "ran", "ran_from"]:
 		if not _number(d.get(k)):
 			d[k] = 0
 	if not _number(d.get("pad")):
@@ -411,6 +411,9 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 		return says
 	if plan != "wait":
 		d.flown = int(d.flown) + 1
+	if plan in ["hunt", "escort"]:                    # ... for a supply run, too. (When it cost the whole day, nobody was better off for flying one.)
+		_run_over(i, plan == "hunt", res, says)
+		return says
 	if order.has("with") and base_for(i) >= 0:
 		var from: Dictionary = d.isles[base_for(i)]
 		for k: String in order.with:
@@ -458,21 +461,6 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			q.guns = maxf(float(q.guns) - 0.45 * share, 0.12)
 			if not won:
 				says.append(["THE FACTORY STILL STANDS", "bad"])
-		"hunt":
-			var part := float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)
-			if won:
-				q.guns = maxf(float(q.guns) - 0.10 - 0.16 * part, 0.12)
-				d.anger = maxf(float(d.anger) - 0.30 * part, 0.0)
-				says.append(["%d OF %d NEVER REACHED %s" % [int(res.get("ships", 0)), int(res.get("of", 0)), title(i)], "good"])
-				says.append(["IT HAS FEWER GUNS NOW", "good"])
-				if base_for(i) >= 0:                  # (some of it washes up on our side)
-					Supply._add(self, base_for(i), "crates", int(res.get("ships", 0)))
-					says.append(["%d CRATES DRIFTED OVER TO %s" % [int(res.get("ships", 0)), title(base_for(i))], "good"])
-			else:
-				says.append(["THEIR SUPPLIES REACHED %s" % title(i), "bad"])
-		"escort":
-			d["guarded"] = [i, int(q.route), float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)]
-			says.append(["THE CONVOY IS THROUGH: %d OF %d" % [int(res.get("ships", 0)), int(res.get("of", 0))] if won else ("WE LOST MOST OF THE CONVOY" if int(res.get("ships", 0)) > 0 else "WE LOST THE CONVOY"), "good" if won else "bad"])
 		"sea", "beach", "guns":
 			d.raid = -1
 			if won:
@@ -483,8 +471,31 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			else:
 				_falls(i, says)
 	_night(says)
-	d.erase("guarded")
 	return says
+
+
+## A supply run, theirs hunted or ours escorted. One a day, and the day's mission comes after it.
+func _run_over(i: int, hunted: bool, res: Dictionary, says: Array) -> void:
+	var n := int(res.get("ships", 0))
+	var of := maxi(int(res.get("of", 1)), 1)
+	var part := clampf(float(n) / of, 0.0, 1.0)
+	var won: bool = res.get("won", false)
+	d["ran"] = int(d.day)
+	d["ran_from"] = -1 if hunted else i
+	if not hunted:
+		says.append(["THE CONVOY IS THROUGH: %d OF %d" % [n, of] if won else ("WE LOST MOST OF THE CONVOY" if n > 0 else "WE LOST THE CONVOY"), "good" if won else "bad"])
+		Supply.escorted(self, i, part, says)
+	elif not won:
+		says.append(["THEIR SUPPLIES REACHED %s" % title(i), "bad"])
+	else:
+		var q: Dictionary = d.isles[i]
+		q.guns = maxf(float(q.guns) - 0.10 - 0.16 * part, 0.12)
+		d.anger = maxf(float(d.anger) - 0.30 * part, 0.0)
+		says.append(["%d OF %d NEVER REACHED %s" % [n, of, title(i)], "good"])
+		says.append(["IT HAS FEWER GUNS NOW", "good"])
+		if base_for(i) >= 0:                          # (some of it washes up on our side)
+			Supply._add(self, base_for(i), "crates", n)
+			says.append(["%d CRATES DRIFTED OVER TO %s" % [n, title(base_for(i))], "good"])
 
 
 ## The enemy takes one of ours.

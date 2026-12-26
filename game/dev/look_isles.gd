@@ -13,6 +13,8 @@ func _arg(k: String, d: String) -> String:
 func _ready() -> void:
 	a = OS.get_cmdline_user_args()
 	seed(int(_arg("--seed", "5")))
+	hunts = float(_arg("--hunts", "0.22"))
+	escorts = float(_arg("--escorts", "0.15"))
 	_proofs()
 	for n in int(_arg("--lay", "3")):
 		var w := Isles.fresh(1, 1000 + n)
@@ -26,6 +28,9 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+const GUNS_COUNT := 0.4           # an attack on an island without guns is that much likelier to go well than one on a fortress (a guess)
+static var hunts := 0.22          # how often he flies a supply run instead of an attack (--hunts, --escorts)
+static var escorts := 0.15
 var wrong := 0
 
 
@@ -112,8 +117,12 @@ func _runs() -> void:
 	_is("a convoy takes four crates, with us beside it eight", int(Supply.load_of(w, 0)[1].crates) == 4 and int(Supply.load_of(w, 0, true)[1].crates) == 8)
 	w.d.anger = 0.0
 	var says := w.after({"at": 0, "plan": "escort"}, {"won": true, "of": 4, "ships": 3})
-	_is("three of four ships bring three quarters of it", int(w.d.isles[to].crates) == 6 and not w.d.has("guarded") and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("6 CRATES REACHED")))
-	_is("and Haven has sent it all, and has what it made that night", int(w.d.isles[0].crates) == Supply.HAVEN)
+	_is("three of four ships bring three quarters of it", int(w.d.isles[to].crates) == 6 and int(w.d.day) == 1 and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("6 CRATES REACHED")))
+	_is("and Haven has sent it all, the day is still to come, and there is no second run", int(w.d.isles[0].crates) == 0 and not Supply.may_run(w))
+	w.d.isles[0].crates = 6
+	w.d.isles[to].crates = 0
+	w.after({"at": 0, "plan": "wait"}, {})
+	_is("nor does that route run again in the night after", int(w.d.isles[to].crates) == 0 and int(w.d.day) == 2 and Supply.may_run(w))
 	w.d.isles[0].crates = 8
 	w.d.isles[to].crates = 0
 	says = w.after({"at": 0, "plan": "escort"}, {"won": false, "of": 4, "ships": 1})
@@ -127,7 +136,7 @@ func _runs() -> void:
 	w.d.anger = 0.5
 	var day := int(w.d.day)
 	says = w.after({"at": at, "plan": "hunt"}, {"won": true, "of": 4, "ships": 4})
-	_is("an island without supplies has fewer guns, and they are slower to attack", float(w.d.isles[at].guns) < 0.42 and float(w.d.anger) < 0.65 and int(w.d.day) == day + 1)
+	_is("an island without supplies has fewer guns, and they are slower to attack", float(w.d.isles[at].guns) < 0.42 and float(w.d.anger) < 0.45 and int(w.d.day) == day and not Supply.may_run(w))
 	var was := JSON.stringify(w.d)
 	says = w.after({"at": 0, "plan": "drill"}, {"won": true, "of": 4, "through": 1, "posts": [0, 1, 2]})
 	_is("practice changes nothing", JSON.stringify(w.d) == was and says[0][0] == "3 OF 4 SHIPS STOPPED")
@@ -169,7 +178,7 @@ func _many(skill: float, wars: int, who: String) -> void:
 	var defended := 0
 	var alone := 0
 	var bad := 0
-	var stats := {"built": 0, "better": 0, "sat": 0, "lift": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "first": 0, "firsts": 0}
+	var stats := {"built": 0, "better": 0, "runs": 0, "sat": 0, "lift": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "first": 0, "firsts": 0}
 	for n in wars:
 		var w := Isles.fresh(1 + n % 4, n * 7 + 3)
 		if who == "old":
@@ -184,7 +193,7 @@ func _many(skill: float, wars: int, who: String) -> void:
 				_build(w, stats)
 			var o := choose(w) if who != "player" else choose_all(w)
 			var way: String = o.plan
-			var won := randf() < skill
+			var won := randf() < skill + (GUNS_COUNT * (0.5 - float(w.d.isles[o.at].guns)) if way in ["blind", "cut", "low"] else 0.0)
 			if way in ["sat", "lift"]:
 				stats[way] += 1
 				stats.landed += int(won)
@@ -205,14 +214,16 @@ func _many(skill: float, wars: int, who: String) -> void:
 			var mine_before := w.count(Isles.OURS)
 			if way in ["sea", "beach", "guns"]:
 				defended += 1
-			elif w.hit() >= 0:
+			elif w.hit() >= 0 and not way in ["hunt", "escort", "sat", "lift"]:
 				alone += 1
 			var gone := []
 			if way in ["sea", "beach", "guns"]:
 				for k in w.d.isles[o.at].posts.size():
 					if randf() < (0.12 if won else 0.5):
 						gone.append(k)
-			for l: Array in w.after(o, {"posts": gone, "up": true, "site": way in ["blind", "cut", "low"] and randf() < 0.15, "won": won, "ships": randi_range(1, 3), "planes": randi_range(0, 2), "guns": randf_range(0.6, 1.0) if won else randf_range(0.0, 0.7),
+			var run := way in ["hunt", "escort"]
+			stats.runs += int(run)
+			for l: Array in w.after(o, {"won": won, "of": 4, "ships": randi_range(3, 4) if won else randi_range(0, 2)} if run else {"posts": gone, "up": true, "site": way in ["blind", "cut", "low"] and randf() < 0.15, "won": won, "ships": randi_range(1, 3), "planes": randi_range(0, 2), "guns": randf_range(0.6, 1.0) if won else randf_range(0.0, 0.7),
 				"works": way == "raid" and won or randf() < 0.2, "cut": way == "cut" and (won or randf() < 0.7)}):
 				stats.sunk += int((l[0] as String).begins_with("THEY SANK"))
 				stats.theirs += int((l[0] as String).begins_with("THEY HAVE LAUNCHED"))
@@ -231,8 +242,8 @@ func _many(skill: float, wars: int, who: String) -> void:
 	print("ISLES skill %.2f  %s  days %d / %d / %d  flown %d / %d / %d (tenth, middle, ninetieth)  defended %d  left to command %d  broken %d" % [skill, ends, at.call(days, 0.1), at.call(days, 0.5), at.call(days, 0.9),
 		at.call(flown, 0.1), at.call(flown, 0.5), at.call(flown, 0.9), defended, alone, bad])
 	var per := 1.0 / wars
-	print("      each war: front islands %.2f strong, %.1f crates lying there, %.0f%% dark; built by hand %.1f; support %.1f; satellites %.1f, lifts %.1f, boosters home %.1f, first launch on day %.1f; convoys sunk %.1f; their rockets %.1f; fuel at the site %.1f" % [
-		stats.strong / maxf(stats.nights, 1.0), stats.crates / maxf(stats.nights, 1.0), 100.0 * stats.dark / maxf(stats.nights, 1.0), stats.built * per, stats.support * per, stats.sat * per, stats.lift * per, stats.landed * per,
+	print("      each war: front islands %.2f strong, %.1f crates lying there, %.0f%% dark; built by hand %.1f, made better %.1f; supply runs %.1f; support %.1f; satellites %.1f, lifts %.1f, boosters home %.1f, first launch on day %.1f; convoys sunk %.1f; their rockets %.1f; fuel at the site %.1f" % [
+		stats.strong / maxf(stats.nights, 1.0), stats.crates / maxf(stats.nights, 1.0), 100.0 * stats.dark / maxf(stats.nights, 1.0), stats.built * per, stats.better * per, stats.runs * per, stats.support * per, stats.sat * per, stats.lift * per, stats.landed * per,
 		stats.first / maxf(stats.firsts, 1.0), stats.sunk * per, stats.theirs * per, stats.fuel / maxf(days.reduce(func(x: int, y: int) -> int: return x + y, 0), 1.0)])
 
 
@@ -269,6 +280,12 @@ static func choose_all(w: Isles) -> Dictionary:
 	if Supply.why_no_launch(w) == "" and randf() < 0.8:
 		return {"at": Supply.pad(w), "plan": "lift" if randf() < 0.3 else "sat"}
 	var o := choose(w)
+	if Supply.may_run(w) and o.plan in ["blind", "cut", "low"] and randf() < hunts and Supply.feeds(w, o.at) >= 0:
+		return {"at": o.at, "plan": "hunt"}
+	if Supply.may_run(w) and randf() < escorts:
+		for i in Isles.MANY:
+			if not Supply.load_of(w, i, true).is_empty() and w.hit() != i:
+				return {"at": i, "plan": "escort"}
 	if o.plan in ["blind", "cut", "low"]:
 		o["with"] = _support(w, o.at)
 	elif o.plan in ["sea", "beach"] and randf() < 0.4:

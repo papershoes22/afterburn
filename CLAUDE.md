@@ -111,7 +111,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   cursor. `beach.gd` puts it all on the ground (`_our_posts`), switches the power (`relight`) and says what is left. Their models: `tools/forts.py`, `data/forts.bin.gz`.
   How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
-  attacks them, what came through (`report`). `Orders._run` makes the mission, `Supply._convoys` counts an escorted one (`d.guarded`). `drill` = practice at the
+  attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
   guns: `Main.next_day` lets the war know nothing of it.
 - Every whole runway of ours is home: `Beach.our_runways` and `_nearest_runway` move `game.field` to the nearest one. Never remember `game.field` over a flight.
 - Better guns: a post may have a fourth number, its level (`Supply.level`), and `RATE`, `AIM`, `TOUGH`, `WORTH` say what that does; `Foe.improve` puts walls round it

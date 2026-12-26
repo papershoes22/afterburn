@@ -577,7 +577,9 @@ func _where_from(it: String) -> Array:
 			out.append(["YOU START FROM %s" % w.title(b), Pix.GOLD])
 		else:
 			out.append(["THE RUNWAY ON %s IS BROKEN: YOU START IN THE AIR" % w.title(b), Pix.FIRE])
-	if w.hit() >= 0 and w.hit() != sel and int(w.d.raid_in) <= 1 and Isles.PLANS.has(it):
+	if it in ["hunt", "escort"]:
+		out.append(["IT TAKES NO DAY", Pix.GREEN])
+	elif w.hit() >= 0 and w.hit() != sel and int(w.d.raid_in) <= 1 and Isles.PLANS.has(it):
 		out.append(["%s IS LEFT TO COMMAND THEN. CHANCES: %d%%" % [w.title(w.hit()), roundi(w.alone(w.hit()) * 100.0)], Color(1.0, 0.45, 0.38)])
 	return out
 

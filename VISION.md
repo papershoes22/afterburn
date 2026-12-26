@@ -57,6 +57,7 @@ What came out of trying it:
 Then the owner asked for more of it, "make this a full game":
 
 - Supply runs are flown for real, by sea and by air: ours to escort, theirs to hunt. Whoever leaves them alone still has the routes that run every night.
+  One a day, and it takes no day, like a launch: when it cost the whole day, nobody was better off for flying one.
 - Upgrades cost crates like everything else: two steps for guns, for the runway and for the hangars. A better gun shoots faster, not farther: what the map
   shows stays true.
 - Ranks come from every part of the game, and nothing is ever taken away. Planes that everybody had stay everybody's; only new ones are earned.

@@ -386,13 +386,34 @@ static func feeds(w: Isles, i: int) -> int:
 	return best
 
 
+## A supply run of his own, to escort or to hunt: one a day.
+static func may_run(w: Isles) -> bool:
+	return int(w.d.ran) != int(w.d.day)
+
+
+## The convoy he was with: twice the load, and that share of it arrives.
+static func escorted(w: Isles, i: int, share: float, says: Array) -> void:
+	var all := load_of(w, i, true)
+	if all.is_empty():
+		return
+	var got := PackedStringArray()
+	for what: String in all[1]:
+		isle(w, i)[what] = int(isle(w, i)[what]) - int(all[1][what])
+		var n := roundi(int(all[1][what]) * share)
+		_add(w, all[0], what, n)
+		if n > 0:
+			got.append("%d %s" % [n, what.to_upper()])
+	says.append(["%s REACHED %s" % [" AND ".join(got), w.title(all[0])] if not got.is_empty() else "NOTHING REACHED %s" % w.title(all[0]), "good" if not got.is_empty() else "bad"])
+
+
 ## Everything leaves at the same time, so that nothing travels two legs in one night.
 static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 	var under_way := []
 	var coming := {}                                  # island -> what others have sent there already tonight
-	var with_us: Array = w.d.get("guarded", [])       # [from, to, the share of it that came through]: the player was with this one
 	for q: Array in routes(w):
-		var all := load_of(w, q[0], not with_us.is_empty() and with_us[0] == q[0], coming)
+		if not may_run(w) and int(w.d.ran_from) == q[0]:      # (that one has sailed already this morning, with him)
+			continue
+		var all := load_of(w, q[0], false, coming)
 		if all.is_empty():
 			continue
 		for what: String in all[1]:
@@ -401,15 +422,6 @@ static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 			isle(w, q[0])[what] = int(isle(w, q[0])[what]) - int(all[1][what])
 		under_way.append([q[0], q[1], all[1]])
 	for c: Array in under_way:
-		if not with_us.is_empty() and with_us[0] == c[0]:
-			var got := PackedStringArray()
-			for what: String in c[2]:
-				var n := roundi(int(c[2][what]) * float(with_us[2]))
-				_add(w, c[1], what, n)
-				if n > 0:
-					got.append("%d %s" % [n, what.to_upper()])
-			says.append(["%s REACHED %s" % [" AND ".join(got), w.title(c[1])] if not got.is_empty() else "NOTHING REACHED %s" % w.title(c[1]), "good" if not got.is_empty() else "bad"])
-			continue
 		if r.randf() < risk(w, c[0], c[1]):
 			says.append(["THEY SANK A CONVOY FROM %s TO %s" % [w.title(c[0]), w.title(c[1])], "bad"])
 			continue

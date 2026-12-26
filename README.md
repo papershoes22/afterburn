@@ -139,7 +139,7 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
 - **Power.** Coast guns, launchers and radar need generators. Too few, or one bombed, and all of them go dark at once.
 - **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
   Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.
-- **Fly along.** *Escort our supplies*: tonight's convoy takes twice as much, by sea or by air, and what you bring through arrives. *Hunt their
+- **Fly along,** once a day at first light: the day is still yours after it. *Escort our supplies*: the convoy takes twice as much, by sea or by air, and what you bring through arrives. *Hunt their
   supplies*: sink or shoot down what an island of theirs lives on, and it has fewer guns, and they need longer for their next attack.
 - **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
 - **Make it better.** Guns and launchers have two more steps: they load faster, aim better and take more hits. A hard runway takes more bombs to break,
