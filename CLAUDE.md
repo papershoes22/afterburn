@@ -264,4 +264,6 @@ With step 2 (version 1.5), same chip, flat out: at 1280 x 800 a gun battle, a be
 3440 x 1440 MEDIUM 0.64 to 0.70, HEAVY 2.5 to 2.9. On a Steam Deck, eleven flights of 45 to 75 s: 90 frames a second; graphics 3.0 to 5.6 ms on NORMAL (gun battle, beach, two
 attacks), the rocket 2.3; MEDIUM 6.2 to 9.7, once one step coarser by itself, one single second at 84. The cursor on the island's map: 1.3 ms, its shading 39 ms on another core.
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
+With weather, raids and submarines, same chip: the land alone in seven frozen views on MEDIUM at 1280 x 720 takes 3.03 ms together instead of 3.35, on HEAVY 2 percent more
+than without the exact house walls. Test flights in storm, fog and night on NORMAL at 1280 x 800: 0.23 to 0.27 ms a frame. Whole flights side by side with the version before, and a Steam Deck: not measured.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
