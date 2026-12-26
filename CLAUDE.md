@@ -175,6 +175,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Files the game reads raw must not end in .png: the export swaps those for converted ones (12-24: the first real build had no maps).
 - A picture drawn with draw_texture must be kept in a variable, or it draws white.
 - Test the exported build, not just the project.
+- The control test on a machine with a real stick (a Steam Deck): that stick is never quite at zero and keeps sending, so an imaginary one gets no turn.
+  `--keys pad --part stick` pushes the real one at every picture.
 - Never stop test runs by name (`pkill gamescope` could close a game somebody is playing).
 - Two pilots that turn towards each other circle for ever: an enemy that has turned too long flies straight for a moment.
 - A ray that runs out of steps shows sky or sea where a mountain stands. It must speed up near the end, never stop; but hurrying too early
@@ -228,6 +230,7 @@ On a Steam Deck, NORMAL, five flights of 45 to 60 s (the city twice, the gunship
 the jungle, the dam, the silos and the canyon 3.1 to 4.5, space 1.1: 90 frames a second in all of them (space fell to 72 for one second). MEDIUM (`--look 2`): the
 island war 9.5 to 9.7 ms and still 90; over the burning city it got one step coarser by itself.
 With step 2 (version 1.5), same chip, flat out: at 1280 x 800 a gun battle, a beach and an attack with everything 0.19 to 0.23 ms (an old mission beside them 0.22); at
-3440 x 1440 MEDIUM 0.64 to 0.70, HEAVY 2.5 to 2.9. Not measured on a Deck yet.
+3440 x 1440 MEDIUM 0.64 to 0.70, HEAVY 2.5 to 2.9. On a Steam Deck, eleven flights of 45 to 75 s: 90 frames a second; graphics 3.0 to 5.6 ms on NORMAL (gun battle, beach, two
+attacks), the rocket 2.3; MEDIUM 6.2 to 9.7, once one step coarser by itself, one single second at 84. The cursor on the island's map: 1.3 ms, its shading 39 ms on another core.
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

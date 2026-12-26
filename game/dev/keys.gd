@@ -108,6 +108,12 @@ func lean(way: String, down: bool, stick := STICK) -> void:
 		look_now = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "up": Vector2.DOWN, "down": Vector2.UP}[way] * (1.0 if down else 0.0)
 	elif pad and (not m.screens.up or m.screens.page == "fort"):
 		left_now = {"left": Vector2.LEFT, "right": Vector2.RIGHT, "up": Vector2.DOWN, "down": Vector2.UP}[way] * (1.0 if down else 0.0)
+		for j in Input.get_connected_joypads():       # there is a real stick here (a Steam Deck): then it is that one that moves
+			var e := InputEventJoypadMotion.new()
+			e.device = j
+			e.axis = STICK[way][0]
+			e.axis_value = float(STICK[way][1]) if down else 0.0
+			Input.parse_input_event(e)
 	elif pad:
 		var e := InputEventJoypadMotion.new()
 		e.axis = stick[way][0]
@@ -819,6 +825,8 @@ func _isles_built() -> void:
 	await shot("fort")
 	await tap("ok")
 	check("a gun in his hand", f.mode == "place" and f.spot != Vector2.ZERO)
+	for j in Input.get_connected_joypads():
+		print("AB MAP stick %d \"%s\" at rest: %.6f %.6f" % [j, Input.get_joy_name(j), Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y)])
 	var worst := 0.0
 	var beside := 0.0
 	for i in 60:                                      # does the cursor stutter while the shading follows it?
@@ -1960,3 +1968,33 @@ func _bomber() -> void:
 	await tap("view")
 	await wait(1.0)
 	check("and round to the chase view", g.view == "chase")
+
+
+## Only this: does a real stick move the cursor on the island's map? (--part stick, for a machine that has one)
+func _stick() -> void:
+	var s := m.screens
+	m.new_isles(1)
+	m.isles.d.isles[0].crates = 12
+	s.show_isles(0)
+	await wait(0.6)
+	s.fort.open(m.isles, 0)
+	s._open("fort", [])
+	await wait(0.4)
+	s.fort.sel = 1
+	s.fort._pick("coast")
+	for way: String in ["up", "left", "down", "right"]:
+		s.fort.spot = Vector2(300, 300)
+		var asked := 0.0
+		for i in 60:
+			for j in Input.get_connected_joypads():
+				for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+					var e := InputEventJoypadMotion.new()
+					e.device = j
+					e.axis = axis
+					e.axis_value = float(STICK[way][1]) if axis == STICK[way][0] else 0.0
+					Input.parse_input_event(e)
+			await m.get_tree().process_frame
+			asked = maxf(asked, m.held().length())
+		var by := s.fort.spot - Vector2(300, 300)
+		print("AB STICK %s: the game sees %.2f, the cursor went %d m east, %d m south" % [way, asked, int(by.x), int(by.y)])
+		check("the stick moves it " + way, by.dot({"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[way]) > 100.0)
