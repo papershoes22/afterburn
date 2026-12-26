@@ -65,10 +65,10 @@ void fragment() {
 	float k = info.x;
 	if (k > 1.0 || max(abs(uvv.x), abs(uvv.y)) > 1.0) discard;
 	float r = length(uvv);
-	if (lavish > 0.5 && (info.z < 1.5 || abs(info.z - 4.0) < 0.5))      // no cloud is a ball: smoke, fire and spray get a lumpy edge
+	if ((lavish > 0.5 || next_matter > 0.5) && (info.z < 1.5 || abs(info.z - 4.0) < 0.5))      // no cloud is a ball: smoke, fire and spray get a lumpy edge
 		r = length(uvv * 1.16 + (vec2(n2(uvv * 1.9 + info.y * 53.0 + k * 0.5), n2(uvv * 1.9 + info.y * 31.0 + 9.0 - k * 0.4)) - 0.5) * 0.85);
 	float n = n2(uvv * 2.6 + info.y * 40.0 + k * 1.2);
-	if (lavish > 0.5) n = n * 0.62 + n2(uvv * 7.1 + info.y * 23.0 - k * 2.0) * 0.25 + n2(uvv * 15.0 + info.y * 71.0) * 0.13;
+	if (lavish > 0.5 || next_matter > 0.5) n = n * 0.62 + n2(uvv * 7.1 + info.y * 23.0 - k * 2.0) * 0.25 + n2(uvv * 15.0 + info.y * 71.0) * 0.13;
 	vec3 c = col.rgb;
 	int kind = int(info.z + 0.5);
 	ivec2 bp = ivec2(FRAGCOORD.xy) & ivec2(3);
@@ -83,6 +83,13 @@ void fragment() {
 			float worn = n * 0.62 + n1 * 0.38 - (1.0 - close) * 0.5 - r * 0.16;
 			a = smoothstep(edge, edge - 0.20, r) * smoothstep(-0.10, 0.13, worn - mix(-0.04, 0.74, smoothstep(0.22, 1.0, k)));
 		}
+		if (next_matter > 0.5) {                 // solid clusters that are eaten away, never a cloud of dots
+			float broad = n2(uvv * 1.5 + info.y * 19.0);
+			float worn = broad * 0.46 + n * 0.34 + n1 * 0.20 - (1.0 - close) * 0.5 - r * 0.34;
+			a = step(r, edge - 0.06) * step(mix(-0.16, 0.52, smoothstep(0.22, 1.0, k)), worn);
+			if (a < 0.5) discard;
+			dith = 0.5;
+		}
 		if (CAMERA_VISIBLE_LAYERS == 524288u) {
 			if (a * 0.62 < dith) discard;
 		} else if (a < dith) discard;
@@ -90,11 +97,18 @@ void fragment() {
 		vec3 sv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
 		vec3 uv3 = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		float l = clamp(dot(nn, sv) * 0.62 + 0.38, 0.0, 1.0);
-		if (lavish < 0.5) l = floor(l * 6.0 + dith) / 6.0;
+		if (next_matter > 0.5) l = rung(clamp(l + (n - 0.5) * 0.55, 0.0, 1.0), 5.0);
+		else if (lavish < 0.5) l = floor(l * 6.0 + dith) / 6.0;
 		float u = dot(nn, uv3) * 0.5 + 0.5;
 		float back = pow(max(-sv.z, 0.0), 3.0) * (1.0 - a * 0.6);
 		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) * in_sun + flash * 0.5) + (c + 0.10) * lit_by * (1.35 - 0.7 * u);
-		if (lavish > 0.5) c = mix(c, mix(sky_mid, sky_hor, 0.6), 0.42 * smoothstep(0.25, 1.0, k));      // ... and what is thin lets the sky through
+		if (next_matter > 0.5) {                 // violet in the shade, gold where the sun is, and the fire below it glows through
+			vec3 body = (col.rgb + 0.035) * mix(0.80, 1.12, smoothstep(0.0, 0.8, k)) * (0.86 + 0.28 * fract(info.y * 7.7));
+			c = painted_light(body, amb_col * (0.50 + 0.55 * u), l * in_sun) + sun_col * vec3(1.0, 0.75, 0.48) * back * 0.40 * step(0.5, r) * body * 2.0 + (body + 0.10) * lit_by * (1.7 - 0.9 * u) * rung(0.5 + n, 4.0);
+			c += (body * 1.5 + 0.03) * vec3(1.0, 0.42, 0.16) * rung(clamp((1.0 - u) * 1.3 + (n - 0.5) * 0.5, 0.0, 1.0), 4.0) * night * 0.85;      // the burning city under it
+		}
+		if (lavish > 0.5 && next_matter < 0.5) c = mix(c, mix(sky_mid, sky_hor, 0.6), 0.42 * smoothstep(0.25, 1.0, k));      // ... and what is thin lets the sky through
+		if (next_light > 0.5) c = mix(c, sky_hor, info.w * 0.9); else
 		c = mix(c, sky_hor, info.w);
 		if (thermal > 0.5) {
 			if (a * 0.45 < dith) discard;
@@ -115,8 +129,19 @@ void fragment() {
 			c = mix(c, vec3(1.0, 0.84, 0.42), smoothstep(0.34, 0.58, heat));
 			c = mix(c, vec3(1.0, 0.97, 0.86), smoothstep(0.56, 0.80, heat));
 		}
+		if (next_matter > 0.5) {                 // six flat colours, from a white heart to a wine-red skin and violet soot
+			heat = 1.0 - k * 1.05 - r * 0.50 + (n - 0.5) * 0.95;
+			if (r > edge || heat < -0.24) discard;
+			vec3 soot = vec3(0.16, 0.12, 0.17) * (amb_col + sun_col * 0.5 + 0.25);
+			c = heat > 0.82 ? vec3(1.0, 0.99, 0.90) : (heat > 0.62 ? vec3(1.0, 0.89, 0.46) : (heat > 0.42 ? vec3(1.0, 0.66, 0.16) : (heat > 0.24 ? vec3(0.95, 0.36, 0.08) : (heat > 0.06 ? vec3(0.62, 0.13, 0.10) : soot))));
+		}
 	} else if (kind == 2) {                       // a ring running outwards
 		float w = 0.10 * (1.0 - k) + 0.015;
+		if (next_matter > 0.5) {                 // a thin clean line that breaks up as it runs
+			float ang = atan(uvv.y, uvv.x);
+			if (abs(r - 0.95 + 0.035 * h2(vec2(floor(ang * 150.0), 3.0))) > 0.016 * (1.0 - k) + 0.004 || h2(vec2(floor(ang * 150.0), floor(info.y * 40.0))) < k * 1.15 + 0.12) discard;
+			c = vec3(1.0);
+		} else
 		if (abs(r - 0.92 + w) > w || (1.0 - k) * (0.45 + 0.6 * n) * (1.0 - 0.45 * lavish) < dith) discard;
 	} else if (kind == 5) {                       // a flash
 		float a = atan(uvv.y, uvv.x);
@@ -125,5 +150,5 @@ void fragment() {
 	}
 	if (thermal > 0.5 && kind != 0 && kind != 4) c = vec3(kind == 1 ? mix(1.0, 0.55, k) : 1.0);
 	if (CAMERA_VISIBLE_LAYERS == 524288u) ALBEDO = vec3(floor(down * 0.5) / 2048.0, fract(down * 0.5), 0.0);
-	else ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? 1.9 : (kind == 3 || kind == 5 ? 2.2 : 1.0)) * (thermal > 0.5 ? 0.6 : 1.0);
+	else ALBEDO = pow(max(c, 0.0), vec3(2.2)) * (kind == 1 && c.r > 0.9 ? (next_matter > 0.5 ? 1.15 : 1.9) : (kind == 3 || kind == 5 ? 2.2 : 1.0)) * (thermal > 0.5 ? 0.6 : 1.0);
 }

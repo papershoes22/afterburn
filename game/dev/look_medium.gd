@@ -29,6 +29,7 @@ func _ready() -> void:
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(sv)
 	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), true)
+	var next := Look.tried.duplicate()                # (--next light+ground: the trial looks, dev/look_next.gd)
 	var w := World.new()
 	sv.add_child(w)
 	var c := Camera3D.new()
@@ -37,7 +38,7 @@ func _ready() -> void:
 	sv.add_child(c)
 	c.current = true
 	for q: Array in TRIES if not a.has("--one") else TRIES.slice(0, 1):
-		Look.tried = q[1]
+		Look.tried = (q[1] as Dictionary).merged(next)
 		Look.lands.clear()
 		w.mat.shader = Look.land_shader()
 		var line := "AB %-24s" % q[0]

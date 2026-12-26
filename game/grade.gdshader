@@ -4,6 +4,9 @@ shader_type canvas_item;
 
 global uniform float thermal;
 global uniform float now_s;
+global uniform float next_light;         // (trial: air.gdshaderinc)
+global uniform vec3 sun_col;
+global uniform float night;
 
 uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform vec4 ring_0 = vec4(0.0);       // where on the screen (0..1), how big, how strong
@@ -52,6 +55,13 @@ void fragment() {
 		float l = dot(c, vec3(0.30, 0.59, 0.11));
 		c = mix(c, vec3(l), 0.22 * grim);
 		c *= mix(vec3(1.0), mix(vec3(0.94, 0.98, 1.06), vec3(1.07, 1.0, 0.90), smoothstep(0.15, 0.75, l)), grim);
+		if (next_light > 0.5) {                // the picture as a whole: cold shade, warm light, deep but never black
+			float k = smoothstep(0.08, 0.85, l);
+			c *= mix(vec3(0.92, 0.97, 1.10), vec3(1.05, 1.005, 0.93), k);
+			c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 1.06);
+			c = mix(c, c * c * (3.0 - 2.0 * c), 0.20);
+			c += vec3(0.010, 0.008, 0.026) * (1.0 - k);
+		}
 		c = mix(c, c * c * (3.0 - 2.0 * c), 0.12 + 0.12 * grim);
 		c *= 1.0 - corner * (0.22 + 0.30 * grim);
 	}

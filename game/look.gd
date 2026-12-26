@@ -26,7 +26,7 @@ const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_DISABLED
 const LAND := {
 	"int STEPS": 420, "float NEAT": 0.45, "float HURRY": 240.0, "int PUFFS": 190, "float PUFF_HURRY": 110.0,
 	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float WALL_T": 1200.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
-	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0,
+	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0, "int SHAFTS": 14,
 }
 
 ## The same for MEDIUM: trees and houses further out than on a Steam Deck, the rest nearly as cheap.
@@ -36,6 +36,7 @@ const LAND_MEDIUM := {
 	"int MIRROR_STEPS": 13, "float MIRROR_T": 7000.0, "float MIRROR_GROW": 1.45, "float FINE_W": 8.0,
 }
 
+const NEXT: Array[String] = ["light", "ground", "matter"]      # (trial: show_next)
 const PLAIN := preload("res://terrain.gdshader")
 
 static var level := 0
@@ -89,6 +90,16 @@ static func begin(args: PackedStringArray, chosen := 0) -> void:
 	if args.has("--lines"):
 		lines = float(args[args.find("--lines") + 1])
 	set_level(int(args[args.find("--look") + 1]) if args.has("--look") else chosen)
+	if args.has("--next"):
+		show_next(args[args.find("--next") + 1].split("+"))
+
+
+## Trial switches for the next look (dev/look_next.gd): nothing of it shows unless a test asks for it.
+static func show_next(on: PackedStringArray) -> void:
+	for k in NEXT:
+		RenderingServer.global_shader_parameter_set("next_" + k, 1.0 if k in on else 0.0)
+	tried = {"float TRY_LIGHT": float("light" in on), "float TRY_GROUND": float("ground" in on)}
+	lands.clear()
 
 
 static func set_level(n: int) -> void:
