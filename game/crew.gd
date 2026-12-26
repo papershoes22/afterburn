@@ -21,10 +21,6 @@ func has() -> bool:
 	return g.plane.has("crew")
 
 
-func reset() -> void:
-	men.clear()
-
-
 ## The player's word: hold fire, or fire at will.
 func order() -> void:
 	hold = not hold
