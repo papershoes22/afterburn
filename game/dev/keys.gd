@@ -544,6 +544,7 @@ func run() -> void:
 	await _bomber()
 	await _seats()
 	await _hover()
+	await _rotors()
 	await _drogue()
 	alone = false
 	await _domes()

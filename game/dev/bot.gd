@@ -188,7 +188,7 @@ func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor:
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts:
 		_give(g, dt * fast)
 
 
@@ -274,8 +274,10 @@ func _play(g: Game, dt: float) -> void:
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
 		rotors.play(g, dt * fast)
-	elif g.state == "fly":
+	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
+		if g.player.pods and not g.seats.gunning():       # (its trigger is a word to the gunners)
+			p.fire = false
 
 
 func _fly_it(g: Game, dt: float) -> void:

@@ -155,6 +155,7 @@ var wreck_way := Vector3.FORWARD
 var in_pieces := false
 var bits: Array = []              # wreckage in the air: [node, speed, tumble]
 var cut := 0.0                    # black between a crash and the next jet
+var launched := -9.0              # when the last missile left a helicopter
 var arm := "missile"              # what the release button lets go: missile or bomb
 var kind := "iron"                # which bomb is next
 var load_now := {}                # how many of each kind are left
@@ -599,6 +600,8 @@ func sight_dir() -> Vector3:
 		return -seats.look.z
 	if seats.at == "post":
 		return beach.post.dir()
+	if player.rotor and aim.on() and (-player.att.z).angle_to(aim.dir()) < 0.75:      # (it stands level in the air, and looks down at them)
+		return aim.dir()
 	return player.ahead()
 
 
@@ -713,6 +716,10 @@ func missile_away() -> void:
 	if rack < 1.0:
 		Snd.play("empty", -8.0)
 		return
+	if player.rotor:                                  # (its gunner guides one after the other)
+		if clock >= launched and clock < launched + 0.9:
+			return
+		launched = clock
 	used["missile"] = true
 	rack -= 1.0
 	var m := Missile.new()
@@ -728,6 +735,8 @@ func missile_away() -> void:
 		m.life = 9.0
 	if lock >= 1.0 and is_instance_valid(mark):
 		m.target = mark
+		if m.punch > 0.0 and mark.kind in ["air", "path", "drone"]:      # (made for tanks: a jet that turns gets away from it)
+			m.turn = 1.35
 	add_child(m)
 	rockets.append(m)
 	player.doors_t = 1.3                              # (if it has a bay, they come out of it)

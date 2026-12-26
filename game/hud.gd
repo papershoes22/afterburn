@@ -541,7 +541,10 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x + 69, y - 14), "MACH %.2f" % g.player.mach, Pix.GOLD if g.player.mach >= 1.0 else Pix.PAPER, 1, 2)
 	Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
 	Pix.text(c, Vector2(x + 69, y + 9), str(int(g.player.position.y)), Pix.PAPER, 1, 2)
-	if g.plane.gun.has("none"):
+	if g.plane.has("crew"):
+		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
+	elif g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, y + 18), "NO GUN", Pix.DIM)
 	elif not g.plane.has("gunship"):
 		Pix.text(c, Vector2(x, y + 18), "GUN", Pix.DIM)
@@ -1631,6 +1634,8 @@ func _radio(c: Control, w: float) -> void:
 func _hint(c: Control, w: float, h: float) -> void:
 	if g.player.rotor and g.hint in ["bomb", "gun", "missile", "roll", "boost", "steer", "view"]:      # (what a sortie tells a jet)
 		g.hint = "podfire" if g.hint in ["bomb", "gun", "missile"] else "blades"
+	elif g.player.pods and g.hint == "gun":
+		g.hint = "crew"
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
@@ -1641,7 +1646,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"lift": ("HOLD %s: UP" % Main.key("boost")) if not Snd.easy() else "HOLD %s: OFF THE GROUND AND FORWARD" % Main.key("boost"),
 		"blades": ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")]) if Snd.easy() else ("%s: UP  %s: DOWN.  LET GO: IT KEEPS ITS HEIGHT" % [Main.key("boost"), Main.key("less")] if not g.player.bare else "%s %s: THE BLADES.  RIGHT STICK: PEDALS" % [Main.key("boost"), Main.key("less")]),
 		"podfire": "HOLD %s: ROCKETS, WHERE THE RING IS.  %s: MISSILE" % [Main.key("fire"), Main.key("rocket")],
-		"crew": "%s: HOLD FIRE, FIRE AT WILL.  %s: TAKE A GUN YOURSELF" % [Main.key("swap"), Main.key("seat")],
+		"crew": "%s: HOLD FIRE, FIRE AT WILL.  %s: TAKE A GUN YOURSELF" % [Main.key("swap" if g.player.rotor else "fire"), Main.key("seat")],
 		"steady": "CIRCLE LOW: FORWARD.  HOLD %s: ZOOM, AND IT STAYS" % Main.key("zoom"),
 		"flaps": "TIGHT TURN?  %s: COMBAT FLAPS" % Main.key("flap_down"),
 

@@ -263,6 +263,11 @@ static func fleet(only: Array) -> Array:
 	return out
 
 
+## Why a helicopter is no use there ("no_rotors" of a sortie or an order), or "". Better to read it in the hangar than to find out up there.
+static func why_not(p: Dictionary, about: Dictionary) -> String:
+	return String(about.get("no_rotors", "")) if p.has("rotors") else ""
+
+
 ## What its gunners fire off in a second, the best of them.
 static func _crew_fire(p: Dictionary) -> float:
 	var most := 0.0

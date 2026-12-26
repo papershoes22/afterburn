@@ -5,6 +5,7 @@ extends Node
 ## quietly puts them away in time (assisted).
 
 const STEPS: Array[String] = ["UP", "COMBAT", "TAKE-OFF", "LANDING"]
+const ROOM: Array[float] = [51.0, 25.0, 0.0, 0.0]            # so fast the OSPREY has to be before its rotors go so far forward (m/s)
 const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and 90 degrees down
 
 var g: Game
@@ -203,6 +204,10 @@ func _flap_keys(dt: float) -> void:
 				if absf(NOZZLES[i] - p.nozzle_to) < 0.1:
 					at = i
 			at = clampi(at + way, 0, NOZZLES.size() - 1)
+			if p.pods and way < 0 and not p.bare and p.speed < ROOM[at]:      # (the real one has a computer for this, too: without speed the wing carries nothing)
+				say("TOO SLOW FOR THAT: %d KM/H FIRST" % int(ROOM[at] * 3.6), Pix.GOLD)
+				Snd.play("empty", -8.0)
+				return
 			p.nozzle_to = NOZZLES[at]
 			g.used["flaps"] = true
 			g.used["jump"] = true
@@ -408,6 +413,13 @@ func arms() -> void:
 		g.crew.order()
 	if pad.rocket and not g.player.wheels:
 		g.missile_away()
+
+
+## The OSPREY's trigger: he has no gun himself, but a word for those who have. Once for every pull.
+func word() -> void:
+	if g.gun_t <= 0.0:
+		g.crew.order()
+	g.gun_t = 0.25
 
 
 ## The beat of the blades and the turbines behind it. The harder they work, and the deeper it sits in its own wash, the harder they slap.

@@ -59,18 +59,20 @@ func way() -> Vector3:
 		if nose.angle_to(there) < GIVES:
 			to = there
 	var v := maxf(p.vel.dot(to), 0.0) + 55.0
-	var close := deg_to_rad(4.2)
+	var close := deg_to_rad(1.6)                      # (28 m to the side at a kilometre: a nudge, never another target)
 	var best := Vector3.ZERO
 	for f in g.foes:
-		if f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat"):
+		var his: bool = f == g.choice.who             # (what he has picked himself comes first)
+		if f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat") and not his:
 			continue
 		var at := Choice.middle(f) - p.position
 		if at.length() > 2600.0 or at.length() < 60.0:
 			continue
 		var t := secs(at.length(), v)
 		var lead := at + f.vel * t + Vector3.UP * 0.5 * Craft.G * t * t
-		if to.angle_to(lead) < close:
-			close = to.angle_to(lead)
+		var off := to.angle_to(lead) * (0.35 if his else 1.0)
+		if off < close:
+			close = off
 			best = lead.normalized()
 	if best != Vector3.ZERO and nose.angle_to(best) < GIVES + 0.05:
 		return best

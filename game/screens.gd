@@ -262,7 +262,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	if step.x != 0 and page == "options":
 		_turn(step.x)
 	if step.x != 0 and page == "controls":
-		sheet = posmod(sheet + step.x, 3)
+		sheet = posmod(sheet + step.x, 4)
 		Snd.play("move", -10.0)
 	if ok and t > 0.25:
 		_ok()
@@ -337,7 +337,7 @@ func _ok() -> void:
 			else:
 				show_title()
 		"hangar":
-			if Ranks.locked(fleet[sel], int(m.save.pilot)):
+			if Ranks.locked(fleet[sel], int(m.save.pilot)) or Planes.why_not(fleet[sel], _about()) != "":
 				Snd.play("empty", -4.0)
 				return
 			m.game.plane = fleet[sel]
@@ -580,7 +580,7 @@ func _draw() -> void:
 	elif page == "map":
 		Pix.text(self, Vector2(mid, h - 11), "WHITE FRAME: LAND THERE    GOLD: WHERE YOU ARE SENT", Pix.DIM, 1, 1)
 	elif page == "controls":
-		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "wave":
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page != "title":
@@ -790,6 +790,10 @@ func _hangar(w: float, h: float) -> void:
 		var need := "YOURS AS %s: %d POINTS TO GO" % [Ranks.LIST[int(p.earn)][0], int(Ranks.LIST[int(p.earn)][1]) - int(m.save.pilot)]
 		Pix.panel(self, Rect2(mid - Pix.wide(need) * 0.5 - 8, 46, Pix.wide(need) + 16, 17), Color(0.05, 0.06, 0.11, 0.90))
 		Pix.text(self, Vector2(mid, 51), need, Pix.GOLD, 1, 1)
+	var no := Planes.why_not(p, about)
+	if no != "":
+		Pix.panel(self, Rect2(mid - Pix.wide(no) * 0.5 - 8, 46, Pix.wide(no) + 16, 17), Color(0.05, 0.06, 0.11, 0.90))
+		Pix.text(self, Vector2(mid, 51), no, Pix.GOLD, 1, 1)
 	if best != "" and best == p.id:
 		Pix.text(self, Vector2(x, y + low + 22), "BEST FOR THIS SORTIE", Pix.GREEN)
 	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and not p.has("rotors") and pick != Sorties.FREE:
@@ -873,8 +877,8 @@ func _controls(w: float, h: float) -> void:
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
 		flying[2][1] = "Air brake. On the ground: wheel brakes"
-	var rows: Array = [flying, fighting, guns][sheet]
-	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS"][sheet], Pix.FIRE, 1, 1)
+	var rows: Array = [flying, fighting, guns, _hovering()][sheet]
+	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY"][sheet], Pix.FIRE, 1, 1)
 	for i in rows.size():
 		var y := 43.0 + i * (16.0 if rows.size() < 13 else (15.0 if rows.size() < 14 else 14.0))
 		var label: String = Main.key(rows[i][0])
@@ -882,6 +886,23 @@ func _controls(w: float, h: float) -> void:
 		Pix.panel(self, Rect2(mid - 120 - wide, y - 4, wide, 14), Color(0.16, 0.18, 0.26))
 		Pix.text(self, Vector2(mid - 120 - wide * 0.5, y), label, Pix.GOLD, 1, 1)
 		Pix.text(self, Vector2(mid - 112, y), rows[i][1])
+
+
+## What the same buttons do in something with rotors.
+func _hovering() -> Array:
+	var out := []
+	if Snd.easy():
+		out = [["steer", "Turn it, up and down"], ["boost", "How fast. Let go: it stops and stands in the air"]]
+	elif Snd.aims():
+		out = [["aim", "It turns to the circle. Circle low: forward"], ["boost", "Up. Let go: it keeps its height"], ["less", "Down"], ["bank", "Sideways" if Main.by_pad else "Sideways. W S: how fast"],
+			["zoom", "Zoom in: it stays where it is, or keeps its speed"]]
+	else:
+		out = [["dive", "Nose down: forward"], ["climb", "Nose up: slower, then backwards"], ["bank", "Lean sideways"], ["boost", "Up: more lift from the blades"], ["less", "Down. Let go: it keeps its height" if not Snd.full() else "Down: less lift. The lever stays"],
+			["rudder" if not Main.by_pad else "aim", "The pedals: turn the nose"]]
+	out.append_array([["brake", "Stop"], ["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["next", "Pick a target. The gunners take it first"],
+		["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself: under the nose, at a door"], ["flap_down", "OSPREY: rotors up a step, to land and to stand"],
+		["flap_up", "OSPREY: rotors forward a step, to fly like a plane"]])
+	return out
 
 
 func _debrief(w: float, h: float) -> void:

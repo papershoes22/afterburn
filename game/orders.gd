@@ -240,6 +240,8 @@ static func _run(w: Isles, plan: String, i: int, home: int) -> void:
 	data["spot"] = [(lane[0].x + lane[1].x) * 0.5, (lane[0].z + lane[1].z) * 0.5]
 	data["name"] = "CONVOY TO %s" % w.title(to)
 	data["best"] = "condor" if not air else "peregrine"
+	if air:
+		data["no_rotors"] = "THOSE TRANSPORTS ARE FASTER THAN A HELICOPTER"
 	data["skill"] = clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.7)
 	data.isle["run"] = {"from": from, "to": to, "air": air, "lane": lane, "n": 4 if ours or guns > 0.45 else 3, "guns": guns}
 	if i != home:                                     # (from out there it is an island like the others)

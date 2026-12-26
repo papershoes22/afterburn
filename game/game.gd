@@ -776,7 +776,9 @@ func _guns(dt: float) -> void:
 			say_feed("ITS GUNS ARE ON THE LEFT.  %s: GUNNER" % Main.key("seat"), Pix.GOLD)
 	elif pad.fire and plane.gun.has("none"):
 		used["gun"] = true
-		if gun_t <= 0.0:
+		if plane.has("crew"):
+			hands.word()
+		elif gun_t <= 0.0:
 			gun_t = 3.0
 			say_feed("NO GUN FOR THE PILOT." + ("  %s: TAIL GUNNER" % Main.key("seat") if plane.has("seats") else "  MISSILES AND BOMBS ONLY"), Pix.GOLD)
 	elif pad.fire and not jammed and not player.wheels:
@@ -1038,7 +1040,7 @@ func _rockets(dt: float) -> void:
 						if not f.shut and f.kind != "boss" and m.punch > 0.0 and f.kind in Foe.GROUND:      # made against tanks: thick walls count for little
 							strike.blast(at, m.punch, m.punch * 1.9, 15.0, false, 0.4)
 						elif not f.shut and f.kind != "boss":
-							harm(f, 62.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
+							harm(f, (62.0 if m.punch <= 0.0 else 31.0) * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
 						break
 		elif is_instance_valid(m.target) and not m.lost and at.distance_to(m.target.position) < (13.0 if m.target == player else 26.0):
 			done = true
@@ -1694,7 +1696,7 @@ func _war_step(s: Dictionary) -> bool:
 			seats.sit(s.seat)
 	elif s.has("raze"):                               # so much of the city has to come down
 		goal_of = "raze"
-		goal_share = float(s.raze) * (0.3 if plane.has("gunship") else 1.0)      # (shells take a building apart piece by piece, bombs all at once)
+		goal_share = float(s.raze) * (0.3 if plane.has("gunship") or plane.has("rotors") else 1.0)      # (shells and rockets take a building apart piece by piece, bombs all at once)
 		return town.share() >= goal_share and state == "fly"
 	elif s.has("hold"):                               # stay alive, or keep somebody else alive, for so long
 		if state == "fly" or state == "crash" or state == "eject" or state == "chute" or state == "pickup":

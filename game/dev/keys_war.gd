@@ -1,4 +1,4 @@
-extends "res://dev/keys_eyes.gd"
+extends "res://dev/keys_rotors.gd"
 ## The part of the control test (keys.gd) about what the island war got after step 2: practice at the guns, every runway of ours, better guns,
 ## runways and hangars, the pilot's rank and the planes that are earned.
 
