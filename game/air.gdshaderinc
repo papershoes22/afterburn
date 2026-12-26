@@ -41,7 +41,9 @@ vec3 painted_light(vec3 a, vec3 around, float k) {
 	vec3 warm = sun_col * mix(vec3(1.30, 0.86, 0.60), vec3(1.14, 1.05, 0.88), clamp(k * 1.5, 0.0, 1.0)) * k * 1.10;
 	vec3 c = a * (cool + warm);
 	float l = dot(c, vec3(0.30, 0.59, 0.11));
-	return max(mix(vec3(l), c, mix(1.0, 1.12, clamp(k * 2.0, 0.0, 1.0))), 0.0);
+	c = max(mix(vec3(l), c, mix(1.0, 1.12, clamp(k * 2.0, 0.0, 1.0))), 0.0);
+	float most = max(c.r, max(c.g, c.b));                  // the brightest keep their colour: they come close to white, never burn out
+	return most > 0.84 ? c * ((0.84 + 0.30 * (1.0 - exp((0.84 - most) * 1.6))) / most) : c;
 }
 
 // The thin mist that lies over water and in valleys: how much of it is between here and there.

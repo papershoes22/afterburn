@@ -134,9 +134,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `rich()` = MEDIUM and HEAVY, `heavy()` = only HEAVY. MEDIUM starts at 720 lines and gets coarser in up to three steps (`COARSER`, `_keep_up`). The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 0`, `1` or `2` and `--lines 720`.
   HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at every level).
   Shaders ask `lavish` (1 only for HEAVY); the land's shader gets other numbers written into it (`LAND`).
-  HEAVY is smooth where the others are drawn: no ink lines (`outline.gdshader`), light without steps (`band`, `band3` in `air.gdshaderinc`, `steps` in the
-  land's shader: use them for whatever is lit), smooth edges (`Look.EDGES`), smoke that tears and turns pale instead of fading into dots (`puff.gdshader`).
-  `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at any level.
+  The look (since 12-26, picked by the owner): refined pixel art, the same on all three. No dots between two tones: clean steps (`rung` in `air.gdshaderinc`, `steps` in the
+  land's shader; HEAVY has twice as many), five hues from shade to light (`five`), light that turns gold and shade that turns blue (`painted_light`: whatever is lit goes through
+  it). Clouds: `BIG` and `TALL` stand in the shader and in `world.gd`, which asks them for flying into one; `clouds` = towers, `deck` = the same from high above. `low_mist`,
+  `beams` = mist in the valleys and the sun in it. `city_burns()` = is the night red from below. `heaven` = what metal and glass reflect. HEAVY has no ink lines
+  (`outline.gdshader`) and smooth edges (`Look.EDGES`).
+  Fine detail has to fade BEFORE it gets smaller than a pixel (`w` = metres for one pixel), and a colour step needs a soft edge, or it flickers in flight:
+  `look_moments.tscn -- --calm` moves the camera by half a pixel and counts what jumps (jungle on MEDIUM: 2.4 % with the old look, 8 % at first, 4.8 % now).
+  `look_moments.tscn` = six frozen moments at any level, with what they cost; `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = four more.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
@@ -227,8 +232,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Near the horizon a line of sight meets the water far behind the ship: a gunner's shell has to be aimed at the distance of the ship, not of the water.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
-  `look_medium.tscn -- --look 2` changes one of these numbers at a time and prints what it costs. The clouds are a third of the land's time: most of it goes
-  into the small steps inside a cloud (`PUFF_S`, `SKIP`), not into the empty air between them.
+  `look_medium.tscn -- --look 2` changes one of these numbers at a time and prints what it costs. The clouds are a third of the land's time.
+- Whatever drifts for ever (`cloud_off`) has to wrap at the size it is drawn at, or it jumps once an hour.
 - Whether a village's house stands is asked once, at its middle (`stands` in the shader = `World.house`), never where the ray happens to be: houses at a
   village's edge were drawn as torn halves that no bomb could hit. Nearer than `WALL_T` a ray meets the walls exactly (`free_way`); `look_house.tscn` compares it
   with the slow, exact picture.
@@ -266,4 +271,6 @@ attacks), the rocket 2.3; MEDIUM 6.2 to 9.7, once one step coarser by itself, on
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
 With weather, raids and submarines, same chip: the land alone in seven frozen views on MEDIUM at 1280 x 720 takes 3.03 ms together instead of 3.35, on HEAVY 2 percent more
 than without the exact house walls. Test flights in storm, fog and night on NORMAL at 1280 x 800: 0.23 to 0.27 ms a frame. Whole flights side by side with the version before, and a Steam Deck: not measured.
+The new look, same chip, flat out, six frozen moments (`look_moments`), before and after: NORMAL at 640 x 400 0.28 and 0.27 ms (four of them: city and night cheaper, coast and jungle 2 percent
+dearer), MEDIUM at 1280 x 720 0.67 and 0.71, HEAVY at 3440 x 1440 4.2 and 4.5. Not measured on a Steam Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

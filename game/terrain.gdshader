@@ -313,10 +313,10 @@ vec3 sky(vec3 o, vec3 d, float dith) {
 	}
 	float sd = dot(d, sun_dir);
 	float low = 1.0 - smoothstep(0.1, 0.5, sun_dir.y);
-	float glow = steps(pow(max(sd, 0.0), 7.0), 14.0, dith);
+	float glow = pow(max(sd, 0.0), 7.0) + dith / 60.0;                 // (no steps: they would stand round the sun as rings)
 	c += sun_col * glow * mix(0.20, 0.32, low) * (1.0 - night * 0.75) * (1.0 - up * 0.8);
 	c += sun_col * pow(max(sd, 0.0), 90.0) * 0.35 * (1.0 - night * 0.85);
-	c += sun_col * vec3(1.0, 0.80, 0.55) * rung(exp((sd - 1.0) * 24.0), 10.0) * 0.34 * (1.0 - night * 0.8) * (1.0 - up);
+	c += sun_col * vec3(1.0, 0.80, 0.55) * (exp((sd - 1.0) * 24.0) + dith / 60.0) * 0.34 * (1.0 - night * 0.8) * (1.0 - up);
 	c = limb(c, o, d);
 	float stars = max(night, smoothstep(0.35, 0.95, up));
 	if (stars > 0.02 && d.y > -dip) {
@@ -450,9 +450,10 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 				s = max(least, (off - 27.0) * 0.6);
 			} else {
 				vec2 q = p.xz + cloud_off;
-				float n = textureLod(noise_map, q / 640.0 + p.y * vec2(0.0019, -0.0013), max(lod - 1.5, 0.0)).r * 0.50
-					+ textureLod(noise_map, q.yx / 233.0 + p.y * vec2(-0.0041, 0.0046), max(lod - 0.5, 0.0)).g * 0.30
-					+ (BUMPS > 2 ? textureLod(noise_map, q / 91.0 + p.y * vec2(0.0105, 0.0069), lod).r : 0.5) * 0.20;
+				vec4 sway = vec4(sin(p.y * vec2(0.052, 0.112)), cos(p.y * vec2(0.044, 0.097)));      // (to and fro with the height: a steady shift would comb the clouds into strands)
+				float n = textureLod(noise_map, q / 640.0 + p.y * vec2(0.0011, -0.0008) + sway.xz * 0.05, max(lod - 1.5, 0.0)).r * 0.50
+					+ textureLod(noise_map, q.yx / 233.0 + sway.zx * vec2(0.12, -0.11), max(lod - 0.5, 0.0)).g * 0.30
+					+ (BUMPS > 2 ? textureLod(noise_map, q / 91.0 + sway.yw * vec2(-0.16, 0.18), lod).r : 0.5) * 0.20;
 				float into = (n - 0.45) * 92.0 * smoothstep(0.0, 34.0, tall) - off;
 				float bare = into;
 				into = min(into, 15.0) * smoothstep(20.0, 130.0, t) + min(into, 15.0) * 0.06;
@@ -858,7 +859,7 @@ void fragment() {
 				} else {
 					float x = 0.42 + (n1.g * 0.55 + n3.b * 0.45 - 0.5) * 1.0 + (grit - 0.5) * 0.95 + crest * 0.18 - 0.30 * smoothstep(0.20, 0.42, m.g);
 					col = five(x, vec3(0.045, 0.210, 0.130), vec3(0.085, 0.325, 0.110), vec3(0.170, 0.450, 0.115), vec3(0.330, 0.580, 0.150), vec3(0.560, 0.710, 0.230));
-					col = mix(col, mix(vec3(0.50, 0.26, 0.16), vec3(0.66, 0.37, 0.20), smoothstep(0.42, 0.58, grit)), smoothstep(0.79, 0.81, n3.a + (n1.b - 0.5) * 0.22 + (grit - 0.5) * 0.10));      // red earth
+					col = mix(col, mix(vec3(0.34, 0.25, 0.14), vec3(0.50, 0.34, 0.19), smoothstep(0.35, 0.65, grit)), 0.85 * smoothstep(0.80, 0.88, n3.a + (n1.b - 0.5) * 0.22 + (grit - 0.5) * 0.22));      // red earth
 					bool there = m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.31 && n3.g > 0.50;
 					if (there && slope < 0.34) {                                                    // rice, in steps
 						float shelf = (m.r + (n1.r - 0.5) * 3.0) / 1.7;
