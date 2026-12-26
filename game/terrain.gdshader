@@ -34,6 +34,9 @@ const float NEAT = 1.0;                  // smaller = shorter steps close to the
 const float HURRY = 90.0;                // after so many steps a ray begins to run, so that it gets there at all
 const int PUFFS = 88;                    // ... and through the clouds
 const float PUFF_HURRY = 48.0;
+const float SKIP = 0.0;                  // just outside a cloud: so much of the way to its skin at once
+const float PUFF_S = 1.3;                // ... and inside: steps of so many pixels
+const int BUMPS = 3;                     // how many sizes of bumps its skin has
 const float SEE_T = 24000.0;             // how far the land is drawn; beyond it there is only the round sea
 const float TREE_T = 1500.0;             // every tree by itself up to here
 const float HOUSE_T = 1700.0;            // ... and every house
@@ -308,8 +311,12 @@ vec3 lit(vec3 a, float k, float ao) {
 	return a * (amb_col * ao + sun_col * k + flash * vec3(0.5, 0.55, 0.7));
 }
 
+float cloud_top_k(vec2 p, float lod, float how_thin) {
+	return textureLod(cloud_map, (p + cloud_off) / CLOUDS_W, lod).r * 127.5 * cloud_tall * how_thin;
+}
+
 float cloud_top(vec2 p, float lod) {
-	return textureLod(cloud_map, (p + cloud_off) / CLOUDS_W, lod).r * 127.5 * cloud_tall * thin(p);
+	return cloud_top_k(p, lod, thin(p));
 }
 
 // How much sun gets through the clouds down to p.
@@ -344,6 +351,7 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 		if (d.y < 0.0002) return vec4(0.0);
 		t0 = (lo - o.y) / d.y;
 	}
+	t1 = min(t1, fog_len * 2.3 * exp(min(o.y, cloud_y) / HAZE_H));      // further out the haze has swallowed them
 	if (d.y > 0.0002) t1 = min(t1, (hi - o.y) / d.y);
 	else if (d.y < -0.0002) t1 = min(t1, (o.y - lo) / -d.y);
 	if (t0 >= t1) return vec4(0.0);
@@ -355,13 +363,18 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 		float t = t0 + (dith + 0.5) * min(5.0, 0.3 + t0 * 0.01);
 		float left = 1.0;
 		vec3 c_sum = vec3(0.0);
+		float some = thin(o.xz + d.xz * t), next = t + 200.0 + t * 0.03;      // (it changes over kilometres, and it is a long sum: not at every step)
 		for (int i = 0; i < PUFFS; i++) {
 			if (t > t1 || left < 0.05) break;
 			vec3 p = o + d * t;
+			if (t > next) {
+				some = thin(p.xz);
+				next = t + 200.0 + t * 0.03;
+			}
 			float w = t * px_ang;
 			float lod = clamp(log2(w / 4.0) - 0.5, 0.0, 5.0);
 			vec2 c = textureLod(cloud_map, (p.xz + cloud_off) / CLOUDS_W, lod).rg;
-			float tall = c.r * 127.5 * cloud_tall * thin(p.xz);
+			float tall = c.r * 127.5 * cloud_tall * some;
 			float least = min(5.0, 0.6 + t * 0.022) + max(float(i) - PUFF_HURRY, 0.0) * 0.5;
 			float s;
 			if (tall < 0.8) {
@@ -374,13 +387,15 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 				} else {
 					vec2 q = (p.xz + cloud_off);
 					float n = textureLod(noise_map, q / 300.0 + p.y * vec2(0.0036, -0.0021), max(lod - 1.0, 0.0)).r * 0.46
-						+ textureLod(noise_map, q.yx / 118.0 + p.y * vec2(-0.0062, 0.0071), max(lod - 0.5, 0.0)).g * 0.32 + textureLod(noise_map, q / 61.0 + p.y * vec2(0.0150, 0.0090), max(lod, 0.0)).r * 0.22;
+						+ (BUMPS > 1 ? textureLod(noise_map, q.yx / 118.0 + p.y * vec2(-0.0062, 0.0071), max(lod - 0.5, 0.0)).g : 0.5) * 0.32
+						+ (BUMPS > 2 ? textureLod(noise_map, q / 61.0 + p.y * vec2(0.0150, 0.0090), max(lod, 0.0)).r : 0.5) * 0.22;
 					float into = (n - 0.44) * 30.0 * smoothstep(0.0, 14.0, tall) - off;
+					float bare = into;
 					into = min(into, 7.0) * smoothstep(20.0, 110.0, t) + min(into, 7.0) * 0.10;      // never quite hides our own jet
-					s = max(3.2, w * 1.3);
+					s = max(max(3.2, w * PUFF_S), -bare * SKIP);
 					if (into > 0.0) {
 						vec3 ps = p + sun_dir * 20.0;
-						float t2 = cloud_top(ps.xz, lod);
+						float t2 = cloud_top_k(ps.xz, lod, some);
 						float deep = clamp((min(cloud_y + t2 - ps.y, ps.y - cloud_y + 0.30 * t2) + (n - 0.44) * 26.0) / 26.0, 0.0, 1.0);
 						float up = clamp((p.y - bot) / max(top - bot, 1.0), 0.0, 1.0);
 						float k = (1.0 - 0.80 * deep) * (0.40 + 0.60 * up) + 0.10 * (n - 0.5);

@@ -31,7 +31,8 @@ const LAND := {
 
 ## The same for MEDIUM: trees and houses further out than on a Steam Deck, the rest nearly as cheap.
 const LAND_MEDIUM := {
-	"int STEPS": 220, "float NEAT": 0.8, "float HURRY": 120.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
+	"float SKIP": 0.9, "float PUFF_S": 2.0,      # (wider steps through the clouds: nobody sees it at this size, and they were a third of the land's time)
+	"int STEPS": 220, "float NEAT": 0.9, "float HURRY": 100.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
 	"int MIRROR_STEPS": 13, "float MIRROR_T": 7000.0, "float MIRROR_GROW": 1.45, "float FINE_W": 8.0,
 }
 
@@ -40,6 +41,7 @@ const PLAIN := preload("res://terrain.gdshader")
 static var level := 0
 static var lands := {}                           # the dearer versions by level, each built once
 static var lines := 0.0                          # another height, to try it out
+static var tried := {}                           # other numbers for the land's shader, to try them out (dev/look_medium.gd)
 
 
 static func of(what: Array) -> Variant:
@@ -51,7 +53,7 @@ static func land_shader() -> Shader:
 		return PLAIN
 	if not lands.has(level):
 		var code := PLAIN.code
-		var with: Dictionary = LAND if heavy() else LAND_MEDIUM
+		var with: Dictionary = (LAND if heavy() else LAND_MEDIUM).merged(tried, true)
 		for k: String in with:
 			var at := code.find("const %s = " % k)
 			assert(at >= 0, "terrain.gdshader has no " + k)
