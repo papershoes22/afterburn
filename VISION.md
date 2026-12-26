@@ -24,7 +24,7 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
 | 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | **built** (1.5) |
-| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines | **built** |
+| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines, following your own shells, rangefinder and better sights at the guns | **built** |
 | 3 | Two players in one war | next, not started |
 | 4 | One shared war on a server | last |
 

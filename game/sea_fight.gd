@@ -677,8 +677,10 @@ func column(at: Vector3, high: float, dye: Color) -> void:
 
 
 ## whose: 0 ours, 1 theirs. by: the Rival, or null for our own ship.
-func fire(at: Vector3, vel: Vector3, dmg: float, whose: int, dye: Color, by: Rival = null) -> void:
-	rounds.append([at, vel, 2, 14.0, whose == 1, 1.0, dmg, whose, dye, by])
+func fire(at: Vector3, vel: Vector3, dmg: float, whose: int, dye: Color, by: Rival = null) -> Array:
+	var s := [at, vel, 2, 14.0, whose == 1, 1.0, dmg, whose, dye, by]
+	rounds.append(s)
+	return s
 
 
 func _rounds(dt: float) -> void:
@@ -693,6 +695,11 @@ func _rounds(dt: float) -> void:
 			continue
 		keep.append(s)
 	rounds = keep
+
+
+## What a shell of ours that comes from there is worth on this ship. The one place that says so. (from: how it flies.)
+func _worth(_f: Foe, _from: Vector3) -> float:
+	return 1.0
 
 
 func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
@@ -716,8 +723,8 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 				(s[9] as Rival).saw(0.0)
 		elif ours:
 			g.landed += 1
-			g.ship.saw_hit(f, q)
-			g.harm(f, s[6], q, true)
+			g.harm(f, float(s[6]) * _worth(f, s[1]), q, true)
+			g.ship.saw_hit(s, f, q)
 		else:
 			g.harm(f, float(s[6]) * 0.6, q, false)
 		return true
@@ -732,15 +739,17 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.fx.boom(at + Vector3.UP * 2.0, 16.0)
 		g.bang(at, 1.0)
 	if ours:
-		g.ship.saw_splash(at)
+		var near_one := false
 		for f in g.foes.duplicate():
 			if f.side == 1 and f.alive() and f.kind == "sea":
 				var gap: float = f.gap_to(at)
 				if f.type == "stinger" and gap < 34.0:
 					g.harm(f, 60.0 * (1.0 - gap / 50.0), at, true)
 				elif gap < 20.0:
-					g.harm(f, float(s[6]) * 0.22, at, true)
+					near_one = true
+					g.harm(f, float(s[6]) * 0.22 * _worth(f, s[1]), at, true)
 		g.convoy.subs.shaken(at, 60.0)
+		g.ship.saw_splash(s, at, near_one)
 	elif s[9]:
 		(s[9] as Rival).saw(at.distance_to(g.ship.foe.position))
 	return true

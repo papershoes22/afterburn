@@ -50,7 +50,7 @@ func shut() -> void:
 
 
 func tick(dt: float) -> void:
-	clear = lerpf(clear, 3.4, 1.0 - exp(-7.0 * dt)) if on else 1.0
+	clear = lerpf(clear, 3.4, 1.0 - exp(-7.0 * dt)) if on else (g.beach.post.clear() if not g.ship.on else g.ship.clear())      # (a gun's sight is good glass, too)
 	g.world.see_through(clear)
 	if not on:
 		return

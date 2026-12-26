@@ -605,6 +605,11 @@ func sight_dir() -> Vector3:
 	return player.ahead()
 
 
+## The camera that follows a big shell: that of our island's guns, or the battleship's.
+func shell_eye() -> ShellCam:
+	return ship.eye if ship.on else beach.post.eye
+
+
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.
 func grip() -> String:
 	if state != "fly" or trident.has():

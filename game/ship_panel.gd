@@ -70,11 +70,12 @@ static func _battery(h: Hud, c: Control, o: Vector2) -> void:
 			var col := (Pix.GREEN if s.set_up[i] else Pix.GOLD) if full >= 1.0 else Color(0.62, 0.36, 0.20)
 			c.draw_rect(Rect2(x + 44 + k * 14, y + 1, 12, 5), Color(0.2, 0.22, 0.28, 0.8))
 			c.draw_rect(Rect2(x + 44 + k * 14, y + 1, roundf(12.0 * full), 5), col)
-	if float(s.word[2]) > 0.0:
-		var a := clampf(float(s.word[2]), 0.0, 1.0)
-		var wide := Pix.wide(s.word[0])
-		c.draw_rect(Rect2(o.x - wide * 0.5 - 4, o.y - 34, wide + 8, 12), Color(BACK, 0.7 * a))
-		Pix.text(c, Vector2(o.x, o.y - 32), s.word[0], Color(s.word[1], a), 1, 1)
+	h._spotted(c, s.eye, o, true)
+	if h.g.aim.zoom > 0.5:                            # how near, and how much nearer it can go
+		var all: Array = Flagship.POWER.guns
+		Pix.text(c, o + Vector2(-8, 34), "%dX" % roundi(s.power), tint, 1, 2)
+		for i in all.size():
+			c.draw_rect(Rect2(o.x - 13 - i * 5, o.y + 45, 3, 3), tint if all.size() - 1 - i <= int(Flagship.steps.guns) else Color(tint, 0.28))
 
 
 static func _director(h: Hud, c: Control, o: Vector2) -> void:

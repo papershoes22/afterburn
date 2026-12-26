@@ -50,8 +50,11 @@ var was := Vector3.ZERO
 var loads := [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]      # seconds until each barrel is loaded
 var set_up := [false, false, false]       # turret i points where it should
 var queue: Array = []             # barrels about to fire: [seconds, turret, barrel]
-var word := ["", Color.WHITE, 0.0]        # what the lookout says about the last splash
+var eye: ShellCam                 # the camera that goes with a shell, and the man who calls out where it fell (shell_cam.gd)
+var power := 5.0                  # what the glass does now, on its way to the step he has chosen
+var hold_fire := false            # the trigger has moved that camera: it has to be let go first
 var saw_t := 0.0
+static var steps := {"guns": 1, "flak": 0}
 var volley := 0                   # so many barrels in this salvo
 # ---- the small guns
 var heat := 0.0
@@ -83,6 +86,7 @@ func _init(game: Game) -> void:
 	g = game
 	sea = SeaFight.new(game)
 	add_child(sea)
+	eye = ShellCam.new(game, self)
 
 
 func has() -> bool:
@@ -96,6 +100,61 @@ func aboard() -> bool:
 
 func afloat() -> bool:
 	return on and is_instance_valid(foe) and sinking < 0.0
+
+
+# ---- what the shell camera asks
+
+func sits() -> bool:
+	return aboard()
+
+
+func nothing_flies() -> bool:
+	return seat == "flak"
+
+
+## How far the big guns are loaded, the slowest of those that could fire.
+func loaded_share() -> float:
+	var most := 0.0
+	for i in 3:
+		if float(out[i]) <= 0.0:
+			for t: float in loads[i]:
+				most = maxf(most, t)
+	return clampf(1.0 - most / LOAD_S, 0.0, 1.0)
+
+
+## Its glass: while he zooms, up and down (or the wheel) change how near it brings everything. (As at the guns of an island: post.gd.)
+const POWER := {"guns": [5.0, 10.0, 16.0], "flak": [2.15, 4.0]}
+
+
+func _glass(dt: float) -> void:
+	if not POWER.has(seat):
+		return
+	var all: Array = POWER[seat]
+	var way := int(signf(float(g.pad.wheel)))
+	if g.pad.zoom:
+		way -= int(g.pad.flaps)
+		g.pad.flaps = 0
+	g.pad.wheel = 0.0
+	if way != 0 and g.pad.zoom:
+		var to := clampi(int(steps[seat]) + way, 0, all.size() - 1)
+		Snd.play("tick" if to != int(steps[seat]) else "empty", -8.0, 1.2)
+		steps[seat] = to
+	var want: float = all[int(steps[seat])]
+	power = lerpf(power, want, 1.0 - exp(-10.0 * dt)) if g.aim.zoom > 0.0 else want
+
+
+func steady() -> float:
+	return minf(float(POWER[seat][0]) / power, 1.0) if POWER.has(seat) else 1.0
+
+
+func jolt() -> float:
+	return 1.0 if not aboard() or eye.on else lerpf(1.0, steady() * 0.6, g.aim.zoom)
+
+
+func clear() -> float:
+	if not aboard() or eye.on or not POWER.has(seat):
+		return 1.0
+	return 1.0 + g.aim.zoom * 0.30 * (int(steps[seat]) + 1) * (1.0 if not g.veil.dim() else 0.4 * g.veil.murk)
 
 
 # ---------------------------------------------------------------- the steps of a mission
@@ -162,7 +221,7 @@ func sit(i: int) -> void:
 	g.seats.since = 0.0
 	g.cut = 0.6
 	if seat == "guns" and is_instance_valid(mark) and mark.alive():
-		var to := mark.position - eye()
+		var to := mark.position - eye_at()
 		yaw = atan2(-to.x, -to.z)
 		pitch = clampf(to.normalized().y, -0.3, 0.1)
 	elif seat == "guns":
@@ -183,7 +242,7 @@ func ahead() -> Vector3:
 	return -basis_of().z
 
 
-func eye() -> Vector3:
+func eye_at() -> Vector3:
 	return foe.position + foe.att * EYE
 
 
@@ -200,9 +259,18 @@ func work(dt: float) -> void:
 		sit(seat_i + 1)
 	var s: Vector2 = g.pad.steer
 	var up := s.y * (-1.0 if Snd.opt.invert else 1.0)
-	_helm(dt, s.x, up)
-	var d: Vector2 = g.seats._turn(dt, Vector2(1.25, 0.85), lerpf(1.0, 0.30, g.aim.zoom))
 	g.aim.zoom = move_toward(g.aim.zoom, 1.0 if g.pad.zoom else 0.0, dt * 5.0)
+	var looks := eye.hold(dt)                         # his hands are on the shell's camera now: nobody fires, and the wheel stays as it is
+	if looks:
+		g.pad.fire = false
+		g.pad.rocket = false
+	else:
+		hold_fire = hold_fire and g.pad.fire
+		if hold_fire:
+			g.pad.fire = false
+		_glass(dt)
+	_helm(dt, s.x if not looks else 0.0, up if not looks else 0.0)
+	var d: Vector2 = g.seats._turn(dt, Vector2(1.25, 0.85), lerpf(1.0, 0.30 * steady(), g.aim.zoom)) if not looks else Vector2.ZERO
 	if seat == "bridge":
 		orbit.x = wrapf(orbit.x - d.x * 1.4, -PI, PI)
 		orbit.y = clampf(orbit.y - d.y * 1.2, 0.04, 1.25)
@@ -326,7 +394,7 @@ func tick(dt: float) -> void:
 	_put()
 	hulk.tick(dt, g.fx.now)
 	hulk.dish.visible = not (aboard() and seat == "guns")      # (it would turn right before his eyes)
-	word[2] = float(word[2]) - dt
+	eye.tick(dt)
 	_teach()
 
 
@@ -388,8 +456,8 @@ func _put() -> void:
 
 ## The ship under his sight; or none, then he shoots at a place.
 func _find_mark() -> void:
-	var from := eye()
-	var close := deg_to_rad(lerpf(5.0, 2.2, g.aim.zoom))
+	var from := eye_at()
+	var close := deg_to_rad(lerpf(5.0, 2.2 * steady(), g.aim.zoom))
 	var best: Foe = null
 	for f in g.foes:
 		if f.side == 1 and f.alive() and f.kind == "sea" and not f.shut:
@@ -421,7 +489,7 @@ func _pick_next() -> void:
 	_new_mark(all[(i + 1) % all.size()])
 	picked = true
 	if seat == "guns":
-		var to := mark.position - eye()
+		var to := mark.position - eye_at()
 		yaw = atan2(-to.x, -to.z)
 		pitch = clampf(to.normalized().y, -0.3, 0.1)
 	g.used["shippick"] = true
@@ -481,7 +549,7 @@ func _lay_guns(dt: float, mine: bool) -> void:
 
 ## Where the shells should come down. He aims ahead of a ship himself; the distance comes from below, from men with sliding rules, and is wrong at first.
 func _aim_place(mine: bool) -> Vector3:
-	var from := eye()
+	var from := eye_at()
 	if is_instance_valid(mark) and mark.alive():
 		var to := lead_to(mark)
 		if not mine:
@@ -560,7 +628,9 @@ func _shoot(i: int, k: int, at: Vector3, mine: bool) -> void:
 	var wrong := dist * bias * (1.0 - fix) if is_instance_valid(mark) else 0.0
 	at += along * (wrong + randfn(0.0, dist * 0.0085 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0042 * loose)
 	var way := Post.shot_at(from, at)
-	sea.fire(from, way * SeaFight.BIG_FAST, HIT, 0, SeaFight.DYES.auk)
+	var s := sea.fire(from, way * SeaFight.BIG_FAST, HIT, 0, SeaFight.DYES.auk)
+	if mine and (k == 1 or volley == 1):              # (the camera goes with the middle barrel's)
+		eye.sent(s)
 	g.fired += 1
 	hulk.fired(i, k)
 	var out_there := (hulk.turrets[i].global_basis * Vector3(0, 0, -1)).normalized().lerp(way, 0.6).normalized()
@@ -571,38 +641,28 @@ func _shoot(i: int, k: int, at: Vector3, mine: bool) -> void:
 		g.fx.puff(from + out_there * (6.0 + n * 5.0), out_there * randf_range(16, 58) + Fx.anywhere() * 8.0 + Vector3(1.6, 0, 1.0), 5.0 + n * 0.6, 24.0, randf_range(1.6, 4.2), Color(0.58, 0.50, 0.42).lerp(Color(0.40, 0.38, 0.38), randf()), 0, 1.5, 1.3)
 
 
-func _lookout(s: String, c: Color) -> void:
-	word = [s, c, 3.4]
-
-
-func saw_hit(_f: Foe, _at: Vector3) -> void:
+## One of ours has hit her.
+func saw_hit(s: Array, f: Foe, at: Vector3) -> void:
 	hits += 1
 	fix = minf(fix + 0.05, 1.0)
 	bias *= 0.8
-	_lookout("HIT", Pix.GREEN)
+	eye.landed(s, at, f, true)
+	saw_t = g.clock + 0.9                             # (nobody talks about the others of this salvo for a moment)
 
 
-## One of ours has come down in the water: how far from her, and on which side.
-func saw_splash(at: Vector3) -> void:
-	if not is_instance_valid(mark) or not mark.alive():
-		return
-	var off := at - mark.position
-	off.y = 0.0
-	if off.length() > 900.0:
-		return
-	var along := (mark.position - foe.position)
-	along.y = 0.0
-	along = along.normalized()
-	var r := off.dot(along)
-	var c := off.dot(mark.vel.normalized() if mark.vel.length() > 1.0 else along.cross(Vector3.UP))
-	fix = minf(fix + (0.16 if volley == 1 else 0.045), 1.0)      # (a single splash is easy to read)
-	bias *= 0.55 if volley == 1 else 0.84
-	if g.clock - saw_t > 0.25 or volley == 1:
-		saw_t = g.clock
-		if absf(r) > absf(c) * 0.8:
-			_lookout("%s %d M" % ["OVER" if r > 0.0 else "SHORT", roundi(absf(r) / 10.0) * 10], Pix.GOLD)
-		else:
-			_lookout("%s OF HER %d M" % ["AHEAD" if c > 0.0 else "BEHIND", roundi(absf(c) / 10.0) * 10], Pix.GOLD)
+## One of ours has come down in the water: the spotter calls it, and the men with the sliding rules know more than before.
+func saw_splash(s: Array, at: Vector3, near: bool) -> void:
+	var was_said := [eye.call, eye.call_col, eye.call_t]
+	eye.landed(s, at, null, near)
+	if volley > 1 and g.clock < saw_t:
+		eye.call = was_said[0]
+		eye.call_col = was_said[1]
+		eye.call_t = was_said[2]
+	else:
+		saw_t = g.clock + 0.35
+	if is_instance_valid(mark) and mark.alive() and Vector2(at.x - mark.position.x, at.z - mark.position.z).length() < 900.0:
+		fix = minf(fix + (0.16 if volley == 1 else 0.045), 1.0)      # (a single splash is easy to read)
+		bias *= 0.55 if volley == 1 else 0.84
 
 
 # ---------------------------------------------------------------- the small guns
@@ -920,6 +980,8 @@ func _teach() -> void:
 		now = "shipfire"
 	elif seat == "guns" and not g.used.has("shipone"):
 		now = "shipone"
+	elif seat == "guns" and not g.used.has("shellcam") and eye.flies():
+		now = "shellcam"
 	elif seat == "flak" and not g.used.has("shipflak"):
 		now = "shipflak"
 	elif not g.used.has("shipsmoke") and sea.rivals.any(func(r: Rival) -> bool: return r.fix > 0.6):
@@ -932,15 +994,19 @@ func _teach() -> void:
 		g.hint_t = 8.0
 
 
+func _close() -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(Spy.WIDE) * 0.5) / power))
+
+
 ## [place, basis, field of view]
 func rig() -> Array:
 	var up := foe.position + Vector3.UP * 22.0
 	match seat:
 		"guns":
-			return [eye(), Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), lerpf(48.0, 11.0, g.aim.zoom)]
+			return [eye_at(), Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), lerpf(48.0, _close(), g.aim.zoom)]
 		"flak":
 			var side := 1.0 if dir().dot(foe.att.x) > 0.0 else -1.0
-			return [foe.position + foe.att * Vector3(7.0 * side, 39.0, 2.0), Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), lerpf(64.0, 30.0, g.aim.zoom)]
+			return [foe.position + foe.att * Vector3(7.0 * side, 39.0, 2.0), Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), lerpf(64.0, _close(), g.aim.zoom)]
 	var a := head + orbit.x
 	var q := up + Vector3(sin(a) * cos(orbit.y), sin(orbit.y), cos(a) * cos(orbit.y)) * lerpf(far, far * 0.5, g.aim.zoom)
 	return [q, Basis.looking_at(up - ahead() * -30.0 * (1.0 - g.aim.zoom) - q, Vector3.UP), 58.0]

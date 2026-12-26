@@ -190,7 +190,8 @@ SUBMARINES        They hunt your supply ships. A white streak on the water
 ATTACKS           Crates also buy one more landing ship, a destroyer, or
                   bombers that are there before you.
 MAKE A GUN        In BUILD DEFENSES. Two steps for every gun and launcher:
-BETTER            they load faster, aim better and take more hits.
+BETTER            they load faster, aim better, zoom closer and take
+                  more hits.
 HARD RUNWAY       It takes more bombs to break it.
 HANGARS           Four or five jets instead of three for every mission
                   from that island.
@@ -198,6 +199,15 @@ MAN THE GUNS      When they come: you sit at a gun. Aim and fire as in a
                   gunner's seat. L3 or N: another kind of gun. D-pad right
                   or T: the next one like it. If none of your big guns
                   sees their beach, the crews pull one there for you.
+FOLLOW YOUR       Hold B or C after a shot at a coast gun or launcher: the
+SHELL             camera flies along and stays to show what it did. Left
+                  stick or mouse: look round it. The gun loads meanwhile.
+CORRECT IT        The spotter calls out where a shell came down: SHORT
+                  40 M, BEHIND 60 M. A cross marks the place. Beside the
+                  sight: how far the ship is, and how long a shell needs.
+ZOOM CLOSER       While you zoom: D-pad up and down, or the wheel. A coast
+                  gun 5 and 10 times, the others 2 and 4. Better guns go
+                  up to 20 and 8 times.
 TRY THE GUNS      The same as practice, on any day. It takes no day and
                   costs nothing.
 THE BIG ROCKET    One island has the launch site, another one in every

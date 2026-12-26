@@ -3,7 +3,7 @@ extends RefCounted
 ##   --sortie N (0-12 air campaign, 13-31 the war (30 = the X-1B, 31 = the big rocket), 32 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
-##   --sky storm | fog | clear, --with night, --dark (they come at night)
+##   --sky storm | fog | clear, --with night, --dark (they come at night)   at the guns: --shellcam (goes with every shell), --glass 2 (which step of the zoom; --posts coast:2:3 = two of level 3)
 ##   --war 5 (a whole war with this seed, order after order; --no 2: the second war; --hurry: skips the landings)  --walk (doesn't skip the way there)
 
 var m: Main
@@ -99,7 +99,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if o.has("posts"):
 			for s: String in (o.posts as String).split(","):
 				for n in int(s.get_slice(":", 1)):
-					q.posts.append([s.get_slice(":", 0), 0, 0])
+					q.posts.append([s.get_slice(":", 0), 0, 0] + ([int(s.get_slice(":", 2))] if s.get_slice_count(":") > 2 else []))
 		else:
 			for k in Supply.WANTS:
 				if Supply.strength(war, at) >= float(q.guns):
@@ -500,9 +500,9 @@ func _captain(g: Game, dt: float) -> void:
 			for f: Foe in big:
 				if f.position.distance_to(s.foe.position) < who.position.distance_to(s.foe.position) - 900.0:
 					who = f
-			var to := (s.lead_to(who) - s.eye()).rotated(Vector3.UP, amiss.x)
+			var to := (s.lead_to(who) - s.eye_at()).rotated(Vector3.UP, amiss.x)
 			p.zoom = to.length() > 1500.0
-			_mouse(g, s.yaw, s.pitch, to, rate * lerpf(1.0, 0.30, g.aim.zoom), 0.03 if not bad else 0.012)
+			_mouse(g, s.yaw, s.pitch, to, rate * lerpf(1.0, 0.30 * s.steady(), g.aim.zoom), 0.03 if not bad else 0.012)
 			one_t -= dt
 			if s.dir().angle_to(to) > 0.010 + absf(amiss.x) or s.mark != who:
 				return
@@ -526,6 +526,13 @@ var gun_t := 0.0                  # how long he has had nothing to shoot at with
 func _man_the_gun(g: Game, dt: float) -> void:
 	var q := g.beach.post
 	var p := g.pad
+	if o.has("glass"):                                # --glass 2: the third step of every gun's zoom
+		for kind: String in Post.steps:
+			Post.steps[kind] = int(o.glass)
+	if o.has("shellcam"):                             # he goes with every shell and missile, and stays a moment
+		p.look = q.eye.flies() or q.eye.hit_age < 2.6
+		if p.look:
+			return
 	var from := g.player.position
 	var ships := q.gun.type == "coast"
 	var who: Foe = null
