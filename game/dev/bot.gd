@@ -498,6 +498,7 @@ func _captain(g: Game, dt: float) -> void:
 		return
 	if o.has("bridge"):                               # --bridge: he stays out there and gives the crews the word
 		want = "bridge"
+		g.hint_t = 0.0                                # (no big hints in the pictures)
 		s.orbit = s.orbit.lerp(Vector2(float((o.bridge as String).get_slice(",", 0)), float((o.bridge as String).get_slice(",", 1))), 0.1) if "," in str(o.bridge) else s.orbit
 		p.fire = s.set_up.count(true) == 3 and s.loads.all(func(l: Array) -> bool: return l.all(func(t: float) -> bool: return t <= 0.0))
 	if s.seat != want and post_t <= 0.0:
@@ -1104,6 +1105,8 @@ func after(dt: float) -> void:
 		m.screens._ok()
 	var t := RenderingServer.viewport_get_measured_render_time_gpu(m.sv.get_viewport_rid())
 	gpu += t
+	if o.has("log") and t > maxf(worst, 2.0):        # (which moment was it?)
+		print("AB  %6.1f dearest picture so far: %.1f ms, seat %s" % [clock, t, m.game.ship.seat if m.game.ship.aboard() else m.game.seats.at])
 	worst = maxf(worst, t)
 	cpu += m.think_ms
 	cpu_top = maxf(cpu_top, m.think_ms) if frames > 60 else 0.0

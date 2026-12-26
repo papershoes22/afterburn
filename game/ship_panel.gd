@@ -54,7 +54,7 @@ static func _battery(h: Hud, c: Control, o: Vector2) -> void:
 		var at := o + Vector2(38, 9)
 		c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(92, 33)), Color(BACK, 0.5))
 		Pix.text(c, at, f.t.title, Pix.PAPER)
-		Pix.text(c, at + Vector2(0, 10), "%d M  %.1f S" % [roundi(dist / 10.0) * 10, dist / SeaFight.BIG_FAST], Pix.GOLD)
+		Pix.text(c, at + Vector2(0, 10), "%d M  %.1f S" % [roundi(dist / 10.0) * 10, SeaFight.secs_to(dist)], Pix.GOLD)
 		Pix.text(c, at + Vector2(0, 20), "RANGE", Pix.DIM)
 		Pix.bar(c, at + Vector2(33, 21), 10, s.fix, Pix.GREEN if s.fix > 0.7 else Pix.GOLD)
 	for i in 3:                                       # the turrets: who points there, who is loaded

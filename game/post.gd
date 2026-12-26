@@ -59,6 +59,10 @@ func sits() -> bool:
 	return gun != null
 
 
+func falls() -> float:
+	return Craft.G
+
+
 func nothing_flies() -> bool:
 	return gun.type == "flak"
 

@@ -278,7 +278,7 @@ left stick or the arrow keys steer her from everywhere.
 THE BIG GUNS      Aim at the gold ring. One barrel first (right bumper,
                   Space): see where it comes down, and the ring closes.
                   Then all that are loaded (right trigger, left mouse
-                  button). Your splashes are orange.
+                  button). Your splashes are green.
 THEIR SHELLS      Each salvo falls closer. Turn hard, or make smoke (D-pad
                   up, R), and they have to begin again. Shells that strike
                   her at a slant bounce off.

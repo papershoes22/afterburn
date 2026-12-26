@@ -279,7 +279,7 @@ The left stick or the arrow keys steer her from everywhere.
 
 - **The big guns.** Nine barrels in three turrets that need time to turn. Aim at the gold ring. The range is only a guess at first: fire one barrel
   (right bumper, Space), see where it comes down, and the ring closes. Then fire everything that is loaded (right trigger, left mouse button). Every ship
-  colors her own splashes: yours are orange.
+  colors her own splashes: yours are green.
 - **Follow your shell,** hear the spotter, zoom in steps: all as at the coast guns.
 - **At night** the smaller guns keep a star shell burning over the ship you are after. In fog the ring still shows where the radar has her, and everybody fights
   at close quarters.

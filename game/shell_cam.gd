@@ -65,8 +65,9 @@ func sent(s: Array) -> void:
 	var v: Vector3 = s[1]
 	ends_in = 0.0
 	full_s = s[3]
-	for n in 260:
-		v += Vector3.DOWN * Craft.G * 0.05
+	var fall: float = post.falls()
+	for n in 400:
+		v += Vector3.DOWN * fall * 0.05
 		a += v * 0.05
 		ends_in += 0.05
 		if a.y <= World.floor_y(a.x, a.z):

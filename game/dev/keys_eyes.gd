@@ -8,7 +8,11 @@ func _way_there() -> void:
 	s.show_isles()
 	await wait(0.4)
 	for again in 2:
-		Orders.give(m.isles, {"at": s.chart.likely(), "plan": "blind"})
+		var at: int = s.chart.likely()
+		for i in Isles.MANY:                          # (one of theirs: in some wars it suggests the island of ours that is about to be attacked)
+			if m.isles.ours(at) and not m.isles.ours(i) and m.isles.front(i):
+				at = i
+		Orders.give(m.isles, {"at": at, "plan": "blind"})
 		m.fly(Sorties.ISLE)
 		await wait(1.0)
 		var g := m.game

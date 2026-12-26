@@ -115,6 +115,11 @@ func sits() -> bool:
 	return aboard()
 
 
+## How hard its shells are pulled down.
+func falls() -> float:
+	return SeaFight.FALL
+
+
 func nothing_flies() -> bool:
 	return seat == "flak"
 
@@ -535,7 +540,7 @@ func _find_mark() -> void:
 		if f.side == 1 and f.alive() and f.kind == "sea" and not f.shut:
 			var to := lead_to(f) - from
 			var a := minf(dir().angle_to(to), dir().angle_to(f.position - from))
-			if a < close and to.length() < 6400.0:
+			if a < close and to.length() < 5500.0:
 				close = a
 				best = f
 	if best and best != mark:
@@ -572,7 +577,7 @@ func _pick_next() -> void:
 
 ## Where a ship will be when a big shell gets there.
 func lead_to(f: Foe) -> Vector3:
-	return f.position + f.vel * (foe.position.distance_to(f.position) / SeaFight.BIG_FAST) + Vector3.UP * 7.0
+	return f.position + f.vel * SeaFight.secs_to(foe.position.distance_to(f.position)) + Vector3.UP * 7.0
 
 
 ## Does anything hide it from us? (Radar sees through smoke and night. If it is gone, nothing does.)
@@ -635,6 +640,7 @@ func _aim_place(mine: bool) -> Vector3:
 	var d := dir()
 	var far_off := clampf(from.y / maxf(-d.y, 0.008), 500.0, 6200.0)
 	var flat := Vector3(d.x, 0, d.z).normalized()
+	far_off = minf(far_off, 5300.0)                   # (further they don't reach)
 	return Vector3(from.x + flat.x * far_off, 0.0, from.z + flat.z * far_off)
 
 
@@ -699,7 +705,7 @@ func _shoot(i: int, k: int, at: Vector3, mine: bool) -> void:
 	var along := off.normalized()
 	var loose := lerpf(1.6, 0.85, fix) * (1.0 if mine else CREW)
 	var wrong := dist * bias * (1.0 - fix) if is_instance_valid(mark) else 0.0
-	at += along * (wrong + randfn(0.0, dist * 0.0130 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0055 * loose)
+	at += along * (wrong + randfn(0.0, dist * 0.0150 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0055 * loose)
 	var way := SeaFight.shot_at(from, at)
 	var s := sea.fire(from, way * SeaFight.BIG_FAST, HIT, 0, SeaFight.DYES.auk)
 	if mine and (k == 1 or volley == 1):              # (the camera goes with the middle barrel's)
@@ -711,7 +717,7 @@ func _shoot(i: int, k: int, at: Vector3, mine: bool) -> void:
 	g.fx.puff(from + out_there * 5.0, out_there * 40.0, 16.0, 34.0, 0.14, Color(1.0, 0.84, 0.56), 5)
 	g.fx.puff(from + out_there * 14.0, out_there * 60.0, 11.0, 22.0, 0.30, Color.WHITE, 1)
 	g.fx.light(from + out_there * 8.0, 260.0, 0.28)
-	for n in 9:
+	for n in 6:
 		g.fx.puff(from + out_there * (6.0 + n * 5.0), out_there * randf_range(16, 58) + Fx.anywhere() * 8.0 + Vector3(1.6, 0, 1.0), 5.0 + n * 0.6, 24.0, randf_range(1.6, 4.2), Color(0.58, 0.50, 0.42).lerp(Color(0.40, 0.38, 0.38), randf()), 0, 1.5, 1.3)
 
 
@@ -876,7 +882,7 @@ func _crews(dt: float) -> void:
 	if not (aboard() and seat == "guns"):
 		if not picked or not is_instance_valid(mark) or not mark.alive():
 			picked = false
-			var near := 5600.0
+			var near := 5300.0
 			var best: Foe = null
 			for f in g.foes:
 				if f.side == 1 and f.alive() and f.kind == "sea" and not f.shut and f.type != "stinger":
@@ -959,7 +965,6 @@ func hit(dmg: float, at: Vector3, what: String, from := Vector3.ZERO) -> void:
 			return
 	hull -= dmg
 	g.hurt_by[what] = float(g.hurt_by.get(what, 0.0)) + dmg
-	foe.blink = 0.5
 	g.shake = maxf(g.shake, 0.55 + dmg * 0.04)
 	g.hurt = minf(g.hurt + 0.15 + dmg * 0.02, 0.8)
 	Snd.rumble(1.0, 1.0, 0.35)

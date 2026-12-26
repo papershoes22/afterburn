@@ -975,7 +975,7 @@ func _debrief(w: float, h: float) -> void:
 		rows = [["HIGHEST POINT", "%.0f KM" % (x[0] / 1000.0)], ["TOUCHDOWN", "%.1f M/S" % x[1]], ["FROM THE MIDDLE", "%.1f M" % x[2]], ["TIME", long], ["SCORE", str(int(res.score))]]
 	if not (res.get("ship", []) as Array).is_empty():
 		var x: Array = res.ship
-		rows = [["TRANSPORTS THROUGH", "%d OF %d" % [x[0], x[1]]], ["GREAT AUK", "HULL %d%%" % roundi(x[2]) if x[2] > 0.0 else "SUNK"], ["BEHEMOTH", {"sunk": "SUNK", "away": "GOT AWAY"}.get(x[5], "NOT SEEN")], ["BIG GUNS", "%d HITS OF %d" % [x[3], x[4]]], ["SCORE", str(int(res.score))]]
+		rows = [["TRANSPORTS", "%d OF %d" % [x[0], x[1]]], ["GREAT AUK", "HULL %d%%" % roundi(x[2]) if x[2] > 0.0 else "SUNK"], ["BEHEMOTH", {"sunk": "SUNK", "away": "GOT AWAY"}.get(x[5], "NOT SEEN")], ["BIG GUNS", "%d HITS OF %d" % [x[3], x[4]]], ["SCORE", str(int(res.score))]]
 	for i in rows.size():
 		if t < 0.25 + i * 0.16:
 			break

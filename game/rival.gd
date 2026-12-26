@@ -158,7 +158,7 @@ func _aim(dt: float) -> void:
 		knows = true
 		g.say_feed("THEY HAVE OUR RANGE. TURN", Pix.RED)
 		s._once("a27")
-	var secs := dist / SeaFight.BIG_FAST
+	var secs := SeaFight.secs_to(dist)
 	var there := it.position + it.vel * secs
 	var dir := SeaFight.shot_at(f.position + Vector3.UP * 10.0, there)
 	if hulk:
@@ -220,10 +220,10 @@ func _shoot(i: int) -> void:
 	var off := it.position - from
 	off.y = 0.0
 	var dist := off.length()
-	var secs := dist / SeaFight.BIG_FAST
+	var secs := SeaFight.secs_to(dist)
 	var along := off.normalized()
 	var loose := lerpf(1.7, 0.9, fix) * lerpf(1.35, 0.85, g.skill)
-	var at := it.position + it.vel * secs + Vector3.UP * 6.0 + along * (dist * bias * (1.0 - fix) + randfn(0.0, dist * 0.013 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0085 * loose)
+	var at := it.position + it.vel * secs + Vector3.UP * 6.0 + along * (dist * bias * (1.0 - fix) + randfn(0.0, dist * 0.015 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0085 * loose)
 	var dir := SeaFight.shot_at(from, at)
 	s.fire(from, dir * SeaFight.BIG_FAST, k.dmg, 1, SeaFight.DYES[kind], self)
 	var big := 1.0 if kind == "destroyer" else (1.5 if kind == "cruiser" else 2.6)

@@ -19,11 +19,13 @@ const WHAT := {"skimmers": "TORPEDO PLANES", "divers": "DIVE BOMBERS", "boats": 
 const LONG := 5700.0              # how far the transports have to go ...
 const PACE := 15.0                # ... and how fast they are (m/s)
 const FAST := 34.0                # a torpedo
-const BIG_FAST := 380.0           # a big shell: it climbs, hangs up there for a while, and comes down steeply
+const BIG_FAST := 380.0           # a big shell: so fast it leaves the barrel ...
+const FALL := 25.5                # ... and so hard it is pulled down. More than anything else here: only then does it climb, hang up there, and come down
+                                  # steeply enough to fall short or over (with a flat path nearly every one struck the side of a ship)
 const SCREEN := 95.0              # how wide one cloud of a smoke screen hides, and for how long
 const SCREEN_S := 48.0
 const NAMES: Array[String] = ["MARGUERITE", "OLD TOM", "SILVERFISH", "PATIENCE", "BOOKKEEPER", "LUCKY PENNY", "MILLSTONE", "DAISY MAY", "NIGHTINGALE", "HARD CHEESE"]
-const DYES := {"behemoth": Color(1.0, 0.22, 0.16), "cruiser": Color(1.0, 0.42, 0.72), "destroyer": Color(1.0, 0.86, 0.25), "auk": Color(1.0, 0.58, 0.16)}      # so that every ship knows its own splashes
+const DYES := {"behemoth": Color(1.0, 0.22, 0.16), "cruiser": Color(1.0, 0.42, 0.72), "destroyer": Color(1.0, 0.86, 0.25), "auk": Color(0.16, 0.92, 0.42)}      # so that every ship knows its own splashes
 
 static var plan := {}             # what has been drawn for the next run: draw()
 static var plans := {}            # ... for each of the three ways, as long as he stands before the chart
@@ -733,30 +735,36 @@ func _bombs(dt: float) -> void:
 
 # ---------------------------------------------------------------- the big shells
 
-## In which direction a big shell has to leave to come down there. (As Post.shot_at, for something slower that flies further.)
+## In which direction a big shell has to leave to come down there. (As Post.shot_at, for something that flies in a higher arc.)
 static func shot_at(from_at: Vector3, to: Vector3) -> Vector3:
-	var secs := from_at.distance_to(to) / BIG_FAST
-	for n in 3:
-		secs = from_at.distance_to(to + Vector3.UP * 0.5 * Craft.G * secs * secs) / BIG_FAST
-	return (to + Vector3.UP * 0.5 * Craft.G * secs * secs - from_at).normalized()
+	var secs := secs_to(from_at.distance_to(to))
+	for n in 6:
+		secs = from_at.distance_to(to + Vector3.UP * 0.5 * FALL * secs * secs) / BIG_FAST
+	return (to + Vector3.UP * 0.5 * FALL * secs * secs - from_at).normalized()
+
+
+## How long a big shell needs for so many metres.
+static func secs_to(far: float) -> float:
+	return far / (BIG_FAST * cos(0.5 * asin(minf(FALL * far / (BIG_FAST * BIG_FAST), 1.0))))
 
 
 ## A pillar of water as high as a mast, in the colour of whoever fired.
 func column(at: Vector3, high: float, dye: Color) -> void:
 	at.y = 0.5
-	var pale := dye.lerp(Color.WHITE, 0.35)
+	var pale := dye.lerp(Color.WHITE, 0.10)
 	g.fx.puff(at, Vector3.ZERO, high * 0.22, high * 0.8, 0.9, Color(0.92, 0.97, 1.0), 2)
-	for i in 15:
-		var k := i / 14.0
-		g.fx.puff(at + Vector3.UP * high * 0.1 * k, Vector3(randf_range(-2, 2), high * lerpf(0.35, 1.55, k), randf_range(-2, 2)), high * lerpf(0.20, 0.09, k), high * lerpf(0.30, 0.15, k), randf_range(1.5, 2.6), pale if i % 3 else Color(0.96, 0.99, 1.0), 4, -high * 0.62, 1.25)
-	for i in 8:
+	for i in 18:                                      # (a puff goes to speed / drag and sinks at `rise` meanwhile: up within a second, it stands, and falls apart)
+		var k := i / 17.0
+		var up := high * lerpf(0.10, 1.0, k)
+		g.fx.puff(at, Vector3(randf_range(-1, 1), up * 2.4, randf_range(-1, 1)), high * lerpf(0.19, 0.07, k), high * lerpf(0.26, 0.15, k), randf_range(2.0, 3.1), pale if i % 4 else Color(0.96, 0.99, 1.0), 4, up * -0.28, 1.6)
+	for i in 9:
 		var a := randf() * TAU
-		g.fx.puff(at, Vector3(cos(a), 0.4, sin(a)) * high * randf_range(0.4, 0.8), high * 0.10, high * 0.22, randf_range(0.9, 1.5), Color(0.95, 0.99, 1.0), 4, -high * 0.5, 1.4)
+		g.fx.puff(at, Vector3(cos(a), 0.55, sin(a)) * high * randf_range(0.5, 0.9), high * 0.09, high * 0.20, randf_range(1.0, 1.7), pale.lerp(Color.WHITE, 0.5), 4, high * -0.20, 1.5)
 
 
 ## whose: 0 ours, 1 theirs. by: the Rival, or null for our own ship.
 func fire(at: Vector3, vel: Vector3, dmg: float, whose: int, dye: Color, by: Rival = null) -> Array:
-	var s := [at, vel, 2, 14.0, whose == 1, 1.0, dmg, whose, dye, by]
+	var s := [at, vel, 2, 20.0, whose == 1, 1.0, dmg, whose, dye, by]
 	rounds.append(s)
 	return s
 
@@ -765,7 +773,7 @@ func _rounds(dt: float) -> void:
 	var keep := []
 	for s: Array in rounds:
 		var a: Vector3 = s[0]
-		s[1] = (s[1] as Vector3) + Vector3.DOWN * Craft.G * dt
+		s[1] = (s[1] as Vector3) + Vector3.DOWN * FALL * dt
 		var b: Vector3 = a + (s[1] as Vector3) * dt
 		s[0] = b
 		s[3] -= dt
@@ -811,7 +819,7 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		return false
 	var at := Vector3(b.x, y, b.z)
 	if World.wet(at.x, at.z):
-		column(at, clampf(float(s[6]) * 0.42, 16.0, 58.0), s[8])
+		column(at, clampf(float(s[6]) * 0.48, 18.0, 70.0), s[8])
 		Snd.at("splash", at, g.cam, 5.0)
 	else:
 		g.fx.boom(at + Vector3.UP * 2.0, 16.0)
