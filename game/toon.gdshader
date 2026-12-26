@@ -196,10 +196,29 @@ vec3 cut_open(vec3 q, vec3 d, ivec3 c, int face, vec3 size, vec3 wall, float bla
 }
 #endif
 
-vec3 heaven(vec3 r) {              // what a shiny thing sees up there
-	vec3 c = mix(sky_hor, sky_mid, smoothstep(0.0, 0.35, r.y));
-	c = mix(c, sky_top, smoothstep(0.3, 0.95, r.y));
-	return mix(c, amb_col * vec3(0.35, 0.50, 0.62), smoothstep(0.02, -0.12, r.y));
+// What a shiny thing sees up there: sky, clouds, a hard horizon and the sun. rough: 0 = glass, 1 = worn paint
+vec3 heaven(vec3 r, float rough) {
+	vec3 c = mix(sky_hor * 1.06, sky_mid, smoothstep(0.0, 0.40, r.y));
+	c = mix(c, sky_top, smoothstep(0.35, 0.95, r.y));
+	vec2 q = r.xz / max(r.y + 0.18, 0.12);
+	float puffy = blotch(vec3(q * 1.7, 3.0)) * 0.62 + blotch(vec3(q * 4.1, 9.0)) * 0.38;
+	c = mix(c, mix(amb_col * 0.9 + sun_col * 0.25, amb_col * 0.7 + sun_col * 0.85, step(0.60, puffy)), step(0.52, puffy) * smoothstep(0.02, 0.16, r.y) * (1.0 - rough) * 0.85);
+	vec3 low = mix(amb_col * vec3(0.30, 0.42, 0.55), sky_hor * 0.55, 0.35);
+	c = mix(c, low, step(r.y, 0.015));
+	return c + sun_col * vec3(1.0, 0.86, 0.62) * pow(max(dot(r, sun_dir), 0.0), mix(60.0, 9.0, rough)) * mix(1.1, 0.30, rough);
+}
+
+// Street lamps, one every 26 m: pools of warm light on the ground, and on the walls beside them.
+vec3 lamps(vec3 p, vec3 n) {
+	vec2 q = p.xz / 26.0;
+	vec2 f = (fract(q) - 0.5) * 26.0;
+	float r = h3(vec3(floor(q), 4.0));
+	if (r < 0.22) return vec3(0.0);
+	vec3 to = vec3(-f.x, 5.5 - max(at.y, 0.0), -f.y);
+	float l2 = dot(to, to);
+	float k = 60.0 / (60.0 + l2 * l2 * 0.014);
+	k *= max(dot(n, to) / sqrt(l2 + 0.5) * 0.7 + 0.3, 0.0) * smoothstep(12.8, 6.0, length(f));
+	return (r > 0.86 ? vec3(0.45, 0.80, 1.05) : vec3(1.30, 0.74, 0.30)) * rung(k, 10.0);
 }
 
 // The front of a building: rgb = what a window looks like here, a = 1 where there is one. Fires and lamps come out in `shine`.
@@ -218,7 +237,9 @@ vec4 windows(float a, vec3 v, vec3 n, float px, float blown, out vec3 shine) {
 	vec3 c = mix(vec3(0.17, 0.225, 0.285), vec3(0.085, 0.115, 0.155), night);
 	vec3 rf = reflect(-v, n);
 	float edge = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-	c = mix(c, heaven(rf), (style == 2 ? 0.50 : 0.26) + 0.40 * edge);
+	vec3 tilt = vec3(fract(r * 91.7) - 0.5, (fract(r * 37.3) - 0.5) * 0.7, fract(r * 53.1) - 0.5) * (style == 2 ? 0.035 : 0.10);      // every pane hangs a little differently: some have the sky in them, some a cloud, some the sun
+	c = mix(c * 0.8, heaven(normalize(rf + tilt), 0.12), (style == 2 ? 0.62 : 0.40) + 0.36 * edge);
+	if (f.y > (style == 2 ? 0.93 : 0.74)) c *= 0.62;           // the frame's own shadow
 	if (r < blown * 1.2) {                                   // blown in
 		c = vec3(0.030, 0.028, 0.032);
 		if (fract(r * 7.7) < inst.z * 1.1) shine = vec3(2.3, 0.85, 0.20) * (0.55 + 0.45 * sin(now_s * (5.0 + 9.0 * r) + r * 60.0));
@@ -287,6 +308,7 @@ void fragment() {
 	}
 	float dith = bayer(FRAGCOORD.xy);
 	if (a > 0.42 && a < 0.48 && dith < 0.22) discard;         // a propeller's disc: one pixel in four
+	dith = 0.0;                                               // clean steps
 	vec3 c = COLOR.rgb * tint;
 	vec3 n = normalize(wn);
 	float t = distance(CAMERA_POSITION_WORLD, wp);
@@ -306,6 +328,10 @@ void fragment() {
 	vec3 col;
 	if (a < 0.2) {
 		col = c * (0.7 + 1.0 * glow);
+		if (c.r > 0.8 && c.b < 0.6) {            // an engine from behind: a dark ring of vanes, hot in its depth (the flame does the rest)
+			float face = max(dot(normalize(wn), (CAMERA_POSITION_WORLD - wp) / max(distance(CAMERA_POSITION_WORLD, wp), 0.01)), 0.0);
+			col = mix(vec3(0.30, 0.07, 0.04), vec3(1.30, 0.80, 0.36), clamp(glow * 0.60, 0.0, 1.0)) * (0.6 + 0.4 * face);
+		}
 		warm = max(warm, 0.35 + 0.65 * glow);
 	} else {
 		float px = max(length(dFdx(at)), length(dFdy(at)));      // metres of paint under one pixel
@@ -352,27 +378,43 @@ void fragment() {
 		float nl = dot(n, sun_dir);
 		float dark = nl > -0.05 ? cast_sun(wp + n * 0.9, dith) : 1.0;
 		float k = smoothstep(-0.10, 0.95, nl) * dark;
-		k = band(k, 7.0, dith * 0.7);
+		k = rung(k, 8.0);
 		float up = n.y * 0.5 + 0.5;
 		vec3 below = vec3(0.30, 0.38, 0.40) * dot(amb_col, vec3(0.4));
 		vec3 fl = fire_glow(wp, n);
 		fl = band3(fl, 7.0, dith * 0.8);
-		col = c * (mix(below + amb_col * 0.42, amb_col * 1.12, band(up, 6.0, dith * 0.5)) + sun_col * k * 1.02 * shade + flash * 0.7 + fl) + shine;
+		vec3 around = mix(below + amb_col * 0.42, amb_col * 1.12, rung(up, 6.0));
+		float fires_below = city_burns();
+		if (inst.y > 0.0) around *= mix(0.62, 1.0, smoothstep(0.0, 16.0, at.y));                        // the streets lie in the shade of their houses ...
+		vec3 bounce = sun_col * vec3(1.0, 0.72, 0.46) * 0.16 * (1.0 - up) * shade + vec3(0.62, 0.30, 0.12) * fires_below * (1.0 - up) * 0.85;      // ... and the lit ground shines back up
+		col = painted_light(c, around + bounce, k * shade) + c * (flash * 0.7 + fl) + shine;
+		if (night > 0.5 && t < 1800.0 && (ground_k > 0.0 && c.g < c.r * 1.10 || inst.y > 0.0) && at.y < 26.0) col += (c + 0.05) * lamps(wp, n) * (1.0 - smoothstep(9.0, 26.0, at.y)) * 2.1 * (1.0 - smoothstep(1200.0, 1800.0, t));
 		warm += 0.05 * k + 0.05 * (up - 0.5) + 0.10 * inst.z;
 		vec3 r = reflect(-v, n);
 		float edge = pow(1.0 - max(dot(n, v), 0.0), 4.0);
 		vec3 h = normalize(v + sun_dir);
 		float nh = max(dot(n, h), 0.0);
 		if (a < 0.6) {                                           // glass
-			col = mix(col * 0.65, heaven(r), 0.32 + 0.55 * edge);
+			col = mix(col * 0.55, heaven(r, 0.05), 0.40 + 0.50 * edge);
 			col += sun_col * (pow(nh, 260.0) * 5.0 + pow(nh, 30.0) * 0.30) * shade * dark;
 			if (night > 0.5) col += c * 0.35;
 		} else if (ground_k < 0.5) {
 			float gloss = a > 0.9 ? 0.55 : (a > 0.7 ? 0.85 : 0.40);
-			col = mix(col, heaven(r) * (0.35 + 0.65 * dot(c, vec3(0.33))), (0.05 + 0.40 * edge) * gloss);
+			if (inst.y <= 0.0 && a > 0.7) {      // metal: worn on its edges, sky in it, a hard light where the sun strikes
+				float worn = blotch(at * 1.7 + 3.0);
+				float rough = clamp(0.30 + 0.45 * worn, 0.0, 1.0);
+				col = mix(col, heaven(r, rough) * (0.42 + 0.72 * dot(c, vec3(0.33))), (0.16 + 0.50 * edge) * mix(1.0, 0.55, worn) * smoothstep(0.0, 0.25, dot(c, vec3(0.33)) + 0.12));
+				float hard = rung(pow(nh, mix(120.0, 26.0, worn)), 5.0);
+				col = min(col, max(vec3(0.96), shine)) + sun_col * vec3(1.05, 0.95, 0.78) * hard * 0.75 * shade * dark * step(0.02, nl);
+				if (fires_below > 0.1) col += vec3(1.0, 0.46, 0.20) * rung(pow(1.0 - max(dot(n, v), 0.0), 2.2) * (1.15 - up), 5.0) * 0.62 * fires_below;      // fires below draw its belly's outline
+				col += mix(sky_mid, vec3(0.55, 0.68, 1.0), 0.4) * rung(pow(1.0 - max(dot(n, v), 0.0), 2.6) * up, 5.0) * mix(0.10, 0.42, night);      // the sky its back's
+				col += sun_col * vec3(1.0, 0.78, 0.50) * rung(edge * max(1.0 - abs(nl), 0.0) * max(dot(-v, sun_dir) * 0.5 + 0.5, 0.0), 5.0) * 0.55 * shade;      // the sun behind it draws its outline
+			} else {
+			col = mix(col, heaven(r, 0.8) * (0.35 + 0.65 * dot(c, vec3(0.33))), (0.05 + 0.40 * edge) * gloss);
 			vec3 most = max(vec3(0.96), shine);
 			float spot = lavish > 0.5 ? pow(nh, mix(70.0, 24.0, blotch(at * 1.7 + 3.0))) * smoothstep(0.0, 0.2, nl) : step(0.5 + dith * 0.3, pow(nh, 90.0));
 			col = min(col, most) + sun_col * (spot * 0.45 + pow(nh, 14.0) * 0.08) * gloss * shade * dark;
+			}
 		}
 	}
 #ifdef OPEN
@@ -386,6 +428,7 @@ void fragment() {
 		if (cut_in) warm += 0.05 + dot(inside_shine, vec3(0.22));
 		col = vec3(mix(clamp(warm + blink * 0.5, 0.0, 1.25), 0.20, far * 0.6));
 	} else {
+		col = mix(col, mist_col(-v), rung(clamp(low_mist(CAMERA_POSITION_WORLD, wp, t) * 0.9, 0.0, 0.85), 18.0));
 		col = mix(col, haze_col(-v, CAMERA_POSITION_WORLD.y), far);
 	}
 	ALBEDO = pow(max(col, 0.0), vec3(2.2));

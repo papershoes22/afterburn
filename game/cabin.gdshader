@@ -24,6 +24,13 @@ float bayer(vec2 f) {
 	return (float(m[p.y * 4 + p.x]) + 0.5) / 16.0 - 0.5;
 }
 
+float grain2(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1, 0), vec2(12.99, 78.23)), dot(i + vec2(0, 1), vec2(12.99, 78.23)), dot(i + vec2(1, 1), vec2(12.99, 78.23)))) * 43758.55);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
 float ring(vec2 q, float wide, float top, float sill, float thick) {
 	if (q.y < sill) return 0.0;
 	float e = pow(pow(abs(q.x) / wide, 2.4) + pow((q.y - sill) / (top - sill), 2.4), 1.0 / 2.4);
@@ -81,14 +88,24 @@ void fragment() {
 		col = c;
 	} else {
 		float k = max(dot(n, sun), 0.0) * sunlight(at + n * 0.004) * shade;
-		k = band(k, 7.0, dith * 0.7);
+		k = rung(k, 7.0);
 		float open = 0.58 + 0.42 * clamp((at.y + 0.62) / 0.75, 0.0, 1.0);      // the floor sees little sky
 		float sky = 0.5 + 0.5 * dot(n, up);
 		vec3 amb = mix((amb_col + sun_col * 0.12) * vec3(0.80, 0.86, 0.90), amb_col * 1.55 + sun_col * 0.16, sky) * open;
 		amb = mix(amb, vec3(dot(amb_col + sun_col * 0.35, vec3(0.33))) * open, mist * 0.6);
-		col = c * (amb + sun_col * k * 1.15 + flash * 0.6 * open + lamp_col * lamp * (0.35 + 0.65 * smoothstep(0.6, 0.0, distance(at, vec3(0.0, -0.30, -0.50)))));
 		vec3 h = normalize(v + sun);
-		col += sun_col * pow(max(dot(n, h), 0.0), 26.0) * 0.22 * step(0.05, k);
+		{                       // plastic, paint and worn metal: grain, scuffs where hands go, a cold edge from the sky and a warm one from the sun
+			vec2 q = abs(n.y) > 0.6 ? at.xz : (abs(n.x) > 0.6 ? at.zy : at.xy);
+			float g1 = grain2(q * 95.0), g2 = grain2(q * 21.0 + 7.0);
+			float g3 = grain2(q * vec2(9.0, 60.0));                      // brushed one way, so that it reads as metal
+			c *= 0.96 + 0.07 * step(0.55, g3) + 0.05 * (g2 - 0.5);
+			float worn = step(0.86, g2 * 0.75 + g1 * 0.25) * step(0.25, dot(c, vec3(0.33)));
+			c = mix(c, c * 1.35 + 0.05, worn * 0.5);
+			col = painted_light(c, amb * 0.95, k * 1.10) + c * (flash * 0.6 * open + lamp_col * lamp * (0.35 + 0.65 * smoothstep(0.6, 0.0, distance(at, vec3(0.0, -0.30, -0.50)))));
+			float edge = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+			col += mix(sky_mid, sky_top, 0.3) * rung(edge * (0.5 + 0.5 * dot(n, up)), 5.0) * 0.34 * open;
+			col += sun_col * vec3(1.0, 0.82, 0.58) * rung(pow(max(dot(n, h), 0.0), mix(60.0, 18.0, g2)), 5.0) * 0.55 * step(0.05, k);
+		}
 		if (COLOR.a < 0.6) {                          // mirrors: a scrap of sky
 			vec3 r = reflect(-v, n);
 			col = mix(sky_hor, sky_top, clamp(dot(r, up) * 0.8 + 0.4, 0.0, 1.0)) * 0.85;

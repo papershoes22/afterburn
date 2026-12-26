@@ -26,12 +26,11 @@ const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_DISABLED
 const LAND := {
 	"int STEPS": 420, "float NEAT": 0.45, "float HURRY": 240.0, "int PUFFS": 190, "float PUFF_HURRY": 110.0,
 	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float WALL_T": 1200.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
-	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0,
+	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0, "int SHAFTS": 14,
 }
 
 ## The same for MEDIUM: trees and houses further out than on a Steam Deck, the rest nearly as cheap.
 const LAND_MEDIUM := {
-	"float SKIP": 0.9, "float PUFF_S": 2.0,      # (wider steps through the clouds: nobody sees it at this size, and they were a third of the land's time)
 	"int STEPS": 220, "float NEAT": 0.9, "float HURRY": 100.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
 	"int MIRROR_STEPS": 13, "float MIRROR_T": 7000.0, "float MIRROR_GROW": 1.45, "float FINE_W": 8.0,
 }
