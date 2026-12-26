@@ -46,15 +46,19 @@ func _ready() -> void:
 ## Every runway of this sortie, the nearest copy of each: {name, at, ours, home (we can land, repair and reload there), whole}.
 static func airfields(g: Game) -> Array:
 	var me := g.player.position
-	var out := [{"name": Sorties.home_name(g.home_at), "at": World.near(g.field, me), "ours": true, "home": true, "whole": g.strip.visible}]
+	var out := []
 	if g.data.has("isle"):
 		var isle: Dictionary = g.data.isle
-		for q: Array in isle.others:
-			out.append({"name": Isles.NAMES[q[0]][0], "at": World.near(Stage.site_at(q[0]), me), "ours": int(q[1]) == Isles.OURS, "home": false, "whole": true})
-		if g.data.near is String and g.data.near != g.home_at:      # the one we fight for
-			var theirs: bool = isle.plan in ["blind", "cut", "low", "raid"] and not g.beach.taken
-			out.append({"name": g.data.name, "at": World.near(g.middle, me), "ours": not theirs, "home": false, "whole": bool(isle.strip) and (not theirs or g.count("runway") > 2)})
+		var ours := {}
+		for q: Array in g.beach.our_runways():
+			ours[q[0]] = true
+		var seen := {}
+		for q: Array in [[g.data.home, Isles.OURS, not isle.nowhere]] + isle.others + [[g.data.near, Isles.OURS if ours.has(g.data.near) or g.beach.taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"] else Isles.THEIRS, not g.beach.runway_gone()]]:
+			if not seen.has(q[0]):
+				seen[q[0]] = true
+				out.append({"name": Isles.NAMES[q[0]][0], "at": World.near(Stage.site_at(q[0]), me), "ours": int(q[1]) == Isles.OURS, "home": ours.has(q[0]), "whole": bool(q[2])})
 	else:
+		out.append({"name": Sorties.home_name(g.home_at), "at": World.near(g.field, me), "ours": true, "home": true, "whole": g.strip.visible})
 		var n := 0
 		var mid := Vector3.ZERO
 		for f in g.foes:
@@ -227,9 +231,7 @@ func _list() -> void:
 		Pix.text(self, Vector2(x + 17, y), q.name, Color.WHITE if q.home else Pix.PAPER)
 		Pix.text(self, Vector2(beside.x + SIDE - 8, y), "%s %s" % [km(q.far), compass(Vector2(q.at.x - here.x, q.at.z - here.z))], Pix.GOLD, 1, 2)
 		var what: String = "OURS. LAND HERE TO RELOAD" if q.home else ("OURS" if q.ours else "THEIRS")
-		if q.home and g.data.has("isle") and not q.whole:
-			what = "NO RUNWAY LEFT"
-		elif not q.whole:
+		if not q.whole:
 			what += ", RUNWAY CUT"
 		Pix.text(self, Vector2(x + 17, y + 9), what, Pix.GREEN if q.home and q.whole else Pix.DIM)
 		y += 23.0

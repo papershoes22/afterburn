@@ -3,7 +3,7 @@ extends Node
 ## res://dev/look_navy.tscn -- --out DIR [--day noon]
 
 const SIZE := 1.6
-const FLEET := [["lander", 0.0], ["lander_x", 46.0], ["gunboat", -42.0], ["destroyer", 98.0]]
+const FLEET := [["lander", 0.0], ["lander_x", 46.0], ["gunboat", -42.0], ["destroyer", 98.0], ["freighter", 160.0], ["freighter_x", 215.0]]
 const GUNS := {"lander_x": [Vector3(-0.8, 4.6, 18.4), Vector3(-4.7, 3.9, 8.6)]}
 
 var sv: SubViewport
@@ -46,6 +46,9 @@ func _ready() -> void:
 	await _shot("x_side", x.lander_x + Vector3(-70, 60, -70), x.lander_x, 40.0)
 	await _shot("x_bow", x.lander_x + Vector3(34, 26, -92), x.lander_x, 42.0)
 	await _shot("x_stern", x.lander_x + Vector3(44, 46, 80), x.lander_x, 42.0)
+	for k: String in ["freighter", "freighter_x"]:
+		await _shot(k + "_side", x[k] + Vector3(-84, 44, -84), x[k], 44.0)
+		await _shot(k + "_stern", x[k] + Vector3(52, 52, 84), x[k], 44.0)
 	await _shot("above", (x.lander + x.lander_x) * 0.5 + Vector3(0, 150, 0.1), (x.lander + x.lander_x) * 0.5, 40.0)
 	await _shot("row", x.lander + Vector3(20, 90, -230), x.lander + Vector3(28, 0, 0), 45.0)
 	await _shot("far", x.lander + Vector3(-250, 430, 260), x.lander + Vector3(20, 0, 0), 60.0)

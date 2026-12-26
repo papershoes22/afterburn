@@ -270,8 +270,9 @@ func _state(c: Control) -> void:
 		Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)
 		c.draw_rect(Rect2(x, 52, 32, 4), Color(0.05, 0.20, 0.14))
 		c.draw_rect(Rect2(x, 52, roundf(32.0 * g.heat), 4), Pix.RED if g.jammed else Pix.FIRE)
-	for i in 3:
-		c.draw_rect(Rect2(x + i * 9, 62, 6, 9), Pix.FIRE if i < g.jets else Color(0.05, 0.20, 0.14))
+	var most := maxi(int(g.data.get("jets", 3)), 3)   # (up to five, from an island with bigger hangars)
+	for i in most:
+		c.draw_rect(Rect2(x + i * (9 if most == 3 else 6), 62, 6 if most == 3 else 4, 9), Pix.FIRE if i < g.jets else Color(0.05, 0.20, 0.14))
 
 
 func _ball(c: Control) -> void:

@@ -215,7 +215,7 @@ static func posts(w: Isles, i: int) -> Array:
 	var out := []
 	for p: Array in w.d.isles[i].posts:
 		var at := Vector2(float(p[1]), float(p[2]))
-		out.append([p[0], at if at != Vector2.ZERO else Vector2.INF])
+		out.append([p[0], at if at != Vector2.ZERO else Vector2.INF, Supply.level(p)])
 	for q: Array in out:
 		if q[1] != Vector2.INF:
 			continue

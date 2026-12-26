@@ -79,6 +79,30 @@ def generator():
     rubble(p, 0, 0, 17, 13, 1.4, [MOSS, DARK, STEEL, CONC], 'gen', 26, (.5, 1.9))
 
 
+def rings():
+    """What a gun that has been made better stands behind (Foe.improve): sandbags at level 2, concrete and steel outside of them at level 3."""
+    p = Part('ring_2')
+    r = Random('bags')
+    for k in range(20):
+        if k in (4, 5):                                  # the way in, on its south side
+            continue
+        a = 2 * math.pi * (k + .5) / 20
+        for z, off in ((.55, 0), (1.45, .5)):
+            b = a + off * 2 * math.pi / 40
+            chunk(p, 11.5 * math.cos(b), 11.5 * math.sin(b), z, 3.4, 1.7, 1.05, (0, r.uniform(-.05, .05), b + math.pi / 2), mix(SAND, OCHRE, r.uniform(0, .35)))
+    p = Part('ring_3')
+    for k in range(4):
+        a = math.pi * (k + .5) / 2
+        c, s = math.cos(a), math.sin(a)
+        chunk(p, 15.2 * c, 15.2 * s, 1.2, 7.0, 3.6, 3.4, (0, 0, a + math.pi / 2), mix(CONC, PALE, .3))      # shelters for its shells
+        chunk(p, 15.2 * c, 15.2 * s, 3.1, 7.6, 4.2, .5, (0, 0, a + math.pi / 2), mix(CONC, DARK, .25))
+        chunk(p, 13.3 * c, 13.3 * s, 1.2, 2.0, .3, 2.2, (0, 0, a + math.pi / 2), DARK)
+        chunk(p, 13.25 * c, 13.25 * s, 2.65, .7, .3, .3, (0, 0, a + math.pi / 2), AMBER, 0.0)
+        b = a + math.pi / 4
+        chunk(p, 13.6 * math.cos(b), 13.6 * math.sin(b), 1.3, 5.0, .5, 2.8, (-.25, 0, b + math.pi / 2), STEEL)    # and plates between them
+
+
 def make_all():
     coast_gun()
     generator()
+    rings()

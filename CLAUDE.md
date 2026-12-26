@@ -110,6 +110,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `post.gd` (`game.beach.post`) = MAN THE GUNS: one more seat (`seats.at = "post"`), and the shells of all coast guns (`Beach._pull_a_gun` = the one the crews bring if none sees the beach). `fort_map.gd` = one island from close up, with the
   cursor. `beach.gd` puts it all on the ground (`_our_posts`), switches the power (`relight`) and says what is left. Their models: `tools/forts.py`, `data/forts.bin.gz`.
   How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
+- Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
+  attacks them, what came through (`report`). `Orders._run` makes the mission, `Supply._convoys` counts an escorted one (`d.guarded`). `drill` = practice at the
+  guns: `Main.next_day` lets the war know nothing of it.
+- Every whole runway of ours is home: `Beach.our_runways` and `_nearest_runway` move `game.field` to the nearest one. Never remember `game.field` over a flight.
+- Better guns: a post may have a fourth number, its level (`Supply.level`), and `RATE`, `AIM`, `TOUGH`, `WORTH` say what that does; `Foe.improve` puts walls round it
+  (`ring_2`, `ring_3` in `tools/forts.py`). `tarmac` and `hangar` are numbers of the island (`Supply.FIELD`).
+- `ranks.gd` = points and ranks (`save.pilot`), counted in `Main._done`. `earn` in `planes.gd` = the rank a plane takes. Their models: `tools/prizes.py`, and a
+  cockpit each in `models.py`.
 - A war from 1.4 goes on: `Isles.from_save` checks what it reads and `_mend` adds what is missing. Whatever is added to the dictionary has to go there.
 - Side 0 is ours, also on the ground and at sea: `Foe._site` lets our flak look for one of theirs, `Foe._sail` steers ships that have somewhere to go
   ("sail", "ashore", "stalk"), `Game._shots` lets their fire hit our ships. Whoever spawns something of ours has to set `side = 0`.
@@ -149,7 +157,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
@@ -191,7 +199,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
 - A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd` (its hands
-  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`).
+  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
 - `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
 - An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.

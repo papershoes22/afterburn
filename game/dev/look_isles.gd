@@ -92,7 +92,74 @@ func _proofs() -> void:
 	w.d.raid_in = 2
 	says = w.after({"at": 7, "plan": "blind"}, {"won": true, "ships": 3})
 	_is("nobody gathers when the war is won", w.d.over == "won" and not says.any(func(l: Array) -> bool: return (l[0] as String).contains("GATHERING")))
+	_runs()
 	print("ISLES proofs: %s" % ("all right" if wrong == 0 else "%d WRONG" % wrong))
+
+
+## Supply runs and practice: what they do to the war, and what not.
+func _runs() -> void:
+	var w := Isles.fresh(1, 5)
+	Supply.let_command(w, false)
+	var to: int = w.beside(0)[0]
+	w.d.isles[to].own = Isles.OURS
+	w.d.isles[to].posts = [["flak", 100, 100]]
+	for q: Dictionary in w.d.isles:
+		q.crates = 0
+		q.fuel = 0
+	w.d.isles[0].crates = 8
+	w.d.isles[to].works = 0
+	Supply.send(w, 0, to)
+	_is("a convoy takes four crates, with us beside it eight", int(Supply.load_of(w, 0)[1].crates) == 4 and int(Supply.load_of(w, 0, true)[1].crates) == 8)
+	w.d.anger = 0.0
+	var says := w.after({"at": 0, "plan": "escort"}, {"won": true, "of": 4, "ships": 3})
+	_is("three of four ships bring three quarters of it", int(w.d.isles[to].crates) == 6 and not w.d.has("guarded") and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("6 CRATES REACHED")))
+	_is("and Haven has sent it all, and has what it made that night", int(w.d.isles[0].crates) == Supply.HAVEN)
+	w.d.isles[0].crates = 8
+	w.d.isles[to].crates = 0
+	says = w.after({"at": 0, "plan": "escort"}, {"won": false, "of": 4, "ships": 1})
+	_is("a convoy that is mostly lost still brings what is afloat", int(w.d.isles[to].crates) == 2 and says[0][0] == "WE LOST MOST OF THE CONVOY")
+	w = Isles.fresh(1, 5)
+	var at := -1
+	for i in Isles.MANY:
+		if not w.ours(i) and w.front(i) and Supply.feeds(w, i) >= 0:
+			at = i
+	w.d.isles[at].guns = 0.6
+	w.d.anger = 0.5
+	var day := int(w.d.day)
+	says = w.after({"at": at, "plan": "hunt"}, {"won": true, "of": 4, "ships": 4})
+	_is("an island without supplies has fewer guns, and they are slower to attack", float(w.d.isles[at].guns) < 0.42 and float(w.d.anger) < 0.65 and int(w.d.day) == day + 1)
+	var was := JSON.stringify(w.d)
+	says = w.after({"at": 0, "plan": "drill"}, {"won": true, "of": 4, "through": 1, "posts": [0, 1, 2]})
+	_is("practice changes nothing", JSON.stringify(w.d) == was and says[0][0] == "3 OF 4 SHIPS STOPPED")
+	_steps()
+
+
+## Better guns, a harder runway, bigger hangars; ranks.
+func _steps() -> void:
+	var w := Isles.fresh(1, 5)
+	var q: Dictionary = w.d.isles[0]
+	q.posts = [["flak", 100, 100], ["coast", 300, 100], ["power", 500, 100]]
+	q.crates = 12
+	var before := Supply.strength(w, 0)
+	_is("two steps for the coast gun, five crates, and no third", Supply.improve(w, 0, 1) and Supply.improve(w, 0, 1) and not Supply.improve(w, 0, 1) and int(q.crates) == 7 and Supply.level(q.posts[1]) == 3)
+	_is("a generator can't be made better", Supply.why_not_better(w, 0, 2) != "" and not Supply.improve(w, 0, 2))
+	_is("the island is stronger for it", is_equal_approx(Supply.strength(w, 0) - before, 0.16 * 0.8))
+	_is("the runway: three crates, then five", Supply.extend(w, 0, "tarmac") and int(q.crates) == 4 and not Supply.extend(w, 0, "tarmac"))
+	q.crates = 5
+	Supply.extend(w, 0, "tarmac")
+	q.strip = 0.0
+	_is("a very hard one is repaired overnight", int(q.tarmac) == 2 and w.days(0, "strip") == 1)
+	var again := Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))
+	_is("the save keeps all of it", again != null and Supply.level(again.d.isles[0].posts[1]) == 3 and Supply.level(again.d.isles[0].posts[0]) == 1 and int(again.d.isles[0].tarmac) == 2)
+	w.d.isles[0].tarmac = 99.0
+	w.d.isles[0].posts[0] = ["flak", 1, 1, 99]
+	again = Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))
+	_is("nonsense in a save does no harm", int(again.d.isles[0].tarmac) == 2 and Supply.level(again.d.isles[0].posts[0]) == 3)
+	w._falls(0, [])
+	_is("a lost island keeps nothing of it", int(q.tarmac) == 0 and int(q.hangar) == 0 and q.posts.is_empty())
+	_is("ranks go up one by one", Ranks.rank(0) == 0 and Ranks.rank(299) == 0 and Ranks.rank(300) == 1 and Ranks.rank(1000000) == Ranks.LIST.size() - 1 and is_equal_approx(Ranks.way(550), 0.5))
+	_is("a lost flight counts a little, practice hardly at all", Ranks.earned({"sortie": 1, "won": false, "kills": 2}) == 33 and Ranks.earned({"sortie": Sorties.ISLE, "won": true, "grade": "S", "kills": 9}, "drill") == 10)
+	_is("three planes are earned, one at a time", [Ranks.new_planes(0, 1600).size(), Ranks.new_planes(1600, 4500).size(), Ranks.new_planes(4500, 7000).size()] == [1, 1, 1])
 
 
 func _many(skill: float, wars: int, who: String) -> void:
@@ -102,7 +169,7 @@ func _many(skill: float, wars: int, who: String) -> void:
 	var defended := 0
 	var alone := 0
 	var bad := 0
-	var stats := {"built": 0, "sat": 0, "lift": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "first": 0, "firsts": 0}
+	var stats := {"built": 0, "better": 0, "sat": 0, "lift": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "first": 0, "firsts": 0}
 	for n in wars:
 		var w := Isles.fresh(1 + n % 4, n * 7 + 3)
 		if who == "old":
@@ -175,7 +242,7 @@ static func _as_before(w: Isles) -> Dictionary:
 	for k: String in ["raid_in", "sky_ours", "sky_theirs", "pad", "auto", "auto_routes"]:
 		war.erase(k)
 	for q: Dictionary in war.isles:
-		for k: String in ["gives", "fit", "crates", "oil", "fuel", "route", "posts"]:
+		for k: String in ["gives", "fit", "crates", "oil", "fuel", "route", "posts", "tarmac", "hangar"]:
 			q.erase(k)
 	return war
 
@@ -192,7 +259,7 @@ static func _sound(w: Isles) -> bool:
 		for k: String in Supply.KINDS:
 			if Supply.many(w, i, k) > int(Supply.KINDS[k].most):
 				return false
-		if not w.ours(i) and not (q.posts as Array).is_empty():
+		if not w.ours(i) and (not (q.posts as Array).is_empty() or int(q.tarmac) + int(q.hangar) > 0) or int(q.tarmac) > 2 or int(q.hangar) > 2:
 			return false
 	return pads == 1
 
@@ -225,6 +292,12 @@ static func _build(w: Isles, stats: Dictionary) -> void:
 				can = ["coast"]
 			Supply.build(w, i, can.pick_random(), Vector2(randi_range(-900, 900), randi_range(-900, 900)))
 			stats.built += 1
+		for k in w.d.isles[i].posts.size():           # what is left makes guns better, now and then a runway or a hangar
+			if randf() < 0.5 and Supply.improve(w, i, k):
+				stats.better += 1
+		for k: String in Supply.FIELD:
+			if randf() < 0.3 and Supply.extend(w, i, k):
+				stats.better += 1
 
 
 static func _support(w: Isles, i: int) -> Array:

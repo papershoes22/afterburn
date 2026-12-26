@@ -38,6 +38,7 @@ var hold_left := -1.0             # seconds to hold out
 var hold_word := "TIME LEFT"
 var machines: Machines
 var siege: Siege                  # the waves of Free Fire
+var convoy: Convoy                # supply runs, ours and theirs
 var beach: Beach                  # the island war's landings
 var strike: Strike
 var hands: Hands

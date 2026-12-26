@@ -31,6 +31,9 @@ const PLANS := {
 	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun yourself, and change whenever you like. If none of the big ones sees their beach, the crews pull one there."},
 	"sat": {"name": "LAUNCH A SATELLITE", "text": "Fly the big rocket. For three days we see every gun they have and hear of their attacks a day earlier. Land the booster, and the next rocket is ready sooner. It goes up at first light: the day is still yours."},
 	"lift": {"name": "SUPPLIES FROM ABOVE", "text": "Fly the big rocket. Six crates come down where they are needed most, even if no ship gets through. Land the booster, and the next rocket is ready sooner. The day is still yours."},
+	"hunt": {"name": "HUNT THEIR SUPPLIES", "text": "Catch what is on its way to this island, by sea or by air. Stop more than half of it, and the island has fewer guns, and they need longer for their next attack."},
+	"escort": {"name": "ESCORT OUR SUPPLIES", "text": "Fly beside what leaves this island tonight. With you there command loads twice as much, and only what gets hit is lost."},
+	"drill": {"name": "TRY THE GUNS", "text": "Sit down at any gun on this island and shoot at a practice raid. Nothing here gets hurt, it costs nothing, and it takes no day."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
 
@@ -74,7 +77,8 @@ static func fresh(no: int, luck: int) -> Isles:
 
 
 static func _isle(site: String) -> Dictionary:
-	return {"site": site, "own": THEIRS, "guns": 0.5, "strip": 1.0, "works": 0, "head": false, "gives": "", "fit": 1.0, "crates": 0, "oil": 0, "fuel": 0, "route": -1, "posts": []}
+	return {"site": site, "own": THEIRS, "guns": 0.5, "strip": 1.0, "works": 0, "head": false, "gives": "", "fit": 1.0, "crates": 0, "oil": 0, "fuel": 0, "route": -1, "posts": [],
+		"tarmac": 0, "hangar": 0}
 
 
 ## A war out of a save, or null if something is missing or wrong. One that was begun before there were supplies (1.4) gets what it lacks.
@@ -123,14 +127,17 @@ func _mend() -> bool:
 		d.raid_in = 1
 	for q: Dictionary in d.isles:
 		var blank := _isle(q.site)
-		for k: String in ["fit", "crates", "oil", "fuel", "route"]:
+		for k: String in ["fit", "crates", "oil", "fuel", "route", "tarmac", "hangar"]:
 			if not _number(q.get(k)):
 				q[k] = blank[k]
 		if not q.get("gives") is String:
 			q["gives"] = ""
 		if not q.get("posts") is Array:
 			q["posts"] = []
-		q.posts = (q.posts as Array).filter(func(p: Variant) -> bool: return p is Array and (p as Array).size() == 3 and Supply.KINDS.has(p[0]) and _number(p[1]) and _number(p[2]))
+		for k: String in Supply.FIELD:
+			if int(q[k]) < 0 or int(q[k]) > (Supply.FIELD[k].cost as Array).size():
+				q[k] = clampi(int(q[k]), 0, (Supply.FIELD[k].cost as Array).size())
+		q.posts = (q.posts as Array).filter(func(p: Variant) -> bool: return p is Array and (p as Array).size() in [3, 4] and Supply.KINDS.has(p[0]) and _number(p[1]) and _number(p[2]) and _number((p as Array).back()))
 		if int(q.route) >= MANY:
 			q.route = -1
 	if old:
@@ -302,7 +309,12 @@ func hit() -> int:
 
 ## So many days until something broken here (its runway: "strip", its field or factory: "fit") is ready again.
 func days(i: int, what: String) -> int:
-	return ceili((1.0 - float(d.isles[i][what])) / (1.0 if ours(i) and Supply.many(self, i, "depot") > 0 else 0.5))
+	return ceili((1.0 - float(d.isles[i][what])) / _quick(i, what))
+
+
+## How much of it is repaired in a night.
+func _quick(i: int, what: String) -> float:
+	return 1.0 if ours(i) and (Supply.many(self, i, "depot") > 0 or what == "strip" and int(d.isles[i].tarmac) >= 2) else 0.5
 
 
 ## The runway can be used.
@@ -386,6 +398,9 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 	var plan: String = order.plan
 	var won: bool = res.get("won", false)
 	var share: float = clampf(res.get("guns", 0.0), 0.0, 1.0)
+	if plan == "drill":                               # nothing has happened
+		var sunk := int(res.get("of", 0)) - int(res.get("through", 0))
+		return [["%d OF %d SHIPS STOPPED" % [sunk, int(res.get("of", 0))], "good" if won else "plain"], ["ONLY PRACTICE: %s IS AS IT WAS" % title(i), "plain"]]
 	if plan in ["sat", "lift"]:                       # at first light: the day itself is still to come
 		if res.get("up", won):
 			Supply.launched(self, plan, won, false, says)
@@ -443,16 +458,32 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			q.guns = maxf(float(q.guns) - 0.45 * share, 0.12)
 			if not won:
 				says.append(["THE FACTORY STILL STANDS", "bad"])
+		"hunt":
+			var part := float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)
+			if won:
+				q.guns = maxf(float(q.guns) - 0.10 - 0.16 * part, 0.12)
+				d.anger = maxf(float(d.anger) - 0.30 * part, 0.0)
+				says.append(["%d OF %d NEVER REACHED %s" % [int(res.get("ships", 0)), int(res.get("of", 0)), title(i)], "good"])
+				says.append(["IT HAS FEWER GUNS NOW", "good"])
+				if base_for(i) >= 0:                  # (some of it washes up on our side)
+					Supply._add(self, base_for(i), "crates", int(res.get("ships", 0)))
+					says.append(["%d CRATES DRIFTED OVER TO %s" % [int(res.get("ships", 0)), title(base_for(i))], "good"])
+			else:
+				says.append(["THEIR SUPPLIES REACHED %s" % title(i), "bad"])
+		"escort":
+			d["guarded"] = [i, int(q.route), float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)]
+			says.append(["THE CONVOY IS THROUGH: %d OF %d" % [int(res.get("ships", 0)), int(res.get("of", 0))] if won else ("WE LOST MOST OF THE CONVOY" if int(res.get("ships", 0)) > 0 else "WE LOST THE CONVOY"), "good" if won else "bad"])
 		"sea", "beach", "guns":
 			d.raid = -1
 			if won:
 				d.held = int(d.held) + 1
 				says.append(["%s HOLDS" % title(i), "good"])
 				if res.get("cut", false):
-					says.append(["BUT ITS RUNWAY IS HIT" + (": TWO DAYS" if Supply.many(self, i, "depot") == 0 else ""), "bad"])
+					says.append(["BUT ITS RUNWAY IS HIT" + (": TWO DAYS" if days(i, "strip") > 1 else ""), "bad"])
 			else:
 				_falls(i, says)
 	_night(says)
+	d.erase("guarded")
 	return says
 
 
@@ -462,6 +493,8 @@ func _falls(i: int, says: Array) -> void:
 	q.own = THEIRS
 	q.guns = 0.35
 	q.posts = []
+	q.tarmac = 0                                      # (we blow up what we can't take along)
+	q.hangar = 0
 	for what: String in ["crates", "oil", "fuel"]:
 		q[what] = 0
 	q.route = -1
@@ -510,13 +543,12 @@ func _dig_in(i: int, says: Array) -> void:
 	var q: Dictionary = d.isles[i]
 	var mine := ours(i)
 	var guns := float(q.guns)
-	var quick := 1.0 if mine and Supply.many(self, i, "depot") > 0 else 0.5
 	if float(q.strip) < 1.0:
-		q.strip = minf(float(q.strip) + quick, 1.0)
+		q.strip = minf(float(q.strip) + _quick(i, "strip"), 1.0)
 		if mine and strip_ok(i):
 			says.append(["THE RUNWAY ON %s IS READY" % title(i), "good"])
 	if float(q.fit) < 1.0:
-		q.fit = minf(float(q.fit) + quick, 1.0)
+		q.fit = minf(float(q.fit) + _quick(i, "fit"), 1.0)
 	if mine:                                          # (its guns are real ones: supply.gd)
 		return
 	if cut_off(i):                                    # nothing gets through to it any more

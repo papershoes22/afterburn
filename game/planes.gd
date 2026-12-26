@@ -172,10 +172,35 @@ const LIST := [
 		"tips": Vector3(6.8, 0.0, 8.5), "eye": Vector3(0, 0.80, -8.35), "nose": 13.5, "tail": 12.8, "leg": 3.1, "legs": [Vector3(0, -0.6, -5.2), Vector3(2.1, -0.4, 3.9)], "load": {"smart": 6, "deep": 1}, "blast": 330.0,
 		"flaps": [0, 760, 560], "wheels": 640, "vne": 1850, "lag": 2.2, "para": true, "flares": true, "sight": true, "cut": Vector3(0.46, 1.55, 1.3),
 	},
+	# ---- taken from the enemy, and earned: earn = the rank it takes (Ranks.LIST). Their models are ours (prizes.py), his own have no moving parts
+	{
+		"id": "viper8", "name": "VIPER", "role": "TAKEN FROM THEM", "size": 1.6, "hull": 88.0, "rack": 4, "reload": 6.5, "earn": 3,
+		"text": "Their everyday fighter. Wings swept forward: it rolls like nothing else.",
+		"gmax": 13.4, "corner": 157.0, "mil": 8.0, "burn": 13.2, "top": 350.0, "ram": 0.30, "pk": 1.30, "roll": 5.6, "cruise": 185.0,
+		"gun": {"gap": 0.058, "dmg": 4.0, "heat": 0.0158}, "flames": [Vector3(0, 0, 7.75)], "wide": 0.54,
+		"tips": Vector3(6.5, 0.26, -1.8), "eye": Vector3(0, 1.04, -3.35), "nose": 8.6, "tail": 7.8, "leg": 2.9, "legs": [Vector3(0, -0.7, -4.4), Vector3(1.35, -0.5, 1.5)], "load": {"iron": 3, "fire": 1}, "blast": 230.0,
+		"flaps": [1100, 560, 460], "wheels": 500, "vne": 1440, "lag": 1.3, "para": true,
+	},
+	{
+		"id": "hornet8", "name": "HORNET", "role": "MISSILE CARRIER", "size": 1.6, "hull": 140.0, "rack": 6, "reload": 4.0, "earn": 5,
+		"text": "Two booms, a broad back, and missiles that reload faster than on any other plane.",
+		"gmax": 10.6, "corner": 160.0, "mil": 7.8, "burn": 13.0, "top": 336.0, "ram": 0.28, "pk": 1.35, "roll": 3.0, "cruise": 185.0,
+		"gun": {"gap": 0.070, "dmg": 4.6, "heat": 0.0180}, "flames": [Vector3(-2.5, 0.30, 9.1), Vector3(2.5, 0.30, 9.1)], "wide": 0.44, "cut": Vector3(0.62, 2.4, 0.95),
+		"tips": Vector3(7.7, 0.0, 2.7), "eye": Vector3(0, 1.14, -3.45), "nose": 7.4, "tail": 9.0, "leg": 3.0, "legs": [Vector3(0, -0.8, -4.3), Vector3(2.5, -0.4, 1.6)], "load": {"smart": 2, "cluster": 2}, "blast": 260.0,
+		"flaps": [1000, 600, 465], "wheels": 520, "vne": 1430, "lag": 1.5, "para": true,
+	},
+	{
+		"id": "sable8", "name": "SABLE", "role": "THE ACE'S OWN", "size": 1.6, "hull": 125.0, "rack": 6, "reload": 5.0, "earn": 6,
+		"text": "The plane of the best pilot they had. Fast, and turns with anybody.",
+		"gmax": 14.0, "corner": 165.0, "mil": 9.2, "burn": 16.5, "top": 405.0, "ram": 0.42, "pk": 1.15, "roll": 4.4, "cruise": 205.0,
+		"gun": {"gap": 0.054, "dmg": 4.4, "heat": 0.0155}, "flames": [Vector3(-0.74, 0, 8.2), Vector3(0.74, 0, 8.2)], "wide": 0.6,
+		"tips": Vector3(8.3, -0.75, 6.2), "eye": Vector3(0, 1.0, -4.55), "nose": 10.4, "tail": 8.4, "leg": 3.1, "legs": [Vector3(0, -0.6, -5.6), Vector3(1.7, -0.5, 2.0)], "load": {"smart": 2, "iron": 2}, "blast": 270.0,
+		"flaps": [1050, 620, 470], "wheels": 560, "vne": 1560, "lag": 1.4, "para": true,
+	},
 ]
 
 ## The order in the hangar: fighters, the two for the ground, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "viper8", "hornet8", "sable8", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
 
 
 static func find(id: String) -> Dictionary:

@@ -8,7 +8,7 @@ const DAYS := {
 	"north": ["polar", "dawn", "whiteout", "night"], "jungle": ["steam", "sunset", "rain", "dawn"],
 }
 const CLOUDS := {"islands": 860.0, "desert": 1200.0, "north": 1100.0, "jungle": 1200.0}
-const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "sat": "day", "lift": "day"}
+const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day"}
 
 ## What stands along every runway: the enemy's airstrip without its guns (they depend on how strong the island is).
 const CAMP := [["tower", 112, 0, Bases.WEST], ["jet", 104, -108, Bases.WEST], ["jet", 104, -80, Bases.WEST], ["jet", 104, 52, Bases.WEST], ["jet", 104, 80, Bases.WEST],
@@ -36,14 +36,19 @@ static func give(w: Isles, o: Dictionary) -> void:
 	data.merge({
 		"name": w.title(i), "brief": Isles.PLANS[plan].text, "near": q.site, "home": w.d.isles[home if home >= 0 else maxi(from, 0)].site, "music": MUSIC[plan],
 		"day": days[posmod(int(w.d.day) + i, days.size())], "clouds": CLOUDS[land], "skill": clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.8),
-		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "sat", "lift"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
+		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
 	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
+	data.isle["tarmac"] = int(q.tarmac)
+	if home >= 0 and not plan in ["guns", "drill"]:
+		data["jets"] = Supply.JETS + int(w.d.isles[home].hangar)
 	data.isle["gives"] = q.gives
 	data.isle["gear"] = Cover.gear(w, i)
 	if plan in ["sat", "lift"]:
 		_launch(plan)
+	elif plan in ["hunt", "escort"]:
+		_run(w, plan, i, home)
 	elif w.ours(i):
 		Cover.settle(w, i)
 		data.isle["posts"] = Cover.posts(w, i)
@@ -55,12 +60,12 @@ static func give(w: Isles, o: Dictionary) -> void:
 		_attack(w, plan)
 
 
-## The rest of the chain, for whoever looks out of the window: [site, whose it is].
+## The rest of the chain, for whoever looks out of the window: [site, whose it is, whether its runway is whole].
 static func _others(w: Isles, i: int, from: int) -> Array:
 	var out := []
 	for k in Isles.MANY:
 		if k != i and k != from:
-			out.append([w.d.isles[k].site, int(w.d.isles[k].own)])
+			out.append([w.d.isles[k].site, int(w.d.isles[k].own), w.strip_ok(k)])
 	return out
 
 
@@ -143,6 +148,8 @@ static func _defend(w: Isles, plan: String) -> void:
 		data["home"] = data.near
 	data["skill"] = clampf(0.22 + 0.06 * int(isle.force) + 0.03 * (int(w.d.no) - 1), 0.2, 0.8)
 	data["best"] = "condor"
+	if plan == "drill":
+		isle["force"] = 3
 	var ships := int(isle.force)
 	var steps: Array = [{"goal": "TAKE OFF" if data.start == "runway" else "SINK THE LANDING SHIPS"}]
 	data["high"] = 520.0
@@ -151,16 +158,48 @@ static func _defend(w: Isles, plan: String) -> void:
 		data["from_sea"] = 2600.0
 	elif data.start == "air":                         # (its runway is broken)
 		data["from_sea"] = 200.0
-	if plan == "guns":
+	if plan in ["guns", "drill"]:
 		ships += 1                                    # (somebody who aims himself is worth a ship)
-		steps = [{"goal": "MAN THE GUNS"}, {"ours": true}, {"man": true}, {"hint": "post"}, {"say": "i31"}]
+		steps = [{"goal": "MAN THE GUNS" if plan == "guns" else "PRACTICE"}, {"ours": true}, {"man": true}, {"hint": "post"}, {"say": "i31" if plan == "guns" else "i45"}]
 	steps.append_array([{"invasion": ships, "far": 4300.0 if plan != "sea" else 6400.0, "bombers": 1 + int(ships > 3), "escort": 1 + int(ships > 4)}, {"say": "i20" if Supply.holds_out(w, int(isle.at)) == 2 else "i42"}])
 	if data.start == "runway":
 		steps.append({"air": true})
+	if plan == "drill":
+		steps.remove_at(steps.size() - 1)             # (nobody is afraid for the island)
+		data["steps"] = steps + [{"goal": "SINK THE PRACTICE SHIPS"}, {"repelled": true}, {"wait": 1.5}, {"win": true}]
+		return
 	steps.append_array([{"goal": "SINK THE LANDING SHIPS"}, {"repelled": true}, {"wait": 1.0}, {"say": "i23"}])
 	if plan != "guns":
 		steps.append({"land": true})
 	data["steps"] = steps + [{"win": true}]
+
+
+## A supply run: ours on tonight's route, or theirs to an island at the front. Now and then it flies; where there is no open water, always.
+static func _run(w: Isles, plan: String, i: int, home: int) -> void:
+	var ours := plan == "escort"
+	var from := i if ours else Supply.feeds(w, i)
+	var to := int(w.d.isles[i].route) if ours else i
+	var a := Stage.site_at(w.d.isles[from].site)
+	var b := World.near(Stage.site_at(w.d.isles[to].site), a)
+	var lane := Convoy.lane(a, b)
+	var air := lane.is_empty() or posmod(hash([int(w.d.seed), int(w.d.day), i, plan]), 3) == 0
+	if air:
+		var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+		var mid := Vector3(a.x + b.x, 0, a.z + b.z) * 0.5
+		lane = [mid - dir * Convoy.SKY * 0.5, mid + dir * Convoy.SKY * 0.5]
+	var guns := float(w.d.isles[to if not ours else i].guns) if not ours else clampf(0.30 + 0.05 * int(w.d.day) + 0.08 * (int(w.d.no) - 1), 0.3, 0.9)
+	data["spot"] = [(lane[0].x + lane[1].x) * 0.5, (lane[0].z + lane[1].z) * 0.5]
+	data["name"] = "CONVOY TO %s" % w.title(to)
+	data["best"] = "condor" if not air else "peregrine"
+	data["skill"] = clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.7)
+	data.isle["run"] = {"from": from, "to": to, "air": air, "lane": lane, "n": 4 if ours or guns > 0.45 else 3, "guns": guns}
+	if i != home:                                     # (from out there it is an island like the others)
+		data.isle.others.append([w.d.isles[i].site, int(w.d.isles[i].own), w.strip_ok(i)])
+	data["steps"] = [{"goal": "TAKE OFF" if data.start == "runway" else "FIND THE CONVOY"}, {"say": ("i52" if air else "i51") if ours else ("i48" if air else "i47")}]
+	if data.start == "runway":
+		data.steps.append({"air": true})
+	data.steps.append_array([{"goal": "FLY TO THE CONVOY"}, {"trip": 4000.0}, {"run": "ours" if ours else "theirs"},
+		{"goal": "BRING THEM THROUGH" if ours else ("SHOOT DOWN THE TRANSPORTS" if air else "SINK THE SUPPLY SHIPS")}, {"through": true}, {"wait": 1.0}, {"say": "i53" if ours else "i49"}, {"land": true}, {"win": true}])
 
 
 ## The big rocket, from the platforms off the shore of the launch island. In the war there is one try: whatever breaks is gone.

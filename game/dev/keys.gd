@@ -1,4 +1,4 @@
-extends "res://dev/keys_eyes.gd"
+extends "res://dev/keys_war.gd"
 ## Presses every control the way the player does (--keys pad | --keys keys) and checks that it did its job. --shots DIR takes a
 ## picture of each screen.
 
@@ -574,7 +574,7 @@ func _isles() -> void:
 	var goal := s.chart.likely()
 	await _walk_to(goal)
 	await tap("ok")
-	check("ok shows what can be done", s.page == "orders" and s.items == Array(m.isles.plans(goal)) and s.sel == 0)
+	check("ok shows what can be done", s.page == "orders" and s.items == Array(m.isles.plans(goal)) + (["hunt"] if Supply.feeds(m.isles, goal) >= 0 else []) and s.sel == 0)
 	await tap("down")
 	check("down goes to the next plan", s.sel == 1 and s.chart.plan == 1)
 	await shot("orders")
@@ -625,7 +625,7 @@ func _isles() -> void:
 	check("LEAVE goes back to the map, and no day has passed", s.page == "isles" and s.chart.sel == goal and int(m.isles.d.day) == 1 and int(m.isles.d.flown) == 0)
 	await _walk_to(0)
 	await tap("ok")
-	check("at home: wait, build, or a new war", s.page == "orders" and s.items == ["wait", "build", Screens.GIVE_UP])
+	check("at home: wait, try the guns, build, or a new war", s.page == "orders" and s.items == ["wait", "drill", "build", Screens.GIVE_UP])
 	await shot("orders_home")
 	await tap("ok")
 	check("waiting lets a day go by", s.page == "isles" and int(m.isles.d.day) == 2 and int(m.isles.d.flown) == 0)
@@ -667,15 +667,6 @@ func _walk_to(goal: int) -> bool:
 	return m.screens.chart.sel == goal
 
 
-## Down (or up) to this row.
-func _row(what: String) -> void:
-	var s := m.screens
-	for i in 12:
-		if (s.fort.rows()[s.fort.sel] if s.page == "fort" else str(s.items[s.sel]) if s.sel < s.items.size() else "") == what:
-			return
-		await tap("down")
-
-
 ## Building on the map, routes, the rocket by command, a look from above, and a gun of his own.
 func _isles_built() -> void:
 	var s := m.screens
@@ -688,7 +679,7 @@ func _isles_built() -> void:
 	await _row("build")
 	await tap("ok")
 	var f := s.fort
-	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + 2)
+	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + Supply.FIELD.size() + 3)
 	await _row("coast")
 	await shot("fort")
 	await tap("ok")
@@ -820,6 +811,10 @@ func _isles_built() -> void:
 	await _way_there()
 	await _eyes()
 	await _aimed()
+	await _practice()
+	await _better()
+	await _land_there()
+	await _ranks()
 
 
 ## MAN THE GUNS: every kind of gun, how it turns, zooms and fires, and what happens when it is shot from under him.

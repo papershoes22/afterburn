@@ -12,13 +12,14 @@ const STEP := 40.0
 const ONE := Color(0.40, 0.78, 1.0, 0.30)        # one gun reaches this place ...
 const MORE := Color(1.0, 0.82, 0.30, 0.42)       # ... or two and more: crossfire
 const MINE := Color(0.75, 1.0, 0.72, 0.34)       # the one in his hand
-const TAKE := "take"              # the rows below the kinds
+const BETTER := "better"          # the rows below the kinds (and between them the runway and the hangars: Supply.FIELD)
+const TAKE := "take"
 const AUTO := "auto"
 
 var w: Isles
 var isle := 0
 var theirs := false               # seen from our satellite: only to look at
-var mode := "list"                # "list", "place" or "take"
+var mode := "list"                # "list", "place", "take" or "better"
 var sel := 0
 var spot := Vector2.ZERO          # the cursor: metres from the middle of the runway
 var held := 0.0                   # how long he has been pushing it
@@ -29,7 +30,7 @@ var says_col := Pix.PAPER
 var chart: ColorRect
 var at := Vector2.ZERO
 var beside := Vector2.ZERO
-var posts: Array = []             # [kind, place]
+var posts: Array = []             # [kind, place, how good]
 var stands: Array = []            # theirs: [what, east, south, turned by]
 var ways: Array = []
 var fire: Array = []              # seconds under fire on each of them
@@ -103,6 +104,8 @@ func rows() -> Array[String]:
 	var out: Array[String] = []
 	if not theirs:
 		out.assign(Supply.ORDER)
+		out.append(BETTER)
+		out.append_array(Supply.FIELD.keys())
 		out.append_array([TAKE, AUTO])
 	return out
 
@@ -122,7 +125,7 @@ func steer(dt: float, step: Vector2i, push: Vector2, ok: bool, no: bool) -> bool
 			if ok:
 				_pick(rows()[sel])
 		"place": _hold(dt, push, ok, no)
-		"take": _choose(step, ok, no)
+		"take", "better": _choose(step, ok, no)
 	return true
 
 
@@ -137,14 +140,24 @@ func _pick(what: String) -> void:
 		Supply.let_command(w, not w.d.auto)
 		_tell("COMMAND BUILDS AND SENDS FROM NOW ON" if w.d.auto else "FROM NOW ON YOU BUILD YOURSELF", Pix.GREEN)
 		Snd.play("accept", -8.0)
-	elif what == TAKE:
-		if posts.is_empty():
-			_tell("THERE IS NOTHING HERE YET")
+	elif what == TAKE or what == BETTER:
+		mode = what
+		if _ones().is_empty():
+			mode = "list"
+			_tell("THERE IS NOTHING HERE YET" if posts.is_empty() or what == TAKE else "NO GUN HERE CAN GET ANY BETTER")
 			Snd.play("empty", -6.0)
 			return
-		mode = "take"
-		spot = posts[0][1]
+		spot = posts[_ones()[0]][1]
 		Snd.play("accept", -8.0)
+	elif Supply.FIELD.has(what):
+		var why := Supply.why_not_field(w, isle, what)
+		if why == "" and Supply.extend(w, isle, what):
+			Snd.play("clunk", -4.0, 0.9)
+			_tell("%s: %s" % [Supply.FIELD[what].name, Supply.FIELD[what].text[int(w.d.isles[isle][what]) - 1].to_upper()], Pix.GREEN)
+			_look_again()
+		else:
+			_tell(why)
+			Snd.play("empty", -6.0)
 	else:
 		var why := Supply.why_not(w, isle, what)
 		if why != "":
@@ -191,13 +204,18 @@ func _hold(dt: float, push: Vector2, ok: bool, no: bool) -> void:
 			Snd.play("empty", -6.0)
 
 
-## Taking something down: from one to the next in that direction.
+## Which of the posts the cursor can go to: all of them to take one down, guns that aren't at their best to make one better.
+func _ones() -> Array:
+	return range(posts.size()).filter(func(i: int) -> bool: return mode != BETTER or Supply.UP.has(posts[i][0]) and int(posts[i][2]) < Supply.BEST)
+
+
+## Taking something down or making it better: from one to the next in that direction.
 func _choose(step: Vector2i, ok: bool, no: bool) -> void:
 	var now := _nearest(spot)
 	if step != Vector2i.ZERO:
 		var least := 1e12
 		var to := now
-		for i in posts.size():
+		for i: int in _ones():
 			var d: Vector2 = posts[i][1] - posts[now][1]
 			var on := d.dot(Vector2(step))
 			if i != now and on > 1.0 and on + absf(d.dot(Vector2(-step.y, step.x))) * 1.7 < least:
@@ -208,6 +226,19 @@ func _choose(step: Vector2i, ok: bool, no: bool) -> void:
 	if no:
 		mode = "list"
 		Snd.play("move", -10.0, 0.8)
+	elif ok and mode == BETTER:
+		var why := Supply.why_not_better(w, isle, now)
+		if why == "":
+			Cover.settle(w, isle)
+		if why == "" and Supply.improve(w, isle, now):
+			Snd.play("clunk", -4.0, 0.9)
+			_look_again()
+			_tell("%s: LEVEL %d OF %d" % [Supply.KINDS[posts[now][0]].name, int(posts[now][2]), Supply.BEST], Pix.GREEN)
+			if _ones().is_empty():                    # (otherwise straight on to the next one)
+				mode = "list"
+		else:
+			_tell(why)
+			Snd.play("empty", -6.0)
 	elif ok:
 		_tell("%s TAKEN DOWN" % Supply.KINDS[posts[now][0]].name, Pix.PAPER)
 		Cover.settle(w, isle)                         # (the others stay where they are)
@@ -218,9 +249,9 @@ func _choose(step: Vector2i, ok: bool, no: bool) -> void:
 
 
 func _nearest(p: Vector2) -> int:
-	var best := 0
-	for i in posts.size():
-		if (posts[i][1] as Vector2).distance_squared_to(p) < (posts[best][1] as Vector2).distance_squared_to(p):
+	var best := -1
+	for i: int in _ones():
+		if best < 0 or (posts[i][1] as Vector2).distance_squared_to(p) < (posts[best][1] as Vector2).distance_squared_to(p):
 			best = i
 	return best
 
@@ -368,6 +399,10 @@ func _draw() -> void:
 	for i in posts.size():
 		var dark: bool = int(Supply.KINDS[posts[i][0]].power) < 0 and not Supply.lit(w, isle)
 		icon(posts[i][0], dot(posts[i][1]), Color(0.50, 0.52, 0.58) if dark and fmod(t, 1.0) < 0.6 else WarMap.BLUE)
+	for p: Array in posts:                            # better ones have gold marks under them, on top of everything
+		for k in int(p[2]) - 1:
+			draw_rect(Rect2(dot(p[1]) + Vector2(-4 + k * 5, 5), Vector2(5, 4)), Color(0.04, 0.05, 0.09, 0.9))
+			draw_rect(Rect2(dot(p[1]) + Vector2(-3 + k * 5, 6), Vector2(3, 2)), Pix.GOLD)
 	if mode != "list":
 		_cursor()
 	Pix.panel(self, Rect2(beside - Vector2(0, 2), Vector2(SIDE, WIDE + 4)), Color(0.05, 0.06, 0.11, 0.96))
@@ -425,6 +460,8 @@ func _cursor() -> void:
 		var ok := Cover.why_not(w.d.isles[isle].site, kind, spot, posts) == ""
 		col = Pix.GREEN if ok else Pix.RED
 		icon(kind, p, col)
+	elif mode == BETTER:
+		col = Pix.GREEN if Supply.why_not_better(w, isle, _nearest(spot)) == "" else Pix.RED
 	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var e := p + s * (8.0 + roundf(absf(sin(t * 4.0)) * 2.0))
 		draw_rect(Rect2(e.x - (0.0 if s.x < 0 else 3.0), e.y, 4, 1), col)
@@ -463,21 +500,23 @@ func _list(p: Vector2) -> void:
 		var on := i == sel
 		var what := all[i]
 		if on:
-			draw_rect(Rect2(p.x - 3, y - 2, SIDE - 10, 12), Color(Pix.FIRE, 0.92 if mode == "list" else 0.45))
+			draw_rect(Rect2(p.x - 3, y - 2, SIDE - 10, 11), Color(Pix.FIRE, 0.92 if mode == "list" else 0.45))
 		var col := Color.WHITE if on else Pix.PAPER
 		if what == TAKE:
 			Pix.text(self, Vector2(p.x, y), "TAKE SOMETHING DOWN", col)
 		elif what == AUTO:
 			Pix.text(self, Vector2(p.x, y), "COMMAND BUILDS", col)
 			Pix.text(self, Vector2(p.x + SIDE - 16, y), "YES" if w.d.auto else "NO", col, 1, 2)
+		elif what == BETTER:
+			Pix.text(self, Vector2(p.x, y), "MAKE A GUN BETTER", col)
+		elif Supply.FIELD.has(what):
+			var n := int(w.d.isles[isle][what])
+			var costs: Array = Supply.FIELD[what].cost
+			_price(Vector2(p.x, y), Supply.FIELD[what].name, "%d/%d" % [n, costs.size()], int(costs[n]) if n < costs.size() else 0, Supply.why_not_field(w, isle, what) == "", on)
 		else:
 			var k: Dictionary = Supply.KINDS[what]
-			var can := Supply.why_not(w, isle, what) == ""
-			Pix.text(self, Vector2(p.x, y), k.name, col if can or on else Pix.DIM)
-			Pix.text(self, Vector2(p.x + 112, y), "%d/%d" % [Supply.many(w, isle, what), k.most], col if on else Pix.DIM, 1, 1)
-			Pix.text(self, Vector2(p.x + SIDE - 16, y), "%d" % k.cost, (Pix.GOLD if can else Pix.RED) if not on else Color.WHITE, 1, 2)
-			_crate(Vector2(p.x + SIDE - 31, y), Color(1, 1, 1, 0.9) if on else Pix.GOLD)
-		y += 13.0
+			_price(Vector2(p.x, y), k.name, "%d/%d" % [Supply.many(w, isle, what), k.most], int(k.cost), Supply.why_not(w, isle, what) == "", on)
+		y += 11.0
 	y += 3.0
 	draw_rect(Rect2(p.x, y, SIDE - 16, 1), Color(Pix.FIRE, 0.8))
 	y += 6.0
@@ -486,7 +525,14 @@ func _list(p: Vector2) -> void:
 			Pix.text(self, Vector2(p.x, y), l, says_col)
 			y += 10.0
 		return
-	var text: String = {TAKE: "All its crates but one come back.", AUTO: "Command builds and sends supplies every night. As soon as you build something yourself, it stops."}.get(all[sel], "")
+	var text: String = {TAKE: "All its crates but one come back.", AUTO: "Command builds and sends supplies every night. As soon as you build something yourself, it stops.",
+		BETTER: "A better gun loads faster, aims better and takes more hits. Two steps for each: 1 crate for flak, 2 and 3 for the others."}.get(all[sel], "")
+	if Supply.FIELD.has(all[sel]):
+		text = Supply.FIELD[all[sel]].text[int(w.d.isles[isle][all[sel]])]
+	if mode == BETTER:
+		var one: Array = posts[_nearest(spot)]
+		var to := int(one[2]) + 1
+		text = "%s: level %d of %d for %d crate%s. It loads %d%% faster than a new one and takes %s." % [Supply.KINDS[one[0]].name, to, Supply.BEST, Supply.UP[one[0]][to], "" if int(Supply.UP[one[0]][to]) == 1 else "s", roundi(Supply.RATE[to] * 100.0 - 100.0), "half as much again" if to == 2 else "twice as much"]
 	if Supply.KINDS.has(all[sel]):
 		var k: Dictionary = Supply.KINDS[all[sel]]
 		text = k.text
@@ -499,6 +545,15 @@ func _list(p: Vector2) -> void:
 		if y < beside.y + WIDE - 8.0:
 			Pix.text(self, Vector2(p.x, y), l, Color(0.86, 0.88, 0.94) if mode == "list" else Pix.PAPER)
 		y += 10.0
+
+
+## One line of the list: what, how many there are, what one more costs (0 = there is no more).
+func _price(p: Vector2, what: String, have: String, cost: int, can: bool, on: bool) -> void:
+	Pix.text(self, p, what, Color.WHITE if on else (Pix.PAPER if can else Pix.DIM))
+	Pix.text(self, p + Vector2(112, 0), have, Color.WHITE if on else Pix.DIM, 1, 1)
+	if cost > 0:
+		Pix.text(self, p + Vector2(SIDE - 16, 0), str(cost), (Pix.GOLD if can else Pix.RED) if not on else Color.WHITE, 1, 2)
+		_crate(p + Vector2(SIDE - 31, 0), Color(1, 1, 1, 0.9) if on else Pix.GOLD)
 
 
 func _crate(p: Vector2, col: Color) -> void:

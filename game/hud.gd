@@ -415,8 +415,12 @@ func _corner(c: Control, w: float) -> void:
 		var low: bool = g.hull < g.plane.hull * 0.35
 		Pix.bar(c, Vector2(36, 8), 11, g.hull / float(g.plane.hull), Pix.RED if low and fmod(seen, 0.4) < 0.25 else (Pix.FIRE if low else Pix.PAPER))
 		Pix.text(c, Vector2(8, 17), "JETS", Pix.DIM)
-		for i in 3:
-			_mini_jet(c, Vector2(39 + i * 11, 20), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
+		if int(g.data.get("jets", 3)) > 3:            # (from an island with bigger hangars)
+			_mini_jet(c, Vector2(39, 20), Pix.FIRE if g.jets > 0 else Color(0.22, 0.24, 0.31))
+			Pix.text(c, Vector2(47, 17), "%d/%d" % [g.jets, int(g.data.jets)], Pix.PAPER)
+		else:
+			for i in 3:
+				_mini_jet(c, Vector2(39 + i * 11, 20), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
 		Pix.text(c, Vector2(93, 17), "K%d" % g.kills, Pix.PAPER, 1, 2)
 	var t := g.goal_text
 	var right := w - 5
@@ -487,13 +491,13 @@ func _corner(c: Control, w: float) -> void:
 ## Our landing ships and transports, or how many of theirs have got through. Returns where the next line goes.
 func _landing(c: Control, y: float) -> float:
 	var b := g.beach
-	if b.on == "landing":
+	if b.on in ["landing", "convoy"]:
 		for i in b.ships.size():
 			Pix.text(c, Vector2(8, y), "SHIP %d" % (i + 1), Pix.BLUE if b.fate[i] != "lost" else Pix.DIM)
 			if b.fate[i] == "":
 				Pix.bar(c, Vector2(48, y + 1), 10, b.ships[i].hp / b.ships[i].full, Pix.BLUE)
 			else:
-				Pix.text(c, Vector2(48, y), "ASHORE" if b.fate[i] == "ashore" else "LOST", Pix.GREEN if b.fate[i] == "ashore" else Pix.RED)
+				Pix.text(c, Vector2(48, y), "ASHORE" if b.fate[i] == "ashore" else ("THROUGH" if b.fate[i] == "through" else "LOST"), Pix.GREEN if b.fate[i] != "lost" else Pix.RED)
 			y += 10.0
 	elif b.on == "invasion" and b.fate.count("ashore") > 0:
 		Pix.text(c, Vector2(8, y), "ASHORE  %d OF %d" % [b.fate.count("ashore"), b.lose_at()], Pix.RED)
@@ -844,11 +848,13 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 	var y := h - 37.0
 	Pix.panel(c, Rect2(w - 97, y - 4, 93, 35), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 	Pix.text(c, Vector2(w - 92, y), Post.GUNS[p.gun.type].name, Pix.PAPER)
+	for i in p.gun.level - 1:
+		c.draw_rect(Rect2(w - 11 - i * 5, y + 2, 3, 3), Pix.GOLD)
 	if p.gun.type == "flak":
 		Pix.text(c, Vector2(w - 92, y + 10), "HEAT", Pix.DIM)
 		Pix.bar(c, Vector2(w - 62, y + 11), 10, g.heat, Pix.RED if g.jammed else Pix.GOLD)
 	else:
-		var all := Post.LOAD_S if p.gun.type == "coast" else Post.MISSILE_S
+		var all := p.load_s()
 		Pix.text(c, Vector2(w - 92, y + 10), "LOAD", Pix.DIM)
 		Pix.bar(c, Vector2(w - 62, y + 11), 10, clampf(1.0 - p.wait / all, 0.0, 1.0), Pix.GREEN if ready else Pix.GOLD)
 	Pix.text(c, Vector2(w - 92, y + 20), "%d GUNS LEFT" % p.usable().size() if p.usable().size() > 1 else "THE LAST GUN", Pix.DIM if p.usable().size() > 1 else Pix.RED)
@@ -1018,10 +1024,10 @@ func _marks(c: Control) -> void:
 			elif f.side == 1:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
 			elif d > 60.0 and not f.mode in ["parked", "ashore"]:
-				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if f.type != "lander" else "SHIP %d" % (g.beach.ships.find(f) + 1), Color(col, 0.8), 1, 1)      # (the number of its bar)
+				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if not f.type in ["lander", "freighter", "airlift"] else "SHIP %d" % (g.beach.ships.find(f) + 1), Color(col, 0.8), 1, 1)      # (the number of its bar)
 		elif f == his:
 			_edge(c, p, Color.WHITE, w, base_y, 8.0)
-		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
+		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander", "freighter", "airlift"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.meant(g.goal_of) else 4.0)
 	for m in g.rockets:
 		if not m.mine and not m.lost and m.target == g.player and fmod(seen, 0.2) < 0.13:
@@ -1234,6 +1240,7 @@ func _binoculars(c: Control, w: float, h: float) -> void:
 	Pix.text(c, Vector2(o.x, h - 57), "ZOOM %d   %s %03d" % [roundi(s.power), AirMap.compass(Vector2(d.x, d.z)), posmod(roundi(rad_to_deg(atan2(d.x, -d.z))), 360)], Pix.PAPER, 1, 1)
 	if s.since < 6.0:
 		Pix.text(c, Vector2(o.x, h - 14), "R STICK: LOOK   DPAD UP DOWN: ZOOM   Y: BACK" if Main.by_pad else "MOUSE: LOOK   WHEEL: ZOOM   V: BACK", Color(Pix.DIM, 0.95), 1, 1)
+	var pointed := false
 	for q: Dictionary in AirMap.airfields(g):
 		if float(q.far) > 16000.0:
 			continue
@@ -1249,7 +1256,8 @@ func _binoculars(c: Control, w: float, h: float) -> void:
 			Pix.text(c, Vector2(x, up + 10.0), say, col.lightened(0.25), 1, 1)
 			for i in 5:                               # an arrow down to it
 				c.draw_rect(Rect2(roundf(p.x) - 4.0 + i, maxf(p.y - 13.0, up + 21.0) + i, 9.0 - i * 2.0, 1), col.lightened(0.25))
-		elif q.home:
+		elif q.home and not pointed:                  # (only to the nearest)
+			pointed = true
 			var l := (g.cam.global_basis.inverse() * (at - g.cam.position)).normalized()
 			var left := l.x < 0.0
 			Pix.text(c, Vector2(12.0 if left else w - 12.0, h * 0.44), ("< %s %s" if left else "%s %s >") % [q.name, AirMap.km(q.far)], col.lightened(0.25), 1, 0 if left else 2)

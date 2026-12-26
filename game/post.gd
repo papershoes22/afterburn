@@ -187,6 +187,11 @@ func _turn_it() -> void:
 		n.global_basis = Basis.looking_at(dir(), Vector3.UP).scaled_local(Vector3.ONE * s * float(gun.t.size))
 
 
+## How long this gun takes to load: a better one is quicker.
+func load_s() -> float:
+	return (LOAD_S if gun.type == "coast" else MISSILE_S) / Supply.RATE[gun.level]
+
+
 func _flak(dt: float) -> void:
 	g.heat = maxf(g.heat - dt * (0.40 if not g.pad.fire or g.jammed else 0.0), 0.0)
 	if g.jammed and g.heat < 0.35:
@@ -215,7 +220,7 @@ func _flak(dt: float) -> void:
 	s.pos = g.player.position + b * Vector3(1.5 if count % 2 else -1.5, -3.6, -7.0)
 	s.vel = (way + Fx.anywhere() * 0.004).normalized() * Stage.GUN_FAST
 	s.life = 2.0
-	s.dmg = 6.5
+	s.dmg = 6.5 * Supply.RATE[gun.level]
 	s.by = "post"
 	s.fat = 0.7
 	s.tall = 12.0
@@ -231,8 +236,8 @@ func _coast() -> void:
 		return
 	if wait > 0.0:
 		return
-	wait = LOAD_S
-	loaded[gun] = g.clock + LOAD_S
+	wait = load_s()
+	loaded[gun] = g.clock + wait
 	g.fired += 1
 	g.used["postfire"] = true
 	var from := muzzle(gun, dir())
@@ -253,8 +258,8 @@ func _launcher() -> void:
 		gap_t = 0.5
 		Snd.play("empty", -10.0)
 		return
-	wait = MISSILE_S
-	loaded[gun] = g.clock + MISSILE_S
+	wait = load_s()
+	loaded[gun] = g.clock + wait
 	g.fired += 1
 	g.landed += 1
 	g.used["postfire"] = true
@@ -398,7 +403,7 @@ func gone() -> void:
 		return
 	gun = null
 	g.seats.at = "pilot"
-	g.lose("i33")
+	g.lose("i33" if not g.beach.drill() else "i46")
 
 
 ## [place, basis, field of view]
