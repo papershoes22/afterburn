@@ -194,7 +194,7 @@ def heron():
     for s in (-1, 1):
         p.box(s * 1.165, 2.36, .30, .035, .62, .66, DARKER)                                    # the side doors and their windows
         p.box(s * 1.186, 2.36, .36, .02, .48, .46, GLASS, .5)
-        p.box(s * .78, 4.02, -.70, .50, .34, .22, GLASS, .5)                                     # the windows at their feet
+        p.slab([(s * .705, 4.20, -.64, .07), (s * .880, 3.80, -.58, .07), (s * .790, 3.80, -.84, .07), (s * .627, 4.20, -.86, .07)][::s], GLASS, .5, (1, 0, 0))      # the windows at their feet
         # ---- the cabin: an open door, dark inside, benches and a lamp, the gunner's gun
         p.box(s * 1.150, .18, .02, .12, 1.92, 1.48, RUBBER)
         p.box(s * 1.212, .18, .80, .05, 2.10, .09, DARKER)
@@ -339,24 +339,69 @@ def osprey():
 
 
 def door_gun():
-    """What a door gunner sees of his own gun: six barrels in a ring, two handles, a belt of rounds. (seats.gd hangs it before the camera.)"""
+    """What a door gunner sees of the gun: six barrels in a ring, two handles, a chute full of rounds. (seats.gd hangs it before the camera.)"""
+    IRON, DULL = (.150, .160, .172), (.235, .245, .255)
     p = Part('door_gun')
-    p.loft([(-.55, .10, .11, .11, 0, -.42), (-1.20, .115, .12, .12, 0, -.42), (-1.24, .09, .09, .09, 0, -.42)][::-1], SMOKE, .75, 12)
+    z = -.37
     for k in range(6):
-        c, s = math.cos(k * math.pi / 3), math.sin(k * math.pi / 3)
-        bar(p, (c * .055, 1.24 - .1, -.42 + s * .055), (c * .055, 2.70, -.42 + s * .055), .019, STEEL)
-    for y in (1.75, 2.45):
-        p.tube(0, -.42, y, y + .07, .085, .085, SMOKE, .75, 12)
-    p.tube(0, -.42, .45, 1.22, .115, .105, (.16, .17, .18), .75, 12)
-    p.box(0, .62, -.27, .20, .34, .12, SMOKE)
+        c, s = math.cos(k * math.pi / 3 + .5), math.sin(k * math.pi / 3 + .5)
+        bar(p, (c * .052, 1.22, z + s * .052), (c * .052, 2.62, z + s * .052), .0165, STEEL)
+    for y, r in ((1.70, .080), (2.18, .076), (2.54, .074)):
+        p.tube(0, z, y, y + .055, r, r, IRON, .75, 14)
+    p.loft([(1.30, .072, .072, .072, 0, z), (1.24, .092, .092, .092, 0, z), (1.04, .096, .096, .096, 0, z), (1.00, .082, .082, .082, 0, z)][::-1], IRON, .8, 16)
+    for k in range(3):                                  # ribs of the housing
+        p.tube(0, z, 1.07 + k * .055, 1.09 + k * .055, .102, .102, DULL, .75, 16)
+    p.loft([(.76, .062, .060, .070, 0, z), (.80, .078, .072, .082, 0, z), (.96, .078, .072, .082, 0, z), (1.00, .070, .066, .074, 0, z)], DULL, .85, 14, 3.4)
+    p.tube(-.075, z + .075, .80, 1.06, .036, .036, IRON, .8, 12)                                     # the motor that turns them
+    p.box(0, .755, z, .115, .02, .10, IRON)
+    p.box(-.028, .744, z + .020, .020, .012, .020, CRIMSON, 0.0)
+    p.box(.028, .744, z + .020, .020, .012, .020, (.24, .62, .30), 0.0)
     for s in (-1, 1):
-        bar(p, (s * .07, .46, -.42), (s * .15, .34, -.38), .022, SMOKE)
-        bar(p, (s * .15, .34, -.44), (s * .15, .34, -.26), .026, RUBBER)
-    for k in range(7):                                  # the belt
-        a = k * .24
-        p.box(.16 + .13 * math.sin(a), .70, -.40 - .17 * k * .62, .16, .055, .05, (.72, .52, .20))
-    p.box(0, .60, -.60, .08, .24, .26, STEEL)
-    p.box(0, .92, -.285, .012, .012, .10, CRIMSON)
+        bar(p, (s * .050, .77, z - .03), (s * .120, .665, z - .03), .013, STEEL)
+        bar(p, (s * .050, .77, z + .04), (s * .120, .665, z + .06), .013, STEEL)
+        bar(p, (s * .122, .66, z - .075), (s * .122, .66, z + .085), .021, RUBBER)
+    at = None
+    for k in range(13):                                 # the chute, down to the box, one round showing in every link
+        a = k / 12
+        x, y, h = .085 + .43 * a, .90 - .05 * math.sin(a * 3.1), z - .02 + .10 * math.sin(a * 2.3) - .48 * a * a
+        if at:
+            bar(p, at, (x, y, h), .030, IRON if k % 2 else DULL)
+            bar(p, (x, y - .055, h + .012), (x, y + .055, h + .012), .010, (.86, .62, .22))
+        at = (x, y, h)
+    p.box(.55, .86, -1.00, .26, .34, .30, (.30, .32, .22))
+    p.box(.55, .86, -.845, .27, .35, .02, DULL)
+    bar(p, (0, 1.02, z - .09), (0, 1.06, -1.10), .030, IRON)                                          # what it turns on
+    for s in (-1, 1):
+        bar(p, (s * .105, 1.12, z), (0, 1.05, z - .20), .017, DULL)
+    p.box(0, 1.26, z + .104, .008, .010, .026, (.80, .52, .18), 0.0)
+    for s in (-1, 1):
+        p.box(s * .030, .90, z + .098, .008, .012, .040, IRON)
+
+
+def door_frame():
+    """The open door round the gunner, as seen from inside: it stays with the helicopter while the gunner turns. y points out of the door."""
+    WALL, FRAME, EDGE = (.175, .195, .170), (.265, .290, .250), (.64, .46, .13)
+    p = Part('door_frame')
+    y, x = .50, 1.50                                    # (so close and so wide that it never stands before the sight: Seats.DOMES, side)
+    p.box(0, y, .72, 2 * x + .5, .16, .16, FRAME, 1.0)
+    bar(p, (-x - .2, y + .11, .62), (x + .2, y + .11, .62), .022, STEEL)
+    p.box(0, y, -1.10, 2 * x + .5, .20, .12, FRAME, 1.0)
+    for k in range(13):                                 # the edge nobody should step over
+        p.box(-1.26 + k * .21, y - .085, -1.035, .10, .035, .012, EDGE)
+    for s in (-1, 1):
+        p.box(s * (x + .06), y, -.19, .12, .16, 1.72, FRAME, 1.0)
+        p.box(s * (x + .62), y - .12, -.19, 1.02, .10, 2.00, WALL, 1.0)
+        for k in range(4):
+            p.box(s * (x + .45), y - .175, -.85 + k * .42, .66, .012, .020, FRAME)
+        p.box(s * (x + .26), y - .185, -.19, .020, .012, 1.7, FRAME)
+        for k in range(5):                              # rivets
+            p.box(s * (x + .06), y - .088, -.88 + k * .34, .026, .012, .026, STEEL)
+    bar(p, (-x + .03, y - .12, .28), (-x + .03, y - .12, -.12), .018, EDGE)                          # to hold on to
+    for h in (.28, -.12):
+        bar(p, (-x + .03, y - .12, h), (-x - .03, y - .06, h), .014, EDGE)
+    p.box(x - .03, y - .10, .10, .06, .05, .16, (.42, .13, .10))
+    bar(p, (x - .03, y - .12, .02), (x + .06, y - .22, -.72), .016, (.46, .16, .12))
+    p.box(-x - .20, y - .20, .40, .10, .04, .05, (1.2, .62, .22), 0.0)
 
 
 def make_all():
@@ -364,6 +409,7 @@ def make_all():
     heron()
     osprey()
     door_gun()
+    door_frame()
 
 
 def cabins(cabin):

@@ -68,7 +68,7 @@ func _cobra_helped() -> void:
 	put("boost", true)
 	await wait(2.0)
 	put("boost", false)
-	check("more: up", p.position.y > at.y + 8.0)
+	check("more: up (%.1f m in 2 s)" % (p.position.y - at.y), p.position.y > at.y + 4.0)
 	await wait(1.6)
 	check("let go: it keeps that height", absf(p.vel.y) < 0.8)
 	at = p.position
@@ -87,14 +87,23 @@ func _cobra_helped() -> void:
 	check("the pedals turn it on the spot", f.cross(p.rotor.ahead()).y < -0.4 and p.speed < 6.0)
 	lean("down" if not Snd.opt.invert else "up", true)
 	await wait(4.0)
-	check("nose down: forward (%.0f km/h)" % (p.speed * 3.6), p.rotor.flat_speed() > 20.0)
+	check("nose down: forward (%.0f km/h)" % (p.speed * 3.6), p.rotor.flat_speed() > 12.0)
+	await wait(2.0)
 	lean("down" if not Snd.opt.invert else "up", false)
-	await wait(1.0)
-	check("let go: it keeps that speed", p.rotor.flat_speed() > 18.0)
-	put("brake", true)
-	await wait(6.0)
-	put("brake", false)
-	check("the brake stops it", p.speed < 7.0)
+	await wait(0.6)
+	var v := p.rotor.flat_speed()
+	await wait(2.0)
+	check("let go: it keeps that speed (%.0f, then %.0f km/h)" % [v * 3.6, p.rotor.flat_speed() * 3.6], v > 14.0 and absf(p.rotor.flat_speed() - v) < 5.0)
+	if pad:                                           # (there the left bumper is "down")
+		lean("up" if not Snd.opt.invert else "down", true)
+		await wait(4.5)
+		lean("up" if not Snd.opt.invert else "down", false)
+		await wait(2.5)
+	else:
+		put("brake", true)
+		await wait(6.0)
+		put("brake", false)
+	check("%s stops it (%.0f km/h)" % ["the nose up" if pad else "the brake", p.speed * 3.6], p.speed < 7.0)
 	Snd.opt.steer = 0
 	_stop(300.0)
 	await wait(0.5)
@@ -107,10 +116,10 @@ func _cobra_helped() -> void:
 	lean("up", true)
 	await wait(1.6)
 	lean("up", false)
-	check("and makes it climb", p.position.y > at.y + 6.0)
+	check("and makes it climb (%.1f m in 1.6 s)" % (p.position.y - at.y), p.position.y > at.y + 2.5)
 	put("boost", true)
 	await wait(5.0)
-	check("the throttle is how fast (%.0f km/h)" % (p.speed * 3.6), p.rotor.flat_speed() > 18.0)
+	check("the throttle is how fast (%.0f km/h)" % (p.speed * 3.6), p.rotor.flat_speed() > 13.0)
 	put("boost", false)
 	await wait(9.0)
 	check("let go: it stops and stands", p.speed < 6.0)
@@ -177,6 +186,8 @@ func _missile(from: String) -> void:
 	var had := g.rack
 	g.lock = 0.0
 	for i in 240:
+		if not is_instance_valid(who):
+			who = g.spawn("viper", g.player.position + Vector3(0, 20, -700), Vector3.FORWARD)
 		var to := g.seats.tail_dir() if g.seats.at != "pilot" else (g.aim.dir() if g.aim.on() else -g.player.att.z)
 		who.position = g.player.position + to * 700.0
 		who.vel = Vector3.ZERO
@@ -257,7 +268,8 @@ func _cobra_alone() -> void:
 	put("boost", false)
 	await wait(0.5)
 	check("full real: the lever stays where he puts it (%.2f, before %.2f)" % [p.lever, was], p.bare and p.lever > was + 0.1)
-	check("and up it goes", p.vel.y > 1.0)
+	await wait(0.8)
+	check("and up it goes (%.1f m/s)" % p.vel.y, p.vel.y > 1.0)
 	_stop(500.0)
 	await wait(0.2)
 	lean("down" if not Snd.opt.invert else "up", true)

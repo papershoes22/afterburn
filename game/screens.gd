@@ -899,7 +899,9 @@ func _hovering() -> Array:
 	else:
 		out = [["dive", "Nose down: forward"], ["climb", "Nose up: slower, then backwards"], ["bank", "Lean sideways"], ["boost", "Up: more lift from the blades"], ["less", "Down. Let go: it keeps its height" if not Snd.full() else "Down: less lift. The lever stays"],
 			["rudder" if not Main.by_pad else "aim", "The pedals: turn the nose"]]
-	out.append_array([["brake", "Stop"], ["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["next", "Pick a target. The gunners take it first"],
+	if Snd.easy() or Snd.aims() or not Snd.full() and not Main.by_pad:      # (on a pad, and in full real, it stops by pulling its nose up)
+		out.append(["brake", "Stop"])
+	out.append_array([["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["next", "Pick a target. The gunners take it first"],
 		["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself: under the nose, at a door"], ["flap_down", "OSPREY: rotors up a step, to land and to stand"],
 		["flap_up", "OSPREY: rotors forward a step, to fly like a plane"]])
 	return out

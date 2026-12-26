@@ -42,6 +42,7 @@ void fragment() {
 	a *= mix(1.0, 0.72, r) * smoothstep(0.02, 0.10, r);
 	float tip = smoothstep(0.945, 0.955, r) * (1.0 - smoothstep(0.990, 1.0, r));
 	a = mix(a, max(a, 0.13) * 1.15, tip);
+	a *= mix(0.42, 1.0, smoothstep(8.0, 24.0, length(CAMERA_POSITION_WORLD - wp)));      // (who sits under it looks through it)
 	if (a * k < d) discard;
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	vec3 n = normalize(cross(dFdx(wp), dFdy(wp)));

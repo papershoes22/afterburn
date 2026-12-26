@@ -338,7 +338,7 @@ func _ball(c: Control) -> void:
 
 func _engines(c: Control) -> void:
 	_back(c, "ENGINES")
-	var n := maxi((g.plane.flames as Array).size(), 4)
+	var n := maxi((g.plane.flames as Array).size(), 4) if not g.plane.has("pods") else 2
 	var wide := 13.0 if n <= 4 else 7.0
 	for i in n:
 		var x := roundf(6.0 + i * 76.0 / n)

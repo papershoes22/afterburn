@@ -1,12 +1,13 @@
 extends Node
 ## Pictures of the player's planes with everything moving: clean, ready to land, stick over and back, seen from below.
-## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows; --big 3 = three times the size
+## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows; --big 3 = three times the size; --look 1 = the graphics level
 
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var out: String = a[a.find("--out") + 1]
 	var only: PackedStringArray = a[a.find("--only") + 1].split(",") if a.has("--only") else PackedStringArray()
+	Look.set_level(int(a[a.find("--look") + 1]) if a.has("--look") else 0)
 	var sv := SubViewport.new()
 	sv.size = Vector2i(520, 330) * (int(a[a.find("--big") + 1]) if a.has("--big") else 1)
 	sv.own_world_3d = true

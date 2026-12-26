@@ -124,9 +124,13 @@ static func shoot(game: Game, from: Vector3, dir: Vector3, dmg: float, far: floa
 	s.col = Color(1.0, 0.80, 0.42)
 	s.counts = his
 	s.by = "crew"
+	if his and seat == "chin":                        # (through the sight he would see nothing but his own tracers)
+		s.pos += dir * 35.0
+		s.life -= 35.0 / Stage.GUN_FAST
+		s.fat = 0.24
 	game.shots.append(s)
 	game.veil.noise(1.2)
-	if seat == "chin":
+	if seat == "chin" and not his:                    # (from behind his own sight it would hide what he shoots at)
 		game.fx.puff(from + dir * 5.0, game.player.vel, 1.2, 2.0, 0.045, Color(1.0, 0.86, 0.4), 5, 0.0, 0.01)
 	Snd.play("gun", (-9.0 if his else -15.0) + (2.0 if seat == "chin" else 0.0), randf_range(0.70, 0.76) if seat == "chin" else randf_range(1.05, 1.14))
 

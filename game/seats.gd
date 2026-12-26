@@ -23,8 +23,8 @@ const DOMES := {
 	"belly": {"name": "BELLY GUNNER", "side": 9.0, "low": -1.42, "high": 0.12, "ahead": true},
 	# ---- the helicopters. mid: which way he looks (0 = ahead, to the left), otherwise backwards
 	"chin": {"name": "GUNNER", "side": 1.92, "low": -0.87, "high": 0.37, "ahead": true, "mid": 0.0, "wide": 44.0, "close": 9.5},
-	"left": {"name": "LEFT DOOR", "side": 1.30, "low": -1.10, "high": 0.42, "ahead": false, "mid": PI * 0.5},
-	"right": {"name": "RIGHT DOOR", "side": 1.30, "low": -1.10, "high": 0.42, "ahead": false, "mid": -PI * 0.5},
+	"left": {"name": "LEFT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": PI * 0.5},
+	"right": {"name": "RIGHT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": -PI * 0.5},
 }
 const BOUNCES := 70               # so many rounds that glance off fly about at the same time
 
@@ -37,6 +37,7 @@ var pitch := 0.0
 var hold := 0.0                   # the height and the way the plane keeps meanwhile
 var course := Vector3.FORWARD
 var view: MeshInstance3D          # the tail guns before his eyes
+var door: MeshInstance3D          # the open door round a door gunner
 var kick := 0.0
 var gap_t := 0.0
 var fired := 0
@@ -117,6 +118,9 @@ func sit(where: String) -> void:
 	if view:                                          # (each seat has its own gun)
 		view.queue_free()
 		view = null
+	if door:
+		door.queue_free()
+		door = null
 	Snd.play("whoosh", -12.0, 1.2)
 	g.say_feed("PILOT'S SEAT" if at == "pilot" else ("GUNNER" if at == "guns" else str(DOMES[at].name)), Pix.PAPER)
 
@@ -266,6 +270,8 @@ func tick(dt: float) -> void:
 	if view:
 		view.visible = dome() and g.state == "fly" and since > 0.25
 		view.position = Vector3(0, 0, kick * 0.05)
+	if door:
+		door.visible = view.visible
 	var hot := 1.0 if at == "guns" and white and since > 0.35 and g.state == "fly" and not g.strike.watching else 0.0
 	RenderingServer.global_shader_parameter_set("thermal", hot)
 
@@ -358,6 +364,11 @@ func _beside(dt: float, k: Dictionary) -> void:
 		view = Models.make("door_gun", 1.0, 0.0, false)
 		view.layers = 1
 		g.cam.add_child(view)
+		door = Models.make("door_frame", 1.0, 0.0, false)
+		door.layers = 1
+		g.cam.add_child(door)
+	if door:                                          # (it turns with the machine, not with his head)
+		door.basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)).inverse() * p.pose() * Basis(Vector3.UP, float(k.mid))
 	gap_t -= dt
 	var gun_of: Dictionary = (g.plane.crew as Dictionary)[at]
 	if g.pad.fire and not g.jammed and gap_t <= 0.0:

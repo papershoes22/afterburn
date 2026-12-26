@@ -528,7 +528,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 	if g.player.rocket:
 		_rocket(c, w, h)
 		return
-	if g.player.rotor:
+	if g.player.rotor and g.pods.has():               # (between two planes the panel can be a moment ahead)
 		_helicopter(c, w, h)
 		return
 	var x := w - 78.0
@@ -580,7 +580,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 func _helicopter(c: Control, w: float, h: float) -> void:
 	var p := g.player
 	var x := w - 78.0
-	var y := h - 67.0
+	var y := h - 67.0 - (18.0 if g.hint_t > 0.0 and g.hint != "" else 0.0)      # (a tip needs the lowest line)
 	Pix.panel(c, Rect2(x - 5, y - 4, 79, 65), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 	Pix.text(c, Vector2(x, y), "SPD", Pix.DIM)
 	Pix.text(c, Vector2(x + 69, y), str(int(p.speed * 3.6)), Pix.PAPER, 1, 2)
@@ -600,7 +600,7 @@ func _helicopter(c: Control, w: float, h: float) -> void:
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 40 + (i / 4) * 5), clampf(g.rack - i, 0.0, 1.0))
 	Pix.text(c, Vector2(x, y + 38), "MSL", Pix.PAPER)
 	var one: bool = (g.plane.crew as Dictionary).size() == 1
-	Pix.text(c, Vector2(x, y + 51), "GUNNER" if one else "GUNNERS", Pix.DIM)
+	Pix.text(c, Vector2(x, y + 51), "GUNNER" if one else "GUNS", Pix.DIM)
 	Pix.text(c, Vector2(x + 69, y + 51), "HOLD" if g.crew.hold else ("FIRES" if g.crew.busy() else "LOOKS"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
 	if g.view == "top":
 		return
@@ -676,7 +676,17 @@ func _turret_sight(c: Control, w: float, h: float) -> void:
 	Pix.text(c, Vector2(x, y + 28), "MSL", Pix.DIM)
 	for i in int(g.plane.rack):
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 30 + (i / 4) * 5), clampf(g.rack - i, 0.0, 1.0))
-	Pix.text(c, Vector2(w * 0.5, h - 13), "GUNNER   %s: PILOT   %s: TURN, UP AND DOWN   %s: MISSILE" % [Main.key("seat"), Main.key("steer"), Main.key("rocket")], Color(Pix.DIM, 0.9), 1, 1)
+	_seat_line(c, w, h, "%s: PILOT  %s: TURN  %s: MISSILE" % [Main.key("seat"), Main.key("steer"), Main.key("rocket")])
+
+
+## What the keys do in this seat: between the map and the panel if there is room, above them if not.
+func _seat_line(c: Control, w: float, h: float, t: String) -> void:
+	var left := map.position.x + map.size.x + 6.0
+	var room := w - 86.0 - left
+	if Pix.wide(t) < room:
+		Pix.text(c, Vector2(roundf(left + room * 0.5), h - 13), t, Color(Pix.DIM, 0.95), 1, 1)
+	else:
+		Pix.text(c, Vector2(w * 0.5, minf(map.position.y, h - 60.0) - 12.0), t, Color(Pix.DIM, 0.95), 1, 1)
 
 
 ## How far away is what lies there: water, land or a wall. 0: only sky.
@@ -989,7 +999,7 @@ func _tail_sight(c: Control, w: float, h: float) -> void:
 	Pix.bar(c, Vector2(x + 24, y + 19), 9, g.heat, Pix.RED if g.jammed else Pix.GOLD)
 	var all := g.seats.all()
 	var after: String = all[(all.find(g.seats.at) + 1) % all.size()]
-	Pix.text(c, Vector2(w * 0.5, h - 13), "%s   %s: %s   %s: TURN AND CLIMB" % [Seats.DOMES[g.seats.at].name, Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name, Main.key("steer")], Color(Pix.DIM, 0.9), 1, 1)
+	_seat_line(c, w, h, "%s: %s  %s: TURN, CLIMB" % [Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name, Main.key("steer")])
 
 
 ## One of the guns on our own island: its sight, how it is loaded, and what stands beside it. (post.gd)
@@ -1636,6 +1646,8 @@ func _hint(c: Control, w: float, h: float) -> void:
 		g.hint = "podfire" if g.hint in ["bomb", "gun", "missile"] else "blades"
 	elif g.player.pods and g.hint == "gun":
 		g.hint = "crew"
+	if g.seats.dome() and g.hint in ["podfire", "blades", "crew", "steady", "lift"]:
+		g.hint = "tail"
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
@@ -1678,8 +1690,6 @@ func _hint(c: Control, w: float, h: float) -> void:
 		y = h - 34.0 if g.seats.at != "post" else h - 66.0
 	if g.trident.has():
 		y = h - 92.0
-	if g.player.rotor and not g.seats.gunning() and k < 0.35:      # (its panel is taller)
-		y = h - 90.0
 	if g.scoped() > 0.0:                              # inside the eyepiece, clear of its numbers
 		y = h * 0.62
 		if g.hint == "bomb":

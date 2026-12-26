@@ -5,7 +5,7 @@ extends Node
 ## quietly puts them away in time (assisted).
 
 const STEPS: Array[String] = ["UP", "COMBAT", "TAKE-OFF", "LANDING"]
-const ROOM: Array[float] = [51.0, 25.0, 0.0, 0.0]            # so fast the OSPREY has to be before its rotors go so far forward (m/s)
+const ROOM: Array[float] = [55.0, 36.0, 0.0, 0.0]            # so fast the OSPREY has to be before its rotors go so far forward (m/s)
 const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and 90 degrees down
 
 var g: Game

@@ -48,10 +48,13 @@ func play(game: Game, dt: float) -> void:
 		fly(g.middle, 80.0, 90.0)
 		return
 	if b.o.has("seat") and (g.plane.seats as Array).has(b.o.seat):
-		if g.seats.at != b.o.seat and g.seats.since > 1.5 and me.air_t > 5.0:
+		var who := _pick()                            # somebody has to be near, or he flies there first
+		var far := who.position.distance_to(me.position) if who else 1e9
+		var here := far < (1500.0 if g.seats.at != "pilot" else (1200.0 if b.o.seat == "chin" else 700.0))
+		if (g.seats.at != b.o.seat if here else g.seats.at != "pilot") and g.seats.since > 1.5 and me.air_t > 5.0:
 			p.seat = true
 			return
-		if g.seats.at == b.o.seat:
+		if g.seats.at != "pilot":
 			_shoot_from_the_seat()
 			return
 	_fight(dt)
@@ -383,7 +386,7 @@ func _tilts() -> bool:
 				step_t = 1.0
 			return false
 		var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()      # up, and the rotors over, a step at a time
-		if me.low > 28.0 and step_t <= 0.0 and not Snd.easy() and me.speed > [0.0, 58.0, 30.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:
+		if me.low > 28.0 and step_t <= 0.0 and not Snd.easy() and me.speed > [0.0, 60.0, 40.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:
 			p.flaps = -1
 			step_t = 2.2
 		p.more = 1.0
