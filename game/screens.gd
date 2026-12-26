@@ -159,6 +159,10 @@ func show_orders(at: Variant = 0) -> void:
 		list.erase("lift")
 		list.append("rocket")
 	if w.ours(i):
+		if not Supply.load_of(w, i, true).is_empty() and w.hit() != i:
+			list.append("escort")
+		if not list.has("guns") and w.d.isles[i].posts.any(func(p: Array) -> bool: return p[0] in ["flak", "coast"]):
+			list.append("drill")
 		list.append("build")
 		if not Supply.ways(w, i).is_empty():
 			list.append("send")
@@ -166,8 +170,11 @@ func show_orders(at: Variant = 0) -> void:
 			list.append("rebuild")
 		if w.hit() != i or w.count(Isles.OURS) == 1:      # (where they are coming there is enough to choose from)
 			list.append(GIVE_UP)
-	elif int(w.d.sky_ours) > 0:
-		list.append("above")
+	else:
+		if w.front(i) and Supply.feeds(w, i) >= 0:
+			list.append("hunt")
+		if int(w.d.sky_ours) > 0:
+			list.append("above")
 	_open("orders", list, at if at is int else maxi(list.find(at), 0))
 
 
@@ -436,7 +443,7 @@ func _give(what: String) -> void:
 
 func _fly_order() -> void:
 	Orders.give(m.isles, asked)
-	if asked.plan == "guns":                          # nobody needs a plane for that
+	if asked.plan in ["guns", "drill"]:               # nobody needs a plane for that
 		pick = Sorties.ISLE
 		m.game.plane = Planes.fleet([])[0]
 		m.fly(pick)

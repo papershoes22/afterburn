@@ -398,7 +398,7 @@ func gone() -> void:
 		return
 	gun = null
 	g.seats.at = "pilot"
-	g.lose("i33")
+	g.lose("i33" if not g.beach.drill() else "i46")
 
 
 ## [place, basis, field of view]

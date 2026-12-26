@@ -32,6 +32,8 @@ var posts: Array[Foe] = []        # what we have built, in the order of the isla
 var gear: Array[Foe] = []         # the oil field, the refinery, the launch site, the factory
 var escort: Foe                   # the destroyer that came along
 var out_of_power := false
+var runways := {}                 # site -> the runway we have built there, to look at (the one we land on now is game.strip)
+var look_t := 0.0
 var field_gun: Foe                # a coast gun the crews have pulled to the beach, only for this battle
 
 
@@ -112,6 +114,10 @@ func begin() -> void:
 				(m.material_override as ShaderMaterial).set_shader_parameter("ground_k", 1.0)
 			m.position = at + Vector3(0, 0.3, 0)
 			add_child(m)
+			if int(q[1]) == Isles.OURS:
+				runways[q[0]] = m
+	if isle.has("run"):                               # out at sea there is nothing to hoist one on
+		return
 	_flag("flag_x" if isle.plan in ["blind", "cut", "low", "raid"] else "flag")
 
 
@@ -130,6 +136,8 @@ func _flag(which: String) -> void:
 func step(s: Dictionary) -> bool:
 	if s.has("trip"):
 		return _trip(float(s.trip))
+	if s.has("run") or s.has("through"):              # a supply run
+		return g.convoy.step(s)
 	if s.has("ours"):
 		_our_posts()
 		return true
@@ -155,7 +163,7 @@ func step(s: Dictionary) -> bool:
 		return true
 	if s.has("repelled"):
 		g.goal_of = "invader"
-		if fate.count("") > 0 or fate.count("ashore") >= lose_at() or g.state != "fly":
+		if fate.count("") > 0 or (fate.count("ashore") >= lose_at() and not drill()) or g.state != "fly":
 			return false
 		held = true
 		due.clear()
@@ -370,7 +378,7 @@ func _send_theirs(s: Dictionary) -> void:
 	for i in int(s.invasion):
 		_ship("lander_x", lanes[i], far + 130.0 * (i % 3) - 130.0)
 		ships[i].cruise *= clampf(far / float(s.far), 0.5, 1.0)      # (where there is less water they take their time)
-		if g.data.isle.plan == "guns":                # one after another
+		if g.data.isle.plan in ["guns", "drill"]:     # one after another
 			ships[i].cruise *= 1.0 - 0.45 * i / float(s.invasion)
 		elif i >= 3:                                  # the fourth and those after it are a second wave: five at once were more than anybody could stop
 			ships[i].cruise *= 0.62
@@ -440,6 +448,57 @@ func _they_leave() -> void:
 				f.goal = off(room())
 
 
+## Every runway of ours that is whole: [site, where].
+func our_runways() -> Array:
+	var isle: Dictionary = g.data.get("isle", {})
+	if isle.is_empty():
+		return []
+	var me := g.player.position
+	var out := []
+	if not isle.nowhere:
+		out.append([g.data.home, World.near(Stage.site_at(g.data.home), me)])
+	for q: Array in isle.others:
+		if int(q[1]) == Isles.OURS and q[2] and q[0] != g.data.home:
+			out.append([q[0], World.near(Stage.site_at(q[0]), me)])
+	if g.data.near != g.data.home and not runway_gone() and (taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"]):
+		out.append([g.data.near, g.middle])
+	return out
+
+
+## Home is wherever we are nearest to: every runway of ours has a crew, bombs and fuel. (Not while we stand on one.)
+func _nearest_runway(dt: float) -> void:
+	look_t -= dt
+	if look_t > 0.0 or g.state != "fly" or g.player.wheels or g.seats.at == "post" or not g.data.has("isle") or rocket():
+		return
+	look_t = 0.6
+	var best := []
+	var least := Vector2(g.field.x - g.player.position.x, g.field.z - g.player.position.z).length() * 0.85      # (it does not change its mind halfway)
+	for q: Array in our_runways():
+		var off := Vector2((q[1] as Vector3).x - g.player.position.x, (q[1] as Vector3).z - g.player.position.z).length()
+		if off < least and q[0] != g.home_at:
+			least = off
+			best = q
+	if best.is_empty():
+		return
+	var was := g.home_at
+	if g.strip.visible:                               # the old one stays where it is, only somebody else draws it
+		if not runways.has(was):
+			var m := Models.make("airfield", 1.0, 0.0, false)
+			m.position = g.strip.position
+			add_child(m)
+			runways[was] = m
+		runways[was].position = g.strip.position
+		runways[was].visible = true
+	g.settle_home(best[0], best[1])
+	if runways.has(best[0]):
+		runways[best[0]].visible = false
+	if best[0] == g.data.near and taken:              # (their sheds still stand beside it)
+		g.strip.visible = false
+	if g.goal_of == "home":
+		g.goal_text = "LAND AT %s" % Sorties.home_name(g.home_at)
+	g.say_feed("NEAREST AIRFIELD: %s" % Sorties.home_name(g.home_at), Pix.BLUE)
+
+
 ## Nobody can land here: they bombed it, or we did.
 func runway_gone() -> bool:
 	if not g.data.isle.plan in ["blind", "cut", "low", "raid"]:
@@ -452,7 +511,8 @@ func runway_gone() -> bool:
 func tick(dt: float) -> void:
 	_crates(dt)
 	post.tick(dt)
-	if on == "":
+	_nearest_runway(dt)
+	if on in ["", "convoy"]:                          # (convoy.gd counts its own)
 		return
 	var goes_on := not g.state in ["won", "lost", "demo"]
 	age += dt
@@ -478,7 +538,7 @@ func tick(dt: float) -> void:
 		elif f.mode == "ashore":
 			fate[i] = "ashore"
 			_ashore(f)
-	if goes_on and on == "invasion" and not held and fate.count("ashore") >= lose_at():
+	if goes_on and on == "invasion" and not held and not drill() and fate.count("ashore") >= lose_at():
 		g.lose("i24" if not g.data.isle.last else "i26")
 
 
@@ -494,7 +554,7 @@ func _ashore(f: Foe) -> void:
 		f.side = 0                                    # it has done what it came for: nothing to shoot at any more
 		f.tag = ""
 		g.say_feed("THEY ARE ASHORE  %d OF %d" % [n, lose_at()], Pix.RED)
-		if n < lose_at():
+		if n < lose_at() and not drill():
 			_say_once("i22")
 
 
@@ -511,7 +571,7 @@ func _landed() -> bool:
 
 ## Whatever of ours their rounds can hit now.
 func exposed() -> Array[Foe]:
-	if on == "landing":
+	if on in ["landing", "convoy"]:
 		var some := afloat()
 		if is_instance_valid(escort) and escort.alive():
 			some.append(escort)
@@ -702,9 +762,16 @@ func _crates(dt: float) -> void:
 func reached() -> bool:
 	if rocket():
 		return g.trident.land_v > 0.0
+	if g.data.isle.has("run"):
+		return not g.convoy.ships.is_empty() and g.convoy.many("") == 0 and g.convoy.won()
 	if on != "" and fate.count("") == 0 and (fate.count("ashore") < lose_at() if on == "invasion" else fate.count("ashore") > 0):
 		return true
 	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0
+
+
+## Only practice?
+func drill() -> bool:
+	return g.data.isle.plan == "drill"
 
 
 ## Is this day about the big rocket?
@@ -719,7 +786,9 @@ func _in_ruins(type: String) -> bool:
 func outcome() -> String:
 	if rocket():
 		return ("THE SATELLITE IS UP" if g.data.isle.plan == "sat" else "THE CRATES ARE ON THEIR WAY") + (", THE BOOSTER IS LOST" if g.trident.land_v <= 0.0 else "")
-	return ("%s HOLDS" if on == "invasion" else ("%s IS OURS" if taken or on == "landing" else "%s: ORDER CARRIED OUT")) % g.data.name
+	if g.data.isle.has("run"):
+		return "THE CONVOY IS THROUGH" if g.data.isle.plan == "escort" else "THEIR CONVOY IS GONE"
+	return "PRACTICE IS OVER" if drill() else ("%s HOLDS" if on == "invasion" else ("%s IS OURS" if taken or on == "landing" else "%s: ORDER CARRIED OUT")) % g.data.name
 
 
 ## For Isles.after.
@@ -730,9 +799,12 @@ func report(won: bool) -> Dictionary:
 	if rocket():
 		out["up"] = g.trident.dropped
 		return out
+	if isle.has("run"):
+		return g.convoy.report(won)
 	if not isle.plan in ["blind", "cut", "low", "raid"]:
 		out.cut = g.base_hits >= 2
 		out["through"] = fate.count("ashore")
+		out.of = ships.size()
 		out["site"] = isle.gives != "" and _in_ruins(Cover.GEAR[isle.gives][0][0])
 		out["works"] = bool(isle.works) and _in_ruins("works")
 		var gone := []

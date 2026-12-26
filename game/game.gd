@@ -6,7 +6,7 @@ extends Stage
 
 
 const WAR_STEPS: Array[String] = ["siege", "town", "hives", "bots", "convoy", "shelter", "empty", "plenty", "seat", "raze", "hold", "until", "home", "flood", "dark"]
-const ISLE_STEPS: Array[String] = ["trip", "ours", "landing", "take", "invasion", "repelled", "bombed", "man"]
+const ISLE_STEPS: Array[String] = ["trip", "ours", "landing", "take", "invasion", "repelled", "bombed", "man", "run", "through"]
 
 
 # ---------------------------------------------------------------- starting
@@ -29,7 +29,7 @@ func begin(which: int) -> void:
 	world.set_day(data.day)
 	if data.has("clouds"):
 		world.raise_clouds(data.clouds)
-	middle = place_of(data.near)
+	middle = place_of(data.near) if not data.has("spot") else Vector3(data.spot[0], 0, data.spot[1])      # (a convoy is nowhere in particular)
 	settle_home(data.get("home", "field"), middle if data.has("isle") else Vector3.INF)
 	_crew_in()
 	if data.start == "runway":
@@ -103,6 +103,8 @@ func _crew_in() -> void:
 	add_child(siege)
 	beach = Beach.new(self)
 	add_child(beach)
+	convoy = Convoy.new(self)
+	add_child(convoy)
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -184,6 +186,7 @@ func tick(dt: float) -> void:
 	machines.tick(dt)
 	siege.tick(dt)
 	beach.tick(dt)
+	convoy.tick(dt)
 	war.tick(dt)
 	if flood:
 		flood.tick(dt)

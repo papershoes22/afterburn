@@ -6,6 +6,7 @@ extends Node
 func _ready() -> void:
 	add_child(World.new())
 	await get_tree().process_frame
+	_water()
 	var bad := 0
 	for site: String in Isles.NAMES:
 		var w := Isles.fresh(1, 5)
@@ -75,3 +76,19 @@ func _proofs() -> int:
 			wrong += 1
 			print("COVER WRONG on %s" % site)
 	return wrong
+
+
+## Between how many neighbours is there open water for a convoy? (Where there is none, it flies.)
+func _water() -> void:
+	var seas := 0
+	var pairs := 0
+	var slowest := 0
+	for n in 40:
+		var v := Isles.fresh(1, n * 31 + 2)
+		for l: Array in v.d.links:
+			var a := Stage.site_at(v.d.isles[int(l[0])].site)
+			var from := Time.get_ticks_msec()
+			pairs += 1
+			seas += int(not Convoy.lane(a, World.near(Stage.site_at(v.d.isles[int(l[1])].site), a)).is_empty())
+			slowest = maxi(slowest, Time.get_ticks_msec() - from)
+	print("COVER open water for a convoy: %d of %d pairs of islands, found in at most %d ms" % [seas, pairs, slowest])

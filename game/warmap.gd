@@ -165,6 +165,9 @@ func _draw() -> void:
 		_link(int(l[0]), int(l[1]))
 	for r: Array in Supply.routes(w):
 		_convoy(int(r[0]), int(r[1]))
+	for i in w.d.isles.size():                        # what feeds their islands at the front: we can go after it
+		if not w.ours(i) and w.front(i) and Supply.feeds(w, i) >= 0:
+			_convoy(Supply.feeds(w, i), i, true)
 	for i in w.d.isles.size():
 		if i != sel:
 			_island(i)
@@ -210,15 +213,15 @@ func _link(a: int, b: int) -> void:
 
 
 ## What is under way between two islands of ours: small crates, running from one to the other.
-func _convoy(a: int, b: int) -> void:
+func _convoy(a: int, b: int, theirs := false) -> void:
 	var p := dot(a)
 	var d := dot(b) - p
 	var many := maxi(int(d.length() / 26.0), 1)
-	var from := isle_has(a)
+	var from := isle_has(a) or theirs
 	for i in many:
 		var q := (p + d * ((i + fmod(t * 0.35, 1.0)) / many)).round()
 		draw_rect(Rect2(q - Vector2(2, 2), Vector2(5, 5)), DARK)
-		draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), Pix.GOLD if from else Color(0.55, 0.60, 0.70))
+		draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), (Color(1.0, 0.42, 0.34) if theirs else Pix.GOLD) if from else Color(0.55, 0.60, 0.70))
 
 
 ## Is there anything lying here that could leave?
@@ -550,6 +553,14 @@ func _where_from(it: String) -> Array:
 		if it == "lift":
 			out.append(["THEY COME DOWN ON %s" % w.title(Supply.lift_to(w)), Pix.GOLD])
 		return out
+	if it == "escort":
+		var all := Supply.load_of(w, sel, true)
+		for k: String in all[1]:
+			out.append(["%d %s TO %s" % [int(all[1][k]), k.to_upper(), w.title(all[0])], Pix.GOLD])
+	elif it == "hunt":
+		out.append(["THEY COME FROM %s" % w.title(Supply.feeds(w, sel)), Pix.GOLD])
+	if it == "drill":
+		return [["IT TAKES NO DAY", Pix.GREEN]]
 	if it == "guns":
 		out.append(["%d SHIPS, ONE MORE THAN USUAL" % (int(w.d.force) + 1), Pix.GOLD])
 		return out

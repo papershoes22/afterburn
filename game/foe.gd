@@ -81,6 +81,14 @@ const TYPES := {
 	"lander": {"part": "lander", "size": 1.6, "hp": 420, "grow": 3.0, "pts": 0, "go": [0.0, 25.0, 25.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "OUR SHIP"},
 	"lander_x": {"part": "lander_x", "size": 1.6, "hp": 270, "grow": 4.0, "pts": 700, "go": [0.0, 16.0, 16.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "camo": 0.0, "title": "LANDING SHIP",
 		"guns": [Vector3(-0.8, 4.6, 18.4), Vector3(-4.7, 3.9, 8.6)], "gun_size": 0.7, "sting": 0.8},
+	# ---- supply runs (convoy.gd): ours and theirs, at sea and in the air
+	"freighter": {"part": "freighter", "size": 1.6, "hp": 520, "grow": 3.0, "pts": 0, "go": [0.0, 15.0, 15.0], "turn": 0.05, "kind": "sea", "boom": 44.0, "camo": 0.0, "title": "SUPPLY SHIP"},
+	"freighter_x": {"part": "freighter_x", "size": 1.6, "hp": 330, "grow": 4.0, "pts": 800, "go": [0.0, 15.0, 15.0], "turn": 0.05, "kind": "sea", "boom": 52.0, "camo": 0.0, "title": "SUPPLY SHIP", "chain": 160.0, "spread": 40.0,
+		"guns": [Vector3(0, 10.2, -2.4)], "gun_size": 0.7, "sting": 0.8},
+	"airlift": {"part": "ferry", "size": 1.5, "hp": 300, "grow": 0.0, "pts": 0, "go": [70.0, 92.0, 100.0], "turn": 0.2, "kind": "path", "boom": 28.0, "camo": 0.5,
+		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},
+	"hauler": {"part": "ferry", "size": 1.5, "hp": 170, "grow": 2.0, "pts": 500, "go": [70.0, 92.0, 100.0], "turn": 0.2, "kind": "path", "boom": 28.0, "camo": 0.7, "tint": Vector3(0.62, 0.40, 0.38),
+		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},
 	"cargo": {"part": "ferry", "size": 1.5, "hp": 260, "grow": 0.0, "pts": 0, "go": [66.0, 92.0, 100.0], "turn": 0.2, "kind": "path", "boom": 26.0, "camo": 0.5,
 		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
@@ -529,6 +537,12 @@ func _path(g: Game, dt: float) -> void:
 			position += vel * dt
 		return
 	var to := goal - position
+	if type in ["airlift", "hauler"]:                 # a supply run: straight there (convoy.gd says when it has arrived)
+		to.y = clampf(to.y, -40.0, 40.0)
+		aim_at(to, 0.9)
+		want *= 0.5
+		glide(dt)
+		return
 	to.y = clampf(to.y, -80.0, 80.0)
 	aim_at(to, 1.2)
 	want *= 0.7

@@ -353,6 +353,8 @@ static func _news_of(v: Variant) -> Array:
 
 ## An order has been carried out: the rules say what comes of it.
 func next_day(order: Dictionary, how: Dictionary) -> Array:
+	if order.get("plan", "") == "drill":              # practice: the war knows nothing of it
+		return isles.after(order, how)
 	var hit := int(isles.d.raid)
 	if hit >= 0 and isles.ours(hit):                  # where they come something may be lost: the rest stays where it stands
 		Cover.settle(isles, hit)

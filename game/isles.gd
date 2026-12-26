@@ -31,6 +31,9 @@ const PLANS := {
 	"guns": {"name": "MAN THE GUNS", "text": "You sit at a gun yourself, and change whenever you like. If none of the big ones sees their beach, the crews pull one there."},
 	"sat": {"name": "LAUNCH A SATELLITE", "text": "Fly the big rocket. For three days we see every gun they have and hear of their attacks a day earlier. Land the booster, and the next rocket is ready sooner. It goes up at first light: the day is still yours."},
 	"lift": {"name": "SUPPLIES FROM ABOVE", "text": "Fly the big rocket. Six crates come down where they are needed most, even if no ship gets through. Land the booster, and the next rocket is ready sooner. The day is still yours."},
+	"hunt": {"name": "HUNT THEIR SUPPLIES", "text": "Catch what is on its way to this island, by sea or by air. Stop more than half of it, and the island has fewer guns, and they need longer for their next attack."},
+	"escort": {"name": "ESCORT OUR SUPPLIES", "text": "Fly beside what leaves this island tonight. With you there command loads twice as much, and only what gets hit is lost."},
+	"drill": {"name": "TRY THE GUNS", "text": "Sit down at any gun on this island and shoot at a practice raid. Nothing here gets hurt, it costs nothing, and it takes no day."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
 
@@ -386,6 +389,9 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 	var plan: String = order.plan
 	var won: bool = res.get("won", false)
 	var share: float = clampf(res.get("guns", 0.0), 0.0, 1.0)
+	if plan == "drill":                               # nothing has happened
+		var sunk := int(res.get("of", 0)) - int(res.get("through", 0))
+		return [["%d OF %d SHIPS STOPPED" % [sunk, int(res.get("of", 0))], "good" if won else "plain"], ["ONLY PRACTICE: %s IS AS IT WAS" % title(i), "plain"]]
 	if plan in ["sat", "lift"]:                       # at first light: the day itself is still to come
 		if res.get("up", won):
 			Supply.launched(self, plan, won, false, says)
@@ -443,6 +449,21 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			q.guns = maxf(float(q.guns) - 0.45 * share, 0.12)
 			if not won:
 				says.append(["THE FACTORY STILL STANDS", "bad"])
+		"hunt":
+			var part := float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)
+			if won:
+				q.guns = maxf(float(q.guns) - 0.10 - 0.16 * part, 0.12)
+				d.anger = maxf(float(d.anger) - 0.30 * part, 0.0)
+				says.append(["%d OF %d NEVER REACHED %s" % [int(res.get("ships", 0)), int(res.get("of", 0)), title(i)], "good"])
+				says.append(["IT HAS FEWER GUNS NOW", "good"])
+				if base_for(i) >= 0:                  # (some of it washes up on our side)
+					Supply._add(self, base_for(i), "crates", int(res.get("ships", 0)))
+					says.append(["%d CRATES DRIFTED OVER TO %s" % [int(res.get("ships", 0)), title(base_for(i))], "good"])
+			else:
+				says.append(["THEIR SUPPLIES REACHED %s" % title(i), "bad"])
+		"escort":
+			d["guarded"] = [i, int(q.route), float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)]
+			says.append(["THE CONVOY IS THROUGH: %d OF %d" % [int(res.get("ships", 0)), int(res.get("of", 0))] if won else "WE LOST THE CONVOY", "good" if won else "bad"])
 		"sea", "beach", "guns":
 			d.raid = -1
 			if won:
@@ -453,6 +474,7 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			else:
 				_falls(i, says)
 	_night(says)
+	d.erase("guarded")
 	return says
 
 

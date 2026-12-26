@@ -92,7 +92,40 @@ func _proofs() -> void:
 	w.d.raid_in = 2
 	says = w.after({"at": 7, "plan": "blind"}, {"won": true, "ships": 3})
 	_is("nobody gathers when the war is won", w.d.over == "won" and not says.any(func(l: Array) -> bool: return (l[0] as String).contains("GATHERING")))
+	_runs()
 	print("ISLES proofs: %s" % ("all right" if wrong == 0 else "%d WRONG" % wrong))
+
+
+## Supply runs and practice: what they do to the war, and what not.
+func _runs() -> void:
+	var w := Isles.fresh(1, 5)
+	Supply.let_command(w, false)
+	var to: int = w.beside(0)[0]
+	w.d.isles[to].own = Isles.OURS
+	w.d.isles[to].posts = [["flak", 100, 100]]
+	for q: Dictionary in w.d.isles:
+		q.crates = 0
+	w.d.isles[0].crates = 8
+	w.d.isles[to].works = 0
+	Supply.send(w, 0, to)
+	_is("a convoy takes four crates, with us beside it eight", int(Supply.load_of(w, 0)[1].crates) == 4 and int(Supply.load_of(w, 0, true)[1].crates) == 8)
+	w.d.anger = 0.0
+	var says := w.after({"at": 0, "plan": "escort"}, {"won": true, "of": 4, "ships": 3})
+	_is("three of four ships bring three quarters of it", int(w.d.isles[to].crates) == 6 and not w.d.has("guarded") and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("6 CRATES REACHED")))
+	_is("and Haven has sent it all, and has what it made that night", int(w.d.isles[0].crates) == Supply.HAVEN)
+	w = Isles.fresh(1, 5)
+	var at := -1
+	for i in Isles.MANY:
+		if not w.ours(i) and w.front(i) and Supply.feeds(w, i) >= 0:
+			at = i
+	w.d.isles[at].guns = 0.6
+	w.d.anger = 0.5
+	var day := int(w.d.day)
+	says = w.after({"at": at, "plan": "hunt"}, {"won": true, "of": 4, "ships": 4})
+	_is("an island without supplies has fewer guns, and they are slower to attack", float(w.d.isles[at].guns) < 0.42 and float(w.d.anger) < 0.65 and int(w.d.day) == day + 1)
+	var was := JSON.stringify(w.d)
+	says = w.after({"at": 0, "plan": "drill"}, {"won": true, "of": 4, "through": 1, "posts": [0, 1, 2]})
+	_is("practice changes nothing", JSON.stringify(w.d) == was and says[0][0] == "3 OF 4 SHIPS STOPPED")
 
 
 func _many(skill: float, wars: int, who: String) -> void:

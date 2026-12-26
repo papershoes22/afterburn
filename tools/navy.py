@@ -1,4 +1,4 @@
-"""What takes an island: our landing ship and theirs, crates that come down on parachutes, and the two flags. Called from models.py;
+"""What takes an island and feeds it: our landing ship and theirs, the supply ships of both, crates that come down on parachutes, and the two flags. Called from models.py;
 shapes.py has the parts.
 
 Same axes and the same alpha rules as there. A ship's water lies at z = 0, its bow points forward (y). The two ships are made for a size of 1.6
@@ -162,6 +162,61 @@ def lander_x():
         p.solid([(3.4 + r * a, -17.2 + r * b, z + o) for o in (0, -.1) for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], c, .75)
 
 
+def freighter(name, hull, belt, house, trim, loads, theirs):
+    """A supply ship, 58 long: the bridge at the stern, three holds full of crates, two cranes between them. Slow, wide and worth sinking."""
+    p = Part(name)
+    shell(p, [(29.5, .5, 1.7, .6, 4.6), (25.0, 2.6, 4.4, -.8, 4.0), (18.0, 4.4, 5.6, -1.2, 3.3), (-20.0, 4.6, 5.8, -1.3, 3.1), (-27.5, 3.4, 5.2, -.2, 3.5)], hull)
+    shell(p, [(29.2, 1.0, 1.30, 2.9, 3.5), (25.0, 3.80, 4.12, 2.5, 3.2), (18.0, 5.34, 5.62, 2.0, 2.7), (-20.0, 5.52, 5.82, 1.9, 2.6), (-27.4, 4.72, 5.12, 2.2, 2.9)], belt)      # a band of colour all round
+    p.box(0, 1.0, 3.22, 10.6, 41.0, .22, DECK)
+    for s in (-1, 1):                                    # the rail, higher at the bow
+        p.box(s * 5.55, -1.0, 3.75, .22, 38.0, .9, house)
+        p.solid([(s * x, y, z) for x, y, z in ((5.4, 18.0, 3.2), (5.7, 18.0, 3.2), (5.7, 18.0, 4.3), (5.4, 18.0, 4.3), (1.5, 29.0, 4.4), (1.8, 29.0, 4.4), (1.8, 29.0, 5.6), (1.5, 29.0, 5.6))],
+                [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], house, .75)
+    p.box(0, 22.6, 4.3, 4.4, 5.0, 1.5, house, .75, .8)    # the forecastle and its winch
+    p.box(0, 23.2, 5.4, 2.0, 1.4, .9, SLATE)
+    # ---- three holds, each with its own pile
+    rng = __import__('random').Random(name)
+    for h, y0 in enumerate((13.6, 2.4, -8.8)):
+        p.box(0, y0, 3.62, 9.0, 8.6, .8, SMOKE)
+        p.box(0, y0, 3.98, 8.4, 8.0, .16, STEEL)
+        for i in range(3):
+            for j in range(2):
+                for k in range(1 + int(rng.random() < .62)):
+                    col = loads[rng.randrange(len(loads))]
+                    x, y, z = (i - 1) * 2.72, y0 - 1.95 + j * 3.9, 5.28 + k * 2.42
+                    p.box(x, y, z, 2.52, 3.62, 2.36, col)
+                    for q in (-1.2, 0, 1.2):              # ribs, so that they read as containers
+                        p.box(x, y + q, z, 2.60, .16, 2.40, tuple(c * .72 for c in col))
+        if theirs and h == 1:                            # a gun where the third pile would be
+            p.post(0, y0, 8.0, 10.0, 1.9, 1.6, STEEL, .75, 8)
+    for y in (8.0, -3.2):                                # two cranes, their arms laid down along the ship
+        p.post(0, y, 3.2, 12.6, .52, .40, trim, .75, 8)
+        p.box(0, y, 12.6, 1.5, 1.5, 1.1, trim, .75, .8)
+        bar(p, (0, y + .4, 12.4), (1.6, y + 8.4, 9.6), .22, trim)
+        bar(p, (0, y, 13.4), (1.6, y + 8.4, 9.7), .06, SMOKE)
+    # ---- the bridge
+    p.box(0, -20.2, 6.0, 9.8, 7.0, 5.6, house, .75, .96)
+    p.box(0, -19.8, 10.2, 8.6, 5.4, 2.8, house, .75, .94)
+    p.box(0, -17.0, 10.5, 8.2, .22, 1.1, GLASS, .5)
+    p.box(0, -19.8, 11.8, 10.4, 6.0, .34, trim)
+    for s in (-1, 1):                                    # its wings, and boats under them
+        p.box(s * 5.4, -18.6, 9.0, 2.0, 2.2, .3, house)
+        p.loft([(-20.0, .12, .10, .40, s * 6.1, 7.4), (-21.0, .62, .10, .80, s * 6.1, 7.4), (-23.0, .62, .10, .80, s * 6.1, 7.4), (-24.0, .12, .10, .40, s * 6.1, 7.4)], ORANGE if not theirs else RUST, .75, 8)
+        for z in (5.0, 7.0):
+            for k in range(3):
+                p.box(s * 4.86, -18.2 - k * 1.9, z, .14, .8, .8, SMOKE)
+    p.loft([(-22.4, 1.3, 2.2, 2.2, 0, 14.0), (-25.0, 1.2, 2.0, 2.2, 0, 14.0)], belt, .75, 10, 3.0)
+    p.box(0, -23.7, 16.1, 2.5, 2.7, .5, SMOKE)
+    p.post(0, -18.6, 12.0, 17.6, .18, .10, WHITE if not theirs else SMOKE, .75, 6)
+    p.box(0, -18.6, 15.2, 3.2, .18, .5, SMOKE)
+    p.box(0, -25.6, 4.4, 8.0, 3.0, .3, DECK)
+    if not theirs:
+        roundel(p, 0, -19.8, 12.0, 2.2)
+    else:
+        for r, c, z in ((2.1, CRIMSON, 12.02), (1.15, SAND, 12.10)):
+            p.solid([(r * a, -19.8 + r * b, z + o) for o in (0, -.1) for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], c, .75)
+
+
 def crate():
     """2.4 wide, 2.2 high, standing on z = 0. The ring for its parachute is at z = 3.0."""
     p = Part('crate')
@@ -225,6 +280,8 @@ def theirs(u, v):
 def make_all():
     lander()
     lander_x()
+    freighter('freighter', NAVY, ORANGE, WHITE, AMBER, ((.86, .47, .16), (.30, .50, .66), (.88, .86, .78), (.36, .52, .36)), False)
+    freighter('freighter_x', (.21, .22, .25), CRIMSON, (.44, .44, .46), RUST, ((.42, .16, .15), (.34, .34, .30), (.52, .42, .22), (.27, .29, .33)), True)
     crate()
     banner('flag', ours)
     banner('flag_x', theirs)

@@ -289,27 +289,57 @@ static func _make(w: Isles) -> void:
 				_add(w, i, "fuel", n)
 
 
+## What would leave this island tonight, and where to: [island, {what: how much}], or [] = nothing does. twice: with somebody beside them they
+## load twice as much. coming: what others have sent there already ("island what" -> how much).
+static func load_of(w: Isles, i: int, twice := false, coming := {}) -> Array:
+	var to := int(isle(w, i).route)
+	if not w.ours(i) or to < 0 or not to in ways(w, i):
+		return []
+	var from := isle(w, i)
+	var goods := {}
+	for what: String in LOAD:
+		var n := mini(int(from[what]), int(LOAD[what]) * (2 if twice else 1))
+		if what == "oil" and from.gives == "refinery" or what == "fuel" and from.gives == "launch":      # (that is where it was meant to go)
+			n = 0
+		n = mini(n, maxi(room(w, to, what) - int(isle(w, to)[what]) - int(coming.get("%d %s" % [to, what], 0)), 0))
+		if n > 0:
+			goods[what] = n
+	return [to, goods] if not goods.is_empty() else []
+
+
+## Whose supplies an island of theirs lives on: the strongest of theirs beside it, or -1 = nobody's.
+static func feeds(w: Isles, i: int) -> int:
+	var best := -1
+	for k in w.beside(i):
+		if not w.ours(k) and not w.ours(i) and (best < 0 or float(isle(w, k).guns) > float(isle(w, best).guns)):
+			best = k
+	return best
+
+
 ## Everything leaves at the same time, so that nothing travels two legs in one night.
 static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 	var under_way := []
 	var coming := {}                                  # island -> what others have sent there already tonight
+	var with_us: Array = w.d.get("guarded", [])       # [from, to, the share of it that came through]: the player was with this one
 	for q: Array in routes(w):
-		var from := isle(w, q[0])
-		var to := isle(w, q[1])
-		var goods := {}
-		for what: String in LOAD:
-			var n := mini(int(from[what]), int(LOAD[what]))
-			if what == "oil" and from.gives == "refinery" or what == "fuel" and from.gives == "launch":      # (that is where it was meant to go)
-				n = 0
+		var all := load_of(w, q[0], not with_us.is_empty() and with_us[0] == q[0], coming)
+		if all.is_empty():
+			continue
+		for what: String in all[1]:
 			var key := "%d %s" % [q[1], what]
-			n = mini(n, maxi(room(w, q[1], what) - int(to[what]) - int(coming.get(key, 0)), 0))
-			if n > 0:
-				coming[key] = int(coming.get(key, 0)) + n
-				goods[what] = n
-				from[what] = int(from[what]) - n
-		if not goods.is_empty():
-			under_way.append([q[0], q[1], goods])
+			coming[key] = int(coming.get(key, 0)) + int(all[1][what])
+			isle(w, q[0])[what] = int(isle(w, q[0])[what]) - int(all[1][what])
+		under_way.append([q[0], q[1], all[1]])
 	for c: Array in under_way:
+		if not with_us.is_empty() and with_us[0] == c[0]:
+			var got := PackedStringArray()
+			for what: String in c[2]:
+				var n := roundi(int(c[2][what]) * float(with_us[2]))
+				_add(w, c[1], what, n)
+				if n > 0:
+					got.append("%d %s" % [n, what.to_upper()])
+			says.append(["%s REACHED %s" % [" AND ".join(got), w.title(c[1])] if not got.is_empty() else "NOTHING REACHED %s" % w.title(c[1]), "good" if not got.is_empty() else "bad"])
+			continue
 		if r.randf() < risk(w, c[0], c[1]):
 			says.append(["THEY SANK A CONVOY FROM %s TO %s" % [w.title(c[0]), w.title(c[1])], "bad"])
 			continue
