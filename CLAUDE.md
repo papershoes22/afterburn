@@ -129,6 +129,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `rich()` = MEDIUM and HEAVY, `heavy()` = only HEAVY. MEDIUM starts at 720 lines and gets coarser in up to three steps (`COARSER`, `_keep_up`). The player switches under Options, GRAPHICS (`Main.set_look`, at once); tests with `--look 0`, `1` or `2` and `--lines 720`.
   HEAVY is as sharp as the monitor (`LINES`) and has bigger blasts (`BLAST`: only to look at, damage is the same at every level).
   Shaders ask `lavish` (1 only for HEAVY); the land's shader gets other numbers written into it (`LAND`).
+  HEAVY is smooth where the others are drawn: no ink lines (`outline.gdshader`), light without steps (`band`, `band3` in `air.gdshaderinc`, `steps` in the
+  land's shader: use them for whatever is lit), smooth edges (`Look.EDGES`), smoke that tears and turns pale instead of fading into dots (`puff.gdshader`).
   `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = the same frozen moments at any level.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.

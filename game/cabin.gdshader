@@ -81,7 +81,7 @@ void fragment() {
 		col = c;
 	} else {
 		float k = max(dot(n, sun), 0.0) * sunlight(at + n * 0.004) * shade;
-		k = floor(k * 7.0 + 0.5 + dith * 0.7) / 7.0;
+		k = band(k, 7.0, dith * 0.7);
 		float open = 0.58 + 0.42 * clamp((at.y + 0.62) / 0.75, 0.0, 1.0);      // the floor sees little sky
 		float sky = 0.5 + 0.5 * dot(n, up);
 		vec3 amb = mix((amb_col + sun_col * 0.12) * vec3(0.80, 0.86, 0.90), amb_col * 1.55 + sun_col * 0.16, sky) * open;

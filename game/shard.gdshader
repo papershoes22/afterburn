@@ -43,7 +43,7 @@ void fragment() {
 	if (gone > 0.5) discard;
 	vec3 n = normalize(wn);
 	float t = distance(CAMERA_POSITION_WORLD, wp);
-	float k = floor(max(dot(n, sun_dir), 0.0) * 4.0 + 0.5) / 4.0;
+	float k = band(max(dot(n, sun_dir), 0.0), 4.0, 0.0);
 	vec3 c = col * (amb_col * (0.75 + 0.25 * n.y) + sun_col * k + fire_glow(wp, n));
 	c = mix(c, haze_col(normalize(wp - CAMERA_POSITION_WORLD), CAMERA_POSITION_WORLD.y), haze(CAMERA_POSITION_WORLD, wp, t));
 	if (thermal > 0.5) c = vec3(0.55);

@@ -352,12 +352,12 @@ void fragment() {
 		float nl = dot(n, sun_dir);
 		float dark = nl > -0.05 ? cast_sun(wp + n * 0.9, dith) : 1.0;
 		float k = smoothstep(-0.10, 0.95, nl) * dark;
-		k = floor(k * 7.0 + 0.5 + dith * 0.7) / 7.0;
+		k = band(k, 7.0, dith * 0.7);
 		float up = n.y * 0.5 + 0.5;
 		vec3 below = vec3(0.30, 0.38, 0.40) * dot(amb_col, vec3(0.4));
 		vec3 fl = fire_glow(wp, n);
-		fl = floor(fl * 7.0 + 0.5 + dith * 0.8) / 7.0;
-		col = c * (mix(below + amb_col * 0.42, amb_col * 1.12, floor(up * 6.0 + 0.5 + dith * 0.5) / 6.0) + sun_col * k * 1.02 * shade + flash * 0.7 + fl) + shine;
+		fl = band3(fl, 7.0, dith * 0.8);
+		col = c * (mix(below + amb_col * 0.42, amb_col * 1.12, band(up, 6.0, dith * 0.5)) + sun_col * k * 1.02 * shade + flash * 0.7 + fl) + shine;
 		warm += 0.05 * k + 0.05 * (up - 0.5) + 0.10 * inst.z;
 		vec3 r = reflect(-v, n);
 		float edge = pow(1.0 - max(dot(n, v), 0.0), 4.0);
@@ -371,7 +371,8 @@ void fragment() {
 			float gloss = a > 0.9 ? 0.55 : (a > 0.7 ? 0.85 : 0.40);
 			col = mix(col, heaven(r) * (0.35 + 0.65 * dot(c, vec3(0.33))), (0.05 + 0.40 * edge) * gloss);
 			vec3 most = max(vec3(0.96), shine);
-			col = min(col, most) + sun_col * (step(0.5 + dith * 0.3, pow(nh, 90.0)) * 0.45 + pow(nh, 14.0) * 0.08) * gloss * shade * dark;
+			float spot = lavish > 0.5 ? pow(nh, mix(70.0, 24.0, blotch(at * 1.7 + 3.0))) * smoothstep(0.0, 0.2, nl) : step(0.5 + dith * 0.3, pow(nh, 90.0));
+			col = min(col, most) + sun_col * (spot * 0.45 + pow(nh, 14.0) * 0.08) * gloss * shade * dark;
 		}
 	}
 #ifdef OPEN

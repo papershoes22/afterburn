@@ -65,6 +65,8 @@ void fragment() {
 	float k = info.x;
 	if (k > 1.0 || max(abs(uvv.x), abs(uvv.y)) > 1.0) discard;
 	float r = length(uvv);
+	if (lavish > 0.5 && (info.z < 1.5 || abs(info.z - 4.0) < 0.5))      // no cloud is a ball: smoke, fire and spray get a lumpy edge
+		r = length(uvv * 1.16 + (vec2(n2(uvv * 1.9 + info.y * 53.0 + k * 0.5), n2(uvv * 1.9 + info.y * 31.0 + 9.0 - k * 0.4)) - 0.5) * 0.85);
 	float n = n2(uvv * 2.6 + info.y * 40.0 + k * 1.2);
 	if (lavish > 0.5) n = n * 0.62 + n2(uvv * 7.1 + info.y * 23.0 - k * 2.0) * 0.25 + n2(uvv * 15.0 + info.y * 71.0) * 0.13;
 	vec3 c = col.rgb;
@@ -72,10 +74,15 @@ void fragment() {
 	ivec2 bp = ivec2(FRAGCOORD.xy) & ivec2(3);
 	int bm[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 	float dith = (float(bm[bp.y * 4 + bp.x]) + 0.5) / 16.0;
+	if (lavish > 0.5) dith = clamp(fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))), 0.03, 0.97);      // finer than the grid of 16
 	if (kind == 0 || kind == 4) {                 // smoke; spray: a ball with a rough skin, lit by the sun
 		float n1 = n2(uvv * 4.3 + info.y * 17.0 + k * 0.8);
 		float edge = 1.0 - (1.0 - n) * 0.40;
 		float a = smoothstep(edge, edge - 0.30, r) * (1.0 - smoothstep(0.30, 1.0, k + (n1 - 0.5) * 0.55)) * 1.35 * close;
+		if (lavish > 0.5) {                      // it doesn't fade into dots, it is torn: first the thin places go, then the rest
+			float worn = n * 0.62 + n1 * 0.38 - (1.0 - close) * 0.5 - r * 0.16;
+			a = smoothstep(edge, edge - 0.20, r) * smoothstep(-0.10, 0.13, worn - mix(-0.04, 0.74, smoothstep(0.22, 1.0, k)));
+		}
 		if (CAMERA_VISIBLE_LAYERS == 524288u) {
 			if (a * 0.62 < dith) discard;
 		} else if (a < dith) discard;
@@ -83,10 +90,11 @@ void fragment() {
 		vec3 sv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
 		vec3 uv3 = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		float l = clamp(dot(nn, sv) * 0.62 + 0.38, 0.0, 1.0);
-		l = floor(l * 6.0 + dith) / 6.0;
+		if (lavish < 0.5) l = floor(l * 6.0 + dith) / 6.0;
 		float u = dot(nn, uv3) * 0.5 + 0.5;
 		float back = pow(max(-sv.z, 0.0), 3.0) * (1.0 - a * 0.6);
 		c = (c + 0.03) * (amb_col * (0.62 + 0.55 * u) + sun_col * (l * 0.85 + back * 0.5) * in_sun + flash * 0.5) + (c + 0.10) * lit_by * (1.35 - 0.7 * u);
+		if (lavish > 0.5) c = mix(c, mix(sky_mid, sky_hor, 0.6), 0.42 * smoothstep(0.25, 1.0, k));      // ... and what is thin lets the sky through
 		c = mix(c, sky_hor, info.w);
 		if (thermal > 0.5) {
 			if (a * 0.45 < dith) discard;
@@ -99,6 +107,14 @@ void fragment() {
 		if (heat < -0.32) discard;
 		c = heat > 0.66 ? vec3(1.0, 0.98, 0.84) : (heat > 0.44 ? vec3(1.0, 0.82, 0.30) : (heat > 0.24 ? vec3(0.98, 0.50, 0.12)
 			: (heat > 0.06 ? vec3(0.74, 0.20, 0.09) : vec3(0.17, 0.14, 0.17) * (amb_col + sun_col * 0.6 + 0.25))));
+		if (lavish > 0.5) {                        // glowing gas: from white over yellow and red into black smoke, without steps
+			if (smoothstep(edge, edge - 0.35, r) < dith) discard;
+			vec3 soot = vec3(0.13, 0.115, 0.125) * (amb_col + sun_col * 0.6 + 0.2);
+			c = mix(soot, vec3(0.70, 0.17, 0.05), smoothstep(-0.05, 0.16, heat));
+			c = mix(c, vec3(1.0, 0.50, 0.12), smoothstep(0.14, 0.36, heat));
+			c = mix(c, vec3(1.0, 0.84, 0.42), smoothstep(0.34, 0.58, heat));
+			c = mix(c, vec3(1.0, 0.97, 0.86), smoothstep(0.56, 0.80, heat));
+		}
 	} else if (kind == 2) {                       // a ring running outwards
 		float w = 0.10 * (1.0 - k) + 0.015;
 		if (abs(r - 0.92 + w) > w || (1.0 - k) * (0.45 + 0.6 * n) * (1.0 - 0.45 * lavish) < dith) discard;
