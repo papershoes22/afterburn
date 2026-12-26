@@ -12,7 +12,7 @@ const TOP := 18.5                 # m/s
 const TURN := 0.066               # rad/s at full speed with the rudder hard over
 const LOAD_S := 11.0              # seconds until a barrel is ready again
 const TRAIN := 0.30               # rad/s a turret turns
-const HIT := 118.0                # what one of her big shells does
+const HIT := 145.0                # what one of her big shells does
 const CREW := 1.75                # how much longer her crews take without him, and how much wider they shoot
 const FIVE_REACH := 2100.0
 const QUAD_REACH := 1150.0
@@ -43,7 +43,7 @@ var shoal := 0.0                  # she touches the ground
 var yaw := 0.0
 var pitch := 0.0
 var orbit := Vector2(0.5, 0.22)
-var far := 330.0
+var far := 285.0
 var mark: Foe                     # the ship he aims at, or that he has picked for the crews
 var picked := false
 var fix := 0.0                    # how well the range is known, and what the sums are off by until then
@@ -699,7 +699,7 @@ func _shoot(i: int, k: int, at: Vector3, mine: bool) -> void:
 	var along := off.normalized()
 	var loose := lerpf(1.6, 0.85, fix) * (1.0 if mine else CREW)
 	var wrong := dist * bias * (1.0 - fix) if is_instance_valid(mark) else 0.0
-	at += along * (wrong + randfn(0.0, dist * 0.0085 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0042 * loose)
+	at += along * (wrong + randfn(0.0, dist * 0.0130 * loose)) + along.cross(Vector3.UP) * randfn(0.0, dist * 0.0055 * loose)
 	var way := SeaFight.shot_at(from, at)
 	var s := sea.fire(from, way * SeaFight.BIG_FAST, HIT, 0, SeaFight.DYES.auk)
 	if mine and (k == 1 or volley == 1):              # (the camera goes with the middle barrel's)
@@ -770,9 +770,14 @@ func _flak(dt: float) -> void:
 				at = g.player.position + to
 				it = f
 	next_five += 1
-	var q: Node3D = hulk.quads[(next_five % 4) * 2 + side]
-	_tracer(q.global_position + Vector3.UP * 2.0, (at - q.global_position - Vector3.UP * 2.0).normalized(), 6.0, true)
-	if next_five % 6 == 0:                            # and in between the heavy ones, which burst by themselves near a plane
+	for k in 2:                                       # two of the four stands fire at a time, from both ends of the ship
+		var q: Node3D = hulk.quads[((next_five + k * 2) % 4) * 2 + side]
+		var from := q.global_position + Vector3.UP * 2.0
+		var way := (at - from).normalized()
+		q.global_basis = Basis.looking_at(way, foe.att.y)
+		_tracer(from, way, 3.4, true)
+		g.fx.puff(from + way * 5.0, foe.vel + way * 14.0, 1.6, 3.2, 0.06, Color(1.0, 0.86, 0.55), 5)
+	if next_five % 5 == 0:                            # and in between the heavy ones, which burst by themselves near a plane
 		var n: Node3D = hulk.fives[(next_five / 6 % 5) * 2 + side]
 		var far_off := (it.position - foe.position).length() if it else 1500.0
 		_heavy(n, (at - n.global_position - Vector3.UP * 2.2).normalized(), far_off)
@@ -825,8 +830,9 @@ func _puffs(dt: float) -> void:
 				if f.side == 1 and f.alive() and f.kind == "sea" and not f.shut and f.gap_to(Vector3(at.x, 0, at.z)) < 12.0:
 					g.harm(f, 26.0, at, true)
 			continue
-		g.fx.puff(at, Vector3.ZERO, 3.0, 11.0, 1.7, Color(0.13, 0.12, 0.14), 0, 1.0, 0.8)
-		g.fx.puff(at, Vector3.ZERO, 3.0, 6.5, 0.10, Color(1.0, 0.8, 0.5), 1)
+		g.fx.puff(at, Vector3(1.6, 0.0, 1.0), 5.0, 17.0, 3.4, Color(0.13, 0.12, 0.14), 0, 1.0, 0.8)
+		g.fx.puff(at + Fx.anywhere() * 5.0, Vector3(1.6, 0.0, 1.0), 4.0, 12.0, 2.6, Color(0.20, 0.18, 0.20), 0, 1.0, 0.8)
+		g.fx.puff(at, Vector3.ZERO, 5.0, 10.0, 0.12, Color(1.0, 0.8, 0.5), 1)
 		for f in g.foes.duplicate():
 			if f.side == 1 and f.alive() and f.kind in ["air", "path", "drone"]:
 				var d: float = f.position.distance_to(at)
@@ -992,6 +998,16 @@ func hit(dmg: float, at: Vector3, what: String, from := Vector3.ZERO) -> void:
 		_lost()
 
 
+## She has run into one of our own.
+func scrape(at: Vector3, way: Vector3) -> void:
+	hull -= 2.0
+	fast *= 0.8
+	g.shake = maxf(g.shake, 0.6)
+	g.fx.sparks(at + Vector3.UP * 6.0, 14, 30.0, way * -4.0)
+	Snd.play("crash", -2.0, 0.55)
+	Snd.rumble(1.0, 0.6, 0.4)
+
+
 ## The men with the hoses: three jobs at once, and he says which comes first.
 func _repairs(dt: float) -> void:
 	var quick := 2.0 if sea.help == "divers" else 1.0
@@ -1007,8 +1023,9 @@ func _repairs(dt: float) -> void:
 	out_radar = maxf(out_radar - dt * quick * (1.8 if first == "guns" else 1.0), 0.0)
 	for i in 3:
 		if float(fire[i]) > 0.0:
-			hull -= float(fire[i]) * 0.26 * dt
-			g.hurt_by["fire"] = float(g.hurt_by.get("fire", 0.0)) + float(fire[i]) * 0.26 * dt
+			if sea.clear_t < 0.0 or hull > 5.0:       # (with nobody left to fight they save her)
+				hull -= float(fire[i]) * 0.26 * dt
+				g.hurt_by["fire"] = float(g.hurt_by.get("fire", 0.0)) + float(fire[i]) * 0.26 * dt
 			fire[i] = clampf(float(fire[i]) + (0.012 if fire[i] > 0.6 else 0.0) * dt - hose * dt, 0.0, 1.6)
 			if randf() < dt * (3.0 + 9.0 * float(fire[i])):
 				var p := foe.position + foe.att * Vector3(randf_range(-9, 9), 12.0 if i != 1 else 18.0, [-70.0, 4.0, 78.0][i] + randf_range(-26, 26))

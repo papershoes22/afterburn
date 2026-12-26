@@ -12,6 +12,7 @@ static func draw(h: Hud, c: Control, w: float, tall: float) -> void:
 	if s.foe == null or s.sinking >= 0.0:
 		return
 	var o := (Vector2(w, tall) * 0.5).round()
+	h._marks(c)
 	match s.seat:
 		"guns": _battery(h, c, o)
 		"flak": _director(h, c, o)

@@ -474,9 +474,36 @@ func _convoy(dt: float, puff: bool) -> void:
 			Snd.at("horn", f.position, g.cam, 2.0)
 
 
+## Which way a transport has to turn to stay clear of the battleship, and what happens if it is too late for that.
+func _room(f: Foe, dt: float) -> Vector3:
+	if not g.ship.afloat():
+		return Vector3.ZERO
+	var big := g.ship.foe
+	var keel := big.att.z * 128.0
+	var least := 1e9
+	var away := Vector3.ZERO
+	for k: float in [-40.0, 0.0, 40.0]:
+		var p := f.position + f.frame.z * k
+		var off := p - Geometry3D.get_closest_point_to_segment(p, big.position - keel, big.position + keel)
+		off.y = 0.0
+		if off.length() < least:
+			least = off.length()
+			away = off.normalized() if least > 0.5 else big.att.x
+	if least > 170.0:
+		return Vector3.ZERO
+	if least < 30.0:                                  # steel on steel
+		f.position += away * minf(30.0 - least, 14.0 * dt)
+		if age > float(told.get("bump", 0.0)):
+			told["bump"] = age + 6.0
+			g.say_feed("COLLISION WITH %s" % named[ships.find(f)], Pix.RED)
+			g.ship.scrape(f.position.lerp(big.position, 0.3), away)
+			g.harm(f, 40.0, f.position, false)
+	return away * 2.2 * (1.0 - least / 170.0)
+
+
 ## A transport: to a place, at a speed.
 func _sail(f: Foe, to: Vector3, fast: float, dt: float, puff: bool) -> void:
-	var on_way := Vector3(to.x - f.position.x, 0, to.z - f.position.z).normalized()
+	var on_way := (Vector3(to.x - f.position.x, 0, to.z - f.position.z).normalized() + _room(f, dt)).normalized()
 	var a := Vector3(f.ahead().x, 0, f.ahead().z).normalized()
 	a = a.rotated(Vector3.UP, clampf(a.signed_angle_to(on_way, Vector3.UP), -0.07 * dt, 0.07 * dt) if absf(a.signed_angle_to(on_way, Vector3.UP)) > 0.001 else 0.0).normalized()
 	f.speed = move_toward(f.speed, fast, dt * 0.8)
@@ -769,7 +796,7 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.bang(q, 1.3 if s[6] > 60.0 else 0.8)
 		g.fx.debris(q, 7, 40.0, 1.6, Color(0.30, 0.30, 0.34))
 		if f == g.ship.foe:
-			g.ship.hit(float(s[6]) * 0.031, q, "shell", (s[1] as Vector3).normalized())
+			g.ship.hit(float(s[6]) * 0.034, q, "shell", (s[1] as Vector3).normalized())
 			if s[9]:
 				(s[9] as Rival).saw(0.0)
 		elif ours:

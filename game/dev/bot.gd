@@ -129,7 +129,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		while war.sky(at) != o.sky:
 			war.d.day = int(war.d.day) + 1
 	war.d.dark = o.has("dark")
-	_fly_order({"at": at, "plan": a[1], "with": Array((o.get("with", "") as String).split(",", false))})
+	_fly_order({"at": at, "plan": a[1], "with": Array((o.get("with", "") as String).split(",", false)), "auk": o.has("auk")})      # --auk: the escort is the battleship
 
 
 func _next_order() -> void:
@@ -459,6 +459,8 @@ func _captain(g: Game, dt: float) -> void:
 	var s := g.ship
 	var p := g.pad
 	var bad := o.has("clumsy")
+	if o.has("idle"):                                 # --idle: he only watches, and her crews do what they can
+		return
 	if not s.sea.card.is_empty() and float(s.sea.card.left) < 9.0:
 		if randf() < 0.5:
 			p.swap = true

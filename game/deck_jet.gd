@@ -235,6 +235,7 @@ func call_home() -> void:
 		Snd.play("empty", -8.0)
 		return
 	by_hand = false
+	g.spy.shut()
 	act = "in"
 	t = 0.0
 	from = _seen_from_her(g.player.position)

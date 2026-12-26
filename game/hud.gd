@@ -1077,11 +1077,11 @@ func _marks(c: Control) -> void:
 						_ring(c, Vector2(l.x, l.y), 4.0, Pix.GOLD)
 			elif f.side == 1:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
-			elif d > 60.0 and not f.mode in ["parked", "ashore"]:
+			elif d > 60.0 and not f.mode in ["parked", "ashore"] and not g.ship.aboard():
 				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if not f.type in ["lander", "freighter", "airlift"] else (g.ship.sea.named[g.beach.ships.find(f)] if g.ship.on else "SHIP %d" % (g.beach.ships.find(f) + 1)), Color(col, 0.8), 1, 1)      # (the number of its bar)
 		elif f == his:
 			_edge(c, p, Color.WHITE, w, base_y, 8.0)
-		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander", "freighter", "airlift"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
+		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander", "freighter", "airlift"] and not g.ship.aboard()) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.meant(g.goal_of) else 4.0)
 	for m in g.rockets:
 		if not m.mine and not m.lost and m.target == g.player and fmod(seen, 0.2) < 0.13:
