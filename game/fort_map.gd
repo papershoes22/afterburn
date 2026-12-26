@@ -177,6 +177,8 @@ func _hold(dt: float, push: Vector2, ok: bool, no: bool) -> void:
 		Snd.play("move", -10.0, 0.8)
 	elif ok:
 		var why := Cover.why_not(w.d.isles[isle].site, kind, spot, posts)
+		if why == "":
+			Cover.settle(w, isle)
 		if why == "" and Supply.build(w, isle, kind, spot):
 			Snd.play("clunk", -4.0, 0.9)
 			_tell("%s IS READY" % Supply.KINDS[kind].name, Pix.GREEN)
@@ -208,19 +210,11 @@ func _choose(step: Vector2i, ok: bool, no: bool) -> void:
 		Snd.play("move", -10.0, 0.8)
 	elif ok:
 		_tell("%s TAKEN DOWN" % Supply.KINDS[posts[now][0]].name, Pix.PAPER)
-		_keep_places()
+		Cover.settle(w, isle)                         # (the others stay where they are)
 		Supply.remove(w, isle, now)
 		Snd.play("clunk", -6.0, 0.7)
 		mode = "list"
 		_look_again()
-
-
-## Those command has placed get their places written down before one of them goes: otherwise the others would move up.
-func _keep_places() -> void:
-	for i in posts.size():
-		var q: Array = w.d.isles[isle].posts[i]
-		q[1] = roundi((posts[i][1] as Vector2).x)
-		q[2] = roundi((posts[i][1] as Vector2).y)
 
 
 func _nearest(p: Vector2) -> int:

@@ -306,7 +306,7 @@ func title(then := Callable()) -> void:
 
 func _done(r: Dictionary) -> void:
 	if r.sortie == Sorties.ISLE:                      # a day of the island war: it goes on, however this went
-		news = isles.after(Orders.order, r.get("isle", {"won": r.won}))
+		news = next_day(Orders.order, r.get("isle", {"won": r.won}))
 		r["news"] = news
 	elif r.sortie >= 0 and r.won:
 		var k: String = Sorties.LIST[r.sortie].id
@@ -346,8 +346,18 @@ static func _news_of(v: Variant) -> Array:
 	return []
 
 
+## An order has been carried out: the rules say what comes of it.
+func next_day(order: Dictionary, how: Dictionary) -> Array:
+	var hit := int(isles.d.raid)
+	if hit >= 0 and isles.ours(hit):                  # where they come something may be lost: the rest stays where it stands
+		Cover.settle(isles, hit)
+	return isles.after(order, how)
+
+
 ## Another island war, on other islands.
 func new_isles(no: int) -> void:
+	if screens:
+		screens.warned = -1
 	isles = Isles.fresh(no, randi())
 	news = []
 	store()
@@ -483,7 +493,7 @@ func _process(dt: float) -> void:
 	stick_was = s
 	if screens.up:
 		screens.tick(dt, step, Input.is_action_just_pressed("ok"), Input.is_action_just_pressed("no") or (paused and Input.is_action_just_pressed("pause")))
-	elif Input.is_action_just_pressed("pause") and game.state != "demo" and fade < 0.5:
+	elif Input.is_action_just_pressed("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
 	if not paused:
 		var p := game.pad

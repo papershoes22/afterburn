@@ -1012,6 +1012,27 @@ func _his_own_gun() -> void:
 	await tap("ok")
 	await wait(1.6)
 	check("LEAVE: back on the map, nothing has happened", s.page == "isles" and int(w.d.day) == 1 and home.posts.size() == 8)
+	m.fly(Sorties.ISLE)
+	await wait(2.0)
+	g = m.game
+	q = g.beach.post
+	g.safe = 9999.0
+	g.hull = float(g.plane.hull) * 0.4
+	was = q.gun
+	await tap("swap")
+	await tap("swap")
+	for i in 8:
+		if q.gun != was:
+			await tap("swap")
+	check("coming back to a damaged gun it is still damaged", q.gun == was and g.hull < float(g.plane.hull) * 0.45)
+	g.win()
+	await wait(0.5)
+	await tap("pause")
+	check("what is won stays won: no pause any more, so nobody can leave it", not m.paused and g.state == "won")
+	await wait(7.0)
+	check("and the day counts", s.page == "isle_debrief" and int(m.isles.d.day) == 2)
+	await tap("ok")
+	await wait(1.4)
 	m.new_isles(1)
 	s.show_isles()
 

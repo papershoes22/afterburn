@@ -324,7 +324,7 @@ func lose_at() -> int:
 func _send_destroyer() -> void:
 	var f := g.spawn("destroyer", g._sea_spot(off(minf(OUT + 300.0, open - edge), 380.0), 30.0, 0), Vector3(-way.x, 0, -way.y))
 	f.side = 0
-	f.goal = off(700.0, 380.0)
+	f.goal = _berth(700.0, 380.0)
 	f.mode = "sail"
 	f.cruise = 22.0
 	f.speed = f.cruise
@@ -365,6 +365,12 @@ func _send_theirs(s: Dictionary) -> void:
 		due.append([30.0, "raiders", 1 + int(posts.size() > 7)])
 	if standing("coast") > 0 and not out_of_power and Cover.under_fire(g.data.near, g.data.isle.way, g.data.isle.posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])) < 40.0:
 		_say_once("i41")
+
+
+## So near the beach, so far beside the middle lane, but still on the water.
+func _berth(near: float, beside: float) -> Vector3:
+	var at := edge_of(g.middle, way, beside, minf(edge + 3600.0, open))
+	return off(maxf(near, at - edge + 140.0), beside)
 
 
 func _ship(type: String, beside: float, far: float) -> void:
@@ -455,7 +461,7 @@ func tick(dt: float) -> void:
 		elif f.mode == "ashore":
 			fate[i] = "ashore"
 			_ashore(f)
-	if goes_on and on == "invasion" and fate.count("ashore") >= lose_at():
+	if goes_on and on == "invasion" and not held and fate.count("ashore") >= lose_at():
 		g.lose("i24" if not g.data.isle.last else "i26")
 
 
@@ -526,7 +532,7 @@ func _comes(what: String, n: int) -> void:
 		"guard":                                      # gunboats beside their landing ships
 			for i in n:
 				var f := g.spawn("gunboat", g._sea_spot(off(minf(3200.0, open - edge - 300.0), 330.0 * (1.0 if i % 2 == 0 else -1.0)), 40.0, i), Vector3(-way.x, 0, -way.y))
-				f.goal = off(500.0, 420.0 * (1.0 if i % 2 == 0 else -1.0))
+				f.goal = _berth(500.0, 420.0 * (1.0 if i % 2 == 0 else -1.0))
 				f.mode = "sail"
 		"jets":
 			var from := off(minf(3600.0, open - edge)) + Vector3(randf_range(-700, 700), 620, randf_range(-700, 700))
@@ -687,6 +693,10 @@ func rocket() -> bool:
 	return g.data.isle.plan in ["sat", "lift"]
 
 
+func _in_ruins(type: String) -> bool:
+	return gear.any(func(f: Foe) -> bool: return is_instance_valid(f) and f.type == type and not f.alive())
+
+
 func outcome() -> String:
 	if rocket():
 		return ("THE SATELLITE IS UP" if g.data.isle.plan == "sat" else "THE CRATES ARE ON THEIR WAY") + (", THE BOOSTER IS LOST" if g.trident.land_v <= 0.0 else "")
@@ -704,7 +714,8 @@ func report(won: bool) -> Dictionary:
 	if not isle.plan in ["blind", "cut", "low", "raid"]:
 		out.cut = g.base_hits >= 2
 		out["through"] = fate.count("ashore")
-		out["site"] = isle.gives != "" and not gear.is_empty() and not (is_instance_valid(gear[0]) and gear[0].alive())
+		out["site"] = isle.gives != "" and _in_ruins(Cover.GEAR[isle.gives][0][0])
+		out["works"] = bool(isle.works) and _in_ruins("works")
 		var gone := []
 		for i in posts.size():
 			if not is_instance_valid(posts[i]) or not posts[i].alive():

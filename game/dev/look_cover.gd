@@ -45,5 +45,33 @@ func _ready() -> void:
 			"%.1f km away" % (((sea + Trident.BASE - Cover.middle(site)) * Vector3(1, 0, 1)).length() / 1000.0) if sea != Vector3.INF else "NOWHERE", sea_ms])
 		for f: String in fire:
 			print("COVER      ", f)
+	bad += _proofs()
 	print("COVER islands with something to look at: %d of %d" % [bad, Isles.NAMES.size()])
 	get_tree().quit()
+
+
+## What once was wrong: guns that move when one is lost, a factory that comes back on top of a gun, guns inside our own hangars.
+func _proofs() -> int:
+	var wrong := 0
+	for site: String in Isles.NAMES:
+		var w := Isles.fresh(1, 5)
+		var q: Dictionary = w.d.isles[0]
+		q.site = site
+		q.works = 1
+		q.posts = [["flak", 0, 0], ["flak", 0, 0], ["coast", 0, 0], ["flak", 0, 0], ["power", 0, 0]]
+		Cover.settle(w, 0)
+		var was := Cover.posts(w, 0).map(func(p: Array) -> Vector2: return p[1])
+		q.posts.remove_at(1)
+		was.remove_at(1)
+		var ok := Cover.posts(w, 0).map(func(p: Array) -> Vector2: return p[1]) == was
+		var hall: Array = Cover.gear(w, 0).filter(func(s: Array) -> bool: return s[0] == "works")
+		q.works = 2
+		ok = ok and Cover.gear(w, 0).all(func(s: Array) -> bool: return s[0] != "works")
+		if not hall.is_empty():
+			ok = ok and Cover.why_not(site, "flak", Vector2(hall[0][1], hall[0][2]), []) != ""
+		for b: Array in Stage.SHEDS:
+			ok = ok and Cover.why_not(site, "coast", Vector2(b[0], b[1]), []) != ""
+		if not ok:
+			wrong += 1
+			print("COVER WRONG on %s" % site)
+	return wrong

@@ -45,6 +45,7 @@ static func give(w: Isles, o: Dictionary) -> void:
 	if plan in ["sat", "lift"]:
 		_launch(plan)
 	elif w.ours(i):
+		Cover.settle(w, i)
 		data.isle["posts"] = Cover.posts(w, i)
 		data.isle["way"] = Cover.ways(q.site)[Cover.way_taken(w, i)]
 		_defend(w, plan)

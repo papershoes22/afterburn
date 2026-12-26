@@ -141,7 +141,7 @@ func show_isles(at := -1) -> void:
 	_open("isles", [])
 	if (m.isles.hit() >= 0 or int(m.isles.d.sky_theirs) == 2) and warned != int(m.isles.d.day):      # once for each day
 		warned = int(m.isles.d.day)
-		var line := "i27" if m.isles.hit() >= 0 else "i36"
+		var line := "i36" if m.isles.hit() < 0 else ("i27" if int(m.isles.d.raid_in) <= 1 else "i43")
 		Snd.voice(line, Sorties.LINES[line][1])
 
 
@@ -367,7 +367,7 @@ func _order(what: String) -> void:
 		_open("sure", ["NO, GO ON", "YES, START OVER"])
 	elif what == "wait":
 		var at := chart.sel
-		m.news = m.isles.after({"at": at, "plan": "wait"}, {})
+		m.news = m.next_day({"at": at, "plan": "wait"}, {})
 		m.store()
 		show_isles(at if m.isles.hit() < 0 else -1)
 	elif what in ["build", "above"]:

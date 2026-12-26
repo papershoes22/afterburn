@@ -819,8 +819,11 @@ func lead_to(f: Foe) -> Vector3:
 func _locks(dt: float) -> void:
 	var nose := sight_dir()
 	var wide := 0.955 if view != "top" else 0.80
+	var at_launcher := beach.post.gun != null and beach.post.gun.type == "sam"      # (its missiles are for planes)
 	var ok := func(f: Foe) -> bool:
 		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat"):
+			return false
+		if at_launcher and not f.kind in ["air", "path", "drone"]:
 			return false
 		var to := f.position - player.position
 		return to.length() < 1900.0 and nose.dot(to.normalized()) > wide
@@ -927,6 +930,7 @@ func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false
 func foe_rocket(f: Foe, who: Craft, from := Vector3.INF, dir := Vector3.ZERO) -> void:
 	var m := Missile.new()
 	m.mine = f.side == 0
+	m.credit = false
 	m.by = f.type
 	m.target = who
 	m.position = f.position + f.ahead() * 12.0 if from == Vector3.INF else from
@@ -1041,7 +1045,7 @@ func _rockets(dt: float) -> void:
 						done = true
 						at = hit
 						if not f.shut and f.kind != "boss":
-							harm(f, 62.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at)
+							harm(f, 62.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
 						break
 		elif is_instance_valid(m.target) and not m.lost and at.distance_to(m.target.position) < (13.0 if m.target == player else 26.0):
 			done = true

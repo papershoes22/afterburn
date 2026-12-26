@@ -49,7 +49,7 @@ func _init(from := {}) -> void:
 static func fresh(no: int, luck: int) -> Isles:
 	var r := RandomNumberGenerator.new()
 	r.seed = luck
-	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "force": 0, "sky_ours": 0, "sky_theirs": 0, "pad": 1, "auto": true, "auto_routes": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
+	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "pad": 1, "auto": true, "auto_routes": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
 	var others := NAMES.keys()
 	others.erase(HOME)
 	for n in 4000:
@@ -116,7 +116,7 @@ func _mend() -> bool:
 			d[k] = 0
 	if not _number(d.get("pad")):
 		d["pad"] = int(d.day)
-	for k: String in ["auto", "auto_routes"]:
+	for k: String in ["auto", "auto_routes", "knows"]:
 		if not d.get(k) is bool:
 			d[k] = true
 	if old and int(d.raid) >= 0:
@@ -300,6 +300,11 @@ func hit() -> int:
 	return int(d.raid) if int(d.raid) >= 0 and (int(d.raid_in) <= 1 or int(d.sky_ours) > 0) else -1
 
 
+## So many days until something broken here (its runway: "strip", its field or factory: "fit") is ready again.
+func days(i: int, what: String) -> int:
+	return ceili((1.0 - float(d.isles[i][what])) / (1.0 if ours(i) and Supply.many(self, i, "depot") > 0 else 0.5))
+
+
 ## The runway can be used.
 func strip_ok(i: int) -> bool:
 	return float(d.isles[i].strip) >= 1.0
@@ -354,7 +359,7 @@ func haven_for(i: int) -> int:
 ## The chance that command holds an island without the player.
 func alone(i: int) -> float:
 	var q: Dictionary = d.isles[i]
-	return clampf(0.20 + 0.55 * float(q.guns) + (0.10 if strip_ok(i) else 0.0) - 0.06 * (int(d.force) - 3), 0.10, 0.85)
+	return clampf(0.20 + 0.55 * float(q.guns) + (0.10 if strip_ok(i) else 0.0) - 0.06 * (maxi(int(d.force), 3) - 3), 0.10, 0.85)
 
 
 # ---------------------------------------------------------------- a day of the war
@@ -407,7 +412,9 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 		q.guns = Supply.strength(self, i)
 	if res.get("works", false) and int(q.works) == 1:
 		q.works = 2
-		if not (won and plan in ["blind", "cut", "low"]):
+		if ours(i):
+			says.append(["THEY BURNT OUR FACTORY ON %s" % title(i), "bad"])
+		elif not (won and plan in ["blind", "cut", "low"]):
 			says.append(["THE FACTORY ON %s IS GONE" % title(i), "good"])
 	match plan:
 		"blind", "cut", "low":
@@ -442,7 +449,7 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 				d.held = int(d.held) + 1
 				says.append(["%s HOLDS" % title(i), "good"])
 				if res.get("cut", false):
-					says.append(["BUT ITS RUNWAY IS HIT: TWO DAYS", "bad"])
+					says.append(["BUT ITS RUNWAY IS HIT" + (": TWO DAYS" if Supply.many(self, i, "depot") == 0 else ""), "bad"])
 			else:
 				_falls(i, says)
 	_night(says)
@@ -467,7 +474,7 @@ func _night(says: Array) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(d.seed), int(d.day), int(d.flown)])
 	var k := int(d.raid)
-	if k >= 0 and int(d.raid_in) > 1:
+	if k >= 0 and int(d.raid_in) > 1 and count(THEIRS) > 0:
 		d.raid_in = int(d.raid_in) - 1
 		if ours(k):
 			says.append(["ENEMY SHIPS ARE GATHERING OFF %s" % title(k), "bad"])
@@ -543,6 +550,7 @@ func _gather(r: RandomNumberGenerator, says: Array) -> void:
 	d.anger = float(d.anger) - 1.0
 	d.raid = i
 	d.raid_in = 2
+	d.knows = int(d.sky_theirs) > 0 or r.randf() < 0.5
 	d.force = clampi(3 + int(int(d.day) / 6.0) + (int(d.no) - 1) + int(int(d.sky_theirs) > 0), 3, 6)      # (with their satellite they know how many it takes)
 	if int(d.sky_ours) > 0:
 		says.append(["OUR SATELLITE SEES SHIPS: THEY COME FOR %s IN TWO DAYS" % title(i), "bad"])

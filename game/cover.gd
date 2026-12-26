@@ -90,14 +90,10 @@ static func gap(w: Isles, i: int) -> int:
 	return best
 
 
-## The way they really take, by its number in `ways`. With a satellite they know where the gap is. Without one they guess: as often as not they are
-## right, otherwise they take the shortest way in. (The same answer until they are here, so that the map can show it.)
+## The way they really take, by its number in `ways`. With a satellite they know where the gap is. Without one they guess when they set out: as often as
+## not they are right, otherwise they take the shortest way in. (Isles._gather)
 static func way_taken(w: Isles, i: int) -> int:
-	if int(w.d.sky_theirs) > 0:
-		return gap(w, i)
-	var r := RandomNumberGenerator.new()
-	r.seed = hash([int(w.d.seed), int(w.d.day) + int(w.d.raid_in), i, "way"])
-	return gap(w, i) if r.randf() < 0.5 else 0
+	return gap(w, i) if w.d.knows else 0
 
 
 # ---------------------------------------------------------------- what a gun sees
@@ -142,17 +138,21 @@ static func fan(c: Vector3, p: Vector2, kind: String, high: float, rays: int, st
 static func gear(w: Isles, i: int) -> Array:
 	var q: Dictionary = w.d.isles[i]
 	var site: String = q.site
-	var key := "%s %s %s" % [q.gives, q.head, int(q.works) == 1]
+	var key := "%s %s %d" % [q.gives, q.head, int(q.works)]
 	if not _plan.has(site) or _plan[site][0] != key:
 		var c := middle(site)
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([site, "gear"])
 		var out := []
 		var taken := Orders.CAMP.map(func(s: Array) -> Array: return [Vector2(s[1], s[2]), 26.0])
+		for b: Array in Stage.SHEDS:                  # ... and what our own airfield has there
+			taken.append([Vector2(b[0], b[1]), maxf(b[2], b[3])])
 		if q.head:                                    # the big ones first: they need the most room
 			Orders.put(out, taken, c, "hq", 1, 74.0, r)
-		if int(q.works) == 1:
+		if int(q.works) > 0:                          # (burnt down it keeps its place)
 			Orders.put(out, taken, c, "works", 1, 66.0, r)
+			if int(q.works) == 2:
+				out = out.filter(func(s: Array) -> bool: return s[0] != "works")
 		for k: Array in GEAR.get(q.gives, []):
 			Orders.put(out, taken, c, k[0], k[1], k[2], r)
 		_plan[site] = [key, out]
@@ -173,6 +173,8 @@ static func why_not(site: String, kind: String, p: Vector2, others: Array) -> St
 		return "TOO FAR OUT"
 	if absf(p.x) < RUNWAY.x + size and absf(p.y) < RUNWAY.y + size:
 		return "THE RUNWAY IS HERE"
+	if absf(p.x) < 42.0 + size and absf(p.y) < 1150.0:
+		return "PLANES COME DOWN HERE"
 	if World.land(c.x + p.x, c.z + p.y) < 2.0:
 		return "THAT IS WATER"
 	for o: Array in others:
@@ -207,6 +209,15 @@ static func posts(w: Isles, i: int) -> Array:
 		if q[1] == Vector2.INF:
 			q[1] = _anywhere(site, q[0], set_down)
 	return out
+
+
+## Writes down where everything stands here. From then on nothing moves up when something is lost or built.
+static func settle(w: Isles, i: int) -> void:
+	var all := posts(w, i)
+	for k in all.size():
+		var q: Array = w.d.isles[i].posts[k]
+		q[1] = roundi((all[k][1] as Vector2).x)
+		q[2] = roundi((all[k][1] as Vector2).y)
 
 
 ## All the good places are taken: the first free one, going round and round outwards.

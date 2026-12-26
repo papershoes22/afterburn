@@ -13,6 +13,7 @@ func _arg(k: String, d: String) -> String:
 func _ready() -> void:
 	a = OS.get_cmdline_user_args()
 	seed(int(_arg("--seed", "5")))
+	_proofs()
 	for n in int(_arg("--lay", "3")):
 		var w := Isles.fresh(1, 1000 + n)
 		for i in Isles.MANY:
@@ -23,6 +24,75 @@ func _ready() -> void:
 		for skill: float in ([float(_arg("--skill", "0"))] if a.has("--skill") else [1.0, 0.85, 0.7, 0.5, 0.3]):
 			_many(skill, int(_arg("--wars", "1000")), who)
 	get_tree().quit()
+
+
+var wrong := 0
+
+
+func _is(what: String, ok: bool) -> void:
+	if not ok:
+		wrong += 1
+		print("ISLES WRONG: ", what)
+
+
+## What once was wrong, and must not be again.
+func _proofs() -> void:
+	var w := Isles.fresh(1, 1000)
+	for q: Dictionary in w.d.isles:
+		q.own = Isles.OURS
+		q.gives = ""
+		q.works = 0
+		q.posts = []
+		q.route = -1
+		q.crates = 0
+		q.oil = 0
+		q.fuel = 0
+	var hub := 0
+	for i in Isles.MANY:
+		if w.beside(i).size() > w.beside(hub).size():
+			hub = i
+	w.d.isles[hub].crates = 8
+	for k in w.beside(hub):
+		w.d.isles[k].crates = 4
+		w.d.isles[k].route = hub
+	var sum := func() -> int: return w.d.isles.reduce(func(n: int, q: Dictionary) -> int: return n + int(q.crates), 0)
+	var before: int = sum.call()
+	Supply._convoys(w, RandomNumberGenerator.new(), [])
+	_is("convoys to the same island lose nothing (%d before, %d after)" % [before, sum.call()], before == sum.call() and int(w.d.isles[hub].crates) == 12)
+	var a: Dictionary = w.d.isles[1]
+	a.posts = [["depot", 100, 100], ["flak", 200, 200]]
+	a.crates = 20
+	Supply.remove(w, 1, 0)
+	_is("a depot taken down takes no crates along", int(a.crates) == 20 and a.posts.size() == 1)
+	Supply.remove(w, 1, 0)
+	_is("nor does a gun", int(a.crates) == 20)
+	w.d.force = 0
+	var calm := w.alone(1)
+	w.d.force = 3
+	_is("the odds before the first attack are those of three ships", is_equal_approx(calm, w.alone(1)))
+	var says := []
+	for q: Dictionary in w.d.isles:
+		q.crates = 12
+	w.d.isles[2].gives = "launch"
+	w.d.isles[2].fuel = 9
+	Supply.launched(w, "lift", true, false, says)
+	_is("supplies that find no room are not announced", not (says[0][0] as String).contains("CAME DOWN"))
+	a.posts = [["depot", 100, 100]]
+	a.strip = 0.0
+	_is("with a depot repairs take one day", w.days(1, "strip") == 1)
+	a.posts = []
+	_is("without one they take two", w.days(1, "strip") == 2)
+	a.works = 1
+	w.d.raid = 1
+	w.d.raid_in = 1
+	w.d.isles[7].own = Isles.THEIRS
+	says = w.after({"at": 1, "plan": "beach"}, {"won": true, "works": true, "posts": []})
+	_is("a factory bombed in a defense is burnt", int(a.works) == 2 and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("THEY BURNT") and l[1] == "bad"))
+	w.d.raid = 1
+	w.d.raid_in = 2
+	says = w.after({"at": 7, "plan": "blind"}, {"won": true, "ships": 3})
+	_is("nobody gathers when the war is won", w.d.over == "won" and not says.any(func(l: Array) -> bool: return (l[0] as String).contains("GATHERING")))
+	print("ISLES proofs: %s" % ("all right" if wrong == 0 else "%d WRONG" % wrong))
 
 
 func _many(skill: float, wars: int, who: String) -> void:

@@ -30,6 +30,7 @@ var kick := 0.0
 var count := 0
 var lost := 0                     # guns shot from under him
 var loaded := {}                  # gun -> when it is ready again (each has its own crew: changing guns loads none of them faster)
+var hot := {}                     # gun -> [how hot it was, whether it had jammed, when he left it]
 var views := {}                   # gun -> how much of it all it sees
 var shells: Array = []            # laid out like the gunship's: [place, speed, how it looks, seconds, not his, how bright, what it does]
 
@@ -83,6 +84,9 @@ func _view(f: Foe) -> float:
 
 
 func _sit(f: Foe) -> void:
+	if gun and gun != f and is_instance_valid(gun) and gun.alive():      # it keeps its holes and its heat
+		gun.hp = gun.full * clampf(g.hull / float(g.plane.hull), 0.02, 1.0)
+		hot[gun] = [g.heat, g.jammed, g.clock]
 	gun = f
 	g.seats.at = "post"
 	g.seats.since = 0.0
@@ -93,9 +97,10 @@ func _sit(f: Foe) -> void:
 	g.player.thrust = 0.0
 	g.player.boost = false
 	g.player.position = f.position + Vector3.UP * float(GUNS[f.type].eye)
-	g.hull = float(g.plane.hull) * clampf(f.hp / f.full, 0.3, 1.0)
-	g.heat = 0.0
-	g.jammed = false
+	g.hull = float(g.plane.hull) * clampf(f.hp / f.full, 0.02, 1.0)
+	var was: Array = hot.get(f, [0.0, false, 0.0])
+	g.heat = maxf(float(was[0]) - 0.40 * (g.clock - float(was[2])), 0.0)
+	g.jammed = was[1] and g.heat >= 0.35
 	g.mark = null
 	g.lock = 0.0
 	g.cut = 0.8
@@ -251,12 +256,13 @@ func _launcher() -> void:
 	g.fired += 1
 	g.landed += 1
 	g.used["postfire"] = true
-	launch(gun, g.mark)
+	launch(gun, g.mark, true)
 
 
-## A missile from one of our launchers, whoever fires it.
-func launch(from: Foe, at: Foe) -> void:
+## A missile from one of our launchers. his: he has fired it himself.
+func launch(from: Foe, at: Foe, his := false) -> void:
 	var m := Missile.new()
+	m.credit = his
 	m.position = from.position + Vector3.UP * 20.0
 	var to := at.position - m.position
 	m.vel = (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf(to.normalized().y + 0.35, 0.25, 1.4)).normalized() * 160.0

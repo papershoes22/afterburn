@@ -21,7 +21,7 @@ const KINDS := {
 	"tanks": {"name": "TANKS", "cost": 2, "power": 0, "reach": 900.0, "against": "sea", "most": 2, "worth": 0.12, "size": 16.0,
 		"text": "They wait at the beach: with them, one more enemy ship may get ashore."},
 	"depot": {"name": "DEPOT", "cost": 3, "power": 0, "reach": 0.0, "against": "", "most": 1, "worth": 0.03, "size": 17.0,
-		"text": "Repairs take one day instead of two, and the island can store more."},
+		"text": "Repairs are done overnight instead of in two days, and the island can store more."},
 }
 const ORDER: Array[String] = ["flak", "coast", "power", "radar", "sam", "tanks", "depot"]      # as the list shows them
 const BASE := 0.10                # what an island without any defenses is worth to command
@@ -172,7 +172,7 @@ static func lift_to(w: Isles) -> int:
 	var least := 1e9
 	for i in Isles.MANY:
 		if w.ours(i):
-			var need := strength(w, i) - (2.0 if w.cut_off(i) else 0.0) - (1.0 if w.hit() == i else 0.0) - (0.5 if w.front(i) else 0.0)
+			var need := strength(w, i) - (2.0 if w.cut_off(i) else 0.0) - (1.0 if w.hit() == i else 0.0) - (0.5 if w.front(i) else 0.0) + (5.0 if int(isle(w, i).crates) >= room(w, i, "crates") else 0.0)
 			if need < least:
 				least = need
 				best = i
@@ -196,8 +196,8 @@ static func build(w: Isles, i: int, kind: String, at := Vector2.ZERO, by_hand :=
 ## Taken down again: all but one of its crates come back.
 static func remove(w: Isles, i: int, which: int) -> void:
 	var p: Array = isle(w, i).posts[which]
+	_add(w, i, "crates", int(KINDS[p[0]].cost) - 1)
 	isle(w, i).posts.remove_at(which)
-	isle(w, i).crates = mini(int(isle(w, i).crates) + int(KINDS[p[0]].cost) - 1, room(w, i, "crates"))
 	isle(w, i).guns = strength(w, i)
 	w.d.auto = false
 
@@ -233,8 +233,10 @@ static func launched(w: Isles, what: String, stood: bool, by_command: bool, says
 		says.append(["OUR SATELLITE IS UP: WE SEE EVERY GUN THEY HAVE", "good"])
 	else:
 		var to := lift_to(w)
-		isle(w, to).crates = mini(int(isle(w, to).crates) + LIFT, room(w, to, "crates"))
-		says.append(["%d CRATES CAME DOWN ON %s" % [LIFT, w.title(to)], "good"])
+		var had := int(isle(w, to).crates)
+		_add(w, to, "crates", LIFT)
+		had = int(isle(w, to).crates) - had
+		says.append(["%d CRATES CAME DOWN ON %s" % [had, w.title(to)] if had > 0 else "%s HAS NO ROOM FOR MORE CRATES" % w.title(to), "good" if had > 0 else "bad"])
 	says.append(["THE BOOSTER IS HOME: THE NEXT ROCKET IN %d DAYS" % PAUSE_LANDED if stood else "THE BOOSTER IS LOST: THE NEXT ROCKET IN %d DAYS" % PAUSE, "good" if stood else "plain"])
 
 
@@ -295,6 +297,7 @@ static func _make(w: Isles) -> void:
 ## Everything leaves at the same time, so that nothing travels two legs in one night.
 static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 	var under_way := []
+	var coming := {}                                  # island -> what others have sent there already tonight
 	for q: Array in routes(w):
 		var from := isle(w, q[0])
 		var to := isle(w, q[1])
@@ -303,8 +306,10 @@ static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 			var n := mini(int(from[what]), int(LOAD[what]))
 			if what == "oil" and from.gives == "refinery" or what == "fuel" and from.gives == "launch":      # (that is where it was meant to go)
 				n = 0
-			n = mini(n, maxi(room(w, q[1], what) - int(to[what]), 0))
+			var key := "%d %s" % [q[1], what]
+			n = mini(n, maxi(room(w, q[1], what) - int(to[what]) - int(coming.get(key, 0)), 0))
 			if n > 0:
+				coming[key] = int(coming.get(key, 0)) + n
 				goods[what] = n
 				from[what] = int(from[what]) - n
 		if not goods.is_empty():

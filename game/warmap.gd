@@ -260,7 +260,7 @@ func _island(i: int) -> void:
 	else:
 		_broken(p)
 	if int(q.works) > 0:
-		chimney(_stack(i), int(q.works) == 1)
+		chimney(_stack(i), int(q.works) == 1, float(q.fit) >= 1.0)
 	elif q.gives != "":
 		sign_of(q.gives, _stack(i), float(q.fit) >= 1.0)
 	if w.hit() == i:
@@ -300,12 +300,14 @@ func sign_of(what: String, p: Vector2, works: bool) -> void:
 
 
 ## A factory: a hall and a chimney. Working ones smoke, burnt ones are crossed out.
-func chimney(p: Vector2, works: bool) -> void:
+func chimney(p: Vector2, works: bool, smokes := true) -> void:
 	draw_rect(Rect2(p - Vector2(1, 6), Vector2(11, 12)), Color(DARK, 0.9))
 	var col := Color(0.95, 0.88, 0.72) if works else Color(0.42, 0.43, 0.48)
 	draw_rect(Rect2(p + Vector2(0, 1), Vector2(9, 4)), col)
 	draw_rect(Rect2(p + Vector2(1, -3), Vector2(2, 4)), col)
 	draw_rect(Rect2(p + Vector2(5, -1), Vector2(2, 2)), col)
+	if works and not smokes:
+		return
 	if works:
 		var k := int(t * 3.0) % 3
 		draw_rect(Rect2(p + Vector2(1 + k, -5), Vector2(2, 1)), Color(1, 1, 1, 0.8))
@@ -353,10 +355,13 @@ func _about(p: Vector2) -> void:
 	Pix.text(self, Vector2(p.x, y), "GUNS" if not mine else "DEFENSES", Pix.DIM)
 	Pix.bar(self, Vector2(p.x + SIDE - 16.0 - 99.0, y + 1), 20, clampf(float(q.guns), 0.05, 1.0), BLUE if mine else Pix.RED)
 	y += 11.0
-	_row(p.x, y, "RUNWAY", "READY" if w.strip_ok(sel) else ("BROKEN, 1 DAY" if float(q.strip) > 0.0 else "BROKEN, 2 DAYS"), Pix.PAPER if w.strip_ok(sel) else Pix.FIRE)
+	_row(p.x, y, "RUNWAY", "READY" if w.strip_ok(sel) else ("BROKEN, 1 DAY" if w.days(sel, "strip") == 1 else "BROKEN, 2 DAYS"), Pix.PAPER if w.strip_ok(sel) else Pix.FIRE)
 	y += 11.0
 	if int(q.works) > 0:
-		_row(p.x, y, "FACTORY", ["", "WORKS FOR US" if mine else "WORKS FOR THEM", "BURNT DOWN"][int(q.works)], [Pix.DIM, Pix.GREEN if mine else Pix.FIRE, Pix.DIM][int(q.works)])
+		if int(q.works) == 1 and float(q.fit) < 1.0:
+			_row(p.x, y, "FACTORY", "READY IN %d DAY%s" % [w.days(sel, "fit"), "S" if w.days(sel, "fit") > 1 else ""], Pix.PAPER)
+		else:
+			_row(p.x, y, "FACTORY", ["", "WORKS FOR US" if mine else "WORKS FOR THEM", "BURNT DOWN"][int(q.works)], [Pix.DIM, Pix.GREEN if mine else Pix.FIRE, Pix.DIM][int(q.works)])
 		y += 11.0
 	if q.gives != "":
 		_row(p.x, y, {"oil": "OIL FIELD", "refinery": "REFINERY", "launch": "LAUNCH SITE"}[q.gives], ("WORKS" if mine else "THEIRS") if float(q.fit) >= 1.0 else "BROKEN", (Pix.GREEN if mine else Pix.FIRE) if float(q.fit) >= 1.0 else Pix.DIM)

@@ -7,6 +7,7 @@ signal over(result: Dictionary)
 signal siege_asks(what: Dictionary)      # a wave is beaten: go on? (siege.gd)
 
 const GUN_FAST := 920.0
+const SHEDS := [[134, 90, 26, 28, 20], [134, 20, 26, 28, 20], [134, -50, 26, 28, 20], [128, -150, 13, 20, 12], [128, -186, 7, 7, 39], [136, 170, 8, 28, 15]]      # beside our runway: [east, south, half its size, its height]
 const VIEWS: Array[String] = ["chase", "cockpit", "top"]
 const BIG_VIEWS: Array[String] = ["chase", "sight", "cockpit", "top"]
 
@@ -522,7 +523,7 @@ func _in_a_building(q: Vector3) -> bool:
 	var d := q - field
 	if absf(d.x) > 200.0 or absf(d.z) > 260.0 or d.y > 40.0 or d.y < 0.0 or not strip.visible:
 		return false
-	for b: Array in [[134, 90, 26, 28, 20], [134, 20, 26, 28, 20], [134, -50, 26, 28, 20], [128, -150, 13, 20, 12], [128, -186, 7, 7, 39], [136, 170, 8, 28, 15]]:
+	for b: Array in SHEDS:
 		if absf(d.x - b[0]) < b[2] and absf(d.z - b[1]) < b[3] and d.y < b[4]:
 			return true
 	return false

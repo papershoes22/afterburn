@@ -194,6 +194,7 @@ const LINES := {
 	"i39": ["HAVEN", "The satellite is awake. We see every gun they have. They must hate this."],
 	"i40": ["HAVEN", "The crates are on their way down. Somebody out there is very happy right now."],
 	"i42": ["HAVEN", "Enemy landing ships on the horizon. The tanks can throw one of them back into the sea. Not all of them."],
+	"i43": ["HAVEN", "Kestrel, the satellite sees their ships gathering. In two days they come for one of our islands."],
 	"i41": ["HAVEN", "They know where our big guns are. They're coming in from the side we don't cover."],
 	"own": ["HAMMER", "Check your fire! That's the shelter!"],
 	"losts": ["HAVEN", "The stadium is gone. We couldn't get them out. All units, pull back."],
