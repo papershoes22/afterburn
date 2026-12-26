@@ -27,7 +27,7 @@ const OPENS := 175.0              # how high above the ground a cluster bomb com
 var kind := "iron"
 var vel := Vector3.ZERO
 var blast := 260.0                # the plane's number; the kind's own factors come on top
-var life := 60.0
+var life := 140.0                 # (from 25 km up it falls for more than a minute)
 var fuse := -1.0                  # a bunker buster has gone in and counts down
 var goal: Foe                     # what a guided one steers for
 var roof := false                 # it went through a roof, not into the ground

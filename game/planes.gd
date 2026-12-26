@@ -163,10 +163,19 @@ const LIST := [
 		"tips": Vector3(7.3, 0.0, 0.0), "eye": Vector3(0, 0, -45.0), "nose": 49.2, "tail": 26.0, "leg": 28.4, "legs": [], "load": {}, "blast": 100.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 27500, "lag": 1.0, "para": false, "burner": false, "cabin": "merlin", "trident": true, "special": true,
 	},
+	# ---- the SR-71. The real one carried cameras and never a bomb; its brother, the YF-12, had three missiles in its belly
+	{
+		"id": "sr71", "name": "BLACKBIRD", "role": "MACH 3", "size": 1.6, "hull": 105.0, "rack": 3, "reload": 7.0,
+		"text": "The SR-71, with missiles and guided bombs. Go high: up there nothing on earth catches it. Turns take half a country.",
+		"gmax": 5.6, "corner": 210.0, "mil": 8.4, "burn": 15.0, "top": 395.0, "ram": 2.1, "pk": 0.60, "roll": 1.9, "cruise": 250.0, "looks": [445.0, 19.0],
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(-3.62, 0, 10.4), Vector3(3.62, 0, 10.4)], "wide": 0.62,
+		"tips": Vector3(6.8, 0.0, 8.5), "eye": Vector3(0, 0.80, -8.35), "nose": 13.5, "tail": 12.8, "leg": 3.1, "legs": [Vector3(0, -0.6, -5.2), Vector3(2.1, -0.4, 3.9)], "load": {"smart": 6, "deep": 1}, "blast": 330.0,
+		"flaps": [0, 760, 560], "wheels": 640, "vne": 1850, "lag": 2.2, "para": true, "flares": true, "sight": true, "cut": Vector3(0.46, 1.55, 1.3),
+	},
 ]
 
 ## The order in the hangar: fighters, the two for the ground, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
 
 
 static func find(id: String) -> Dictionary:
@@ -194,7 +203,7 @@ static func fleet(only: Array) -> Array:
 	return out
 
 
-## 0..1 for the bars in the hangar.
+## 0..1 for the bars in the hangar. (looks: a plane whose engines only wake up high and fast says here how it compares.)
 static func bars(p: Dictionary) -> Array:
-	return [["SPEED", inverse_lerp(285.0, 445.0, p.top)], ["CLIMB", inverse_lerp(5.5, 19.0, p.burn)], ["TURN", inverse_lerp(3.5, 14.8, p.gmax)], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
+	return [["SPEED", inverse_lerp(285.0, 445.0, p.get("looks", [p.top])[0])], ["CLIMB", inverse_lerp(5.5, 19.0, p.get("looks", [0.0, p.burn])[1])], ["TURN", inverse_lerp(3.5, 14.8, p.gmax)], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
 		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") else 1.0], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]

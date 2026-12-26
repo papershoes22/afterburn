@@ -36,11 +36,11 @@ func _ready() -> void:
 			c.fly(DT)
 		out += "bank %.0f held %.0f, 10 s drift %.0f m, turned %.0f deg | " % [tilt, rad_to_deg(c.bank), c.position.y - y0, rad_to_deg(Vector2(a0.x, a0.z).angle_to(Vector2(c.ahead().x, c.ahead().z)))]
 		# top speed at three heights
-		for h: float in [50.0, 6000.0, 12000.0, 17000.0]:
+		for h: float in [50.0, 6000.0, 12000.0, 17000.0, 24000.0]:
 			c = fresh(p, h, 280)
 			c.push = 1.0
 			var over := -1.0
-			for i in 60 * 150:
+			for i in 60 * (150 if h < 20000.0 else 320):      # (thin air: it takes its time)
 				c.want = Vector2(0, clampf((h - c.position.y) * 0.002 - c.vel.y * 0.004, -0.3, 0.3))
 				c.fly(DT)
 				if over < 0.0 and c.mach > 1.0:

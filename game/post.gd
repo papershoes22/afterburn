@@ -169,7 +169,7 @@ func work(dt: float) -> void:
 			Snd.play("loaded", -8.0)
 	gap_t -= dt
 	if gun.type != "coast":
-		g._locks(dt)
+		g.choice.locks(dt)
 	match gun.type:
 		"flak": _flak(dt)
 		"coast": _coast()

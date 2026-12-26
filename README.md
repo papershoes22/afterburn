@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Seventeen planes, thirty-two missions, four
+takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Eighteen planes, thirty-two missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (73 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -50,7 +50,10 @@ The game asks the first time, and you can change it any time under Options → *
 | Guns | Left mouse button, or B | Right trigger |
 | Drop a bomb, fire a missile | Space | Right bumper |
 | Next weapon: missiles, then each kind of bomb | T (back: Y) | D-pad right (back: left) |
-| Next target | X | X |
+| **Pick a target:** what you point at; again: the next one; hold: let the plane choose | X | X |
+| **The big map:** where the airfields are | M | Hold View / Back |
+| **Binoculars:** look far away (again to put them down) | Hold V | Hold Y |
+| Binoculars: look round, closer or further | Mouse, wheel | Right stick, D-pad up and down |
 | Dodge missiles: roll, or flares | Z | A |
 | X-1B: let go of the bomber, then light one more chamber | Space (or Shift) | Right bumper (or the throttle) |
 | X-1B: one chamber less | Ctrl | Left stick down (Aim), left bumper |
@@ -59,6 +62,8 @@ The game asks the first time, and you can change it any time under Options → *
 | Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
 | Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
 | Bomb camera after a drop; look at the target | C (hold) | B (hold) |
+| Bomb camera: look round the bomb | Mouse | Left stick (or the right one) |
+| Bomb camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
 | Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
@@ -66,6 +71,8 @@ The game asks the first time, and you can change it any time under Options → *
 | Air brake; on the ground: wheel brakes | H | Left bumper |
 | Rudder | Q and E | Right stick, after pressing it in (Assisted, Full real) |
 | Pause | Esc or P | Menu / Start |
+
+A gamepad and a mouse don't mix: while you use the pad, the game ignores the mouse and the keyboard for two seconds.
 
 The game shows the same list under **Controls**. How fast the circle moves is under Options → **Aim speed**.
 
@@ -107,7 +114,8 @@ stands still while the game is off.
 1. **Pick an island** on the map. Only those next to one of yours can be reached.
 2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
    burn it down: then they attack less often. Take it whole, and it works for you.
-3. **Clear the way.** You take off from your own island. When the flak is silent, three landing ships come in, and two transports behind them.
+3. **Clear the way.** You take off from your own island. Hold C (B on a pad) to skip the flight there; a short tap only puts that line away.
+   When the flak is silent, three landing ships come in, and two transports behind them.
    Gunboats and fighters go for the ships. One has to reach the beach, but the more get through, the more guns the island will have.
 4. **It's yours.** The flag goes up, and you can land on your new runway. If you bombed it, it takes two days to repair.
 5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, wait for them at the beach, or sit down at one of your own guns.
@@ -236,16 +244,29 @@ seats, on its back and under its belly, with guns that turn all the way round: p
 stick still turn it and make it climb. Aim at the gold ring in front of a fighter, not at the fighter. **Long Way Home** is a whole
 mission from back there.
 
+## Finding your way, and your target
+
+**The map** (M, or hold View on a pad) shows every airfield with its distance and direction: blue is ours, red is theirs. The one in the white
+frame is where you can land for repairs and new bombs. Everything waits while you look. It is in the pause menu, too.
+
+**Binoculars** (hold V, or Y on a pad) take your plane out of the picture and bring things three, six or twelve times nearer. They cut through
+the haze, and every airfield has its name on it. Your left hand flies on meanwhile. Press the button once more to put them down.
+
+**Your target.** Left alone, missiles and guided bombs go for whatever is nearest to your nose. Point at something and press X, and it is your
+target: it keeps an arrow and its name, also behind your back. Press X again for the next one, hold it to let the plane choose again. A guided
+bomb waits until your target is in reach, and takes no other. Through the binoculars or the bomb sight you can pick anything at all: one
+house in a street, or a spot on the ground.
+
 ## Bombing
 
 ![Through the bomb sight](pictures/sight.png)
 
 1. Press T until you have the bomb you want.
-2. Press V for the **bomb sight** (all bombers, Condor and Nightjar). The cross lies where a bomb dropped now would land. The plane keeps level and
+2. Press V for the **bomb sight** (all bombers, Condor, Nightjar and Blackbird). The cross lies where a bomb dropped now would land. The plane keeps level and
    holds its height by itself: ← → steers it, ↑ ↓ changes the height. With the other planes, aim with the ring on the ground.
 3. Fly so that the target runs down the line to the cross. When it turns red, press Space.
-4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the right stick) to look
-   round it, and use the wheel (or the left stick) to get nearer. Your plane flies on by itself. Let go, and you're back in it.
+4. Now hold C: the **bomb camera** follows the bomb down and stays to show you what it did. Move the mouse (or the left stick) to look
+   round it, and use the wheel (or the left trigger) to get nearer. Your plane flies on by itself. Let go, and you're back in it.
 
 Out of bombs? Land at Haven (or at the strip of the land you're in), stop on the runway, and the ground crew loads you up again.
 
@@ -270,7 +291,8 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 |---|---|
 | **Merlin** | Good at everything. Start with this one. |
 | **Swift** | Small and quick to turn, but can't take many hits. |
-| **Peregrine** | The fastest and the highest: more than twice the speed of sound, and up to the edge of space. |
+| **Peregrine** | A needle with two huge engines: more than twice the speed of sound, and up to the edge of space. |
+| **Blackbird** | The SR-71. Three times the speed of sound, 24 kilometers up. Three missiles, six guided bombs and a bomb sight; no gun, and very wide turns. |
 | **Condor** | Heavy and armored, with a big cannon, 10 bombs and a bomb sight. |
 | **Albatross** | The bomber: 22 bombs, a bomb sight, a tail gunner's seat, and flares against missiles. Too heavy to pass the speed of sound in level flight. |
 | **AC-130** | The gunship: four propellers, three guns on its left side, and a thermal camera. |

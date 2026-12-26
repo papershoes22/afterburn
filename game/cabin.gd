@@ -354,8 +354,10 @@ func _dial(c: Control, which: int) -> void:
 	var o := Vector2(24, 24)
 	var p := g.player
 	c.draw_circle(o, 23.5, Color(0.02, 0.02, 0.025))
+	var quick := g.plane.has("looks")                 # (Mach 3 has to fit on its dials)
 	var name_of: String = ["KM/H", "KM", "MACH", "G", "FT/S", "THR" if not p.rocket else "SKIN"][which]
-	var share: float = [clampf(p.speed * 3.6 / (2600.0 if not p.rocket else 6000.0), 0, 1), clampf(p.position.y / (24000.0 if not p.rocket else 150000.0), 0, 1), clampf(p.mach / (3.0 if not p.rocket else 6.0), 0, 1), clampf((p.gee + 4.0) / 20.0, 0, 1), clampf(0.5 + p.vel.y / (500.0 if not p.rocket else 3000.0), 0, 1), p.thrust if not p.rocket else clampf(g.xplane.skin / 800.0, 0.0, 1.0)][which]
+	var most: Array = [6000.0, 150000.0, 6.0, 3000.0] if p.rocket else ([4000.0, 32000.0, 4.0, 500.0] if quick else [2600.0, 24000.0, 3.0, 500.0])
+	var share: float = clampf([p.speed * 3.6 / most[0], p.position.y / most[1], p.mach / most[2], (p.gee + 4.0) / 20.0, 0.5 + p.vel.y / most[3], p.thrust if not p.rocket else g.xplane.skin / 800.0][which], 0.0, 1.0)
 	for t in 11:
 		var a := deg_to_rad(-225.0 + 27.0 * t)
 		var e := Vector2.from_angle(a)

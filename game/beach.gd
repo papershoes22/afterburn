@@ -22,6 +22,7 @@ var cargo: Array[Foe] = []        # transports still in the air
 var came := 0                     # transports that got through
 var due: Array = []               # [seconds, what comes then]: the enemy's answer, and the transports
 var skip_t := 0.0
+var hushed := false               # the line that says how to skip the flight: put away
 var taken := false
 var held := false
 var pole: MeshInstance3D
@@ -164,7 +165,7 @@ func step(s: Dictionary) -> bool:
 	return true
 
 
-## The way there. Holding the look button skips it.
+## The way there. Holding the look button skips it, a tap puts the line away that says so (Hud._corner).
 func _trip(far: float) -> bool:
 	g.goal_of = "trip"
 	var to := g.middle - g.player.position
@@ -174,9 +175,10 @@ func _trip(far: float) -> bool:
 		return true
 	if g.state != "fly" or g.player.wheels:
 		return false
-	g.hint = "trip"
-	g.hint_t = 0.5
+	var held_t := skip_t
 	skip_t = skip_t + g.step_dt if g.pad.look and not g.strike.watching else 0.0
+	if held_t > 0.0 and skip_t == 0.0 and not g.strike.watching:
+		hushed = true
 	if skip_t < 0.8:
 		return false
 	var at := g.middle - to.normalized() * (far - 60.0)

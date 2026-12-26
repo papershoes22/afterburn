@@ -41,6 +41,8 @@ var report: Array = []            # what the bombs did: [text, colour, who]
 var by_hand := false              # the player moves this camera himself: round it (turn), up and down (lift), nearer (far)
 var lift := 0.4
 var focus := Vector3.ZERO
+var left_free := false            # the left stick and the triggers have been let go since: what is still held from flying must not swing the camera
+var near_free := false
 
 # ---- the bomb sight
 var hold := 500.0                 # the height the plane keeps by itself
@@ -104,15 +106,32 @@ func hands(dt: float) -> void:
 		g.hint_t = 5.0
 
 
-## A guided bomb takes what is locked, or whatever stands nearest to where it would fall. It can reach about 600 m to either side.
+## So far to either side a guided bomb can steer: further when it has a long way to fall.
+func reach() -> float:
+	return 620.0 + clampf(g.player.position.y - 2500.0, 0.0, 16000.0) * 0.09
+
+
+## How far beside the picked target a plain bomb would come down now.
+func drop_flat() -> float:
+	return INF if g.drop_at.is_empty() or pick == null else Vector2(pick.position.x - (g.drop_at[0] as Vector3).x, pick.position.z - (g.drop_at[0] as Vector3).z).length()
+
+
+## A guided bomb takes what he has picked (Choice), or else what is locked, or whatever stands nearest to where it would fall.
 func _best_for_guided(at: Vector3) -> Foe:
 	var best: Foe = null
-	var off := 620.0
+	var off := reach()
+	var his := g.choice.for_bombs()
+	if his:                                           # what he has picked, and nothing else while we are flying up to it
+		var to := Vector3(his.position.x - at.x, 0, his.position.z - at.z)
+		if to.length() < off:
+			return his
+		if to.length() < 7000.0 and to.dot(g.player.vel) > 0.0:
+			return null
 	for f in g.foes:
 		if f.side == 0 or not f.alive() or not f.kind in Foe.GROUND:
 			continue
 		var d := Vector2(f.position.x - at.x, f.position.z - at.z).length()
-		if d < 620.0 and f == g.mark:
+		if d < off and f == g.mark:
 			d *= 0.2
 		elif f.meant(g.goal_of):
 			d *= 0.5
@@ -642,8 +661,9 @@ func _countdown(dt: float) -> void:
 
 # ---------------------------------------------------------------- the camera that follows a bomb
 
-## Hold the look button after a drop: the picture jumps to the last bomb, follows it down and stays to see what it did. The right stick (or
-## the mouse) then takes the camera round it, the left stick (or the wheel) nearer and further, the left trigger zooms.
+## Hold the look button after a drop: the picture jumps to the last bomb, follows it down and stays to see what it did. On a pad the right thumb
+## holds that button, so the left stick takes the camera round it (the right one does, too), the triggers nearer and further. On a PC the
+## mouse, its wheel, and its right button to zoom.
 func _watch(dt: float) -> void:
 	watch_t += dt
 	var on: bool = g.state == "fly" and g.pad.look and not g.pad.release and not g.player.wheels and g.seats.at == "pilot"
@@ -660,6 +680,8 @@ func _watch(dt: float) -> void:
 		watching = true
 		watch_t = 0.0
 		by_hand = false
+		left_free = false
+		near_free = false
 		g.used["bombcam"] = true
 		high = g.player.position.y
 		Snd.play("click", -8.0)
@@ -701,7 +723,17 @@ func _move_by_hand(dt: float) -> bool:
 	if not falls:
 		eye = null
 	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
-	var near: float = float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0) + float(g.pad.more) - float(g.pad.less)
+	var near: float = float(g.pad.more) - float(g.pad.less)
+	if Main.by_pad:
+		var l: Vector2 = g.pad.left
+		left_free = left_free or l.length() < 0.15
+		near_free = near_free or absf(g.pad.near) < 0.15
+		if left_free:                                 # up and down the way the right stick has it
+			s += Vector2(l.x, -l.y if Snd.opt.aim_invert else l.y) * pow(l.length(), 0.4) * dt * 2.2
+		if near_free:
+			near += float(g.pad.near)
+	else:
+		near += float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
 	var goal := eye.position if falls else hit_at + Vector3.UP * (60.0 if hit_kind == "giant" else 9.0)
 	if not by_hand:
 		if s.length() < 0.004 and absf(near) < 0.25 and g.pad.wheel == 0.0:
@@ -821,6 +853,11 @@ func line_up() -> Array:
 	var side := f.cross(Vector3.UP)
 	var best := []
 	var least := 7000.0
+	var his := g.choice.for_bombs()
+	if his:
+		var to: Vector3 = his.position - (g.drop_at[0] as Vector3)
+		if to.dot(f) > -30.0:
+			return [his, to.dot(f), to.dot(side)]
 	for t in g.foes:
 		if t.side == 1 and t.alive() and t.kind in Foe.GROUND and (t.meant(g.goal_of) or g.goal_of in ["", "home"] or not t.kind in Foe.GROUND):
 			var to: Vector3 = t.position - (g.drop_at[0] as Vector3)

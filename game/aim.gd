@@ -45,6 +45,8 @@ func on() -> bool:
 func tick(dt: float) -> void:
 	zoom = move_toward(zoom, 1.0 if g.pad.zoom and g.state == "fly" else 0.0, dt * 5.5)
 	var p := g.player
+	if g.spy.on:                                      # the stick moves the binoculars: the circle stays, and the jet flies on to it
+		return
 	if not on():
 		if Snd.aims():                                # whoever flies meanwhile: the circle waits on the nose
 			look_at_dir(-p.att.z)

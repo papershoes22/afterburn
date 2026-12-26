@@ -51,6 +51,12 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `_instructor`: War Thunder's mouse aim; `aim.gd` moves the circle and its camera). There is no trim: it was hard to use, so the plane carries
   itself. In 1, 2 and 3 the engine follows `lever` (0 to 1, up to 1.1 with the afterburner) while `by_lever` is on. Enemies, Bishop and every
   autopilot use `push`.
+- `press.gd` = which buttons are down: ask `Press.on`, `hit`, `strength`, `axis`, never `Input`. While the pad is in use, mouse and keys don't count (Steam
+  can turn a pad into a mouse at the same time, and both pulled at the same sight). `Main._tap_or_hold` = buttons with two jobs (Y and View).
+- `choice.gd` (`game.choice`) = the target he has picked himself (`who`), and the missiles' lock (`locks`, which writes `mark`). A house or a place on
+  the ground becomes a `spot`, a `Foe` that is in no list. `Strike._best_for_guided` and `line_up` ask it first.
+- `spy.gd` (`game.spy`) = the binoculars: a camera of their own (`rig`), the plane and the cockpit out of the picture, `World.see_through` for the haze.
+  While `spy.on` the right stick and the d-pad are theirs. `air_map.gd` = the big map in flight; `AirMap.airfields` = every runway of a sortie.
 - `hands.gd` (`game.hands`) = throttle, flaps, nozzles, wheels, brake parachute, what tears off, and the one-line tips a player sees once
   (`teach`). `HANDS`, `KEYS` and `MOUSE` in `main.gd` = every key and button, laid out like War Thunder's. What the two sticks do depends on
   `game.grip()`: "stick", "point" (AIM) or "gun" (gunners, bomb camera).
@@ -153,7 +159,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
-  the planes with everything moving. `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
+  the planes with everything moving (`--nose` = their windows from close up). `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
   lands from the ground, from flight height and from high up; `look_flood.tscn` = the dam breaks; `look_war.tscn --sortie 21 --at marcher`
   = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
@@ -184,7 +190,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Smoke, fire and dust share one ring of particles (`Look.PUFFS`): too many at once and the newest wipe out the first. A big blast that sets off
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
-- A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd`.
+- A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd` (its hands
+  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`).
 - `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
 - An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
@@ -205,6 +212,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
 - A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
+- Glass and its frames: `canopy` in `shapes.py` lays the bars on the curve of the glass. Straight strips over it stuck out like a gate.
+- What is cut away round the pilot (`cut`) is counted from his seat, not from the plane's middle: in a long plane he saw the inside of its nose.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
 ## Making a release
