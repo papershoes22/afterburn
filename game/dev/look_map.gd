@@ -56,16 +56,6 @@ func _ready() -> void:
 	await _shot("fort")
 	f._pick("coast")
 	await _shot("fort_place")
-	var from := Time.get_ticks_usec()
-	for n in 20:
-		f.spot += Vector2(20, 0)
-		f.hand_t = 0.0
-		f._shading()
-	print("MAP the cursor's shading takes %.1f ms" % ((Time.get_ticks_usec() - from) / 20000.0))
-	from = Time.get_ticks_usec()
-	f.shown = ""
-	f._shading()
-	print("MAP all of it anew %.1f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
 	f.spot = Vector2(0, 100)
 	await _shot("fort_runway")
 	f.mode = "list"

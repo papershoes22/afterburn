@@ -34,12 +34,14 @@ var stands: Array = []            # theirs: [what, east, south, turned by]
 var ways: Array = []
 var fire: Array = []              # seconds under fire on each of them
 var taken_way := -1               # the one they are coming on, if we know it
-var counts := PackedByteArray()   # how many guns reach each square
 var shown := ""                   # what the shading was made for
+var stamp := 0                    # counts up whenever something is built or taken down
 var shade_img: Image
 var shade_tex: ImageTexture
-var hand_t := 0.0
-var hand_at := Vector2.INF
+var task := -1                    # the shading is worked out beside the picture, on another core of the processor ...
+var painted := PackedByteArray()  # ... which leaves it here
+var masks := {}                   # what each gun reaches, once it is known (belongs to the task while there is one)
+var paint_ms := 0.0
 
 
 func _ready() -> void:
@@ -92,7 +94,7 @@ func _look_again() -> void:
 	var guns := posts.filter(func(p: Array) -> bool: return p[0] == "coast").map(func(p: Array) -> Vector2: return p[1])
 	for way: Array in ways:
 		fire.append(Cover.under_fire(w.d.isles[isle].site, way, guns) if Supply.lit(w, isle) else 0.0)
-	shown = ""
+	stamp += 1
 
 
 # ---------------------------------------------------------------- the list, and the cursor
@@ -151,7 +153,6 @@ func _pick(what: String) -> void:
 			return
 		mode = "place"
 		spot = _good_spot(what)
-		hand_at = Vector2.INF
 		Snd.play("accept", -8.0)
 
 
@@ -173,7 +174,6 @@ func _hold(dt: float, push: Vector2, ok: bool, no: bool) -> void:
 	spot = spot.clamp(Vector2(-most, -most), Vector2(most, most))
 	if no:
 		mode = "list"
-		shown = ""
 		Snd.play("move", -10.0, 0.8)
 	elif ok:
 		var why := Cover.why_not(w.d.isles[isle].site, kind, spot, posts)
@@ -236,64 +236,103 @@ func _against() -> String:
 
 
 func _shading() -> void:
-	var against := _against()
-	var n := int(WIDE / CELL)
-	var key := "%s %d %s" % [against, isle, posts.size()]
-	if key != shown:
-		shown = key
-		counts.resize(n * n)
-		counts.fill(0)
-		if theirs:
-			for s: Array in stands:
-				if s[0] in ["flak", "sam"]:
-					_reach(s[0], Vector2(s[1], s[2]), func(k: int) -> void: counts[k] = mini(counts[k] + 1, 9))
-		else:
-			var on := Supply.lit(w, isle)
-			for p: Array in posts:
-				if p[0] == "coast" and against == "sea" and on or p[0] in ["flak", "sam"] and against == "air" and (p[0] == "flak" or on):
-					_reach(p[0], p[1], func(k: int) -> void: counts[k] = mini(counts[k] + 1, 9))
-		hand_at = Vector2.INF
-	var kind := rows()[sel] if mode == "place" else ""
-	if kind in ["flak", "sam", "coast"]:
-		if hand_at != Vector2.INF and (hand_at.distance_to(spot) < 8.0 or hand_t > t):
+	if task >= 0:
+		if not WorkerThreadPool.is_task_completed(task):
 			return
-		hand_t = t + 0.12
-		hand_at = spot
-	elif hand_at == Vector2.ZERO:
+		_wait()
+		var n := int(WIDE / CELL)
+		shade_img.set_data(n, n, false, Image.FORMAT_RGBA8, painted)
+		shade_tex.update(shade_img)
+	var kind := rows()[sel] if mode == "place" else ""
+	if not kind in ["flak", "sam", "coast"]:
+		kind = ""
+	var hand := spot.snapped(Vector2(8, 8)) if kind != "" else Vector2.ZERO
+	var against := _against()
+	var key := "%s %d %d %s %s" % [against, isle, stamp, kind, hand]
+	if key == shown:
 		return
-	else:
-		hand_at = Vector2.ZERO
+	shown = key
+	var guns := []
+	var on := theirs or Supply.lit(w, isle)
+	for s: Array in stands.filter(func(q: Array) -> bool: return q[0] in ["flak", "sam"]) if theirs else []:
+		guns.append([s[0], Vector2(s[1], s[2])])
+	for p: Array in posts:
+		if p[0] == "coast" and against == "sea" and on or p[0] in ["flak", "sam"] and against == "air" and (p[0] == "flak" or on):
+			guns.append(p)
+	task = WorkerThreadPool.add_task(_paint.bind(_middle(), guns, kind, hand, theirs, against == "air"))
+
+
+func _wait() -> void:
+	if task >= 0:
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+
+
+func _exit_tree() -> void:
+	_wait()
+
+
+## (Runs beside the game: it only reads the land, and `masks`, which nobody else touches meanwhile.) All guns together, and the one in his hand.
+func _paint(c: Vector3, guns: Array, kind: String, hand: Vector2, enemy: bool, air: bool) -> void:
+	var from := Time.get_ticks_usec()
+	var n := int(WIDE / CELL)
+	var counts := PackedByteArray()
+	counts.resize(n * n)
+	for g: Array in guns:
+		var m := _reach(c, g[0], g[1], true)
+		for k in n * n:
+			counts[k] += m[k]
+	var mine := _reach(c, kind, hand, false) if kind != "" else PackedByteArray()
 	var data := PackedByteArray()
 	data.resize(n * n * 4)
 	for k in n * n:
-		if counts[k] > 0:
-			var c := ONE if counts[k] == 1 else MORE
-			if theirs:
-				c = Color(1.0, 0.25, 0.18, minf(0.08 + 0.045 * counts[k], 0.42))
-			elif against == "air":
-				c.a *= 0.5
-			data.encode_u32(k * 4, c.to_abgr32())
-	if kind in ["flak", "sam", "coast"]:
-		_reach(kind, spot, func(k: int) -> void: data.encode_u32(k * 4, (MINE if counts[k] == 0 else MORE).to_abgr32()))
-	shade_img.set_data(n, n, false, Image.FORMAT_RGBA8, data)
-	shade_tex.update(shade_img)
+		var in_hand := kind != "" and mine[k] == 1
+		if counts[k] == 0 and not in_hand:
+			continue
+		var col := ONE if counts[k] == 1 else MORE
+		if enemy:
+			col = Color(1.0, 0.25, 0.18, minf(0.08 + 0.045 * counts[k], 0.42))
+		elif in_hand:
+			col = MINE if counts[k] == 0 else MORE
+		elif air:
+			col.a *= 0.5
+		data.encode_u32(k * 4, col.to_abgr32())
+	painted = data
+	paint_ms = (Time.get_ticks_usec() - from) / 1000.0
 
 
-## Calls `mark` for each square of the map that a gun of this kind at p can shoot at.
-func _reach(kind: String, p: Vector2, mark: Callable) -> void:
-	var sea := kind == "coast"
-	var fan := Cover.fan(_middle(), p, kind, Cover.SHIP if sea else Cover.PLANE, RAYS, STEP)
+## One byte for each square of the map: 1 = a gun of this kind at p can shoot at it.
+func _reach(c: Vector3, kind: String, p: Vector2, keep: bool) -> PackedByteArray:
+	var key := "%s %s %s" % [c, kind, p]
+	if masks.has(key):
+		return masks[key]
 	var n := int(WIDE / CELL)
+	var out := PackedByteArray()
+	out.resize(n * n)
 	var per := PER * CELL
+	var half := Vector2.ONE * WIDE * PER * 0.5
+	var sea := kind == "coast"
+	var water := "water %s" % c
+	if sea and not masks.has(water):
+		var wet := PackedByteArray()
+		wet.resize(n * n)
+		for k in n * n:
+			var q := Vector2((k % n + 0.5) * per, (int(float(k) / n) + 0.5) * per) - half
+			wet[k] = int(World.land(c.x + q.x, c.z + q.y) <= 0.0)
+		masks[water] = wet
+	var fan := Cover.fan(c, p, kind, Cover.SHIP if sea else Cover.PLANE, RAYS, STEP)
 	var many := fan[0].size()
-	var c := _middle()
 	for y in n:
 		for x in n:
-			var q := Vector2((x + 0.5) * per, (y + 0.5) * per) - Vector2.ONE * WIDE * PER * 0.5
-			var d := q - p
+			if sea and masks[water][y * n + x] == 0:
+				continue
+			var d := Vector2((x + 0.5) * per, (y + 0.5) * per) - half - p
 			var i := int(d.length() / STEP)
-			if i < many and fan[posmod(roundi(d.angle() / TAU * RAYS), RAYS)][i] == 1 and (not sea or World.land(c.x + q.x, c.z + q.y) <= 0.0):
-				mark.call(y * n + x)
+			if i < many:
+				out[y * n + x] = fan[posmod(roundi(d.angle() / TAU * RAYS), RAYS)][i]
+	if keep:
+		masks[key] = out
+	return out
 
 
 # ---------------------------------------------------------------- drawing

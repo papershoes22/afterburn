@@ -819,6 +819,18 @@ func _isles_built() -> void:
 	await shot("fort")
 	await tap("ok")
 	check("a gun in his hand", f.mode == "place" and f.spot != Vector2.ZERO)
+	var worst := 0.0
+	var beside := 0.0
+	for i in 60:                                      # does the cursor stutter while the shading follows it?
+		f.spot += Vector2(12, 0) * (1.0 if i < 30 else -1.0)
+		await m.get_tree().process_frame
+		worst = maxf(worst, m.think_ms)
+		var t_was := Time.get_ticks_usec()
+		f._shading()
+		worst = maxf(worst, (Time.get_ticks_usec() - t_was) / 1000.0)
+		beside = maxf(beside, f.paint_ms)
+	print("AB MAP the cursor: at most %.2f ms of a picture, the shading beside it %.1f ms" % [worst, beside])
+	check("the shading follows the cursor without holding up the picture", worst < 6.0)
 	var from := f.spot
 	lean("up", true)
 	await wait(0.7)
