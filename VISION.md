@@ -24,7 +24,7 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
 | 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | **built** (1.5) |
-| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank | **built** |
+| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines | **built** |
 | 3 | Two players in one war | next, not started |
 | 4 | One shared war on a server | last |
 
@@ -60,6 +60,10 @@ Then the owner asked for more of it, "make this a full game":
   One a day, and it takes no day, like a launch: when it cost the whole day, nobody was better off for flying one.
 - Upgrades cost crates like everything else: two steps for guns, for the runway and for the hangars. A better gun shoots faster, not farther: what the map
   shows stays true.
+- Weather and night count: storms, fog and darkness change how far everybody sees, what flies and what sails. The map says it a day ahead, so that it is
+  something to plan with, never bad luck.
+- What hunts the player's side can be seen coming: air raids are announced the evening before, submarines leave a streak on the water.
+- One free flight each morning: a supply run, theirs or ours, or stopping an air raid. So there is always something to give up.
 - Ranks come from every part of the game, and nothing is ever taken away. Planes that everybody had stay everybody's; only new ones are earned.
 
 ### Ideas, not decided

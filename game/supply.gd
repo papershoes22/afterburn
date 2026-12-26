@@ -56,6 +56,7 @@ const SUPPORT := {
 	"ship": {"name": "ONE MORE LANDING SHIP", "cost": 2, "text": "Four ships instead of three."},
 	"destroyer": {"name": "A DESTROYER", "cost": 3, "text": "It sails with the landing ships and shoots at whatever attacks them."},
 	"bombs": {"name": "BOMBERS FIRST", "cost": 2, "text": "Command's bombers are there before you: fewer guns, and maybe a hole in the runway."},
+	"night": {"name": "GO IN AT NIGHT", "cost": 0, "text": "They see you only half as far, until your burner or your gun gives you away. But no transports land in the dark: fewer crates on the island."},
 }
 
 # the rocket
@@ -96,6 +97,11 @@ static func power(w: Isles, i: int) -> Array[int]:
 static func lit(w: Isles, i: int) -> bool:
 	var p := power(w, i)
 	return p[1] <= p[0]
+
+
+## A radar that works: with it, our guns see in the dark, in fog and in a storm.
+static func eyes(w: Isles, i: int) -> bool:
+	return many(w, i, "radar") > 0 and lit(w, i)
 
 
 ## How strong an island of ours is, 0 to 1, as command sees it.
@@ -431,7 +437,7 @@ static func _convoys(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 
 ## The chance that a convoy between these two is lost in a night.
 static func risk(w: Isles, a: int, b: int) -> float:
-	if not w.front(a) and not w.front(b):
+	if not w.front(a) and not w.front(b) or w.sky(a) == "fog" or w.sky(b) == "fog":      # (nobody finds them in the fog)
 		return 0.0
 	for i: int in [a, b]:
 		if many(w, i, "coast") > 0 and lit(w, i):

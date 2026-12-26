@@ -139,8 +139,15 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
 - **Power.** Coast guns, launchers and radar need generators. Too few, or one bombed, and all of them go dark at once.
 - **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
   Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.
-- **Fly along,** once a day at first light: the day is still yours after it. *Escort our supplies*: the convoy takes twice as much, by sea or by air, and what you bring through arrives. *Hunt their
+- **Fly along,** once a day at first light (that, or stopping an air raid): the day is still yours after it. *Escort our supplies*: the convoy takes twice as much, by sea or by air, and what you bring through arrives. *Hunt their
   supplies*: sink or shoot down what an island of theirs lives on, and it has fewer guns, and they need longer for their next attack.
+- **Weather.** Every land has its own, and the map says what today and tomorrow bring. In a **storm** half the fighters stay on the ground, gusts throw your
+  plane about, and enemy ships wait for a better day. In **fog** nobody sees farther than half as usual, and nobody finds a convoy.
+- **Night.** Tick *Go in at night* for an attack: they see you half as far, until your burner or your gun gives you away, but no transports land in the dark.
+  Some of their attacks come at night, too. A radar makes your guns see in the dark, in fog and in storms.
+- **Air raids.** The evening before, you hear where their bombers go: hangars, runway, crates. *Stop their bombers* at first light, or leave it to the
+  island's flak and launchers; the map says how many they stop.
+- **Submarines** hunt your supply ships. Look for the white streak of a periscope. A bomb close by hurts them under water, but they have to come up to fire.
 - **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
 - **Make it better.** Guns and launchers have two more steps: they load faster, aim better and take more hits. A hard runway takes more bombs to break,
   and bigger hangars give you four or five jets instead of three for every mission from that island.

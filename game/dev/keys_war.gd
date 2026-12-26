@@ -176,6 +176,215 @@ func _land_there() -> void:
 	await _leave()
 
 
+## Every order there can be, on the fullest day one can think of: do its words stay inside the frame?
+func _room_for_words() -> void:
+	var s := m.screens
+	var home := await _war_home([["flak", 0, 0], ["coast", 0, 0], ["power", 0, 0]], 12)
+	await tap("no")
+	var w := m.isles
+	var near: int = w.beside(0)[0]
+	w.d.isles[near].own = Isles.OURS
+	home.route = near
+	var foe := -1
+	for i in Isles.MANY:
+		if w.front(i) and not w.ours(i) and Supply.feeds(w, i) >= 0:
+			foe = i
+	w.d.isles[foe].works = 1
+	home.works = 2
+	var seen := {}
+	for kind: String in ["clear", "storm", "fog"]:
+		while w.sky(0) != kind and w.sky(foe) != kind:
+			w.d.day = int(w.d.day) + 1
+		for raid: int in [-1, 0, near]:
+			w.d.raid = raid
+			w.d.raid_in = 1
+			w.d.dark = kind != "clear"
+			w.d.bombers = 0 if raid != 0 else -1
+			w.d.force = 5
+			for i: int in [0, near, foe]:
+				s.show_isles(i)
+				await m.get_tree().process_frame
+				s.show_orders()
+				for k in s.items.size():
+					s.sel = k
+					s.chart.plan = k
+					await m.get_tree().process_frame
+					await m.get_tree().process_frame
+					if s.chart.left_over < 0.0 and not seen.has(s.items[k]):
+						seen[s.items[k]] = s.chart.left_over
+						await shot("no_room_" + str(s.items[k]))
+	check("the words of every order stay inside the frame: %s" % seen, seen.is_empty())
+	Orders.give(w, {"at": foe, "plan": "blind"})
+	s.show_orders()
+	s._order("blind")
+	seen.clear()
+	for k in s.items.size():
+		s.sel = k
+		s.chart.plan = k
+		await m.get_tree().process_frame
+		await m.get_tree().process_frame
+		if s.chart.left_over < 0.0:
+			seen[s.items[k]] = s.chart.left_over
+	await shot("with_night")
+	check("and those of what an attack is given on the way: %s" % seen, s.page == "with" and seen.is_empty())
+	await tap("no")
+	await tap("no")
+
+
+## Weather that counts: on the map, and in the air; an attack at night.
+func _weather() -> void:
+	var s := m.screens
+	await _war_home([["flak", 0, 0]], 6)
+	var w := m.isles
+	await tap("no")
+	var goal := s.chart.likely()
+	for kind: String in ["storm", "fog"]:
+		while w.sky(goal) != kind:
+			w.d.day = int(w.d.day) + 1
+		s.show_isles(goal)
+		await wait(0.4)
+		await tap("ok")
+		await wait(0.3)
+		await shot("sky_" + kind)
+		Orders.give(w, {"at": goal, "plan": "cut"})
+		m.fly(Sorties.ISLE)
+		await wait(2.0)
+		var g := m.game
+		g.safe = 9999.0
+		check("%s: nobody sees far" % kind, g.veil.dim() and is_equal_approx(g.veil.murk, Orders.SEES[kind]) and g.world.day == (Orders.STORM if kind == "storm" else Orders.FOG)[w.area(goal)] and g.data.has("gusts") == (kind == "storm"))
+		var f := g.spawn("viper", g.player.position + Vector3(0, 0, Veil.EYES * 0.8), Vector3.FORWARD)
+		check("a fighter doesn't see him from as far as usual", not g.veil.sees(f))
+		f.position = g.player.position + Vector3(0, 0, Veil.EYES * 0.3)
+		check("but from close by it does", g.veil.sees(f))
+		await shot("in_" + kind)
+		await _leave()
+	while w.sky(goal) != "clear":
+		w.d.day = int(w.d.day) + 1
+	Orders.give(w, {"at": goal, "plan": "cut", "with": ["night"]})
+	m.fly(Sorties.ISLE)
+	await wait(2.0)
+	var g := m.game
+	g.safe = 9999.0
+	g.veil.loud = 0.0
+	g.player.boost = false
+	var quiet := g.veil.share()
+	g.veil.noise(9.0)
+	check("at night they see half as far, and a shot gives him away", g.veil.dark and quiet < 0.6 and g.veil.share() > quiet + 0.3 and g.world.day == "night")
+	await shot("in_the_night")
+	await _leave()
+
+
+## Bombers for our hangars: the order comes first on that island, and what is stopped costs nothing.
+func _air_raid() -> void:
+	var s := m.screens
+	var home := await _war_home([["flak", 0, 0], ["flak", 0, 0]], 8)
+	await tap("no")
+	var w := m.isles
+	home.hangar = 1
+	w.d.bombers = 0
+	s.show_isles()
+	check("the map goes to the island they come for", s.chart.sel == 0)
+	await wait(0.4)
+	await shot("raid_map")
+	await tap("ok")
+	check("STOP THEIR BOMBERS is the first order", s.items[0] == "intercept")
+	await wait(0.3)
+	await shot("raid_orders")
+	Orders.give(w, {"at": 0, "plan": "intercept"})
+	m.fly(Sorties.ISLE)
+	await wait(2.0)
+	var g := m.game
+	g.safe = 9999.0
+	alone = false
+	check("four jets, and they are on their way", g.jets == 4 and g.raiders.on and g.raiders.many() == Isles.BOMBERS)
+	for i in 80:
+		if g.raiders.planes.size() >= 2:
+			break
+		await wait(0.1)
+	await shot("raid_seen")
+	g.bombs_away(g.raiders.planes[0])
+	check("one has dropped", g.raiders.hits() == 1 and g.base_hits == 1)
+	await wait(1.0)
+	for i in 60:
+		for f in g.raiders.planes:
+			if is_instance_valid(f) and f.alive() and not f.fled:
+				g.harm(f, 9999.0, f.position)
+		if g.raiders.due.is_empty() and not g.raiders.fate.has(""):
+			break
+		g.raiders.age += 4.0
+		await wait(0.1)
+	check("the others never did", g.raiders.fate.count("stopped") == Isles.BOMBERS - 1 and g.raiders.won())
+	g.win()
+	await wait(8.0)
+	check("two crates are gone, the hangar stands, and the day is still to come", s.page == "isle_debrief" and int(home.crates) == 6 and int(home.hangar) == 1 and int(w.d.day) == 1 and int(w.d.bombers) == -1)
+	await shot("raid_over")
+	await tap("ok")
+	await wait(1.4)
+
+
+## A submarine after our ships: hidden, up to fire, hurt by a bomb.
+func _submarine() -> void:
+	await _war_home([["flak", 0, 0]], 9)
+	await tap("no")
+	var w := m.isles
+	var near: int = w.beside(0)[0]
+	w.d.isles[near].own = Isles.OURS
+	w.d.isles[0].route = near
+	for i in 40:                                      # (now and then the convoy flies: another day, then)
+		Orders.give(w, {"at": 0, "plan": "escort"})
+		if not Orders.data.isle.run.air:
+			break
+		w.d.day = int(w.d.day) + 1
+	if Orders.data.isle.run.air:
+		print("AB SUB no open water between these two")
+		return
+	m.fly(Sorties.ISLE)
+	await wait(1.2)
+	var g := m.game
+	g.safe = 9999.0
+	alone = true
+	g.convoy._send(true)
+	g.convoy.due.clear()
+	var mid := g.convoy.ships[0].position
+	g.convoy.subs.send(mid, g.convoy.way, 1.0)
+	var f: Foe = g.convoy.subs.all[0]
+	await wait(0.6)
+	check("under water nobody can lock on to it, but its periscope looks out", f.shut and f.position.y < -8.0 and not g.choice.can(f))
+	f.position = mid + g.convoy.way.cross(Vector3.UP) * 600.0
+	f.position.y = Subs.DEEP
+	f.rest = 0.0
+	g.player.position = f.position + Vector3(260, 90, 0)
+	g.player.speed = 0.1
+	for i in 60:
+		g.player.position = f.position + Vector3(230, 100, 60)
+		await wait(0.1)
+		if f.position.y > -0.5:
+			break
+	await shot("sub_up")
+	check("it comes up to fire, and then it is a target", not f.shut and f.position.y > -1.0 and g.choice.can(f))
+	for i in 60:
+		g.player.position = f.position + Vector3(230, 100, 60)
+		await wait(0.1)
+		if not g.convoy.subs.fish.is_empty():
+			break
+	check("a torpedo runs", not g.convoy.subs.fish.is_empty())
+	var ship: Foe = g.convoy.ships[0]
+	var had := ship.hp
+	g.convoy.subs.fish = [[ship.position + ship.frame.x * 60.0, -ship.frame.x, 9.0]]
+	for i in 30:
+		g.player.position = f.position + Vector3(230, 100, 60)
+		await wait(0.1)
+	check("and a hit hurts", ship.hp < had - 150.0 and ship.alive())
+	f.mode_t = 0.0
+	f.position.y = Subs.DEEP
+	f.shut = true
+	had = f.hp
+	g.strike.blast(f.position + Vector3(20, 11, 0), 90.0, 60.0, 30.0)
+	check("a bomb close by finds it under water, too", f.hp < had)
+	alone = false
+	await _leave()
+
+
 ## The pilot's rank: what a flight brings, a step up, and a plane that comes with it.
 func _ranks() -> void:
 	var s := m.screens

@@ -160,6 +160,8 @@ func show_orders(at: Variant = 0) -> void:
 		list.erase("lift")
 		list.append("rocket")
 	if w.ours(i):
+		if Supply.may_run(w) and int(w.d.bombers) == i:
+			list.push_front("intercept")
 		if Supply.may_run(w) and not Supply.load_of(w, i, true).is_empty() and w.hit() != i:
 			list.append("escort")
 		if not list.has("guns") and w.d.isles[i].posts.any(func(p: Array) -> bool: return p[0] in ["flak", "coast"]):

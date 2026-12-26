@@ -113,6 +113,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
   attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
   guns: `Main.next_day` lets the war know nothing of it.
+- Weather and night: `Isles.sky(i, ahead)` = clear, storm or fog, worked out from the war's seed (nothing of it is saved); `Orders._sky` turns it into the
+  mission's `day`, `murk` (how much of everybody's sight is left, `SEES`), `night` and `gusts`. In the air only `veil.gd` decides what that means (`dim`, `share`,
+  `crews` = our own guns, which need a radar then); `Game._gusts` = what a storm does to the plane. `d.dark` = their next attack comes at night.
+- Air raids: `raiders.gd` (`game.raiders`, steps `airraid`, `stopped`), the order `intercept`; what bombs cost: `Isles._bombed`, what the guns stop alone:
+  `Isles.umbrella`. Submarines: `subs.gd` (`game.convoy.subs`): under water a `Foe` is `shut`, so nothing can lock on to it; `Strike.blast` tells it about bombs.
 - Every whole runway of ours is home: `Beach.our_runways` and `_nearest_runway` move `game.field` to the nearest one. Never remember `game.field` over a flight.
 - Better guns: a post may have a fourth number, its level (`Supply.level`), and `RATE`, `AIM`, `TOUGH`, `WORTH` say what that does; `Foe.improve` puts walls round it
   (`ring_2`, `ring_3` in `tools/forts.py`). `tarmac` and `hangar` are numbers of the island (`Supply.FIELD`).
@@ -182,7 +187,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
   outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
-  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
+  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
@@ -220,6 +225,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Near the horizon a line of sight meets the water far behind the ship: a gunner's shell has to be aimed at the distance of the ship, not of the water.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
+  `look_medium.tscn -- --look 2` changes one of these numbers at a time and prints what it costs. The clouds are a third of the land's time: most of it goes
+  into the small steps inside a cloud (`PUFF_S`, `SKIP`), not into the empty air between them.
 - A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - Glass and its frames: `canopy` in `shapes.py` lays the bars on the curve of the glass. Straight strips over it stuck out like a gate.

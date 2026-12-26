@@ -299,6 +299,7 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 ## (town: false = whoever calls has seen to that). small: a bullet's: no building falls from it.
 func blast(at: Vector3, soft: float, hard: float, wide: float, sky := false, fire := 0.35, town := true, small := false) -> Array[Foe]:
 	var out: Array[Foe] = []
+	g.convoy.subs.shaken(at, soft)
 	razed_now = g.town.blast(at, maxf(soft, hard * 0.6), wide, fire) if town else 0
 	if razed_now > 0:
 		_count_houses(razed_now)

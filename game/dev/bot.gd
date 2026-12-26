@@ -3,6 +3,7 @@ extends RefCounted
 ##   --sortie N (0-12 air campaign, 13-31 the war (30 = the X-1B, 31 = the big rocket), 32 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
+##   --sky storm | fog | clear, --with night, --dark (they come at night)
 ##   --war 5 (a whole war with this seed, order after order; --no 2: the second war; --hurry: skips the landings)  --walk (doesn't skip the way there)
 
 var m: Main
@@ -84,7 +85,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "sat", "lift"]
+	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept", "sat", "lift"]
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
 	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
 		q["posts"] = []
@@ -117,6 +118,10 @@ func _one_isle(a: PackedStringArray) -> void:
 		war.d.links.append([0, at])
 	if a[0] == Isles.HOME and not hold:               # (somebody else's island has to be ours then)
 		war.d.isles[war.beside(at)[0]].own = 0
+	if o.has("sky"):                                  # --sky storm (or fog, clear); --dark: they come at night
+		while war.sky(at) != o.sky:
+			war.d.day = int(war.d.day) + 1
+	war.d.dark = o.has("dark")
 	_fly_order({"at": at, "plan": a[1], "with": Array((o.get("with", "") as String).split(",", false))})
 
 
