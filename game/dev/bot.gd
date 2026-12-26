@@ -360,8 +360,9 @@ func _play(g: Game, dt: float) -> void:
 		bombs_for = g.data.has("isle") and g.bombs > 0
 	if bombs_for and not o.has("nobombs") and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
 		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
+			if not home:                              # (said once, not in every picture)
+				print("AB %6.1f out of bombs, going home" % g.clock)
 			home = true
-			print("AB %6.1f out of bombs, going home" % g.clock)
 		elif g.bombs > 0:
 			if g.siege.on and not g.big_plane():
 				_dive(g, who, dt * fast)

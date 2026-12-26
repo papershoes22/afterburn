@@ -16,9 +16,10 @@ fi
 SECS=$1; W=$2; H=$3; shift 3
 GAME=(godot --path "$HERE/game")
 [ -n "${AB_GAME:-}" ] && GAME=("$HERE/$AB_GAME")
+# (no session bus for it: a test nobody sees must not ask the desktop to keep the screen on)
 if [ -n "${AB_WINDOW:-}" ] || ! command -v gamescope >/dev/null; then
 	exec "${CAP[@]}" timeout -k 10 "$SECS" "${GAME[@]}" --windowed --resolution "${W}x$H" --audio-driver Dummy "$@"
 fi
 exec "${CAP[@]}" timeout -k 10 "$SECS" \
 	gamescope --backend headless -r "${AB_HZ:-60}" -W "$W" -H "$H" -w "$W" -h "$H" -- \
-	"${GAME[@]}" --audio-driver Dummy "$@"
+	env DBUS_SESSION_BUS_ADDRESS=disabled: "${GAME[@]}" --audio-driver Dummy "$@"
