@@ -10,9 +10,6 @@ global uniform float night;
 global uniform float now_s;
 global uniform float flash;
 global uniform float lavish;             // 1 = a big graphics card (HEAVY)
-global uniform float next_light;         // the looks that are being tried (dev/look_next.gd): 0 in the game
-global uniform float next_ground;
-global uniform float next_matter;
 
 const float HAZE_H = 2400.0;             // the haze thins out over this height
 const float BEND = 1.0 / 5200000.0;      // the world curves away: metres down = distance squared times this
@@ -32,7 +29,7 @@ vec3 band3(vec3 x, float n, float d) {
 	return lavish > 0.5 ? x : floor(x * n + 0.5 + d) / n;
 }
 
-// Refined pixels: clean steps, no dots between them (HEAVY has twice as many).
+// Refined pixels: clean steps, no dots between them (HEAVY has twice as many). For whatever is lit.
 float rung(float x, float n) {
 	n *= 1.0 + lavish;
 	return floor(clamp(x, 0.0, 1.5) * n + 0.5) / n;
@@ -58,6 +55,11 @@ float low_mist(vec3 o, vec3 p, float t) {
 vec3 mist_col(vec3 d) {
 	float g = pow(max(dot(normalize(vec3(d.x, 0.05, d.z)), sun_dir), 0.0), 3.0);
 	return mix(mix(sky_mid, sky_hor, 0.70) * 0.98, sky_hor * 0.62 + sun_col * vec3(0.72, 0.58, 0.40), g * (1.0 - night * 0.8));
+}
+
+// A burning city lights the night from below (World.DAYS: its horizon is red). 0 on any other night.
+float city_burns() {
+	return night * clamp((sky_hor.r - sky_hor.b) * 3.3, 0.0, 1.0);
 }
 
 // 0 at the sea, 1 at the edge of space

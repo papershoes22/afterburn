@@ -5,7 +5,9 @@ extends Node3D
 
 const W := 32768.0                # the world repeats after so many metres
 const N := 4096                   # spots of 8 m along one side of it
-const CLOUDS_W := 16384.0         # ... and the clouds after so many
+const CLOUDS_W := 16384.0         # the clouds' map is so wide ...
+const BIG := 2.5                  # ... drawn so many times as wide and as tall as it is (terrain.gdshader has the same two numbers)
+const TALL := 1.9
 const LEFT := 1656.0              # the islands' quarter of it: its west and north edge. Haven lies in its middle
 const TOP := -3904.0
 ## The three lands beyond the islands, as climate() counts them.
@@ -277,7 +279,7 @@ func tick(dt: float) -> bool:
 	## Returns true the moment lightning strikes.
 	clock = fmod(clock + dt, 3600.0)
 	cloud_off += Vector2(2.1, 6.0) * dt
-	cloud_off = Vector2(fposmod(cloud_off.x, CLOUDS_W), fposmod(cloud_off.y, CLOUDS_W))
+	cloud_off = Vector2(fposmod(cloud_off.x, CLOUDS_W * BIG), fposmod(cloud_off.y, CLOUDS_W * BIG))
 	_glob("now_s", clock)
 	mat.set_shader_parameter("cloud_off", -cloud_off)
 	var struck := false
@@ -378,11 +380,15 @@ static func solid_y(x: float, z: float) -> float:
 
 
 func in_cloud(p: Vector3) -> bool:
-	if p.y < cloud_y - 20.0 * cloud_tall or p.y > cloud_y + 76.0 * cloud_tall:
+	if p.y < cloud_y - 14.0 * cloud_tall or p.y > cloud_y + 84.0 * cloud_tall * TALL:
 		return false
-	var c := cloud_img.get_pixel(posmod(int((p.x - cloud_off.x) / 4.0), 4096), posmod(int((p.z - cloud_off.y) / 4.0), 4096)).r
-	var top := c * 127.5 * cloud_tall * thin(p.x, p.z)
-	return top > 1.5 and p.y < cloud_y + top and p.y > cloud_y - 0.32 * top
+	var top := _cloud_top(p.x, p.z)
+	return top > 3.0 and p.y < cloud_y + top and p.y > cloud_y - 0.07 * top
+
+
+## How high the cloud over this place reaches above its foot (the shader: big_top).
+func _cloud_top(x: float, z: float) -> float:
+	return cloud_img.get_pixel(posmod(int((x - cloud_off.x) / 4.0 / BIG), 4096), posmod(int((z - cloud_off.y) / 4.0 / BIG), 4096)).r * 127.5 * cloud_tall * thin(x, z) * TALL
 
 
 ## How much sun reaches this place: clouds and mountains in the way.
@@ -391,7 +397,7 @@ func sun_at(p: Vector3) -> float:
 	var k := 1.0
 	if p.y < cloud_y:
 		var q := p + s * (cloud_y - p.y) / maxf(s.y, 0.22)
-		var c := cloud_img.get_pixel(posmod(int((q.x - cloud_off.x) / 4.0), 4096), posmod(int((q.z - cloud_off.y) / 4.0), 4096)).r * 127.5 * cloud_tall * thin(q.x, q.z)
+		var c := _cloud_top(q.x, q.z) * 0.55
 		k = 1.0 - 0.7 * smoothstep(1.5, 11.0, c)
 	if p.y < 520.0:
 		var top: float = (shade_img[day] as Image).get_pixel(posmod(floori(p.x / 16.0), N / 2), posmod(floori(p.z / 16.0), N / 2)).r * 510.0

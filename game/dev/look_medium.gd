@@ -12,7 +12,7 @@ const VIEWS := [                                  # name, day, [place, east, sou
 	["storm", "storm", "field", 0, 2500, 400, 0, -5],
 ]
 const TRIES := [
-	["as it is", {}], ["skip 0.5", {"float SKIP": 0.5}], ["skip 0.9", {"float SKIP": 0.9}], ["steps of 2 px", {"float PUFF_S": 2.0}], ["steps of 3 px", {"float PUFF_S": 3.0}],
+	["as it is", {}], ["no beams", {"int SHAFTS": 1}], ["beams 14", {"int SHAFTS": 14}],
 	["one bump", {"int BUMPS": 1}], ["two bumps", {"int BUMPS": 2}], ["puffs 30", {"int PUFFS": 30, "float PUFF_HURRY": 20.0}], ["puffs 12", {"int PUFFS": 12, "float PUFF_HURRY": 8.0}],
 	["puffs 4", {"int PUFFS": 4, "float PUFF_HURRY": 2.0}], ["no clouds", {"int PUFFS": 0}], ["as it is", {}],
 ]
@@ -29,7 +29,6 @@ func _ready() -> void:
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(sv)
 	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), true)
-	var next := Look.tried.duplicate()                # (--next light+ground: the trial looks, dev/look_next.gd)
 	var w := World.new()
 	sv.add_child(w)
 	var c := Camera3D.new()
@@ -38,7 +37,7 @@ func _ready() -> void:
 	sv.add_child(c)
 	c.current = true
 	for q: Array in TRIES if not a.has("--one") else TRIES.slice(0, 1):
-		Look.tried = (q[1] as Dictionary).merged(next)
+		Look.tried = q[1]
 		Look.lands.clear()
 		w.mat.shader = Look.land_shader()
 		var line := "AB %-24s" % q[0]

@@ -1,7 +1,6 @@
 extends Node
-## Six frozen moments of the game in every look that is being tried, for choosing how MEDIUM and HEAVY should look from now on, and what each
-## costs: res://dev/look_next.tscn -- --look 2 --w 1280 --h 720 --out DIR [--only city,coast] [--sets none,light,ground,light+ground]
-## A set = the trial switches that are on (Look.NEXT). AB_HZ=1000 and --disable-vsync for honest numbers.
+## Six frozen moments of the game, what each costs and how steady it is in flight: res://dev/look_moments.tscn -- --look 2 --w 1280 --h 720
+## --out DIR [--only city,coast] [--calm]. AB_HZ=1000 and --disable-vsync for honest numbers. (The look of 12-26 was picked from these.)
 
 const DT := 1.0 / 60.0
 const SCENES: Array[String] = ["city", "coast", "blast", "night", "jungle", "cockpit"]
@@ -26,10 +25,7 @@ func _ready() -> void:
 	for s: String in only:
 		seed(int(arg("--seed", "3")))
 		await _stage(s)
-		for n: String in arg("--sets", "none").split(",", false):
-			Look.show_next(n.split("+") if n != "none" else PackedStringArray())
-			g.world.mat.shader = Look.land_shader(true)
-			_flames(g, "matter" in n)
+		for n: String in [arg("--name", "now")]:
 			var all := []
 			for i in 70:
 				g.sun_cam.tick()
@@ -51,13 +47,15 @@ func _ready() -> void:
 			img.convert(Image.FORMAT_RGB8)
 			img.save_png("%s/%s_%s_%s.png" % [arg("--out", "/tmp"), s, ["normal", "heavy", "medium"][Look.level], n])
 			var calm := ""
-			if a.has("--calm"):                       # how much of the picture jumps while we fly on by one frame (3.8 m): the lower, the steadier
-				g.cam.position += -g.cam.global_basis.z * 3.8
+			if a.has("--calm"):                       # how much of the picture jumps when it moves by half a pixel: that is what flickers in flight (the lower, the steadier)
+				var was := g.cam.transform
+				var half := deg_to_rad(g.cam.fov) / sv.size.y * 0.5
+				g.cam.transform.basis = was.basis * Basis(Vector3.RIGHT, half) * Basis(Vector3.UP, half)
 				for i in 3:
 					await RenderingServer.frame_post_draw
 				var next := sv.get_texture().get_image()
 				next.convert(Image.FORMAT_RGB8)
-				g.cam.position -= -g.cam.global_basis.z * 3.8
+				g.cam.transform = was
 				var d0 := img.get_data()
 				var d1 := next.get_data()
 				var jumps := 0
@@ -66,9 +64,8 @@ func _ready() -> void:
 					var q := absi(d0[i] - d1[i]) + absi(d0[i + 1] - d1[i + 1]) + absi(d0[i + 2] - d1[i + 2])
 					sum += q
 					jumps += int(q > 90)
-				calm = "  one frame on: %.2f of 255 on average, %.2f %% of the pixels jump" % [sum / float(d0.size()), jumps * 300.0 / d0.size()]
+				calm = "  half a pixel on: %.2f of 255 on average, %.2f %% of the pixels jump" % [sum / float(d0.size()), jumps * 300.0 / d0.size()]
 			print("AB %-8s %-7s %-22s gpu %.3f ms%s" % [s, ["normal", "heavy", "medium"][Look.level], n, all[all.size() / 3], calm])
-		Look.show_next([])
 		sv.queue_free()
 		if cabin:
 			cabin.queue_free()
@@ -76,16 +73,6 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	get_tree().quit()
-
-
-## The flames get their trial shader (it blends another way, so it has to be a shader of its own).
-func _flames(n: Node, new: bool) -> void:
-	for q in n.get_children():
-		_flames(q, new)
-	if n is MeshInstance3D and n.material_override is ShaderMaterial:
-		var m := n.material_override as ShaderMaterial
-		if m.shader.resource_path in ["res://flame.gdshader", "res://flame_next.gdshader"]:
-			m.shader = load("res://flame_next.gdshader" if new else "res://flame.gdshader")
 
 
 func _stage(s: String) -> void:

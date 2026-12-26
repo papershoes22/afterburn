@@ -31,12 +31,10 @@ const LAND := {
 
 ## The same for MEDIUM: trees and houses further out than on a Steam Deck, the rest nearly as cheap.
 const LAND_MEDIUM := {
-	"float SKIP": 0.9, "float PUFF_S": 2.0,      # (wider steps through the clouds: nobody sees it at this size, and they were a third of the land's time)
 	"int STEPS": 220, "float NEAT": 0.9, "float HURRY": 100.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
 	"int MIRROR_STEPS": 13, "float MIRROR_T": 7000.0, "float MIRROR_GROW": 1.45, "float FINE_W": 8.0,
 }
 
-const NEXT: Array[String] = ["light", "ground", "matter"]      # (trial: show_next)
 const PLAIN := preload("res://terrain.gdshader")
 
 static var level := 0
@@ -90,16 +88,6 @@ static func begin(args: PackedStringArray, chosen := 0) -> void:
 	if args.has("--lines"):
 		lines = float(args[args.find("--lines") + 1])
 	set_level(int(args[args.find("--look") + 1]) if args.has("--look") else chosen)
-	if args.has("--next"):
-		show_next(args[args.find("--next") + 1].split("+"))
-
-
-## Trial switches for the next look (dev/look_next.gd): nothing of it shows unless a test asks for it.
-static func show_next(on: PackedStringArray) -> void:
-	for k in NEXT:
-		RenderingServer.global_shader_parameter_set("next_" + k, 1.0 if k in on else 0.0)
-	tried = {"float TRY_LIGHT": float("light" in on), "float TRY_GROUND": float("ground" in on)}
-	lands.clear()
 
 
 static func set_level(n: int) -> void:

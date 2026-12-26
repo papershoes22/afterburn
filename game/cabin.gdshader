@@ -88,15 +88,13 @@ void fragment() {
 		col = c;
 	} else {
 		float k = max(dot(n, sun), 0.0) * sunlight(at + n * 0.004) * shade;
-		k = next_matter > 0.5 ? rung(k, 7.0) : band(k, 7.0, dith * 0.7);
+		k = rung(k, 7.0);
 		float open = 0.58 + 0.42 * clamp((at.y + 0.62) / 0.75, 0.0, 1.0);      // the floor sees little sky
 		float sky = 0.5 + 0.5 * dot(n, up);
 		vec3 amb = mix((amb_col + sun_col * 0.12) * vec3(0.80, 0.86, 0.90), amb_col * 1.55 + sun_col * 0.16, sky) * open;
 		amb = mix(amb, vec3(dot(amb_col + sun_col * 0.35, vec3(0.33))) * open, mist * 0.6);
-		col = c * (amb + sun_col * k * 1.15 + flash * 0.6 * open + lamp_col * lamp * (0.35 + 0.65 * smoothstep(0.6, 0.0, distance(at, vec3(0.0, -0.30, -0.50)))));
 		vec3 h = normalize(v + sun);
-		col += sun_col * pow(max(dot(n, h), 0.0), 26.0) * 0.22 * step(0.05, k);
-		if (next_matter > 0.5) {                       // plastic, paint and worn metal: grain, scuffs where hands go, a cold edge from the sky and a warm one from the sun
+		{                       // plastic, paint and worn metal: grain, scuffs where hands go, a cold edge from the sky and a warm one from the sun
 			vec2 q = abs(n.y) > 0.6 ? at.xz : (abs(n.x) > 0.6 ? at.zy : at.xy);
 			float g1 = grain2(q * 95.0), g2 = grain2(q * 21.0 + 7.0);
 			float g3 = grain2(q * vec2(9.0, 60.0));                      // brushed one way, so that it reads as metal
