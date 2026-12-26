@@ -198,7 +198,7 @@ func _give(g: Game, dt: float) -> void:
 	var p := g.pad
 	p.brake = want_brake
 	if Snd.easy():
-		p.more = want_push
+		p.more = want_push if not me.pods else maxf(want_push, 0.7)      # (OSPREY: let go means stop)
 		return
 	var to := 1.1 if want_push > 0.6 else (1.0 if want_push > 0.0 else 0.0)
 	if want_push <= 0.0 and not me.wheels:            # hold a speed

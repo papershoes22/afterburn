@@ -359,6 +359,8 @@ func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) ->
 	if stands > 0.0 and not (bare and not auto):      # the computer keeps the height; the lever says up or down
 		var up := climb_wish()
 		var need := (G + (up - vel.y) * 1.2 - lift * att.y.y) / maxf(sin(nozzle * NOZZLE) * att.y.y, 0.3)
+		if pods and auto and not by_lever:            # (tipped forward they have to pull it on as well, or it never gets fast enough for its wing)
+			need = maxf(need, push * mil * b * (1.0 - smoothstep(0.70, 0.88, nozzle)))
 		give = lerpf(give, clampf(need, 0.0, mil * b), stands)
 	thrust = lerpf(thrust, give / maxf(burn * b, 0.01), 1.0 - exp((-3.5 if not by_lever else -6.0) * dt))
 
@@ -366,6 +368,8 @@ func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) ->
 ## Standing on the engine: how fast we want to go up, in m/s. The middle of the lever's way holds the height.
 func climb_wish() -> float:
 	var up := want.y * 11.0 if auto else 0.0          # simple: the stick says up or down, the throttle is for getting on
+	if pods and auto and not by_lever and push > 0.05 and low < 30.0:      # (first of all off the ground)
+		up = maxf(up, 7.0 * push)
 	if by_lever:
 		up = remap(clampf(lever, 0.62, 1.0), 0.62, 1.0, 0.0, 14.0) - remap(clampf(lever, 0.0, 0.42), 0.0, 0.42, 9.0, 0.0)
 	return maxf(up, -1.4 - maxf(low, 0.0) * 0.14)     # softly on to the ground
@@ -384,7 +388,7 @@ func _on_the_jet(by_foot: float) -> Vector3:
 	var free := 1.0 - minf(absf(s.y) * 3.0, 1.0)      # let go and it stops by itself
 	if auto and not by_lever:
 		free = 1.0 - minf(push * 2.0, 1.0)
-		s.y = -0.75 * push + (0.6 if brake else 0.0)
+		s.y = -0.75 * push * (smoothstep(0.74, 0.90, nozzle) if pods else 1.0) + (0.6 if brake else 0.0)      # (turning rotors pull it on by themselves)
 	var nose_to := s.y * 0.30 + clampf(on * 0.014, -0.15, 0.20) * free
 	var bank_to := clampf(s.x * 0.22 - aside * 0.020, -0.4, 0.4)
 	return Vector3(clampf((nose_to - nose) * 2.6, -0.8, 0.8), -clampf(s.x * 0.75 + by_foot * 0.9, -1.0, 1.0), clampf((-bank_to - tilt) * 3.0, -1.4, 1.4))

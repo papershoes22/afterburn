@@ -203,7 +203,7 @@ const LIST := [
 	# crew: gunners of ours who shoot by themselves (crew.gd): which seats, and their gun
 	{
 		"id": "cobra", "name": "COBRA", "role": "ATTACK HELICOPTER", "size": 1.6, "look": 8.6, "hull": 170.0, "rack": 8, "reload": 6.0,
-		"text": "Hides behind a hill, comes up, fires, and is gone. A gunner sits in front: take his seat, or let him shoot.",
+		"text": "Hides behind a hill, comes up, fires, and is gone. A gunner in front has the turret. Or take that seat yourself.",
 		"gmax": 2.6, "corner": 60.0, "mil": 9.0, "burn": 9.0, "top": 90.0, "ram": 0.0, "pk": 3.0, "roll": 1.7, "cruise": 62.0,
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(1.10, -0.54, -1.1),
 		"tips": Vector3(7.3, 2.28, 0.0), "eye": Vector3(0, 0.83, -1.30), "nose": 5.4, "tail": 8.7, "leg": 1.82, "legs": [], "load": {"rocket": 38}, "blast": 100.0,

@@ -173,8 +173,10 @@ func _collective(dt: float) -> void:
 func _turn_pods() -> void:
 	var p := g.player
 	var to := 0.0
-	if p.push > 0.08 and p.low > 6.0:
-		to = NOZZLES[3] * (1.0 - smoothstep(12.0, 78.0, p.speed)) * (1.0 if p.speed < 40.0 else 0.8)
+	if p.push > 0.08 and p.low > 12.0:                # a little forward at once, and then only as far as the wing can carry what the rotors no longer do
+		to = lerpf(0.77, 0.42, smoothstep(5.0, 45.0, p.speed))
+		if p.speed > (52.0 if p.nozzle_to > 0.05 else 46.0):      # now it is a plane, until it gets slow again
+			to = 0.0
 	else:
 		to = NOZZLES[3] if p.speed < 78.0 else NOZZLES[1]
 	p.nozzle_to = to

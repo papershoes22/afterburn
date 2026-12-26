@@ -14,6 +14,8 @@ var away := 0.0                   # seconds left of flying away from him, to com
 var prey: Foe
 var block: Town.Block
 var tilts := false                # the OSPREY is in his hands, not in the plane pilot's
+var halt := 0.0                   # until then he waits for the hill to be below him
+var next_t := 0.0                 # not before then again: another target
 var step_t := 0.0                 # until the rotors get their next step
 var seen_from := 0.0              # the height he has seen him from
 
@@ -136,7 +138,9 @@ func _fight(dt: float) -> void:
 	var off := me.ahead().angle_to(to)
 	p.rocket = g.lock >= 1.0 and g.rack >= 1.0 and g.mark == prey and flat < 1750.0 and randf() < (0.05 if thick or prey.kind in ["air", "drone", "path"] else 0.012)
 	off = g.sight_dir().angle_to(to)
-	p.next = g.mark != prey and off < (0.16 if Snd.aims() else 0.45) and flat < 1700.0 and fmod(b.clock, 0.8) < 0.1      # (point at it, and X)
+	p.next = g.mark != prey and off < (0.16 if Snd.aims() else 0.45) and flat < 1700.0 and b.clock > next_t      # (point at it, and X; again for the next one)
+	if p.next:
+		next_t = b.clock + 0.9
 	if not g.pods.ring.is_empty():
 		var near: float = prey.gap_to((g.pods.ring[0] as Vector3) - prey.vel * float(g.pods.ring[1])) if prey.kind in Foe.GROUND else 999.0
 		off = me.ahead().angle_to(to)
@@ -190,12 +194,16 @@ func fly(to: Vector3, v: float, room: float) -> void:
 
 
 func _wall() -> bool:
+	return _hill(clampf(me.rates.y, -0.6, 0.6), 22) or _hill(0.0, 11)      # (round the bend, and straight on if he stops turning)
+
+
+func _hill(bend: float, steps: int) -> bool:
 	var q := me.position
-	var on := Vector3(me.vel.x, 0, me.vel.z)
-	for i in range(1, 22):                            # (from flat out it needs some 700 m to stop)
+	var on := Vector3(me.vel.x, 0, me.vel.z) if me.speed > 16.0 else me.rotor.ahead() * 20.0
+	for i in range(1, steps):                         # (from flat out it needs some 700 m to stop)
 		var s := i * 0.75
 		q += on * 0.75
-		on = on.rotated(Vector3.UP, clampf(me.rates.y, -0.6, 0.6) * 0.75)      # (round the bend he is flying)
+		on = on.rotated(Vector3.UP, bend * 0.75)
 		var top := maxf(World.solid_y(q.x, q.z), g.town.roof_at(q.x, q.z, 15.0)) + 20.0
 		if (top - me.position.y) / s > 7.5:
 			return true
@@ -242,11 +250,16 @@ func drive(turn: float, v: float, slide: float, up: float, look := Vector3.ZERO)
 		slide = -slide
 		v = minf(v, 0.0)
 		up = 14.0
-	elif me.speed > (12.0 if not (g.landing or b.home) else 22.0) and _wall():      # steeper than it can climb: stop, and up
-		v = 0.0
-		up = 14.0
-		look = Vector3.ZERO
-		slide = 0.0
+	elif not (g.landing or b.home) or me.speed > 22.0:
+		if _wall():                                   # steeper than it can climb: stop, stay there, and up until the way is free
+			halt = b.clock + 2.5
+		if b.clock < halt:
+			v = 0.0
+			up = 14.0
+			look = Vector3.ZERO
+			slide = 0.0
+			if me.speed > 14.0:
+				turn = 0.0
 	var climb: float = me.rotor.climb
 	var on := me.rotor.flat_speed()
 	var r := me.rotor.ahead().cross(Vector3.UP)
@@ -362,6 +375,11 @@ func tilting(game: Game, dt: float) -> bool:
 	me = g.player
 	step_t -= dt
 	tilts = g.plane.has("pods") and g.state == "fly" and _tilts()
+	log_t -= dt
+	if tilts and b.o.has("log") and log_t <= 0.0:
+		log_t = 3.0
+		print("AB  t%4d OSPREY %s %3d km/h climb %5.1f  %4d m up, %5d m to the field  rotors %2d (%2d) hover %.2f lever %.2f  stick %5.2f %5.2f more %.1f | %s" % [int(b.clock), "down" if me.wheels else "    ", int(me.speed * 3.6), me.vel.y, int(me.low), int(Vector2(g.field.x - me.position.x, g.field.z - me.position.z).length()),
+			int(rad_to_deg(me.nozzle * Craft.NOZZLE)), int(rad_to_deg(me.nozzle_to * Craft.NOZZLE)), me.hover, me.lever, (p.steer as Vector2).x, (p.steer as Vector2).y, p.more, g.goal_text])
 	return tilts
 
 
@@ -381,7 +399,7 @@ func _tilts() -> bool:
 			p.steer = Vector2(0, 1.0) if Snd.easy() else Vector2.ZERO
 			return true
 		if me.nozzle_to <= 0.01 and me.nozzle < 0.3 or Snd.easy() and me.speed > 90.0:
-			if me.gear_out and step_t <= 0.0 and not Snd.easy():
+			if me.gear_out and step_t <= 0.0:
 				p.gear = true
 				step_t = 1.0
 			return false
@@ -390,7 +408,9 @@ func _tilts() -> bool:
 			p.flaps = -1
 			step_t = 2.2
 		p.more = 1.0
-		_lean(f, -0.10 if me.hover > 0.5 and me.low > 28.0 else 0.10)
+		_lean(f, -0.10 if me.hover > 0.5 and me.low > 28.0 and not Snd.easy() else 0.10)
+		if Snd.easy():
+			p.steer = Vector2((p.steer as Vector2).x, 0.3)
 		return true
 	if far > 2600.0 and me.nozzle_to < 0.1:
 		return false
@@ -398,7 +418,7 @@ func _tilts() -> bool:
 	if not Snd.easy() and step_t <= 0.0 and me.nozzle_to < 0.9 and me.speed < [100.0, 78.0, 58.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:
 		p.flaps = 1
 		step_t = 2.2
-	if not me.gear_out and me.ias * 3.6 < float(g.plane.wheels) * 0.96 and step_t <= 0.0 and not Snd.easy():
+	if not me.gear_out and me.ias * 3.6 < float(g.plane.wheels) * 0.96 and step_t <= 0.0:
 		p.gear = true
 		step_t = 1.0
 	var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()
@@ -412,7 +432,7 @@ func _tilts() -> bool:
 	var v := minf(there.length() * 0.085, 46.0) if not over else 0.0
 	if me.hover < 0.4:                                # still a plane: level, no engine, and wait for it to slow down
 		_lean(there.normalized() if there.length() > 60.0 else f, clampf(high * 0.004 - me.vel.y * 0.02, -0.12, 0.20))
-		_lever(clampf(0.35 + (60.0 - me.speed) * 0.02, 0.0, 1.0))
+		_lever(clampf(0.35 + (60.0 - me.speed) * 0.02 + maxf(-me.vel.y - 4.0, 0.0) * 0.07, 0.0, 1.0))
 		p.brake = me.speed > 70.0
 		if Snd.easy():
 			p.more = 0.0
@@ -433,6 +453,10 @@ func _lean(dir: Vector3, back: float, hangs := false) -> void:
 		var d := Vector3(me.ahead().x, 0, me.ahead().z).normalized().rotated(Vector3.UP, -clampf(turn, -1.2, 1.2))
 		var pitch := back / 1.4 - 0.05 if hangs else back
 		b._mouse(g, g.aim.yaw, g.aim.pitch, (d + Vector3.UP * tan(pitch)).normalized(), 0.35 + 0.13 * float(Snd.opt.aim_speed), 0.12)
+	elif me.bare and (hangs or me.hover > 0.4):       # nobody keeps it level but he
+		var nose := asin(clampf(-me.att.z.y, -1.0, 1.0))
+		p.steer = Vector2(clampf(atan2(me.att.x.y, me.att.y.y) * 1.5, -1.0, 1.0), clampf((clampf(back, -0.55, 0.55) * 0.35 - nose) * 2.5, -1.0, 1.0))
+		p.rudder = clampf(turn * 1.2, -0.7, 0.7)
 	elif hangs or me.hover > 0.4:
 		p.steer = Vector2(clampf(turn * 1.3, -1.0, 1.0), clampf(back, -1.0, 1.0))
 	else:

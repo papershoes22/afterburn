@@ -27,6 +27,7 @@ var over := 0.0                   # too fast: the blade that runs back stops lif
 var most := 14.0                  # what full pitch would give here and now (m/s2)
 var keep := 0.0                   # the speed it holds while nobody pushes the stick (assisted), or while he aims (zoom)
 var was_free := false
+var helped := true                # the computer had the blades a moment ago
 var steady := false               # it keeps this speed, and the circle only turns it and aims
 var go := INF                     # somebody at a gun: fly on at this speed (m/s ahead)
 var rise := 0.0                   # what the computer would like: m/s up
@@ -95,6 +96,7 @@ func step(dt: float) -> void:
 	most = _push(thick)
 	c.hold_now = most / Craft.G
 	if c.wheels:
+		helped = false
 		_stand(dt)
 		return
 	c.air_t += dt
@@ -116,9 +118,13 @@ func step(dt: float) -> void:
 	var ask: Vector3
 	var blades: float
 	if c.bare and not c.auto:
+		if helped:                                    # over to him, in balance
+			c.lever = level_lever()
+			helped = false
 		ask = _by_hand(on)
 		blades = clampf(c.lever, 0.0, 1.0)
 	else:
+		helped = true
 		ask = _helped(on, aside, dt)
 		blades = clampf((Craft.G + (rise - c.vel.y) * 1.7) / maxf(most * maxf(c.att.y.y, 0.45), 1.0), 0.0, 1.0)
 	pitch = lerpf(pitch, blades, 1.0 - exp(-5.0 * dt))
@@ -224,7 +230,9 @@ func _helped(on: float, aside: float, dt: float) -> Vector3:
 		slide = s.x * side
 	var lean_slow := atan(clampf((slide - aside) * 0.6, -3.6, 3.6) / Craft.G)
 	var lean_fast := turn * (0.95 if not c.auto else 0.85)
-	bank_to = lerpf(lean_slow, lean_fast, quick)
+	# (no further than the blades can carry it: the height is promised, and so is how fast it sinks)
+	var carries := acos(clampf((Craft.G + maxf(rise, 0.0) * 0.12) / maxf(most * sqrt(maxf(1.0 - c.att.z.y * c.att.z.y, 0.2)), 1.0), 0.45, 0.97))
+	bank_to = lerpf(lean_slow, clampf(lean_fast, -carries, carries), quick)
 	var spot := turn * yaw if c.guided or c.auto else 0.0      # (assisted: that is what the pedals are for)
 	var round := Craft.G * tan(clampf(_tilt(), -1.1, 1.1)) / maxf(absf(on), 14.0) + aside * 0.022      # (and it turns its nose into its own way)
 	var yaw_ask := lerpf(spot + foot * yaw, round + foot * 0.35, quick)

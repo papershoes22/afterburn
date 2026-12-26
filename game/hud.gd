@@ -723,6 +723,8 @@ func _touch_down(c: Control, h: float) -> void:
 		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "SET IT DOWN BESIDE THE RUNWAY", Pix.GREEN, 1, 1)
 	elif p.pods and p.nozzle < 0.55:
 		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "ROTORS UP FIRST.  %s" % Main.key("flap_down"), Pix.RED if fmod(seen, 0.5) < 0.3 else Pix.GOLD, 1, 1)
+	elif p.pods and not p.gear_out:
+		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "WHEELS DOWN FIRST.  %s" % Main.key("gear"), Pix.RED if fmod(seen, 0.5) < 0.3 else Pix.GOLD, 1, 1)
 	else:
 		var say := "NOW DOWN" if p.speed < 8.0 else "STOP FIRST"
 		if p.vel.y < -6.5:
@@ -1685,7 +1687,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 	}.get(g.hint, "")
 	if t == "":
 		return
-	var y := (h - 62.0 if not g.aim.on() or g.player.wheels else h - 22.0) if k < 0.35 else h - 89.0
+	var y := (h - 62.0 if (not g.aim.on() or g.player.wheels) and g.player.rotor == null else h - 22.0) if k < 0.35 else h - 89.0
 	if g.seats.gunning():
 		y = h - 34.0 if g.seats.at != "post" else h - 66.0
 	if g.trident.has():
