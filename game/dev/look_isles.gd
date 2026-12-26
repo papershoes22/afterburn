@@ -114,6 +114,10 @@ func _runs() -> void:
 	var says := w.after({"at": 0, "plan": "escort"}, {"won": true, "of": 4, "ships": 3})
 	_is("three of four ships bring three quarters of it", int(w.d.isles[to].crates) == 6 and not w.d.has("guarded") and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("6 CRATES REACHED")))
 	_is("and Haven has sent it all, and has what it made that night", int(w.d.isles[0].crates) == Supply.HAVEN)
+	w.d.isles[0].crates = 8
+	w.d.isles[to].crates = 0
+	says = w.after({"at": 0, "plan": "escort"}, {"won": false, "of": 4, "ships": 1})
+	_is("a convoy that is mostly lost still brings what is afloat", int(w.d.isles[to].crates) == 2 and says[0][0] == "WE LOST MOST OF THE CONVOY")
 	w = Isles.fresh(1, 5)
 	var at := -1
 	for i in Isles.MANY:

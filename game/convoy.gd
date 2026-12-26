@@ -181,9 +181,9 @@ func _done() -> bool:
 	return won()
 
 
-## More than half of ours through, or more than half of theirs not.
+## Half of ours through, or more than half of theirs not.
 func won() -> bool:
-	return many("through") * 2 > ships.size() if on == "ours" else many("lost") * 2 > ships.size()
+	return many("through") * 2 >= ships.size() if on == "ours" else many("lost") * 2 > ships.size()
 
 
 # ---------------------------------------------------------------- every frame
@@ -214,7 +214,7 @@ func tick(dt: float) -> void:
 			else:
 				f.fled = true
 				g.say_feed("ONE GOT AWAY", Pix.RED)
-	if many("lost") * 2 >= ships.size() and on == "ours":
+	if many("lost") * 2 > ships.size() and on == "ours":
 		g.lose("i54")
 	elif many("through") * 2 >= ships.size() and on == "theirs":
 		g.lose("i50")
@@ -226,6 +226,11 @@ func tick(dt: float) -> void:
 				f.tag = ""
 
 
-## For Isles.after.
+## For Isles.after. When it is over, some of ours may still be afloat: they arrive, too. If nobody is left to protect them (he has no jets any more),
+## every other one of them does.
 func report(won_it: bool) -> Dictionary:
-	return {"won": won_it, "of": ships.size(), "ships": many("through") if on == "ours" else many("lost"), "convoy": true}
+	var there := many("lost")
+	if on == "ours":
+		var afloat := many("")
+		there = many("through") + (afloat if won_it or many("lost") * 2 > ships.size() else afloat / 2)
+	return {"won": won_it, "of": ships.size(), "ships": there, "convoy": true}

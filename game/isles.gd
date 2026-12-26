@@ -471,7 +471,7 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 				says.append(["THEIR SUPPLIES REACHED %s" % title(i), "bad"])
 		"escort":
 			d["guarded"] = [i, int(q.route), float(res.get("ships", 0)) / maxf(float(res.get("of", 1)), 1.0)]
-			says.append(["THE CONVOY IS THROUGH: %d OF %d" % [int(res.get("ships", 0)), int(res.get("of", 0))] if won else "WE LOST THE CONVOY", "good" if won else "bad"])
+			says.append(["THE CONVOY IS THROUGH: %d OF %d" % [int(res.get("ships", 0)), int(res.get("of", 0))] if won else ("WE LOST MOST OF THE CONVOY" if int(res.get("ships", 0)) > 0 else "WE LOST THE CONVOY"), "good" if won else "bad"])
 		"sea", "beach", "guns":
 			d.raid = -1
 			if won:
