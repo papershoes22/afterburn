@@ -756,6 +756,8 @@ func _land(g: Game, dt: float) -> void:
 	var goal := Vector3(g.field.x, g.field.y + 5.0 + maxf(d - look + 180.0, 0.0) * 0.0612, me.position.z - lane * look)
 	if d < 120.0:
 		goal.y = g.field.y - 1.0 + (me.position.y - g.field.y) * 0.5
+	if d > 900.0 and Vector2(me.ahead().x, me.ahead().z).dot(Vector2(0, -lane)) < 0.6:      # still flying away from it: turn round first, and not downwards
+		goal.y = maxf(goal.y, me.position.y + 60.0)
 	var dir := (goal - me.position).normalized() + Vector3.UP * me.aoa
 	if d < 700.0:                                     # over the last trees: by how fast we sink
 		var high := me.position.y - me.leg - g.field.y - 0.8
