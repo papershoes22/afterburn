@@ -90,7 +90,8 @@ func _steer(dt: float) -> void:
 			s.last_word = "away"
 	else:                                             # beside her, a little closer or further as it should be
 		var out := s.way.cross(Vector3.UP) * side
-		want = (s.way * 700.0 + out * (float(k.range) - off.dot(out)) * 0.9 + s.way * clampf((ship.position - f.position).dot(s.way) + 350.0, -500.0, 600.0) * 0.8).normalized()
+		var far := float(k.range) * lerpf(0.42, 1.0, g.veil.murk if g.veil.dim() else 1.0)      # (in fog and at night the fight is at close quarters)
+		want = (s.way * 700.0 + out * (far - off.dot(out)) * 0.9 + s.way * clampf((ship.position - f.position).dot(s.way) + 350.0, -500.0, 600.0) * 0.8).normalized()
 	want = want.rotated(Vector3.UP, 0.22 * sin(f.twirl * 0.12 + f.pace))
 	for i in 5:
 		var clear := true

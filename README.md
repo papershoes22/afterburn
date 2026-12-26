@@ -281,6 +281,8 @@ The left stick or the arrow keys steer her from everywhere.
   (right bumper, Space), see where it comes down, and the ring closes. Then fire everything that is loaded (right trigger, left mouse button). Every ship
   colors her own splashes: yours are orange.
 - **Follow your shell,** hear the spotter, zoom in steps: all as at the coast guns.
+- **At night** the smaller guns keep a star shell burning over the ship you are after. In fog the ring still shows where the radar has her, and everybody fights
+  at close quarters.
 - **Don't let them find yours.** Their salvos come closer and closer. Turn hard, or make smoke (D-pad up, R), and they have to begin again.
 - **Show them the bow or a slant,** and most shells bounce off the armor. Your broadside has all nine guns, but it is a big target.
 - **Torpedoes** leave a white line. Turn the bow towards them, and they run past. D-pad left (Y) turns the whole convoy away.

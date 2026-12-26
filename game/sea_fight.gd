@@ -16,7 +16,7 @@ const LANES := {
 }
 const ORDER: Array[String] = ["blue", "ice", "rain"]
 const WHAT := {"skimmers": "TORPEDO PLANES", "divers": "DIVE BOMBERS", "boats": "TORPEDO BOATS", "destroyers": "DESTROYERS", "cruiser": "A CRUISER", "subs": "SUBMARINES"}
-const LONG := 6300.0              # how far the transports have to go ...
+const LONG := 5700.0              # how far the transports have to go ...
 const PACE := 15.0                # ... and how fast they are (m/s)
 const FAST := 34.0                # a torpedo
 const BIG_FAST := 380.0           # a big shell: it climbs, hangs up there for a while, and comes down steeply
@@ -38,6 +38,9 @@ var goal := Vector3.ZERO
 var course := Vector3.FORWARD     # ... and where the convoy steers right now
 var heart := Vector3.ZERO         # its middle
 var pace := PACE
+var long := LONG                  # shorter as soon as nobody is left who could stop them
+var quiet := 0.0                  # so long nobody has been there ...
+var clear_t := -1.0               # ... and so long nobody will come any more
 var turned := 0.0                 # seconds left of a turn away
 var ships: Array[Foe] = []
 var fate: Array[String] = []      # "", "through" or "lost"
@@ -133,13 +136,13 @@ func begin(which: String, n: int, deck: Array, hard := 0.5) -> void:
 	var t := 20.0
 	for w: String in deck:
 		due.append([t, w])
-		t += 62.0 if w != "cruiser" else 78.0
+		t += 50.0 if w != "cruiser" else 66.0
 	var big := true                                   # (in the island war it can be at the bottom already)
 	if g.data.has("isle"):
 		big = bool(g.data.isle.run.get("big", true))
-	due.append([minf(t, 345.0), "behemoth" if big else "cruiser"])
-	due.append([104.0 + randf_range(-8, 8), "event"])
-	due.append([212.0 + randf_range(-8, 8), "event"])
+	due.append([minf(t, 290.0), "behemoth" if big else "cruiser"])
+	due.append([88.0 + randf_range(-8, 8), "event"])
+	due.append([188.0 + randf_range(-8, 8), "event"])
 	g.skill = hard
 
 
@@ -393,6 +396,7 @@ func tick(dt: float) -> void:
 		card.left -= dt
 		if card.left <= 0.0:
 			choose(randf() < 0.5)
+	_hurry(dt)
 	for d: Array in due.duplicate():
 		if age >= float(d[0]):
 			due.erase(d)
@@ -405,6 +409,28 @@ func tick(dt: float) -> void:
 		tanker.position += tanker.ahead() * tanker.speed * dt
 		tanker.vel = tanker.ahead() * tanker.speed
 		tanker.show_foe(0.0, 0.0)
+
+
+## Nobody there to fight: whoever comes next comes sooner, and when nobody is left the last miles are not worth sitting through.
+func _hurry(dt: float) -> void:
+	var busy := not fish.is_empty() or not bombs.is_empty() or not card.is_empty() or g.ship.away and due.is_empty()
+	for f in g.foes:
+		busy = busy or f.side == 1 and f.alive() and not f.fled and f != tanker and f.position.distance_squared_to(heart) < 5.0e7
+	quiet = 0.0 if busy else quiet + dt
+	if quiet < 7.0:
+		return
+	if due.is_empty():
+		if clear_t < 0.0:
+			clear_t = 0.0
+			g.say_feed("NOBODY LEFT TO STOP THEM", Pix.GREEN)
+		clear_t += dt
+		return
+	var next := 1e9
+	for d: Array in due:
+		next = minf(next, float(d[0]))
+	if next - age > 3.0:
+		for d: Array in due:
+			d[0] = float(d[0]) - (next - age - 3.0)
 
 
 func _convoy(dt: float, puff: bool) -> void:
@@ -442,7 +468,7 @@ func _convoy(dt: float, puff: bool) -> void:
 		var at := heart + slot(i) + course * 140.0
 		var fast := pace + clampf((heart + slot(i) - f.position).dot(course) * 0.03, -4.0, 4.0)
 		_sail(f, at, minf(fast, 8.5) if limps else fast, dt, puff)
-		if (f.position - from).dot(way) > LONG:
+		if (f.position - from).dot(way) > long or clear_t > 2.0 + 1.7 * i:
 			fate[i] = "through"
 			g.say_feed("%s IS THROUGH" % named[i], Pix.GREEN)
 			Snd.at("horn", f.position, g.cam, 2.0)

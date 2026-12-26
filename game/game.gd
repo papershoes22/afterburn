@@ -1078,7 +1078,7 @@ func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 	if not f.alive() or f.type == "bishop":
 		return
 	if f == ship.foe:                                 # she has her own way of being hurt
-		ship.hit(dmg * 0.02 if dmg < 12.0 else dmg * 0.06, at, "bullet" if dmg < 12.0 else "bomb")
+		ship.hit(dmg * 0.02 if dmg < 12.0 else dmg * 0.06, at, "bullet" if dmg < 12.0 else "shell")
 		return
 	f.hp -= dmg
 	f.blink = 1.0

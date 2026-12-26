@@ -139,7 +139,7 @@ static func _hull(h: Hud, c: Control, tall: float) -> void:
 	c.draw_rect(Rect2(x + 16 - roundf(s.rudder * 15.0), y - 2, 3, 4), Pix.RED if s.rudder_out > 0.0 else Pix.PAPER)
 	var lines := []
 	if s.keeps:
-		lines.append(["KEEPS STATION", Pix.DIM])
+		lines.append(["ON STATION", Pix.DIM])
 	var burns: float = s.fire[0] + s.fire[1] + s.fire[2]
 	var wet: float = s.water[0] + s.water[1] + s.water[2]
 	if burns > 0.05:
@@ -152,7 +152,7 @@ static func _hull(h: Hud, c: Control, tall: float) -> void:
 		if float(q[0]) > 0.0:
 			lines.append(["%s OUT %d" % [q[1], int(ceilf(q[0]))], Pix.RED])
 	for i in lines.size():
-		Pix.text(c, Vector2(r.end.x + 5, tall - 64.0 - i * 10.0), lines[i][0], lines[i][1])
+		Pix.text(c, Vector2(r.position.x + 3, r.position.y - 11.0 - i * 10.0), lines[i][0], lines[i][1])
 
 
 ## The transports, how far they are, and the smoke that is left.
@@ -172,7 +172,7 @@ static func _convoy(h: Hud, c: Control, w: float, tall: float) -> void:
 		c.draw_rect(Rect2(q + Vector2(1, 3), Vector2(10, 3)), col)
 		c.draw_rect(Rect2(q + Vector2(2, 0), Vector2(3, 3)), col)
 		c.draw_rect(Rect2(q + Vector2(6, 1), Vector2(4, 2)), col)
-	var done := clampf((sea.heart - sea.from).dot(sea.way) / SeaFight.LONG, 0.0, 1.0)
+	var done := clampf((sea.heart - sea.from).dot(sea.way) / sea.long, 0.0, 1.0)
 	c.draw_rect(Rect2(p + Vector2(0, 23), Vector2(72, 3)), Color(0.2, 0.22, 0.28, 0.8))
 	c.draw_rect(Rect2(p + Vector2(0, 23), Vector2(roundf(72.0 * done), 3)), Pix.GOLD)
 	var jet := s.jet

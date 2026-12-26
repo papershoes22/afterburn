@@ -1596,11 +1596,11 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"view": ("%s: COCKPIT, OVERHEAD OR CHASE VIEW" if not g.big_plane() else "%s: BOMB SIGHT, COCKPIT, OVERHEAD OR CHASE VIEW") % Main.key("view"),
 		"roll": ("%s: BARREL ROLL.  THROWS OFF GUNS AND MISSILES" if not g.plane.has("flares") else "%s: FLARES.  THEY FOOL MISSILES") % Main.key("roll"),
 	}.get(g.hint, "")
-	if t == "":
+	if t == "" or g.ship.aboard() and g.hint != "shipcard" and not g.ship.sea.card.is_empty():
 		return
 	var y := (h - 62.0 if not g.aim.on() or g.player.wheels else h - 22.0) if k < 0.35 else h - 89.0
 	if g.seats.gunning():
-		y = h - 34.0 if not g.seats.at in ["post", "ship"] else (h - 66.0 if g.seats.at == "post" else (h - 31.0 if g.ship.sea.card.is_empty() else h - 108.0))
+		y = h - 34.0 if not g.seats.at in ["post", "ship"] else (h - 66.0 if g.seats.at == "post" else (h - 31.0 if g.ship.sea.card.is_empty() else h - 124.0))
 	if g.trident.has():
 		y = h - 92.0
 	if g.scoped() > 0.0:                              # inside the eyepiece, clear of its numbers

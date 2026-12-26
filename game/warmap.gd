@@ -589,8 +589,8 @@ func _where_from(it: String) -> Array:
 		if w.d.big:
 			out.append(["BEHEMOTH IS OUT THERE", Color(1.0, 0.45, 0.38)])
 	if it in ["escort", "plane", "auk"]:
-		var all := Supply.load_of(w, sel, true, {}, it == "auk")
-		for k: String in all[1]:
+		var all := Supply.load_of(w, sel, true) if it != "auk" else Supply.auk_load(w, sel)
+		for k: String in (all[1] if not all.is_empty() else {}):
 			out.append(["%d %s TO %s" % [int(all[1][k]), k.to_upper(), w.title(all[0])], Pix.GOLD])
 	elif it == "hunt":
 		out.append(["THEY COME FROM %s" % w.title(Supply.feeds(w, sel)), Pix.GOLD])

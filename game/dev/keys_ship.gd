@@ -213,6 +213,7 @@ func _ship_jet(g: Game) -> void:
 	g.player.vel = q.foe.vel
 	g.player.speed = q.fast
 	var p := g.score
+	q.jet.out_t = 10.0                                # (right after the start it is still on its way up)
 	await wait(0.1)
 	check("slowly over the pad: that is a landing by hand", q.jet.by_hand or q.jet.act == "")
 	await wait(3.0)
@@ -238,7 +239,7 @@ func _ship_ends(g: Game) -> void:
 		q.sea.fate[i] = "through" if i < 4 else "lost"
 	await wait(1.0)
 	await shot("ship_through")
-	await wait(16.0)
+	await wait(24.0)
 	check("they are through: won", s.up and s.page == "debrief" and s.res.won and s.res.sortie == g.sortie)
 	await shot("ship_won")
 
@@ -291,10 +292,10 @@ func _ship_at_war() -> void:
 	for i in 5:
 		g.ship.sea.fate[i] = "through" if i < 4 else "lost"
 	var crates := int(w.d.isles[w.beside(0)[0]].crates)
-	await wait(17.0)
+	await wait(21.0)
 	check("the results: the war goes on, the day is still his", s.page == "isle_debrief" and int(w.d.day) == 1 and int(w.d.ran) == 1)
 	await shot("ship_isle_over")
-	check("three fuel are burnt, she is hurt, BEHEMOTH is gone, and the crates have arrived", int(home.fuel) == 2 and absf(float(w.d.auk) - 0.55) < 0.03 and not w.d.big and int(w.d.isles[w.beside(0)[0]].crates) > crates + 3)
+	check("three fuel are burnt and two sent, she is hurt, BEHEMOTH is gone, and the crates have arrived", int(home.fuel) == 0 and int(w.d.isles[w.beside(0)[0]].fuel) >= 2 and absf(float(w.d.auk) - 0.55) < 0.03 and not w.d.big and int(w.d.isles[w.beside(0)[0]].crates) > crates + 3)
 	var old: Dictionary = w.d.duplicate(true)
 	old.erase("auk")
 	old.erase("big")

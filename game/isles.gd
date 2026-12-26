@@ -132,6 +132,7 @@ func _mend() -> bool:
 		d["pad"] = int(d.day)
 	if not _number(d.get("auk")):                     # (before 1.8 there was no battleship)
 		d["auk"] = 1.0
+	d.auk = clampf(float(d.auk), 0.0, 1.0)
 	for k: String in ["auto", "auto_routes", "knows", "big"]:
 		if not d.get(k) is bool:
 			d[k] = true

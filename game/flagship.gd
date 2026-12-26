@@ -66,6 +66,8 @@ var five_t := [0.0, 0.0]
 var quad_t := [0.0, 0.0]
 var next_five := 0
 var puffs: Array = []             # flak shells: [place, speed, seconds left]
+var stars: Array = []             # star shells: [place, seconds until it bursts, seconds it burns]
+var star_t := 6.0
 # ---- what is broken
 var hull := 100.0
 var fire := [0.0, 0.0, 0.0]       # bow, midships, stern: how much burns ...
@@ -80,6 +82,7 @@ var smoke_left := 0.0
 var smoke_t := 0.0
 var foam := 0.0
 var sinking := -1.0
+var alarm_t := 0.0
 var hits := 0
 var salvos := 0
 var shells := 0                   # so many of the big ones he has fired himself
@@ -450,12 +453,20 @@ func tick(dt: float) -> void:
 	_crews(dt)
 	_repairs(dt)
 	_puffs(dt)
+	_stars(dt)
 	_put()
 	hulk.tick(dt, g.fx.now)
 	if g.state == "won":
 		orbit.x = wrapf(orbit.x + dt * 0.09, -PI, PI)
 	hulk.dish.visible = not (aboard() and seat == "guns")      # (it would turn right before his eyes)
 	eye.tick(dt)
+	alarm_t -= dt
+	if alarm_t <= 0.0 and aboard():
+		var d := sea.danger()
+		alarm_t = 0.5
+		if not d.is_empty() and d[1] < 26.0:          # a torpedo is coming for her
+			alarm_t = 14.0
+			Snd.play("klaxon", -9.0)
 	_teach()
 
 
@@ -554,6 +565,7 @@ func _pick_next() -> void:
 		yaw = atan2(-to.x, -to.z)
 		pitch = clampf(to.normalized().y, -0.3, 0.1)
 	g.used["shippick"] = true
+	star_t = minf(star_t, 0.5)
 	g.say_feed("TARGET: %s" % mark.t.title, Pix.GOLD)
 	Snd.play("locked", -8.0)
 
@@ -575,7 +587,7 @@ var out_radar := 0.0
 func _lay_guns(dt: float, mine: bool) -> void:
 	var at := _aim_place(mine)
 	if is_instance_valid(mark) and mark.alive():
-		var quick := (0.045 if mine else 0.026) * (2.0 if sea.help == "spotter" else 1.0) * (0.45 if blind_to(mark) else 1.0) * (0.55 if absf(rudder) > 0.5 else 1.0)
+		var quick := (0.045 if mine else 0.026) * (2.0 if sea.help == "spotter" else 1.0) * (0.45 if blind_to(mark) else 1.0) * (1.35 if not stars.is_empty() else 1.0) * (0.55 if absf(rudder) > 0.5 else 1.0)
 		fix = minf(fix + quick * dt, 1.0)
 		mark.set_meta("fix", fix)
 		if absf(mark.ahead().signed_angle_to(was, Vector3.UP)) > 0.30:
@@ -820,6 +832,37 @@ func _puffs(dt: float) -> void:
 				var d: float = f.position.distance_to(at)
 				if d < 40.0:
 					g.harm(f, 30.0 * (1.0 - d / 60.0), at, true)
+
+
+## At night one of the smaller guns keeps a star shell burning over the ship they are after: a light on a parachute, and suddenly she is there.
+func _stars(dt: float) -> void:
+	star_t -= dt
+	if star_t <= 0.0 and g.veil.dark and is_instance_valid(mark) and mark.alive() and mark.position.distance_to(foe.position) < 5600.0:
+		star_t = 21.0
+		var off := mark.position - foe.position
+		var n: Node3D = hulk.fives[(randi() % 5) * 2 + (0 if off.dot(foe.att.x) > 0.0 else 1)]
+		var at := n.global_position + Vector3.UP * 3.0
+		var way := (off.normalized() + Vector3.UP * 0.5).normalized()
+		n.global_basis = Basis.looking_at(way, foe.att.y)
+		g.fx.puff(at + way * 7.0, way * 20.0, 4.0, 9.0, 0.12, Color(1.0, 0.86, 0.6), 5)
+		Snd.at("flak", at, g.cam, 2.0)
+		stars.append([mark.position + mark.vel * 9.0 + off.normalized() * 120.0 + Vector3.UP * 330.0, 2.4, 24.0])
+	for i in range(stars.size() - 1, -1, -1):
+		var q: Array = stars[i]
+		q[1] -= dt
+		if q[1] > 0.0:
+			continue
+		var at: Vector3 = q[0]
+		if q[1] + dt > 0.0:
+			g.fx.puff(at, Vector3.ZERO, 10.0, 26.0, 0.25, Color.WHITE, 5)
+		q[0] = at + Vector3(1.6, -8.0, 1.0) * dt
+		q[2] -= dt
+		if fmod(float(q[2]), 0.1) < dt:
+			g.fx.light(at, 1500.0, 0.35, true)
+			g.fx.puff(at, Vector3.ZERO, 7.0, 4.0, 0.16, Color(1.0, 0.97, 0.88), 5)
+			g.fx.puff(at + Vector3.UP * 6.0, Vector3(1.6, 5.0, 1.0), 2.0, 9.0, 2.6, Color(0.75, 0.76, 0.80, 0.6), 0, 1.0, 0.4)
+		if q[2] <= 0.0 or at.y < 6.0:
+			stars.remove_at(i)
 
 
 ## The men at the guns he doesn't sit at. They see less far, aim worse, and shoot at what comes closest.

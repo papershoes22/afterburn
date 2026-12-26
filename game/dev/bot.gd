@@ -494,6 +494,10 @@ func _captain(g: Game, dt: float) -> void:
 	if o.has("jet") and s.sea.age > float(o.jet) and s.jet.ready_now() and s.jet.trips < 2 and s.sea.card.is_empty() and s.sea.afloat().size() > 0:      # --jet 40: he flies himself after so many seconds
 		p.swap = true
 		return
+	if o.has("bridge"):                               # --bridge: he stays out there and gives the crews the word
+		want = "bridge"
+		s.orbit = s.orbit.lerp(Vector2(float((o.bridge as String).get_slice(",", 0)), float((o.bridge as String).get_slice(",", 1))), 0.1) if "," in str(o.bridge) else s.orbit
+		p.fire = s.set_up.count(true) == 3 and s.loads.all(func(l: Array) -> bool: return l.all(func(t: float) -> bool: return t <= 0.0))
 	if s.seat != want and post_t <= 0.0:
 		post_t = 0.6
 		p.seat = true

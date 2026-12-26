@@ -452,15 +452,9 @@ static func why_no_auk(w: Isles) -> String:
 	return ""
 
 
-## She has been out: the fuel is burnt (from wherever most of it lies), and she looks the way she looks.
+## She has been out: the fuel is burnt, and she looks the way she looks.
 static func auk_back(w: Isles, res: Dictionary, says: Array) -> void:
-	for n in AUK:
-		var best := -1
-		for i in Isles.MANY:
-			if w.ours(i) and int(isle(w, i).fuel) > 0 and (best < 0 or int(isle(w, i).fuel) > int(isle(w, best).fuel)):
-				best = i
-		if best >= 0:
-			isle(w, best).fuel = int(isle(w, best).fuel) - 1
+	_burn(w)
 	w.d.auk = clampf(float(res.auk), 0.0, 1.0)
 	if float(w.d.auk) <= 0.0:
 		says.append(["GREAT AUK IS LOST", "bad"])
@@ -472,6 +466,24 @@ static func auk_back(w: Isles, res: Dictionary, says: Array) -> void:
 		if int(w.d.force) > 2:
 			w.d.force = int(w.d.force) - 1
 		says.append(["BEHEMOTH IS ON THE BOTTOM: THEIR LANDINGS HAVE ONE SHIP LESS NOW", "good"])
+
+
+## What would go with her from this island: the fuel she burns herself is not among it.
+static func auk_load(w: Isles, i: int) -> Array:
+	var after := Isles.new(w.d.duplicate(true))
+	_burn(after)
+	return load_of(after, i, true, {}, true)
+
+
+## Her fuel, from wherever most of it lies.
+static func _burn(w: Isles) -> void:
+	for n in AUK:
+		var best := -1
+		for i in Isles.MANY:
+			if w.ours(i) and int(isle(w, i).fuel) > 0 and (best < 0 or int(isle(w, i).fuel) > int(isle(w, best).fuel)):
+				best = i
+		if best >= 0:
+			isle(w, best).fuel = int(isle(w, best).fuel) - 1
 
 
 ## Everything leaves at the same time, so that nothing travels two legs in one night.
