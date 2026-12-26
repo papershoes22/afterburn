@@ -56,6 +56,8 @@ func _try(site: String, posts: String) -> void:
 	var show := Rehearsal.new(f)
 	for i in 400:
 		show._try_one()
+	var hull := Models.make("lander_x", 1.0, 0.0).mesh.get_aabb().size * float(Foe.TYPES.lander_x.size)
+	print("AB TRY the ship is %.0f m long and %.0f wide with what a shell may miss it by, takes %d (rehearsal.gd: %.0f, %.0f, %d)" % [hull.z + 8.0, hull.x + 8.0, Foe.TYPES.lander_x.hp, Rehearsal.SHIP.x * 2.0, Rehearsal.SHIP.y * 2.0, Rehearsal.SHIP_HP])
 	print("AB TRY %s %s: ashore of %d: %s; the way they take: %d" % [site, posts, show.many, show.ends, Cover.way_taken(w, 0)])
 
 
@@ -111,7 +113,7 @@ func _page(out: String, i: int) -> void:
 		if k == 0:
 			for n in 4000:                             # ... a second one for the first side, far off to the side: crossfire
 				var p := Cover._beside(f.ways[0], _dice, 1.4)
-				if Cover.why_not(w.d.isles[i].site, "coast", p, Cover.posts(w, i)) == "" and Cover.seconds(Cover.lane(w.d.isles[i].site, f.ways[0], [at, p]))[1] > 60.0:
+				if Cover.why_not(w.d.isles[i].site, "coast", p, Cover.posts(w, i)) == "" and Cover.seconds(Cover.lane(w.d.isles[i].site, f.ways[0], [at, p]), f.ways[0])[1] > 60.0:
 					w.d.isles[i].posts.append(["coast", int(p.x), int(p.y)])
 					break
 	f._look_again()

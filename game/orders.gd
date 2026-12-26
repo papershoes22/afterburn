@@ -194,7 +194,7 @@ static func _defend(w: Isles, plan: String) -> void:
 	if plan in ["guns", "drill"]:
 		ships += 1                                    # (somebody who aims himself is worth a ship)
 		steps = [{"goal": "MAN THE GUNS" if plan == "guns" else "PRACTICE"}, {"ours": true}, {"man": true}, {"hint": "post"}, {"say": "i31" if plan == "guns" else "i45"}]
-	steps.append_array([{"invasion": ships, "far": 4300.0 if plan != "sea" else 6400.0, "bombers": 1 + int(ships > 3), "escort": 1 + int(ships > 4)}, {"say": "i20" if Supply.holds_out(w, int(isle.at)) == 2 else "i42"}])
+	steps.append_array([{"invasion": ships, "far": Cover.START if plan != "sea" else 6400.0, "bombers": 1 + int(ships > 3), "escort": 1 + int(ships > 4)}, {"say": "i20" if Supply.holds_out(w, int(isle.at)) == 2 else "i42"}])
 	if data.start == "runway":
 		steps.append({"air": true})
 	if plan == "drill":

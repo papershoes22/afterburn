@@ -2,11 +2,14 @@ class_name Rehearsal
 extends RefCounted
 ## Their landing, played through on the commander's table: ships come in from one side after the other, and our coast guns and tanks shoot at them as their crews
 ## would (foe.gd: _ours; post.gd: _lands), with the same loading, the same scatter and the same shells. So whoever placed the guns sees what they are worth
-## before anybody comes. No planes, no flak, and nobody who sits down at a gun himself.
+## before anybody comes. No planes, no flak, and nobody who sits down at a gun himself. The ships come as they do when the player is in the air (beach.gd:
+## _send_theirs). `look_table.tscn -- --try` and `play.sh --isle ...,beach --watch` say whether the two still agree.
 
 const SHIP_HP := 270.0            # Foe.TYPES.lander_x
-const SHIP := Vector2(46.0, 8.0)  # half its length, half its width
+const SHIP := Vector2(41.5, 14.5) # half its length, half its width, and the 4 m more a shell may miss it by (`grow` in Foe.TYPES)
 const APART := 130.0              # metres between two of them
+const ASHORE := 38.0              # so near the beach nobody stops it any more
+const LATE := 0.62                # the fourth and those after it are a second wave, so much slower
 const RUN_S := 7.0                # so long one landing takes to watch
 const TRIES := 60                 # and so often it is played in secret, to know how it mostly ends
 
@@ -71,8 +74,10 @@ func _worst() -> int:
 ## One landing on this side, from the first shot to the beach.
 func _play(i: int) -> Dictionary:
 	var pieces: Array = f.known.lanes[i]
-	var from := pieces.size() * Cover.PIECE
-	var long := (from + APART * many) / Cover.HIT_S
+	var from: float = Cover.pace(f.ways[i])[0]
+	var long := 0.0
+	for s in many:
+		long = maxf(long, _out(from, s) / _fast(i, s))
 	var hp := []
 	var sunk := []
 	var struck := []                                  # each ship: from where it was hit, and when
@@ -94,8 +99,8 @@ func _play(i: int) -> Dictionary:
 			var best := -1
 			var near: float = g[4]
 			for s in many:
-				var off := from + APART * s - Cover.HIT_S * now
-				if sunk[s] >= 0.0 or off <= 0.0 or off >= from:
+				var off := _out(from, s) - _fast(i, s) * now
+				if sunk[s] >= 0.0 or off <= ASHORE:
 					continue
 				var far := place(i, s, off).distance_to(g[0])
 				if far < near and (g[5] < 0 or g[5] in pieces[clampi(int(off / Cover.PIECE), 0, pieces.size() - 1)][2]):
@@ -105,12 +110,13 @@ func _play(i: int) -> Dictionary:
 				continue
 			next[k] = now + float(g[1]) * randf_range(0.85, 1.2)
 			var fly := near / Post.FAST
-			var at := place(i, best, from + APART * best - Cover.HIT_S * (now + fly))
+			var at := place(i, best, _out(from, best) - _fast(i, best) * (now + fly))
 			var miss := (9.0 + near * 0.013) * float(g[2]) if g[5] >= 0 else 12.0
 			var by := Vector2(randfn(0.0, miss), randfn(0.0, miss))
 			var along: Vector2 = f.ways[i][0]
-			var gap := Vector2(maxf(absf(by.dot(along)) - SHIP.x, 0.0), maxf(absf(by.dot(along.orthogonal())) - SHIP.y, 0.0)).length()
-			var how := 2 if gap <= 0.0 else (1 if gap < Post.NEAR_MISS else 0)
+			var beside := (at - (g[0] as Vector2)).normalized().orthogonal()      # (a shell comes in flat: what is aimed too far still hits the side, only beside it is a miss)
+			var gap := maxf(absf(by.dot(beside)) - absf(along.dot(beside)) * SHIP.x - absf(along.orthogonal().dot(beside)) * SHIP.y, 0.0)
+			var how := 2 if gap <= 0.0 else (1 if gap < Post.NEAR_MISS and randf() < 0.2 else 0)
 			var cross := false
 			if how > 0:
 				var side: Vector2 = (g[0] - at).normalized()
@@ -126,7 +132,16 @@ func _play(i: int) -> Dictionary:
 
 ## Ship s of this landing, so far off the beach.
 func place(i: int, s: int, off: float) -> Vector2:
-	return Cover.on_way(f.ways[i], maxf(off, 0.0), (s - (many - 1) * 0.5) * 120.0)
+	return Cover.on_way(f.ways[i], maxf(off, 0.0), Beach.LANES[s % Beach.LANES.size()])
+
+
+## How far out ship s begins, and how fast it comes (beach.gd: _send_theirs).
+func _out(from: float, s: int) -> float:
+	return from + APART * (s % 3 - 1)
+
+
+func _fast(i: int, s: int) -> float:
+	return float(Cover.pace(f.ways[i])[1]) * (LATE if s >= 3 else 1.0)
 
 
 ## on: he wants to see the next side. (It goes on to it by itself, too.)
@@ -145,7 +160,7 @@ func tick(dt: float, on: bool) -> void:
 
 ## How far ship s is off the beach now.
 func _off(s: int) -> float:
-	return float(run.from) + APART * s - Cover.HIT_S * t
+	return _out(float(run.from), s) - _fast(way, s) * t
 
 
 func draw() -> void:
@@ -175,10 +190,10 @@ func _ship(s: int) -> void:
 	var off := _off(s)
 	var gone: float = run.sunk[s]
 	var dead := gone >= 0.0 and t >= gone
-	if off > float(run.from) or dead and t > gone + 40.0:
+	if off > float(run.from) + APART or dead and t > gone + 40.0:
 		return
 	if dead:
-		off = float(run.from) + APART * s - Cover.HIT_S * gone
+		off = _out(float(run.from), s) - _fast(way, s) * gone
 	var p := f.dot(place(way, s, off))
 	if not f._inside(p, 7.0):
 		return

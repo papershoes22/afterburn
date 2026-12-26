@@ -556,7 +556,7 @@ func _way(i: int) -> void:
 	var way: Array = ways[i]
 	var col := Color(0.86, 0.88, 0.94)
 	var all: Array = known.get("with", [])
-	var secs: Array = Cover.seconds(all[i]) if i < all.size() else [0.0, 0.0, 0.0]
+	var secs: Array = Cover.seconds(all[i], way) if i < all.size() else [0.0, 0.0, 0.0]
 	if not theirs:
 		col = Pix.RED if secs[0] < 25.0 else (Pix.GOLD if secs[1] >= 25.0 else (Pix.GREEN if secs[0] >= 110.0 else WarMap.BLUE))
 	if i == taken_way and fmod(t, 0.6) < 0.3:
