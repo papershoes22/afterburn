@@ -50,7 +50,7 @@ func shut() -> void:
 
 
 func tick(dt: float) -> void:
-	clear = lerpf(clear, 3.4, 1.0 - exp(-7.0 * dt)) if on else 1.0
+	clear = lerpf(clear, 3.4, 1.0 - exp(-7.0 * dt)) if on else (lerpf(1.0, 2.6, g.aim.zoom) if g.seats.at == "chin" else 1.0)      # (the COBRA's gunner has good glass, too)
 	g.world.see_through(clear)
 	if not on:
 		return

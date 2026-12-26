@@ -40,6 +40,8 @@ var machines: Machines
 var siege: Siege                  # the waves of Free Fire
 var convoy: Convoy                # supply runs, ours and theirs
 var raiders: Raiders              # an air raid on an island of ours
+var crew: Crew                    # gunners of ours in a helicopter
+var pods: Pods                    # ... and its rockets
 var beach: Beach                  # the island war's landings
 var strike: Strike
 var hands: Hands
@@ -611,7 +613,7 @@ func grip() -> String:
 
 ## The two that are made for bombing.
 func big_plane() -> bool:
-	return Planes.bombs(plane) > 6
+	return Planes.bombs(plane) > 6 and not plane.has("rotors")
 
 
 ## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.
@@ -694,3 +696,40 @@ func _talk(dt: float) -> void:
 		saying = {"who": l[0], "text": l[1], "long": Snd.voice(id, l[1])}
 		said_t = 0.0
 		quiet_t = 16.0
+
+
+## High enough to clear whatever lies on the first stretch of the way from here to there.
+func _clear_of(from: Vector3, to: Vector3, room: float) -> float:
+	var on := ((to - from) * Vector3(1, 0, 1)).normalized()
+	var top := World.solid_y(from.x, from.z)
+	for i in 14:
+		var q := from + on * i * 60.0
+		top = maxf(top, maxf(World.solid_y(q.x, q.z), town.roof_at(q.x, q.z, 12.0) if town else 0.0))
+	return maxf(top, 0.0) + room
+
+
+## One of our missiles leaves, for whatever is locked.
+func missile_away() -> void:
+	if rack < 1.0:
+		Snd.play("empty", -8.0)
+		return
+	used["missile"] = true
+	rack -= 1.0
+	var m := Missile.new()
+	m.position = player.position + player.body.global_basis.orthonormalized() * Vector3(4.0 * (1 if int(rack) % 2 else -1), -1.4, 0)
+	m.vel = player.ahead() * player.speed
+	m.speed = player.speed + 40.0
+	m.top = maxf(430.0, player.speed + 170.0)
+	m.turn = 2.7
+	m.punch = plane.get("punch", 0.0)
+	if player.rotor:                                  # from a standing start: it leaves the way he looks, and has to get up to speed
+		m.vel = player.vel + sight_dir() * 60.0
+		m.speed = 70.0
+		m.life = 9.0
+	if lock >= 1.0 and is_instance_valid(mark):
+		m.target = mark
+	add_child(m)
+	rockets.append(m)
+	player.doors_t = 1.3                              # (if it has a bay, they come out of it)
+	veil.noise(1.6)
+	Snd.play("missile", -3.0)

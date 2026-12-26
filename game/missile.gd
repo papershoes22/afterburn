@@ -13,6 +13,7 @@ var lost := false
 var puff_t := 0.0
 var by := ""
 var credit := true                # what it hits counts for the player
+var punch := 0.0                  # more than an ordinary one does to what stands on the ground (Planes: punch)
 
 
 func _ready() -> void:

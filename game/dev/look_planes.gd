@@ -1,6 +1,6 @@
 extends Node
 ## Pictures of the player's planes with everything moving: clean, ready to land, stick over and back, seen from below.
-## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows
+## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows; --big 3 = three times the size
 
 
 func _ready() -> void:
@@ -8,7 +8,7 @@ func _ready() -> void:
 	var out: String = a[a.find("--out") + 1]
 	var only: PackedStringArray = a[a.find("--only") + 1].split(",") if a.has("--only") else PackedStringArray()
 	var sv := SubViewport.new()
-	sv.size = Vector2i(520, 330)
+	sv.size = Vector2i(520, 330) * (int(a[a.find("--big") + 1]) if a.has("--big") else 1)
 	sv.own_world_3d = true
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(sv)
@@ -20,7 +20,7 @@ func _ready() -> void:
 	c.far = 20000.0
 	c.fov = 34
 	sv.add_child(c)
-	w.view(34, 330)
+	w.view(34, sv.size.y)
 	for p: Dictionary in Planes.LIST:
 		if not only.is_empty() and not p.id in only:
 			continue
@@ -35,6 +35,9 @@ func _ready() -> void:
 			j.nozzle = [0.0, 0.92, 0.3, 0.0][k]
 			j.swing = [1.0, 0.0, 0.0, 0.0][k]
 			j.brake = k == 1
+			j.spun = [1.0, 0.0, 1.0, 1.0][k]           # (blades: a veil, or standing still)
+			j.gun_yaw = [0.0, 0.7, -0.5, 0.0][k]
+			j.gun_pitch = [0.0, -0.4, 0.2, 0.0][k]
 			j.steer = [Vector2.ZERO, Vector2.ZERO, Vector2(1, 1), Vector2.ZERO][k]
 			j.rudder = 1.0 if k == 2 else 0.0
 			j.boost = k == 0 and j.burner

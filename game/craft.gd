@@ -55,6 +55,8 @@ var cruise := 150.0
 var slow := 95.0                  # these three also for the simple ones
 var fast := 265.0
 var lag := 1.5                    # how slowly the engine follows
+var rotor: Rotor                  # a helicopter: that flies it (rotor.gd)
+var pods := false                 # OSPREY: its nozzles are whole engines with rotors on them
 var burner := true
 var swings := false               # wings that sweep back
 var jump := false                 # nozzles that turn down
@@ -91,6 +93,10 @@ var lit := 0
 var fuel := 1.0
 var gas := 1.0                    # what is left for the small jets that turn it where the air is too thin for a rudder
 var firm := 1.0                   # how firmly the air holds the tail: 0 = there is none
+var spun := 1.0                   # how fast the blades of a rotor go round: 0 .. 1, and where they are now
+var spun_at := 0.0
+var gun_yaw := 0.0                # the turret under the chin: to the left, and up
+var gun_pitch := 0.0
 var low := 999.0                  # the air under our wheels, in metres
 var hold_now := 0.0               # what the wing could pull right now, in G
 
@@ -142,6 +148,8 @@ func set_wings(d: Dictionary) -> void:
 	swings = d.get("swings", false)
 	jump = d.get("jump", false)
 	rocket = d.get("rocket", false)
+	pods = d.get("pods", false)
+	rotor = Rotor.new(self, d.rotors) if d.has("rotors") else null
 	var m: float = float(d.top) / 340.0
 	cd0 = d.get("slim", burn * (1.0 + ram * m) / (0.6125 * float(d.top) * float(d.top) * wave(m, pk)))
 
@@ -172,6 +180,9 @@ func fly(dt: float) -> void:
 
 
 func _air_step(dt: float) -> void:
+	if rotor:
+		rotor.step(dt)
+		return
 	var h := position.y
 	var thick := air(h)
 	speed = vel.length()
@@ -269,7 +280,7 @@ func _air_step(dt: float) -> void:
 
 ## How much the engine makes of this air: less high up, more with the speed.
 func breath(thick: float) -> float:
-	return 1.0 if rocket else pow(thick, 0.72) * (1.0 + ram * minf(mach, 3.0))
+	return 1.0 if rocket else pow(thick, 0.72) * maxf(1.0 + ram * minf(mach, 3.0), 0.12)      # (big rotors bite less, the faster it goes)
 
 
 ## Out where no air holds the tail: how fast the small jets should turn us. Full real: they only push, and it is up to the pilot to stop
@@ -297,7 +308,9 @@ func _surfaces(dt: float) -> void:
 	gear = move_toward(gear, 1.0 if gear_out else 0.0, dt * 0.6)
 	if jump:                                          # its flaps come with the nozzles
 		notch = 0
-		nozzle = move_toward(nozzle, nozzle_to, dt * 0.75)
+		if pods and (wheels or low < 14.0 and gear > 0.5):      # their blades would strike the ground
+			nozzle_to = maxf(nozzle_to, 0.612)
+		nozzle = move_toward(nozzle, nozzle_to, dt * (0.75 if not pods else 0.19))
 		flap = clampf(nozzle * 1.6, 0.0, 1.0)
 	else:
 		flap = move_toward(flap, NOTCH[notch], dt * 0.38)
@@ -338,6 +351,8 @@ func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) ->
 			give = (mil + (burn - mil) * clampf((push - 0.6) / 0.4, 0.0, 1.0)) * b * minf(push / 0.6, 1.0)
 		if push < 0.6:                                # hands off: hold the cruising speed (with the brake out: a slow one)
 			var keep := lerpf(slow if brake else cruise, 66.0 if brake else 82.0, gear)      # wheels down: the speed to land at
+			if pods and nozzle_to > 0.3:              # (its rotors are on their way up: it wants to stand)
+				keep = 0.0
 			give = maxf(give, clampf(drag + G * way.y + (keep - speed) * 0.35, 0.0, mil * b))
 		rpm = lerpf(rpm, clampf(give / maxf(mil * b, 0.01), 0.0, 1.0), 1.0 - exp(-3.0 * dt))
 	var stands := smoothstep(0.15, 0.45, nozzle) * (1.0 - smoothstep(60.0, 110.0, speed))
@@ -690,6 +705,8 @@ func dress_plane(p: Dictionary) -> void:
 		if m.kind == "prop":                          # (a dark edge round its disc would fill it)
 			(n.material_override as ShaderMaterial).next_pass = null
 		moving.append({"node": n, "kind": m.kind, "side": float(m.side), "way": float(m.way), "on": int(m.on), "at": Vector3(m.at[0], m.at[1], m.at[2]), "axis": Vector3(m.axis[0], m.axis[1], m.axis[2]).normalized(), "now": 0.0})
+		if m.kind == "disc":
+			_veil_of_blades(n, moving.back(), int(m.n))
 	var w: Vector3 = p.tips
 	tips_out = w
 	tips_back = p.get("tips_back", w)
@@ -712,10 +729,16 @@ func _show_surfaces(dt: float) -> void:
 			"sweep": to = -m.side * swing * 0.84
 			"door": to = -m.side * 1.42 * doors
 			"noz": to = nozzle * NOZZLE
+			"pod": to = nozzle * NOZZLE
+			"turret": to = gun_yaw
+			"barrel": to = gun_pitch
+			"hub", "rotor", "disc":
+				_show_rotor(m, dt)
+				continue
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved
@@ -724,6 +747,55 @@ func _show_surfaces(dt: float) -> void:
 	if swings:
 		var w := tips_out.lerp(tips_back, swing)
 		tips = [Vector3(-w.x, w.y, w.z), w]
+
+
+## What one sees of blades that turn too fast to see: a disc of its own (rotor.gdshader).
+func _veil_of_blades(n: MeshInstance3D, m: Dictionary, blades: int) -> void:
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://rotor.gdshader")
+	var a: Vector3 = m.axis
+	var u := a.cross(Vector3.UP if absf(a.y) < 0.8 else Vector3.RIGHT).normalized()
+	var reach := 0.0
+	for p in n.mesh.get_faces():
+		reach = maxf(reach, (p - (m.at as Vector3)).length())
+	sm.set_shader_parameter("hub", m.at)
+	sm.set_shader_parameter("along", u)
+	sm.set_shader_parameter("across", a.cross(u))
+	sm.set_shader_parameter("wide", reach)
+	sm.set_shader_parameter("blades", float(blades))
+	mats.erase(n.material_override as ShaderMaterial)
+	mats.append(sm)
+	n.material_override = sm
+	n.layers = 1                                      # (it throws no shadow of its own: the blades do)
+	m["quick"] = 226.0 / reach                        # all blade tips run at about the same speed
+	for q in moving:                                  # hub and blades of the same rotor turn with it
+		if q.at == m.at:
+			q["quick"] = m.quick
+
+
+## A rotor: its hub, its blades while they are slow, the veil when they are quick. The big one leans the way the stick is held.
+func _show_rotor(m: Dictionary, dt: float) -> void:
+	var node: MeshInstance3D = m.node
+	var quick: float = m.get("quick", 30.0)
+	m.now = fmod(float(m.now) + dt * quick * spun * float(m.way), TAU)
+	var veil := smoothstep(0.30, 0.72, spun)
+	var spin_it := Basis(m.axis as Vector3, m.now)
+	if m.kind == "disc":
+		node.visible = veil > 0.02
+		var sm := node.material_override as ShaderMaterial
+		sm.set_shader_parameter("turned", float(m.now) * float(m.way))
+		sm.set_shader_parameter("smear", maxf(quick * spun * 0.0167, 0.06))
+		sm.set_shader_parameter("k", veil)
+		spin_it = Basis.IDENTITY
+	elif m.kind == "rotor":
+		node.visible = veil < 0.98
+	if (m.axis as Vector3).y > 0.9:
+		spin_it = Basis(Vector3.RIGHT, steer.y * 0.055) * Basis(Vector3.BACK, -steer.x * 0.055) * spin_it
+	var t := Transform3D(spin_it, Vector3.ZERO)
+	t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
+	if int(m.on) > 0:
+		t = (moving[int(m.on) - 1].node as Node3D).transform * t
+	node.transform = t
 
 
 func wear(part: String, at: Vector3, size := 1.0, camo := 1.0, on: Node3D = null) -> MeshInstance3D:

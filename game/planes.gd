@@ -5,7 +5,8 @@ class_name Planes
 ## flaps: the speeds (km/h, as the wing feels them) above which combat, take-off and landing flaps tear off (0 = it hasn't got that step),
 ## wheels: the same for the wheels, vne: for the whole plane (full real). lag: how slowly the engine follows the throttle. burner: has an
 ## afterburner. para: has a brake parachute. swings: its wings sweep back. jump: its nozzles turn down.
-## stealth, stick, special, burn_s, sight: see there. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
+## stealth, stick, special, burn_s, sight, rotors, crew: see there. punch: what one of its missiles does, if that is more than usual (against armor, too).
+## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
 const LIST := [
@@ -197,10 +198,44 @@ const LIST := [
 		"tips": Vector3(8.3, -0.75, 6.2), "eye": Vector3(0, 1.0, -4.55), "nose": 10.4, "tail": 8.4, "leg": 3.1, "legs": [Vector3(0, -0.6, -5.6), Vector3(1.7, -0.5, 2.0)], "load": {"smart": 2, "iron": 2}, "blast": 270.0,
 		"flaps": [1050, 620, 470], "wheels": 560, "vne": 1560, "lag": 1.4, "para": true,
 	},
+	# ---- with rotors (rotor.gd). rotors: lift = what full collective gives (times its weight), fast: m/s level, climb: m/s, side: sideways m/s,
+	# yaw: radians a second, wash: how far a blade reaches (m, as drawn), torque: how much full real has to work the pedals.
+	# crew: gunners of ours who shoot by themselves (crew.gd): which seats, and their gun
+	{
+		"id": "cobra", "name": "COBRA", "role": "ATTACK HELICOPTER", "size": 1.6, "look": 8.6, "hull": 170.0, "rack": 8, "reload": 6.0,
+		"text": "Hides behind a hill, comes up, fires, and is gone. A gunner sits in front: take his seat, or let him shoot.",
+		"gmax": 2.6, "corner": 60.0, "mil": 9.0, "burn": 9.0, "top": 90.0, "ram": 0.0, "pk": 3.0, "roll": 1.7, "cruise": 62.0,
+		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(1.10, -0.54, -1.1),
+		"tips": Vector3(7.3, 2.28, 0.0), "eye": Vector3(0, 0.83, -1.30), "nose": 5.4, "tail": 8.7, "leg": 1.82, "legs": [], "load": {"rocket": 38}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 0, "vne": 352, "lag": 0.4, "para": false, "burner": false, "flares": true, "cut": Vector3(0.47, 3.1, 1.1),
+		"rotors": {"lift": 1.46, "fast": 90.0, "climb": 14.0, "side": 24.0, "yaw": 1.25, "wash": 11.7, "torque": 1.0},
+		"seats": ["chin"], "chin_seat": Vector3(0, -0.62, -3.72), "crew": {"chin": {"gap": 0.085, "dmg": 8.0, "far": 1350.0}},
+	},
+	{
+		"id": "heron", "name": "HERON", "role": "TRANSPORT HELICOPTER", "size": 1.6, "look": 9.6, "hull": 250.0, "rack": 4, "reload": 7.0,
+		"text": "Two doors, a gun in each, and room for anything. Fly past with your side to them and the gunners do the rest.",
+		"gmax": 2.3, "corner": 58.0, "mil": 8.0, "burn": 8.0, "top": 82.0, "ram": 0.0, "pk": 3.0, "roll": 1.35, "cruise": 58.0,
+		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(2.76, 0.21, -1.1),
+		"tips": Vector3(8.15, 2.46, 0.0), "eye": Vector3(0, 0.62, -3.02), "nose": 4.9, "tail": 10.4, "leg": 2.19, "legs": [], "load": {"rocket": 14}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 0, "vne": 322, "lag": 0.5, "para": false, "burner": false, "flares": true, "cut": Vector3(1.36, 2.0, 1.5),
+		"rotors": {"lift": 1.38, "fast": 82.0, "climb": 12.0, "side": 20.0, "yaw": 1.0, "wash": 13.0, "torque": 0.8},
+		"seats": ["left", "right"], "left_seat": Vector3(-1.75, 0.10, -0.78), "right_seat": Vector3(1.75, 0.10, -0.78),
+		"crew": {"left": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "right": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}},
+	},
+	{
+		"id": "osprey", "name": "OSPREY", "role": "TILTROTOR", "size": 1.6, "look": 12.5, "hull": 270.0, "rack": 2, "reload": 8.0,
+		"text": "Rotors up: a helicopter. Rotors forward: a plane, and twice as fast. You turn them. Guns under its belly and in its tail.",
+		"gmax": 3.4, "corner": 98.0, "mil": 13.4, "burn": 13.4, "top": 157.0, "ram": -1.45, "pk": 3.0, "roll": 1.15, "cruise": 118.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2,
+		"tips": Vector3(12.9, 2.3, 0.0), "eye": Vector3(0, 0.74, -4.28), "nose": 6.6, "tail": 11.3, "leg": 2.45, "legs": [Vector3(0, -1.0, -4.9), Vector3(1.62, -0.95, 2.5)], "load": {"iron": 4, "smart": 2}, "blast": 280.0,
+		"flaps": [0, 0, 0], "wheels": 420, "vne": 640, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.42, 2.2, 1.6), "jump": true, "pods": true,
+		"seats": ["belly", "tail"], "tail_seat": Vector3(0, 0.35, 11.4), "belly_seat": Vector3(0, -1.75, -1.2),
+		"crew": {"belly": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "tail": {"gap": 0.090, "dmg": 4.6, "far": 950.0}},
+	},
 ]
 
-## The order in the hangar: fighters, the two for the ground, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "viper8", "hornet8", "sable8", "condor", "nightjar", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
+## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "viper8", "hornet8", "sable8", "condor", "nightjar", "cobra", "heron", "osprey", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
 
 
 static func find(id: String) -> Dictionary:
@@ -228,7 +263,15 @@ static func fleet(only: Array) -> Array:
 	return out
 
 
+## What its gunners fire off in a second, the best of them.
+static func _crew_fire(p: Dictionary) -> float:
+	var most := 0.0
+	for k: String in p.crew:
+		most = maxf(most, float(p.crew[k].dmg) / float(p.crew[k].gap))
+	return most
+
+
 ## 0..1 for the bars in the hangar. (looks: a plane whose engines only wake up high and fast says here how it compares.)
 static func bars(p: Dictionary) -> Array:
 	return [["SPEED", inverse_lerp(285.0, 445.0, p.get("looks", [p.top])[0])], ["CLIMB", inverse_lerp(5.5, 19.0, p.get("looks", [0.0, p.burn])[1])], ["TURN", inverse_lerp(3.5, 14.8, p.gmax)], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
-		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") else 1.0], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]
+		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") and not p.has("crew") else (1.0 if p.has("gunship") else inverse_lerp(30.0, 102.0, _crew_fire(p)))], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]

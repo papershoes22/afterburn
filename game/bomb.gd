@@ -19,6 +19,8 @@ const KINDS := {
 		"text": "Steers itself to the target you have locked"},
 	"giant": {"name": "THE BIG ONE", "one": "BIG ONE", "part": "bomb_giant", "size": 2.0, "power": 3.2, "hard": 3.4, "wide": 180.0, "ring": 160.0, "col": Color(1.0, 0.80, 0.34),
 		"text": "There is only one. Drop it from high up"},
+	"rocket": {"name": "ROCKETS", "one": "ROCKETS", "part": "missile", "size": 1.0, "power": 0.0, "hard": 0.0, "wide": 20.0, "ring": 14.0, "col": Color(1.0, 0.76, 0.40),
+		"text": "Off with the trigger, one after another (pods.gd)"},
 	"bomblet": {"name": "", "one": "", "part": "bomblet", "size": 1.8, "power": 0.45, "hard": 0.0, "wide": 34.0, "ring": 30.0, "col": Color.WHITE, "text": ""},
 }
 

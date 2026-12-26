@@ -512,7 +512,8 @@ func _head(dt: float) -> Vector2:
 	if aims and not Press.on("look"):  # the circle has the stick and the mouse
 		stick = Vector2.ZERO
 		mouse_t = 0.0
-	if Snd.opt.rudder and not Snd.easy() and not aims and not game.spy.on:             # the right stick works the pedals; up and down still look
+	var pedals: bool = Snd.opt.rudder or game.player.rotor != null or game.player.hover > 0.3 and game.player.pods      # (nobody flies a helicopter without)
+	if pedals and not Snd.easy() and not aims and not game.spy.on:             # the right stick works the pedals; up and down still look
 		if absf(stick.x) > absf(feet):
 			feet = signf(stick.x) * pow(absf(stick.x), 1.3)
 		stick.x = 0.0
@@ -611,6 +612,8 @@ func _process(dt: float) -> void:
 				pass
 			elif Snd.easy():
 				game.hands.say("SIMPLE STEERING WORKS THE RUDDER", Pix.DIM)
+			elif game.player.rotor:
+				game.hands.say("RIGHT STICK: THE PEDALS. A HELICOPTER NEEDS THEM", Pix.DIM)
 			else:
 				Snd.opt.rudder = not Snd.opt.rudder
 				Snd.play("tick", -6.0)
