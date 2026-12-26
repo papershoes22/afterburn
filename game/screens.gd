@@ -25,6 +25,7 @@ var back_to := ""
 var map: ColorRect
 var chart: WarMap                 # the island war's map
 var fort: FortMap                 # ... and one of its islands from close up
+var air: AirMap                   # the big map that opens in flight
 var asked := {}                   # the order he is putting together: Orders.order
 var pick := 0
 var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
@@ -56,6 +57,8 @@ func _ready() -> void:
 		add_child(chart)
 		fort = FortMap.new()
 		add_child(fort)
+		air = AirMap.new()
+		add_child(air)
 
 
 ## The hangar: pick a plane for the sortie. It stands in for the title's jet behind the screen.
@@ -89,6 +92,7 @@ func off() -> void:
 	map.visible = false
 	chart.visible = false
 	fort.visible = false
+	air.visible = false
 	queue_redraw()
 
 
@@ -168,9 +172,16 @@ func show_orders(at: Variant = 0) -> void:
 
 
 func show_pause() -> void:
-	_open("pause", (["NEXT WAVE"] if m.game.siege and m.game.siege.resting else []) + ["RESUME", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	_open("pause", (["NEXT WAVE"] if m.game.siege and m.game.siege.resting else []) + ["RESUME", "MAP", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
 	if items[0] == "NEXT WAVE":
 		sel = 1
+
+
+## Where the airfields are. from: "flight" (then it goes straight back there) or "pause".
+func show_map(from: String) -> void:
+	back_to = from
+	air.open(m.game)
+	_open("map", [])
 
 
 ## A wave of Free Fire is beaten.
@@ -211,6 +222,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	t += dt
 	chart.tick(dt, page in WAR_PAGES)
 	fort.tick(dt, page == "fort", chart.at)
+	air.tick(dt, page == "map")
 	if page == "fort":
 		if not fort.steer(dt, step, m.held(), ok and t > 0.25, no and t > 0.15):
 			m.store()
@@ -331,6 +343,7 @@ func _ok() -> void:
 					m.game.siege.next()
 					m.pause(false)
 				"RESUME": m.pause(false)
+				"MAP": show_map("pause")
 				"RESTART": m.fly(m.game.sortie)
 				"CONTROLS": show_controls("pause")
 				"OPTIONS": show_options("pause")
@@ -344,7 +357,7 @@ func _ok() -> void:
 				_no()
 			else:
 				_turn(1)
-		"controls": _no()
+		"controls", "map": _no()
 		"debrief":
 			match it:
 				"MISSIONS":
@@ -480,6 +493,11 @@ func _no() -> void:
 				show_title()
 			else:
 				show_pause()
+		"map":
+			if back_to == "flight":
+				m.pause(false)
+			else:
+				show_pause()
 		"debrief", "ending": m.title()
 		_: return
 	Snd.play("move", -10.0, 0.8)
@@ -529,7 +547,7 @@ func _draw() -> void:
 		"controls": _controls(w, h)
 		"debrief": _debrief(w, h)
 		"ending": _ending(w, h)
-		"isles", "orders", "sure", "with", "route", "how", "load", "fort": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
+		"isles", "orders", "sure", "with", "route", "how", "load", "fort", "map": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
 		"isle_debrief": _isle_debrief(w, h)
 		"isle_end": _isle_end(w, h)
 	if page == "hangar":
@@ -544,6 +562,8 @@ func _draw() -> void:
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page == "ways":
 		Pix.text(self, Vector2(mid, h - 14), "%s: CHOOSE" % Main.key("ok"), Pix.DIM, 1, 1)
+	elif page == "map":
+		Pix.text(self, Vector2(mid, h - 11), "WHITE FRAME: LAND THERE    GOLD: WHERE YOU ARE SENT", Pix.DIM, 1, 1)
 	elif page == "controls":
 		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "wave":
@@ -780,10 +800,10 @@ func _controls(w: float, h: float) -> void:
 	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
 	var flying := [["aim", "The circle: the jet flies to it"], ["bank", "Roll by hand"], ["boost", "More engine. It stays there. Hold it up: afterburner"], ["less", "Less engine"], ["brake", "Air brake. On the ground: wheel brakes"],
 		["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"], ["gear", "Wheels. Rolling after a landing: brake parachute"], ["zoom", "Zoom in, for a careful shot"],
-		["head", "Look around. After a drop: bomb camera"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]] if Snd.aims() else [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
+		["head", "Look around. After a drop: bomb camera"], ["view", "The next view. Hold it: binoculars, to look far away"], ["map", "The big map: where the airfields are"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]] if Snd.aims() else [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
 		["less", "Less. Keep holding: air brake. On the ground: brakes"], ["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"],
 		["gear", "Wheels. Rolling after a landing: brake parachute"], ["rudder", "Rudder. R3 changes the right stick over"],
-		["head", "Look around"], ["view", "Chase, cockpit, overhead. Bombers: bomb sight"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]]
+		["head", "Look around"], ["view", "The next view. Hold it: binoculars, to look far away"], ["map", "The big map: where the airfields are"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]]
 	if not Main.by_pad:
 		if Snd.aims():
 			flying.insert(8, ["rudder", "Rudder"])
@@ -793,7 +813,7 @@ func _controls(w: float, h: float) -> void:
 			flying.insert(3, ["brake", "Air brake"])
 	var guns := [["aim", "Aim: tail, top and belly guns, the gunship's sight"], ["fire", "Fire"], ["zoom", "Zoom in"], ["guns", "Gunship: 25, 40 or 105 millimeters"], ["view", "Gunship: thermal picture or plain"], ["steer", "The plane flies itself. This nudges it"], ["roll", "Flares"],
 		["seat", "Back to the pilot's seat"], ["look", "Pilot, after a drop: hold for the bomb camera"], ["steer" if Main.by_pad else "aim", "Bomb camera: look round the bomb"], ["zoom", "Bomb camera: nearer. %s: further" % Main.key("fire")] if Main.by_pad else ["steer", "Bomb camera: nearer and further"]]
-	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Lock on to the next target"],
+	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Pick what you point at. Again: the next. Hold: none"],
 		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold after a drop: bomb camera. Or look at the target"],
 		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"],
 		["rocket", "Trident: light it, drop boosters. Hold: landing engine"]]
@@ -804,7 +824,7 @@ func _controls(w: float, h: float) -> void:
 	var rows: Array = [flying, fighting, guns][sheet]
 	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS"][sheet], Pix.FIRE, 1, 1)
 	for i in rows.size():
-		var y := 43.0 + i * (16.0 if rows.size() < 13 else 15.0)
+		var y := 43.0 + i * (16.0 if rows.size() < 13 else (15.0 if rows.size() < 14 else 14.0))
 		var label: String = Main.key(rows[i][0])
 		var wide := maxf(Pix.wide(label) + 10.0, 24.0)
 		Pix.panel(self, Rect2(mid - 120 - wide, y - 4, wide, 14), Color(0.16, 0.18, 0.26))

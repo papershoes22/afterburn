@@ -42,7 +42,12 @@ Look around               Mouse; in AIM hold   Right stick; in AIM hold
 Guns                      Left mouse button    Right trigger
 Drop a bomb, missile      Space                Right bumper
 Next weapon or bomb       T (back: Y)          D-pad right (back: left)
-Next target               X                    X
+Pick a target             X                    X
+  (what you point at; again: the next; hold: the plane chooses)
+The big map               M                    Hold View / Back
+Binoculars                Hold V               Hold Y
+  look round              Mouse                Right stick
+  closer / further        Wheel                D-pad up / down
 Dodge missiles            Z                    A
 Bomb camera, after a drop C (hold)             B (hold)
   look round the bomb     Mouse                Left stick (or right)
@@ -58,6 +63,9 @@ Air brake, wheel brakes   H                    Left bumper
 Rudder                    Q and E              Right stick, after pressing
                                                it in (ASSISTED, FULL REAL)
 Pause                     Esc or P             Menu / Start
+
+A gamepad and a mouse don't mix: while you use the pad, the game ignores
+the mouse and the keyboard for two seconds.
 
 The game shows the same list under CONTROLS. How fast the circle moves is
 under OPTIONS, AIM SPEED.
@@ -314,7 +322,8 @@ mission from back there.
 BOMBING
 -------
 1. Press T until you have the bomb you want.
-2. Press V for the bomb sight (bombers, CONDOR, NIGHTJAR). The cross lies
+2. Press V for the bomb sight (bombers, CONDOR, NIGHTJAR,
+   BLACKBIRD). The cross lies
    where a bomb dropped now would land. The plane keeps level and holds
    its height by itself: Left and Right steer it, Up and Down change the
    height. With the other planes, aim with the ring on the ground.
@@ -342,12 +351,30 @@ A runway only counts when the bomb hits it. Without electricity the
 launchers of a base are dead.
 
 
+FINDING YOUR WAY, AND YOUR TARGET
+---------------------------------
+THE MAP       Every airfield with its distance and direction: blue is ours,
+              red is theirs. The one in the white frame is where you can
+              land for repairs and new bombs. Everything waits meanwhile.
+BINOCULARS    Three, six or twelve times nearer, right through the haze.
+              Every airfield has its name on it. Press the button once more
+              to put them down.
+YOUR TARGET   Point at something and press X: missiles and guided bombs go
+              for that and nothing else. X again is the next one, X held
+              lets the plane choose. Through the binoculars or the bomb
+              sight you can pick one house in a street, or a spot on the
+              ground.
+
+
 THE PLANES
 ----------
 MERLIN      Good at everything. Start with this one.
 SWIFT       Small and quick to turn, but can't take many hits.
-PEREGRINE   The fastest and the highest: more than twice the speed of
+PEREGRINE   A needle with two huge engines: more than twice the speed of
             sound, and up to the edge of space.
+BLACKBIRD   The SR-71: three times the speed of sound, 24 kilometers up.
+            Three missiles, six guided bombs, a bomb sight. No gun, and
+            very wide turns.
 CONDOR      Heavy and armored, with a big cannon, 10 bombs and a bomb
             sight.
 ALBATROSS   The bomber: 22 bombs, a bomb sight, a tail gunner's seat, and

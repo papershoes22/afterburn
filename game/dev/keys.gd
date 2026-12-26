@@ -1,4 +1,4 @@
-extends "res://dev/keys_hands.gd"
+extends "res://dev/keys_eyes.gd"
 ## Presses every control the way the player does (--keys pad | --keys keys) and checks that it did its job. --shots DIR takes a
 ## picture of each screen.
 
@@ -323,10 +323,10 @@ func run() -> void:
 		lean("right", false)
 		check("the left stick takes it round, too", wrapf(g.strike.turn - turn, -PI, PI) > 0.25)
 		up = g.strike.lift
-		lean("down", true)
-		await wait(0.6)
-		lean("down", false)
-		check("and up", g.strike.lift > up + 0.2)
+		lean("up", true)
+		await wait(0.5)
+		lean("up", false)
+		check("and down", g.strike.lift < up - 0.2)
 		await wait(0.1)
 	var far := g.strike.far
 	if pad:
@@ -511,11 +511,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(1.6)
 	check("and flies", m.game.sortie == 1 and m.game.state == "fly" and not m.game.player.wheels)
-	await tap("pause")
-	for i in 4:
-		await tap("down")
-	await tap("ok")
-	await wait(1.6)
+	await _leave()
 	check("LEAVE goes to the title", s.page == "title")
 	s.show_debrief({"won": true, "sortie": Sorties.FREE - 1, "razed": 45, "broken": 12, "damage": 312.0, "kills": 12, "score": 9000, "time": 280.0, "accuracy": 0.5, "jets_lost": 0, "grade": "A", "wave": 0, "bombs_in": 3, "bombs_out": 5})
 	await wait(1.9)
@@ -619,16 +615,13 @@ func _isles() -> void:
 	await wait(1.8)
 	check("and it flies", m.game.sortie == Sorties.ISLE and m.game.state == "fly" and not s.up)
 	await tap("pause")
-	check("pause: resume, restart, controls, options, leave", s.page == "pause" and s.items == ["RESUME", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	check("pause: resume, map, restart, controls, options, leave", s.page == "pause" and s.items == ["RESUME", "MAP", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	await tap("down")
 	await tap("down")
 	await tap("ok")
 	await wait(1.6)
 	check("RESTART flies the same order again", m.game.sortie == Sorties.ISLE and m.game.state == "fly" and m.game.clock < 3.0)
-	await tap("pause")
-	for i in 4:
-		await tap("down")
-	await tap("ok")
-	await wait(1.6)
+	await _leave()
 	check("LEAVE goes back to the map, and no day has passed", s.page == "isles" and s.chart.sel == goal and int(m.isles.d.day) == 1 and int(m.isles.d.flown) == 0)
 	await _walk_to(0)
 	await tap("ok")
@@ -825,56 +818,8 @@ func _isles_built() -> void:
 	await tap("no")
 	await _his_own_gun()
 	await _way_there()
-
-
-## The flight to an island: a small line under the goal says how to skip it, a tap puts it away, holding the button skips.
-func _way_there() -> void:
-	var s := m.screens
-	s.show_isles()
-	await wait(0.4)
-	for again in 2:
-		Orders.give(m.isles, {"at": s.chart.likely(), "plan": "blind"})
-		m.fly(Sorties.ISLE)
-		await wait(1.0)
-		var g := m.game
-		g.safe = 9999.0
-		if g.player.wheels:
-			g.player.wheels = false
-			g.player.gear_out = false
-			_put_up(g.player, 190.0)
-		for i in 40:
-			if g.goal_of != "trip":
-				await wait(0.1)
-		var far := Vector2(g.middle.x - g.player.position.x, g.middle.z - g.player.position.z).length()
-		check("on the way to an island, and the line is there%s" % [" again on the next flight", ""][1 - again], g.goal_of == "trip" and not g.beach.hushed and far > 5000.0)
-		check("it is no big hint", g.hint_t <= 0.0 or g.hint != "trip")
-		if again == 0:
-			for v: String in ["chase", "cockpit", "top"]:
-				for i in 4:
-					if g.view != v:
-						await tap("view")
-				await wait(0.9)
-				await shot("way_" + v)
-			for i in 4:
-				if g.view != "chase":
-					await tap("view")
-			await tap("look", 0.12)
-			await wait(0.3)
-			check("a tap puts it away and skips nothing", g.beach.hushed and g.goal_of == "trip")
-			await shot("way_hushed")
-		put("look", true)
-		await wait(1.2)
-		put("look", false)
-		var now := Vector2(g.middle.x - g.player.position.x, g.middle.z - g.player.position.z).length()
-		check("holding it skips the flight%s" % [", also with the line put away", ""][again], g.goal_of != "trip" and now < 4400.0 and now < far - 500.0)
-		await tap("pause")
-		for i in 4:
-			await tap("down")
-		await tap("ok")
-		await wait(1.6)
-		check("and back to the map", s.page == "isles" and int(m.isles.d.day) == 1)
-	m.new_isles(1)
-	s.show_isles()
+	await _eyes()
+	await _aimed()
 
 
 ## MAN THE GUNS: every kind of gun, how it turns, zooms and fires, and what happens when it is shot from under him.
@@ -956,11 +901,7 @@ func _his_own_gun() -> void:
 	var extra := g.beach.field_gun                    # (the one the crews have pulled to the beach, if they had to: it has its own power)
 	check("no generator: everything that needs power is dark, and he sits at a gun that needs none", g.beach.out_of_power and (q.gun.type == "flak" or q.gun == extra) and q.usable().size() == 2 + int(extra != null))
 	await shot("gun_dark")
-	await tap("pause")
-	for i in 4:
-		await tap("down")
-	await tap("ok")
-	await wait(1.6)
+	await _leave()
 	check("LEAVE: back on the map, nothing has happened", s.page == "isles" and int(w.d.day) == 1 and home.posts.size() == 8)
 	m.fly(Sorties.ISLE)
 	await wait(2.0)
@@ -1249,18 +1190,6 @@ func _levers(g: Game) -> void:
 	Snd.opt.steer = 1
 	_put_up(p, 195.0)
 	await wait(0.3)
-
-
-## Level, clean and high up, at this speed.
-func _put_up(p: Craft, v: float) -> void:
-	p.position.y = 1600.0
-	p.speed = v
-	p.face(Vector3(p.ahead().x, 0, p.ahead().z).normalized())
-	p.notch = 0
-	p.flap = 0.0
-	m.game.aim.reset()
-	p.lever = p.lever_for(v)
-	p.rpm = p.lever
 
 
 ## AIM: the circle, the throttle on the left stick, the zoom, looking around.
@@ -1825,11 +1754,7 @@ func _drogue() -> void:
 ## The bomb sight: a mission with the bomber, all through the eyepiece.
 func _bomber() -> void:
 	var s := m.screens
-	await tap("pause")
-	for i in 4:
-		await tap("down")
-	await tap("ok")
-	await wait(1.6)
+	await _leave()
 	await tap("down")
 	await tap("ok")
 	for i in s.items.size():

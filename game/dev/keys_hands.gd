@@ -14,7 +14,7 @@ const PAD := {"ok": JOY_BUTTON_A, "no": JOY_BUTTON_B, "up": JOY_BUTTON_DPAD_UP, 
 	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "less": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "swap_back": JOY_BUTTON_DPAD_LEFT,
 	"gear": JOY_BUTTON_BACK, "flap_down": JOY_BUTTON_DPAD_DOWN, "flap_up": JOY_BUTTON_DPAD_UP, "seat": JOY_BUTTON_LEFT_STICK, "stick": JOY_BUTTON_RIGHT_STICK, "brake": JOY_BUTTON_LEFT_SHOULDER}
 const KEYB := {"ok": KEY_ENTER, "no": KEY_ESCAPE, "up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "pause": KEY_P, "view": KEY_V, "roll": KEY_Z,
-	"rocket": KEY_SPACE, "less": KEY_CTRL, "next": KEY_X, "look": KEY_C, "boost": KEY_SHIFT, "seat": KEY_N, "gun_1": KEY_1, "gun_2": KEY_2, "gun_3": KEY_3, "swap": KEY_T, "swap_back": KEY_Y, "gear": KEY_G, "flap_down": KEY_F, "flap_up": KEY_R,
+	"rocket": KEY_SPACE, "less": KEY_CTRL, "next": KEY_X, "look": KEY_C, "boost": KEY_SHIFT, "seat": KEY_N, "gun_1": KEY_1, "gun_2": KEY_2, "gun_3": KEY_3, "swap": KEY_T, "swap_back": KEY_Y, "map": KEY_M, "gear": KEY_G, "flap_down": KEY_F, "flap_up": KEY_R,
 	"brake": KEY_H, "rud_left": KEY_Q, "rud_right": KEY_E}
 const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
 const LOOK := {"left": [JOY_AXIS_RIGHT_X, -1.0, KEY_J], "right": [JOY_AXIS_RIGHT_X, 1.0, KEY_L], "up": [JOY_AXIS_RIGHT_Y, -1.0, KEY_I], "down": [JOY_AXIS_RIGHT_Y, 1.0, KEY_K]}

@@ -23,7 +23,9 @@ const KEYS := {
 	"rud_right": [[KEY_E], [], -1, "E", "R STICK RIGHT"],
 	"flap_down": [[KEY_F], [JOY_BUTTON_DPAD_DOWN], -1, "F", "DPAD DOWN"],
 	"flap_up": [[KEY_R], [JOY_BUTTON_DPAD_UP], -1, "R", "DPAD UP"],
-	"gear": [[KEY_G], [JOY_BUTTON_BACK], -1, "G", "VIEW BUTTON"],
+	"gear": [[KEY_G], [], -1, "G", "VIEW BUTTON"],
+	"map": [[KEY_M], [], -1, "M", "HOLD VIEW BUTTON"],
+	"gear_or_map": [[], [JOY_BUTTON_BACK], -1, "", "VIEW BUTTON"],
 	"stick": [[], [JOY_BUTTON_RIGHT_STICK], -1, "Q  E", "R3"],
 	"roll": [[KEY_Z], [JOY_BUTTON_A], -1, "Z", "A"],
 	"view": [[KEY_V], [JOY_BUTTON_Y], -1, "V", "Y"],
@@ -78,6 +80,8 @@ var mouse_t := 0.0
 var mouse_now := Vector2.ZERO      # how far it has moved since the last frame
 var wheel := 0.0                   # ... and its wheel
 var foot := 0.0                   # the rudder pedals: keys are all or nothing, feet are not
+var here := true                  # our window is the one he is looking at
+var held_for := {}                # buttons with two jobs (_tap_or_hold): how long they have been down
 
 
 static func key(what: String) -> String:
@@ -137,6 +141,7 @@ func _ready() -> void:
 			var e := InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(a, e)
+	Press.twins(KEYS, HANDS.keys())
 	_load()
 	Look.begin(args, int(Snd.opt.look))
 	Snd.deaf = args.has("--quiet")
@@ -377,6 +382,9 @@ func store() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	Press.heard(e)
+	if Press.by_pad() and not e is InputEventJoypadButton and not e is InputEventJoypadMotion:      # (a mouse nobody holds)
+		return
 	if e is InputEventMouseMotion and not paused and not screens.up:
 		var d := Vector2(e.relative.x, -e.relative.y) * PER_PX
 		mouse = (mouse + d).limit_length(1.0)
@@ -390,7 +398,18 @@ func _input(e: InputEvent) -> void:
 		by_pad = true
 
 
+## Nobody needs the pointer: the menus have none, and in flight the mouse must not run into the edge of the screen.
+func _pointer() -> void:
+	var want := Input.MOUSE_MODE_CAPTURED if not paused and not screens.up and not Press.by_pad() else Input.MOUSE_MODE_HIDDEN
+	if not here:
+		want = Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+
+
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		here = what == NOTIFICATION_APPLICATION_FOCUS_IN
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and game and game.state in ["fly", "eject", "chute", "pickup", "crash"] and not paused and not screens.up and bot == null:
 		pause(true)
 
@@ -402,6 +421,33 @@ func pause(on: bool) -> void:
 		screens.show_pause()
 	else:
 		screens.off()
+
+
+## The big map. The war waits meanwhile.
+func look_at_map() -> void:
+	paused = true
+	Snd.hush()
+	Snd.play("accept", -10.0)
+	screens.show_map("flight")
+
+
+## A button with two jobs: 1 = it was tapped (it counts when he lets go), 2 = he has held it (once), 0 = neither.
+func _tap_or_hold(a: String, dt: float) -> int:
+	if Press.hit(a) and not screens.up:
+		held_for[a] = 0.0
+	if not held_for.has(a):
+		return 0
+	if screens.up:                                    # (pressed for something else)
+		held_for.erase(a)
+		return 0
+	held_for[a] = float(held_for[a]) + dt
+	if float(held_for[a]) > 0.35:
+		held_for.erase(a)
+		return 2
+	if not Press.on(a):
+		held_for.erase(a)
+		return 1
+	return 0
 
 
 ## A wave of Free Fire is beaten: go on?
@@ -432,7 +478,7 @@ func held() -> Vector2:
 
 
 func _keys() -> Vector2:
-	var d := Vector2(Input.get_axis("left", "right"), Input.get_axis("down", "up")) if screens.up else Vector2(Input.get_axis("fly_left", "fly_right"), Input.get_axis("fly_down", "fly_up"))
+	var d := Vector2(Press.axis("left", "right"), Press.axis("down", "up")) if screens.up else Vector2(Press.axis("fly_left", "fly_right"), Press.axis("fly_down", "fly_up"))
 	return d.limit_length(1.0)
 
 
@@ -449,14 +495,14 @@ func _right() -> Vector2:
 
 ## Looking around: the right stick, the mouse, or I J K L.
 func _head(dt: float) -> Vector2:
-	var s := Vector2(Input.get_axis("head_left", "head_right"), Input.get_axis("head_down", "head_up"))
+	var s := Vector2(Press.axis("head_left", "head_right"), Press.axis("head_down", "head_up"))
 	var stick := _right()
-	var feet := Input.get_axis("rud_left", "rud_right")
+	var feet := Press.axis("rud_left", "rud_right")
 	var aims := Snd.aims() and game.grip() != "stick"
-	if aims and not Input.is_action_pressed("look"):  # the circle has the stick and the mouse
+	if aims and not Press.on("look"):  # the circle has the stick and the mouse
 		stick = Vector2.ZERO
 		mouse_t = 0.0
-	if Snd.opt.rudder and not Snd.easy() and not aims:             # the right stick works the pedals; up and down still look
+	if Snd.opt.rudder and not Snd.easy() and not aims and not game.spy.on:             # the right stick works the pedals; up and down still look
 		if absf(stick.x) > absf(feet):
 			feet = signf(stick.x) * pow(absf(stick.x), 1.3)
 		stick.x = 0.0
@@ -482,6 +528,8 @@ func _process(dt: float) -> void:
 	curtain.color.a = fade
 	curtain.visible = fade > 0.0
 	var hand := _left()
+	Press.pad_t = 0.0 if hand.length() > 0.02 or _right().length() > 0.02 else Press.pad_t + dt
+	_pointer()
 	var keys := _keys()
 	var s := hand if hand.length() > keys.length() else keys
 	stick_rep -= dt
@@ -492,21 +540,26 @@ func _process(dt: float) -> void:
 			stick_rep = 0.34 if stick_was.length() <= 0.55 else 0.13
 	stick_was = s
 	if screens.up:
-		screens.tick(dt, step, Input.is_action_just_pressed("ok"), Input.is_action_just_pressed("no") or (paused and Input.is_action_just_pressed("pause")))
-	elif Input.is_action_just_pressed("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
+		var shut: bool = screens.page == "map" and (Press.hit("map") or Press.hit("gear_or_map"))
+		screens.tick(dt, step, Press.hit("ok"), shut or Press.hit("no") or (paused and Press.hit("pause")))
+	elif Press.hit("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
+	var back := _tap_or_hold("gear_or_map", dt)
+	var eyes := _tap_or_hold("view", dt)
+	if (back == 2 or Press.hit("map")) and not screens.up and not paused and game.state == "fly" and fade < 0.5:
+		look_at_map()
 	if not paused:
 		var p := game.pad
 		var live := not screens.up
 		for a: String in ["fire", "brake", "look", "zoom"]:
-			p[a] = live and Input.is_action_pressed(a)
-		p.more = Input.get_action_strength("boost") if live else 0.0
-		p.less = Input.get_action_strength("less") if live else 0.0
-		var trigger := Input.get_action_strength("left_trigger") if live else 0.0
-		var bumper := live and Input.is_action_pressed("left_bumper")
+			p[a] = live and Press.on(a)
+		p.more = Press.strength("boost") if live else 0.0
+		p.less = Press.strength("less") if live else 0.0
+		var trigger := Press.strength("left_trigger") if live else 0.0
+		var bumper := live and Press.on("left_bumper")
 		var how := game.grip()
 		p.left = hand if live else Vector2.ZERO       # the left stick as it is, and the triggers: the bomb camera's (Strike._move_by_hand)
-		p.near = trigger - Input.get_action_strength("fire") if live and by_pad else 0.0
+		p.near = trigger - Press.strength("fire") if live and by_pad else 0.0
 		if how == "stick":                            # both sticks as ever, the engine on the left trigger and bumper
 			p.more = maxf(p.more, trigger)
 			p.less = maxf(p.less, 1.0 if bumper else 0.0)
@@ -529,13 +582,18 @@ func _process(dt: float) -> void:
 		p.wheel = wheel if live else 0.0
 		mouse_now = Vector2.ZERO
 		wheel = 0.0
-		for a: String in ["rocket", "roll", "view", "next", "swap", "swap_back", "gear", "seat", "gun_1", "gun_2", "gun_3"]:
-			p[a] = live and Input.is_action_just_pressed(a)
-		p.flaps = (int(Input.is_action_just_pressed("flap_down")) - int(Input.is_action_just_pressed("flap_up"))) if live else 0
-		p.release = live and Input.is_action_pressed("rocket")
+		for a: String in ["rocket", "roll", "next", "swap", "swap_back", "gear", "seat", "gun_1", "gun_2", "gun_3"]:
+			p[a] = live and Press.hit(a)
+		p.next_held = live and Press.on("next")
+		p.gear = p.gear or (live and back == 1)
+		p.view = live and eyes == 1 and not game.spy.on
+		if live and (eyes == 2 or (eyes == 1 and game.spy.on)):
+			game.spy.toggle()
+		p.flaps = (int(Press.hit("flap_down")) - int(Press.hit("flap_up"))) if live else 0
+		p.release = live and Press.on("rocket")
 		p.head = _head(dt) if live else Vector2.ZERO
 		p.rudder = foot if live else 0.0
-		if live and Input.is_action_just_pressed("stick") and game.state == "fly":
+		if live and Press.hit("stick") and game.state == "fly":
 			if how == "point":
 				game.aim.look_at_dir(-game.player.att.z)      # the circle back on the nose
 				Snd.play("tick", -6.0)
@@ -554,7 +612,7 @@ func _process(dt: float) -> void:
 		for n in (bot.times() if bot else 1):
 			game.tick(dt)
 		think_ms = (Time.get_ticks_usec() - from) / 1000.0
-	hud.visible = game.state != "demo" and not (screens.up and (not paused or screens.page == "wave"))
+	hud.visible = game.state != "demo" and not (screens.up and (not paused or screens.page in ["wave", "map"]))
 	var then := Time.get_ticks_usec()
 	hud.tick(dt)
 	cabin.tick(dt, game.seated())

@@ -7,6 +7,7 @@ var target: Craft
 var mine := true
 var speed := 180.0
 var life := 6.5
+var top := 430.0                  # the fastest it gets; from a very fast plane more (whoever fires it says so)
 var turn := 1.9
 var lost := false
 var puff_t := 0.0
@@ -30,7 +31,7 @@ func _ready() -> void:
 ## Moves it. Returns true when it is spent.
 func step(dt: float, fx: Fx) -> bool:
 	life -= dt
-	speed = minf(speed + 330.0 * dt, 430.0 if mine else 330.0)
+	speed = minf(speed + 330.0 * dt, top if mine else 330.0)
 	var dir := vel.normalized()
 	if is_instance_valid(target) and not lost:
 		var to := target.global_position - position

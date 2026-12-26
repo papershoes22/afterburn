@@ -16,6 +16,8 @@ var fx: Fx
 var town: Town                    # the buildings that are many
 var ground: Ground                # what is burnt, and what has fallen in the villages
 var aim: Aim                      # the circle the player points with
+var choice: Choice                # the target he has picked
+var spy: Spy                      # his binoculars
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
@@ -49,7 +51,7 @@ var shots: Array[Shot] = []
 var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
-var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
+var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "next_held": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
 	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "gun_1": false, "gun_2": false, "gun_3": false}
 
 var plane: Dictionary = Planes.LIST[0]
@@ -200,6 +202,8 @@ func _ready() -> void:
 	shaded.append(strip_shade)
 	settle_home("field")
 	aim = Aim.new(self)
+	choice = Choice.new(self)
+	spy = Spy.new(self)
 	seats = Seats.new(self)
 	add_child(seats)
 	veil = Veil.new(self)

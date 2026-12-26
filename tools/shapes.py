@@ -151,6 +151,61 @@ def bar(p, a, b, r, col, al=.75):
     merge(p, q)
 
 
+def canopy(p, secs, frame, ribs=(), hoops=(), roof=None, wide=.07, n=14, sq=2.0, rise=.022):
+    """Glass (a loft, see there) with its frame lying right on it, however it curves. ribs: bars from the front to the back, each as an angle in
+    degrees round the glass (0 = its right edge, 90 = along the top, 180 = its left edge). hoops: bows across, at these y. roof = (y, colour): from
+    there back it is metal. (Straight strips laid over the glass stuck out like a gate.)"""
+    secs = [tuple(s) + (0, 0)[:6 - len(s)] if len(s) < 6 else tuple(s) for s in secs]
+
+    def ring(y):                                        # the loft's own corners at this y
+        for s, q in zip(secs[:-1], secs[1:]):
+            if s[0] >= y >= q[0]:
+                k = (s[0] - y) / max(s[0] - q[0], 1e-6)
+                _, w, u, d, cx, cz = [a + (b - a) * k for a, b in zip(s, q)]
+                break
+        out = []
+        for i in range(n):
+            t = 2 * math.pi * (i + .5) / n
+            c, si = math.cos(t), math.sin(t)
+            out.append(Vector((cx + math.copysign(abs(c) ** (2 / sq), c) * w, y, cz + math.copysign(abs(si) ** (2 / sq), si) * (u if si > 0 else d))))
+        return out, Vector((cx, y, cz))
+
+    def on(y, deg, side=0.0, up=0.0):                   # a place on the glass, so far along its edge and so far above it
+        pts, mid = ring(y)
+        f = (math.radians(deg) / (2 * math.pi) * n - .5) % n
+        i = int(f)
+        a, b = pts[i], pts[(i + 1) % n]
+        at = a.lerp(b, f - i)
+        along = (b - a).normalized()
+        out = Vector((along.z, 0, -along.x))
+        if out.dot(at - mid) < 0:
+            out = -out
+        return at + along * side + out * up
+
+    if roof:
+        cut = roof[0]
+        pts, _ = ring(cut)
+        k = next(i for i in range(len(secs) - 1) if secs[i][0] >= cut >= secs[i + 1][0])
+        s, q = secs[k], secs[k + 1]
+        f = (s[0] - cut) / max(s[0] - q[0], 1e-6)
+        mid = tuple(a + (b - a) * f for a, b in zip(s, q))
+        p.loft([*secs[:k + 1], mid] if s[0] - cut > .02 else secs[:k + 1], GLASS, .5, n, sq)
+        p.loft([mid, *secs[k + 1:]], roof[1], 1.0, n, sq)
+    else:
+        p.loft(secs, GLASS, .5, n, sq)
+    end = roof[0] if roof else secs[-1][0]
+    for deg in ribs:
+        ys = sorted({secs[0][0] - .02, end, *[s[0] for s in secs if secs[0][0] - .02 > s[0] > end]}, reverse=True)
+        for y0, y1 in zip(ys[:-1], ys[1:]):
+            q = [on(y, deg, sd, up) for y in (y0, y1) for sd in (-wide / 2, wide / 2) for up in (-.03, rise)]
+            p.solid(q, [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [1, 3, 7, 5], [0, 2, 6, 4]], frame, .75)
+    for y in hoops:
+        turn = [180 * k / 12 for k in range(13)]
+        for a0, a1 in zip(turn[:-1], turn[1:]):
+            q = [on(min(max(y + dy, secs[-1][0]), secs[0][0]), a, 0, up) for a in (a0, a1) for dy in (-wide / 2, wide / 2) for up in (-.03, rise)]
+            p.solid(q, [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [1, 3, 7, 5], [0, 2, 6, 4]], frame, .75)
+
+
 # ---- what every plane has: stores under the wings, marks, engines, lamps, air brakes, rudders
 def stores(p, spots, col=WHITE, tip=ORANGE):
     for x, y, z in spots:

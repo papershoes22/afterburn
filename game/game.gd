@@ -157,6 +157,7 @@ func tick(dt: float) -> void:
 	if state != "won" and state != "lost" and state != "demo":
 		clock += dt
 	exposed = 0.0 if low_enough() else exposed + dt
+	spy.tick(dt)
 	_run_steps(dt)
 	match state:
 		"fly": _fly(dt)
@@ -278,7 +279,7 @@ func _fly(dt: float) -> void:
 	_mach(dt)
 	if not strike.watching and not seats.gunning() and not plane.has("rocket"):
 		_guns(dt)
-	_locks(dt)
+	choice.locks(dt)
 	if plane.has("tail_gun") and not seats.dome():
 		_tail_gunner(dt)
 	strike.hands(dt)
@@ -773,6 +774,7 @@ func _guns(dt: float) -> void:
 			m.position = player.position + player.body.global_basis.orthonormalized() * Vector3(4.0 * (1 if int(rack) % 2 else -1), -1.4, 0)
 			m.vel = player.ahead() * player.speed
 			m.speed = player.speed + 40.0
+			m.top = maxf(430.0, player.speed + 170.0)
 			m.turn = 2.7
 			if lock >= 1.0 and is_instance_valid(mark):
 				m.target = mark
@@ -814,43 +816,6 @@ func lead_to(f: Foe) -> Vector3:
 		to.y += f.box.size.y * 0.4
 	var t := to.length() / GUN_FAST
 	return to + (f.vel - player.vel) * t
-
-
-func _locks(dt: float) -> void:
-	var nose := sight_dir()
-	var wide := 0.955 if view != "top" else 0.80
-	var at_launcher := beach.post.gun != null and beach.post.gun.type == "sam"      # (its missiles are for planes)
-	var ok := func(f: Foe) -> bool:
-		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat"):
-			return false
-		if at_launcher and not f.kind in ["air", "path", "drone"]:
-			return false
-		var to := f.position - player.position
-		return to.length() < 1900.0 and nose.dot(to.normalized()) > wide
-	var choose := pad.next as bool
-	if choose or not ok.call(mark) or (seats.dome() and fmod(clock, 0.5) < dt):      # (the tail gunner's mark is whoever is nearest his sight)
-		var best: Foe = null
-		var far := 1e9
-		for f in foes:
-			if ok.call(f) and not (choose and f == mark):
-				var to := f.position - player.position
-				var d := (1.0 - nose.dot(to.normalized())) * 9000.0 + to.length() * 0.4
-				if d < far:
-					far = d
-					best = f
-		if best or not choose:
-			if best != mark:
-				lock = 0.0
-			mark = best
-			if choose and best:
-				Snd.play("tick", -8.0)
-	if mark:
-		var was := lock
-		lock = minf(lock + dt / 0.7, 1.0)
-		if was < 1.0 and lock >= 1.0:
-			Snd.play("locked", -9.0)
-	else:
-		lock = 0.0
 
 
 func _foes(dt: float) -> void:
@@ -1827,7 +1792,7 @@ func head_turn() -> Basis:
 
 ## The pilot turns his head: with the right stick, or to the target while the look button is held.
 func _look_around(dt: float) -> void:
-	var s: Vector2 = pad.head
+	var s: Vector2 = pad.head if not spy.on else Vector2.ZERO
 	var to := Vector2(s.x * 2.35, s.y * (1.25 if s.y > 0.0 else 0.75))
 	if view == "cockpit" and aim.on() and not player.wheels and not pad.look:      # he looks at the circle
 		var c := player.pose().inverse() * aim.dir()
@@ -1873,13 +1838,17 @@ func _camera(dt: float) -> void:
 		r = strike.rig()
 		if strike.watch_t < 0.1:                      # a cut, not a flight
 			cam.fov = r[2]
+	elif spy.on:
+		r = spy.rig()
+		if spy.since < 0.1:
+			cam.fov = r[2]
 	var at: Vector3 = r[0]
 	at.y = maxf(at.y, World.floor_y(at.x, at.z) + 4.0)
 	if not seats.gunning() and state == "fly" and view == "chase":        # not through a house
 		var wall := town.inside(at)
 		if wall != null and wall.kind != "c_trees":
 			at.y = maxf(at.y, wall.at.y + wall.tall + 3.0)
-	var jolt := shake * shake * (0.30 if seats.at == "guns" else 1.0)
+	var jolt := shake * shake * (0.30 if seats.at == "guns" else 1.0) * (0.5 / spy.power if spy.on else 1.0)
 	var b: Basis = r[1]
 	b = b * Basis(Vector3.RIGHT, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.UP, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.BACK, randf_range(-1, 1) * 0.03 * jolt)
 	cam.transform = Transform3D(b.orthonormalized(), at + Fx.anywhere() * jolt * 0.5)
@@ -1891,7 +1860,7 @@ func _camera(dt: float) -> void:
 
 ## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
 func _see_from_inside(on: bool) -> void:
-	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane()
+	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane() and not spy.on
 	var e: Vector3 = plane.eye
 	for m in player.mats:
 		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
@@ -1910,7 +1879,7 @@ func scoped() -> float:
 
 ## How far the cockpit has come up around us: 0 outside, 1 seated.
 func seated() -> float:
-	if state != "fly" or strike.watching or seats.gunning():
+	if state != "fly" or strike.watching or seats.gunning() or spy.on:
 		return 0.0
 	var k := smoothstep(0.55, 1.0, view_t)
 	if view == "cockpit":
@@ -1918,8 +1887,9 @@ func seated() -> float:
 	return 1.0 - smoothstep(0.0, 0.35, view_t) if view_was == "cockpit" else 0.0
 
 
+## (Counted from the seat: in a long plane that is far from its middle.)
 func inside() -> bool:
-	return state == "fly" and cam.position.distance_to(player.position) < 13.0 * float(plane.size) / 1.6
+	return state == "fly" and cam.position.distance_to(player.position + player.pose() * (plane.eye as Vector3) * float(plane.size)) < 7.0
 
 
 func _shadow() -> void:
@@ -1967,7 +1937,7 @@ func _sounds(dt: float) -> void:
 	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, player.gee) if state == "fly" and player.gee > 5.0 else -60.0, 1.0)
 	Snd.loop("tyres", -30.0 + 18.0 * clampf(player.speed / 80.0, 0.0, 1.0) if player.wheels and player.speed > 2.0 else -60.0, 0.6 + player.speed / 130.0)
 	Snd.loop("alarm", -19.0 if state == "fly" and hull < plane.hull * 0.25 else -60.0, 1.0)
-	Snd.loop("seek", -26.0 if state == "fly" and mark != null and lock < 1.0 else -60.0, 1.0)
+	Snd.loop("seek", -26.0 if state == "fly" and choice.ready and lock < 1.0 else -60.0, 1.0)
 	# spray when we skim the sea
 	spray_t -= dt
 	var p := player.position

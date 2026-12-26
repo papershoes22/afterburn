@@ -106,15 +106,32 @@ func hands(dt: float) -> void:
 		g.hint_t = 5.0
 
 
-## A guided bomb takes what is locked, or whatever stands nearest to where it would fall. It can reach about 600 m to either side.
+## So far to either side a guided bomb can steer: further when it has a long way to fall.
+func reach() -> float:
+	return 620.0 + clampf(g.player.position.y - 2500.0, 0.0, 16000.0) * 0.09
+
+
+## How far beside the picked target a plain bomb would come down now.
+func drop_flat() -> float:
+	return INF if g.drop_at.is_empty() or pick == null else Vector2(pick.position.x - (g.drop_at[0] as Vector3).x, pick.position.z - (g.drop_at[0] as Vector3).z).length()
+
+
+## A guided bomb takes what he has picked (Choice), or else what is locked, or whatever stands nearest to where it would fall.
 func _best_for_guided(at: Vector3) -> Foe:
 	var best: Foe = null
-	var off := 620.0
+	var off := reach()
+	var his := g.choice.for_bombs()
+	if his:                                           # what he has picked, and nothing else while we are flying up to it
+		var to := Vector3(his.position.x - at.x, 0, his.position.z - at.z)
+		if to.length() < off:
+			return his
+		if to.length() < 7000.0 and to.dot(g.player.vel) > 0.0:
+			return null
 	for f in g.foes:
 		if f.side == 0 or not f.alive() or not f.kind in Foe.GROUND:
 			continue
 		var d := Vector2(f.position.x - at.x, f.position.z - at.z).length()
-		if d < 620.0 and f == g.mark:
+		if d < off and f == g.mark:
 			d *= 0.2
 		elif f.meant(g.goal_of):
 			d *= 0.5
@@ -836,6 +853,11 @@ func line_up() -> Array:
 	var side := f.cross(Vector3.UP)
 	var best := []
 	var least := 7000.0
+	var his := g.choice.for_bombs()
+	if his:
+		var to: Vector3 = his.position - (g.drop_at[0] as Vector3)
+		if to.dot(f) > -30.0:
+			return [his, to.dot(f), to.dot(side)]
 	for t in g.foes:
 		if t.side == 1 and t.alive() and t.kind in Foe.GROUND and (t.meant(g.goal_of) or g.goal_of in ["", "home"] or not t.kind in Foe.GROUND):
 			var to: Vector3 = t.position - (g.drop_at[0] as Vector3)

@@ -333,7 +333,7 @@ func show_drogue(dt: float) -> void:
 ## A new control gets one line the first time it would help. told: what this player has read before (saved with the options).
 func teach() -> void:
 	var p := g.player
-	if g.hint_t > 0.0 or p.wheels or p.rocket or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0:
+	if g.hint_t > 0.0 or p.wheels or p.rocket or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0 or g.spy.on:
 		return
 	var told: Dictionary = Snd.opt.told
 	var now := ""

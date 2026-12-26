@@ -120,7 +120,7 @@ func _glass() -> void:
 		return
 	if g.state in ["fly", "eject", "chute", "pickup", "crash"] and g.player.position.y < 3000.0:
 		_weather(c, w, h)
-	if g.player.boost and g.state == "fly" and g.view != "top" and not g.player.wheels:
+	if g.player.boost and g.state == "fly" and g.view != "top" and not g.player.wheels and not g.spy.on:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(seen * 24.0)
 		var strong := 0.16 + 0.22 * smoothstep(0.7, 1.4, g.player.mach)
@@ -333,6 +333,9 @@ func _front() -> void:
 		_post_sight(c, w, h)
 	elif g.scoped() > 0.0:
 		_eyepiece(c, w, h)
+	elif g.spy.on:
+		_marks(c)
+		_binoculars(c, w, h)
 	elif g.trident.has():
 		if g.state == "fly":
 			_trident(c, w, h)
@@ -357,7 +360,7 @@ func _front() -> void:
 		c.draw_rect(Rect2(0, y - 7, w, 1), Color(Pix.FIRE, a))
 		c.draw_rect(Rect2(0, y + 24, w, 1), Color(Pix.FIRE, a))
 		Pix.text(c, Vector2(w * 0.5, y), g.banner, Color(Pix.PAPER, a), 2, 1)
-	if g.hint_t > 0.0 and g.state == "fly" and not g.strike.watching and not (g.used.has(g.hint) and g.hint_t < 7.5):
+	if g.hint_t > 0.0 and g.state == "fly" and not g.strike.watching and not g.spy.on and not (g.used.has(g.hint) and g.hint_t < 7.5):
 		_hint(c, w, h)
 	if g.state == "chute" and g.state_t > 0.6:
 		Pix.text(c, Vector2(w * 0.5, h - 22), "%s: CALL THE JET NOW" % Main.key("fire") if g.jets > 0 else "NO JETS LEFT", Color(Pix.PAPER, 0.85), 1, 1)
@@ -758,7 +761,7 @@ func blips(c: Control, o: Vector2, s: Vector2, reach := 1700.0) -> void:
 		var q := Vector2(d.dot(right), d.dot(aft)) * per
 		var out := absf(q.x) > s.x * 0.5 - 3.0 or absf(q.y) > s.y * 0.5 - 3.0
 		q = Vector2(clampf(q.x, -s.x * 0.5 + 2, s.x * 0.5 - 4), clampf(q.y, -s.y * 0.5 + 2, s.y * 0.5 - 4))
-		var col := Pix.BLUE if f.side == 0 else (Pix.GOLD if f.meant(g.goal_of) else Pix.RED)
+		var col := Pix.BLUE if f.side == 0 else (Color.WHITE if f == g.choice.who else (Pix.GOLD if f.meant(g.goal_of) else Pix.RED))
 		if out and fmod(seen, 0.5) < 0.2:
 			continue
 		var z := 3.0 if f.big() and not out else 2.0
@@ -971,7 +974,9 @@ func _marks(c: Control) -> void:
 		if f.kind == "site" and f.alive() and f.meant(g.goal_of) and (next == null or f.position.distance_squared_to(g.player.position) < next.position.distance_squared_to(g.player.position)):
 			next = f
 	var many := g.goal_of != "" and g.count(g.goal_of) > 7      # robots by the dozen: no pointer for each
-	for f in g.foes:
+	var his := g.choice.who
+	var all: Array = g.foes if his == null or his != g.choice.spot else g.foes + [his]
+	for f: Foe in all:
 		if not f.alive() or f.shut or f.kind == "boss":
 			continue
 		var centre := f.position + (Vector3.UP * f.box.size.y * 0.35 if f.kind in ["sea", "site"] else Vector3.ZERO)
@@ -993,6 +998,10 @@ func _marks(c: Control) -> void:
 			var q := Vector2(roundf(p.x), roundf(p.y))
 			if f == g.mark:
 				_bracket(c, q, r + 2.0, Color.WHITE if g.lock < 1.0 else Pix.RED, 4.0)
+				if f == his:                          # he has picked this one himself: its name, and an arrow over it
+					Pix.text(c, q + Vector2(0, r + 6), f.t.title, Color.WHITE, 1, 1)
+					for i in 4:
+						c.draw_rect(Rect2(q.x - 3 + i, q.y - r - 15 + i, 7 - i * 2, 1), Pix.GOLD)
 				if g.lock >= 1.0:
 					var z := r + 6.0 + absf(sin(seen * 9.0)) * 2.0
 					for a in 4:
@@ -1010,6 +1019,8 @@ func _marks(c: Control) -> void:
 				_bracket(c, q, r, Color(col, 0.85 if d < 2600.0 else 0.45), 2.0)
 			elif d > 60.0 and not f.mode in ["parked", "ashore"]:
 				Pix.text(c, q + Vector2(0, -r - 9), f.t.title if f.type != "lander" else "SHIP %d" % (g.beach.ships.find(f) + 1), Color(col, 0.8), 1, 1)      # (the number of its bar)
+		elif f == his:
+			_edge(c, p, Color.WHITE, w, base_y, 8.0)
 		elif not is_gun and (f.side == 1 or f.type in ["ferry", "lander"]) and (f.kind != "site" or f == next) and not (f.type == "marcher" and many):
 			_edge(c, p, col, w, base_y, 5.0 if f.hunt or f.meant(g.goal_of) else 4.0)
 	for m in g.rockets:
@@ -1143,10 +1154,17 @@ func _eyepiece(c: Control, w: float, h: float) -> void:
 		var o := Vector2(clampf(q.x, mid.x - big, mid.x + big), clampf(q.y, mid.y - big, mid.y + big)).round()
 		var col := Pix.RED if hit else ink
 		for f in g.foes:                              # the targets, in small brackets
-			if f.side == 1 and f.alive() and f.kind in Foe.GROUND and (f.meant(g.goal_of) or f == s.pick):
+			if f.side == 1 and f.alive() and f.kind in Foe.GROUND and (f.meant(g.goal_of) or f == s.pick) and f != g.choice.who:
 				var t := _see(f.position + Vector3.UP * f.foot.size.y * 0.3)
 				if t.z > 0.0 and Vector2(t.x, t.y).distance_to(mid) < big - 8.0:
 					_bracket(c, Vector2(t.x, t.y).round(), 7.0, Pix.GOLD if f != s.pick else Bomb.KINDS.smart.col, 3.0)
+		var his := g.choice.for_bombs()
+		if his:                                       # what he has picked
+			var t := _see(Choice.middle(his))
+			if t.z > 0.0 and Vector2(t.x, t.y).distance_to(mid) < big - 8.0:
+				var z := 9.0 + absf(sin(seen * 6.0)) * 2.0
+				_bracket(c, Vector2(t.x, t.y).round(), z, Color.WHITE if his != s.pick else Bomb.KINDS.smart.col, 4.0)
+				Pix.text(c, Vector2(t.x, t.y + z + 3.0), his.t.title, Color.WHITE, 1, 1)
 		_chord(c, mid, big, o, true, 7.0, col)
 		_chord(c, mid, big, o, false, 7.0, col)
 		for i in range(1, 9):                         # marks along the line of flight: a second of flight each
@@ -1197,6 +1215,44 @@ func _eyepiece(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(w - 65, y), Bomb.KINDS[k2].one, Color.WHITE if mine else (Bomb.KINDS[k2].col if left > 0 else Color(0.35, 0.37, 0.44)))
 		Pix.text(c, Vector2(w - 8, y), str(left), Color.WHITE if mine else (Pix.PAPER if left > 0 else Pix.RED), 1, 2)
 		y += 11.0
+
+
+## Binoculars: how near, which way, and every runway there is to see, by its name. One that is out of the picture gets a word at the edge.
+func _binoculars(c: Control, w: float, h: float) -> void:
+	var s := g.spy
+	var o := (Vector2(w, h) * 0.5).round()
+	var ink := Color(1, 1, 1, 0.8)
+	for q: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		Pix.line(c, o + q * 5.0, o + q * 13.0, ink)
+	c.draw_rect(Rect2(o, Vector2.ONE), ink)
+	for sx: float in [-1.0, 1.0]:                     # the corners of the glass
+		for sy: float in [-1.0, 1.0]:
+			var e := o + Vector2(sx * minf(w * 0.5 - 88.0, h * 0.66), sy * (h * 0.5 - 62.0))
+			Pix.line(c, e, e - Vector2(sx * 16.0, 0), Color(ink, 0.55))
+			Pix.line(c, e, e - Vector2(0, sy * 11.0), Color(ink, 0.55))
+	var d := -g.cam.global_basis.z
+	Pix.text(c, Vector2(o.x, h - 57), "ZOOM %d   %s %03d" % [roundi(s.power), AirMap.compass(Vector2(d.x, d.z)), posmod(roundi(rad_to_deg(atan2(d.x, -d.z))), 360)], Pix.PAPER, 1, 1)
+	if s.since < 6.0:
+		Pix.text(c, Vector2(o.x, h - 14), "R STICK: LOOK   DPAD UP DOWN: ZOOM   Y: BACK" if Main.by_pad else "MOUSE: LOOK   WHEEL: ZOOM   V: BACK", Color(Pix.DIM, 0.95), 1, 1)
+	for q: Dictionary in AirMap.airfields(g):
+		if float(q.far) > 16000.0:
+			continue
+		var at: Vector3 = q.at + Vector3.UP * (14.0 - float(q.far) * float(q.far) / 5200000.0)      # (the world curves away)
+		var p := _see(at)
+		var col: Color = AirMap.BLUE if q.ours else AirMap.RED
+		if p.z > 0.0 and p.x > 8 and p.x < w - 8 and p.y > 30 and p.y < h - 62.0:
+			var say: String = AirMap.km(q.far) + ("" if q.ours else "  THEIRS")
+			var half := maxf(Pix.wide(q.name), Pix.wide(say)) * 0.5 + 4.0
+			var up := maxf(p.y - 38.0, 38.0 if g.saying.is_empty() else 84.0)      # (clear of the radio)
+			var x := clampf(p.x, half, w - half)
+			Pix.text(c, Vector2(x, up), q.name, Pix.PAPER, 1, 1)
+			Pix.text(c, Vector2(x, up + 10.0), say, col.lightened(0.25), 1, 1)
+			for i in 5:                               # an arrow down to it
+				c.draw_rect(Rect2(roundf(p.x) - 4.0 + i, maxf(p.y - 13.0, up + 21.0) + i, 9.0 - i * 2.0, 1), col.lightened(0.25))
+		elif q.home:
+			var l := (g.cam.global_basis.inverse() * (at - g.cam.position)).normalized()
+			var left := l.x < 0.0
+			Pix.text(c, Vector2(12.0 if left else w - 12.0, h * 0.44), ("< %s %s" if left else "%s %s >") % [q.name, AirMap.km(q.far)], col.lightened(0.25), 1, 0 if left else 2)
 
 
 ## A straight line through o across the round glass, with a gap round o.

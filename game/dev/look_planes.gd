@@ -1,6 +1,6 @@
 extends Node
 ## Pictures of the player's planes with everything moving: clean, ready to land, stick over and back, seen from below.
-## tools/look.sh planes, or --only swift,gannet
+## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows
 
 
 func _ready() -> void:
@@ -47,6 +47,10 @@ func _ready() -> void:
 			var dir := [Vector3(0.62, 0.50, -0.85), Vector3(-0.60, 0.42, 1.0), Vector3(0.35, 0.60, 1.0), Vector3(0.45, -0.75, 0.55)][k] as Vector3
 			c.position = j.position + dir.normalized() * far
 			c.look_at(j.position)
+			if a.has("--nose"):
+				var at := j.position + j.att * (p.eye as Vector3) * float(p.size)
+				c.position = at + ([Vector3(0.62, 0.42, -0.85), Vector3(-0.95, 0.25, -0.35), Vector3(0.0, 0.55, -1.0), Vector3(0.7, 0.6, 0.6)][k] as Vector3).normalized() * 13.0
+				c.look_at(at)
 			for i in 3:
 				await get_tree().process_frame
 			sv.get_texture().get_image().save_png("%s/%s_%d.png" % [out, p.id, k])

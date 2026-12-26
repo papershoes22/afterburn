@@ -112,6 +112,7 @@ var flash := 0.0
 var lightning := false
 var strike_in := 4.0
 var air := Vector3.ZERO           # which land's air we are in
+var clear := 1.0                  # so much further one sees than with the bare eye (the binoculars)
 var lake_low := 0.0               # how far the water behind the dam has run out (metres)
 
 
@@ -224,11 +225,18 @@ func breathe(at: Vector3, dt: float) -> void:
 	_breathe()
 
 
+## The binoculars look through some of the haze. (Only the picture: who can be seen or hit does not change.)
+func see_through(k: float) -> void:
+	if absf(k - clear) > 0.002:
+		clear = k
+		_breathe()
+
+
 func _breathe() -> void:
 	var d: Dictionary = DAYS[day]
 	var c: Color = d.hor * (_air_mix(0) as Color)
 	_glob("sky_hor", _v(c))
-	_glob("fog_len", float(d.fog) * float(_air_mix(1)))
+	_glob("fog_len", float(d.fog) * float(_air_mix(1)) * clear)
 
 
 func _air_mix(i: int) -> Variant:
