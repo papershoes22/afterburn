@@ -56,6 +56,12 @@ func _init(main: Main) -> void:
 	fast = int(o.get("fast", "1"))
 	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else (1 if o.has("stick") else 3))
 	m.save.plane = o.get("plane", "merlin")
+	if o.has("lane"):                                 # --lane blue|ice|rain  --deck cruiser,boats ...  --today 1 (which of its three skies)
+		SeaFight.draw(o.lane)
+		if o.has("today"):
+			SeaFight.plan.sky = SeaFight.LANES[o.lane].sky[int(o.today)]
+		if o.has("deck"):
+			SeaFight.plan.deck = Array((o.deck as String).split(","))
 	seed(int(o.get("seed", "7")))
 	Sorties.place = int(o.get("place", str(Sorties.place)))
 	for i in Sorties.LIST.size():
@@ -260,6 +266,10 @@ func _play(g: Game, dt: float) -> void:
 			TYPE_FLOAT: p[k] = 0.0
 			TYPE_VECTOR2: p[k] = Vector2.ZERO
 			TYPE_VECTOR3: p[k] = Vector3.ZERO
+	if g.ship.aboard():
+		if g.state == "fly":
+			_captain(g, dt * fast)
+		return
 	view_t += dt * fast
 	if o.has("head"):                                 # --head 0.4,0.1: look that way
 		var hd: PackedStringArray = (o.head as String).split(",")
@@ -421,6 +431,90 @@ func _play(g: Game, dt: float) -> void:
 	for r in g.rockets:
 		if not r.mine and not r.lost and r.target == me and r.position.distance_to(me.position) < 200.0 and randf() < 0.25:
 			p.roll = true
+
+
+var swerve := 0.0                 # seconds left of a turn away from somebody's shells
+var swerve_way := 1.0
+var one_t := 0.0
+var post_t := 0.0
+
+
+## Runs the battleship the way somebody would who has understood her: into torpedoes, out of a salvo's way, one barrel before all nine. --clumsy 0.02: a bad shot,
+## who doesn't turn either.
+func _captain(g: Game, dt: float) -> void:
+	var s := g.ship
+	var p := g.pad
+	var bad := o.has("clumsy")
+	if not s.sea.card.is_empty() and float(s.sea.card.left) < 9.0:
+		if randf() < 0.5:
+			p.swap = true
+		else:
+			p.swap_back = true
+	var fish := s.sea.danger()
+	var turn := 0.0
+	if not fish.is_empty() and not bad:
+		var way := Vector3.ZERO
+		for q: Array in s.sea.fish:
+			if q[0] == fish[0]:
+				way = q[1]
+		var a := s.ahead().signed_angle_to(-way, Vector3.UP)
+		var b := s.ahead().signed_angle_to(way, Vector3.UP)
+		turn = -clampf((a if absf(a) < absf(b) + 0.4 else b) * 3.0, -1.0, 1.0)
+	else:
+		var hot := s.sea.rivals.any(func(r: Rival) -> bool: return r.it == s.foe and r.fix > 0.74 and r.kind != "destroyer")
+		if hot and swerve <= 0.0 and not bad:
+			swerve = 9.0
+			swerve_way = -swerve_way
+			if s.smokes > 0 and s.hull < 75.0 and s.smoke_left <= 0.0:
+				p.flaps = -1
+		if swerve > 0.0:
+			swerve -= dt
+			turn = swerve_way
+	p.steer = Vector2(turn, 0.0)
+	# ---- which post
+	post_t -= dt
+	var air := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and not f.fled and f.kind in ["air", "path"] and f.position.distance_to(s.foe.position) < 2700.0)
+	var boats := g.foes.filter(func(f: Foe) -> bool: return f.type == "stinger" and f.alive() and not f.fled and f.position.distance_to(s.foe.position) < 1900.0)
+	var big := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and f.kind == "sea" and not f.shut and f.type != "stinger")
+	var want := "flak" if not air.is_empty() or not boats.is_empty() else ("guns" if not big.is_empty() else "bridge")
+	if s.seat != want and post_t <= 0.0:
+		post_t = 0.6
+		p.seat = true
+		return
+	var rate := 0.35 + 0.13 * float(Snd.opt.aim_speed)
+	if bad and int(clock * 0.4) != int((clock - dt) * 0.4):
+		amiss = Vector2(randfn(0.0, float(o.clumsy)), randfn(0.0, float(o.clumsy) * 0.4))
+	match s.seat:
+		"flak":
+			var all := air if not air.is_empty() else boats
+			if all.is_empty():
+				return
+			all.sort_custom(func(a: Foe, b: Foe) -> bool: return a.position.distance_squared_to(s.foe.position) < b.position.distance_squared_to(s.foe.position))
+			var to := (g.lead_to(all[0]) + g.player.position - g.cam.position).rotated(Vector3.UP, amiss.x * 2.0)
+			_mouse(g, s.yaw, s.pitch, to, rate, 0.035 if not bad else 0.02)
+			p.fire = s.dir().angle_to(to) < 0.07 and s.heat < 0.9
+		"guns":
+			if big.is_empty():
+				return
+			var who: Foe = s.mark if is_instance_valid(s.mark) and s.mark in big else big[0]
+			for f: Foe in big:
+				if f.position.distance_to(s.foe.position) < who.position.distance_to(s.foe.position) - 900.0:
+					who = f
+			var to := (s.lead_to(who) - s.eye()).rotated(Vector3.UP, amiss.x)
+			p.zoom = to.length() > 1500.0
+			_mouse(g, s.yaw, s.pitch, to, rate * lerpf(1.0, 0.30, g.aim.zoom), 0.03 if not bad else 0.012)
+			one_t -= dt
+			if s.dir().angle_to(to) > 0.010 + absf(amiss.x) or s.mark != who:
+				return
+			var full := 0
+			for i in 3:
+				for k in 3:
+					full += int(s.set_up[i] and float(s.loads[i][k]) <= 0.0)
+			if s.fix > 0.5 or bad:
+				p.fire = full >= (6 if absf(turn) < 0.5 else 3)
+			elif one_t <= 0.0 and full > 0:
+				one_t = 3.0
+				p.rocket = true
 
 
 var amiss := Vector2.ZERO

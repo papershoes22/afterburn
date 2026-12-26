@@ -16,6 +16,9 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
+		if data.get("id", "") == "auk":               # ... through the waters he picked
+			data = data.duplicate()
+			data.merge(SeaFight.mission(), true)
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -192,6 +195,7 @@ func tick(dt: float) -> void:
 	beach.tick(dt)
 	convoy.tick(dt)
 	raiders.tick(dt)
+	ship.tick(dt)
 	war.tick(dt)
 	if flood:
 		flood.tick(dt)
@@ -208,7 +212,7 @@ func tick(dt: float) -> void:
 		if f.kind in ["air", "drone", "path"] and f.position.distance_squared_to(cam.position) < 2.2e6:
 			flyers.append(f)
 	fx.draw_trails(flyers)
-	fx.draw_tracers(shots, seats.shells + beach.post.shells, seats.bounces)
+	fx.draw_tracers(shots, seats.shells + beach.post.shells + ship.sea.rounds, seats.bounces)
 	for e: Array in feed:
 		e[2] += dt
 	while not feed.is_empty() and feed[0][2] > 3.0:
@@ -230,6 +234,9 @@ func _fly(dt: float) -> void:
 		return
 	if beach.post.on():
 		beach.post.work(dt)
+		return
+	if ship.aboard():
+		ship.work(dt)
 		return
 	if not seats.gunning():
 		_view_keys()
@@ -1071,6 +1078,9 @@ func gun_harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 	if not f.alive() or f.type == "bishop":
 		return
+	if f == ship.foe:                                 # she has her own way of being hurt
+		ship.hit(dmg * 0.02 if dmg < 12.0 else dmg * 0.06, at, "bullet" if dmg < 12.0 else "bomb")
+		return
 	f.hp -= dmg
 	f.blink = 1.0
 	f.soot(clampf(1.0 - f.hp / f.full, 0.0, 1.0) * 0.8)
@@ -1203,6 +1213,9 @@ func shelter_gone() -> void:
 
 func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
 	if state != "fly" or safe > 0.0:
+		return
+	if ship.aboard():
+		ship.hit(dmg * 0.02, player.position, "bullet")
 		return
 	if not crash:
 		dmg *= 0.8                                    # it takes a little more than it used to
@@ -1383,6 +1396,10 @@ func _pickup(dt: float) -> void:
 
 
 func _drift(dt: float) -> void:
+	if ship.aboard():                                 # she goes down slowly, and everybody watches
+		if state_t > 11.0 and state_t - dt <= 11.0:
+			over.emit(result(data.has("isle") and beach.reached()))
+		return
 	if in_pieces:
 		_crashed(dt)
 	elif is_instance_valid(seat):
@@ -1396,6 +1413,12 @@ func _drift(dt: float) -> void:
 
 
 func _cruise(dt: float) -> void:
+	if ship.aboard():
+		if state == "won" and state_t > 9.0 and state_t - dt <= 9.0:
+			over.emit(result(true))
+		return
+	if plane.has("ship"):                              # (in the hangar she lies on the water)
+		return
 	player.by_lever = false
 	player.notch = 0
 	if beach and beach.post.gun:                      # we won at one of the guns
@@ -1470,6 +1493,8 @@ func result(won: bool) -> Dictionary:
 		g += 5.0
 	if trident.has():
 		g -= trident.faults()
+	if ship.on:
+		g = ship.grade()
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
@@ -1574,6 +1599,8 @@ func _step(s: Dictionary) -> bool:
 		return xplane.step(s)
 	elif s.has("t"):
 		return trident.step(s)
+	elif s.has("s"):
+		return ship.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
 	elif s.keys()[0] in ISLE_STEPS:
@@ -1759,6 +1786,8 @@ func rig(which: String) -> Array:
 	var p := player.position
 	if trident.has() and state in ["fly", "won"]:
 		return trident.rig()
+	if ship.aboard():
+		return ship.rig()
 	match which:
 		"cockpit":
 			var b := player.pose()
@@ -1941,10 +1970,10 @@ func _sounds(dt: float) -> void:
 	var push := clampf((player.speed - 60.0) / 260.0, 0.0, 1.0)
 	if player.mach > 1.0 and view != "cockpit":       # faster than our own noise: it stays behind
 		near = false
-	if beach and beach.post.gun:
+	if beach and beach.post.gun or ship.aboard():
 		near = false
 	var turns := 0.62 + 0.42 * player.rpm + 0.32 * push if player.by_lever else 0.75 + push * 0.55      # by the engine first, then by the speed
-	Snd.loop("engine", (-13.0 if near else (-24.0 if state in ["demo", "fly"] and not (beach and beach.post.gun) else -60.0)) + push * 2.0 + player.rpm * 2.5 - 1.0, turns + absf(player.steer.x) * 0.05)
+	Snd.loop("engine", (-13.0 if near else (-24.0 if state in ["demo", "fly"] and not (beach and beach.post.gun or ship.aboard()) else -60.0)) + push * 2.0 + player.rpm * 2.5 - 1.0, turns + absf(player.steer.x) * 0.05)
 	if plane.has("props"):
 		Snd.loop("props", -11.0 if near else (-20.0 if state == "fly" else -60.0), 0.85 + 0.25 * player.rpm)
 	Snd.loop("burner", -9.0 if near and player.boost else -60.0, 0.9 + push * 0.2)

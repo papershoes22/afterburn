@@ -92,6 +92,13 @@ const TYPES := {
 		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},
 	"cargo": {"part": "ferry", "size": 1.5, "hp": 260, "grow": 0.0, "pts": 0, "go": [66.0, 92.0, 100.0], "turn": 0.2, "kind": "path", "boom": 26.0, "camo": 0.5,
 		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "TRANSPORT"},
+	# ---- the sea fight (sea_fight.gd moves them all: mode "led"). box: what can be hit, in metres: the hull and what stands on it, not the masts
+	"auk": {"part": "auk", "size": 1.0, "hp": 100000, "grow": 0.0, "pts": 0, "go": [0.0, 15.0, 18.0], "turn": 0.05, "kind": "sea", "boom": 60.0, "camo": 0.0, "title": "GREAT AUK", "box": AABB(Vector3(-17, -2, -138), Vector3(34, 26, 276))},
+	"behemoth": {"part": "behemoth", "size": 1.0, "hp": 3400, "grow": 0.0, "pts": 12000, "go": [0.0, 13.0, 14.0], "turn": 0.03, "kind": "sea", "boom": 90.0, "camo": 0.0, "title": "BEHEMOTH", "box": AABB(Vector3(-21, -2, -146), Vector3(42, 30, 290))},
+	"stinger": {"part": "stinger", "size": 1.3, "hp": 34, "grow": 3.0, "pts": 250, "go": [10.0, 33.0, 34.0], "turn": 0.5, "kind": "sea", "boom": 16.0, "camo": 0.0, "title": "TORPEDO BOAT"},
+	"skimmer": {"part": "skimmer", "size": 1.5, "hp": 46, "grow": 4.0, "pts": 300, "go": [70.0, 94.0, 100.0], "turn": 0.4, "kind": "path", "boom": 14.0, "camo": 0.6, "tips": Vector3(9.5, 0.86, 0), "title": "TORPEDO PLANE"},
+	"diver": {"part": "hornet", "size": 1.75, "hp": 58, "grow": 4.0, "pts": 300, "go": [90.0, 135.0, 190.0], "turn": 0.9, "kind": "path", "boom": 16.0, "tint": Vector3(0.75, 0.80, 0.62),
+		"tips": Vector3(7.7, 0, 2.8), "flames": [Vector3(-2.5, 0.3, 8.9), Vector3(2.5, 0.3, 8.9)], "wide": 0.36, "title": "DIVE BOMBER"},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
 	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
@@ -187,6 +194,9 @@ func set_up(what: String, how_good: float) -> void:
 		foot.position.x = float(t.foot[0]) * float(t.size)
 		foot.size.x = float(t.foot[1] - t.foot[0]) * float(t.size)
 	box = foot.grow(t.grow)
+	if t.has("box"):
+		foot = t.box
+		box = t.box
 	if kind == "site":
 		cut_up = Rooms.plan(t.part)
 	if t.has("tips"):
@@ -221,6 +231,8 @@ func set_up(what: String, how_good: float) -> void:
 		box.size.y = 16.0
 	elif what == "jet":
 		_legs()
+	elif what == "skimmer":
+		(wear("skimmer_prop", Vector3.ZERO, 1.0, 0.0).get("material_override") as ShaderMaterial).next_pass = null
 
 
 ## Three thin legs with wheels, for standing on.
@@ -311,6 +323,12 @@ func gap_to(at: Vector3) -> float:
 
 func think(g: Game, dt: float) -> void:
 	knows = maxf(knows - dt, 0.0)
+	if mode == "led":                                 # somebody else moves it (sea_fight.gd, rival.gd, flagship.gd)
+		if type in ["destroyer", "cruiser"] and side == 1 and g.flying() and not g.ship.aboard():      # (its light guns, when the jump jet comes near)
+			_gunner(g, dt, 1500.0, 5, 0.13, 1.6, 430.0)
+		if kind == "path" and hp < full * 0.6 and fmod(twirl + g.fx.now, 0.08) < dt:
+			g.fx.puff(position, vel * 0.2 + Fx.anywhere() * 3.0, 2.0, 6.0, 1.3, Color(0.24, 0.23, 0.26), 0, 5.0, 1.2)
+		return
 	if mode == "takeoff":
 		_take_off(dt)
 		return

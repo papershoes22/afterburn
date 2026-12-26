@@ -215,6 +215,38 @@ const LINES := {
 	"i62": ["HAVEN", "Bombers, high up, and they want our hangars. Get up there, Kestrel. Our own guns take whatever you let through."],
 	"i63": ["HAVEN", "That was half of them, right on top of us. Come down where you still find a runway. We'll sweep up."],
 	"i64": ["HAVEN", "That's the last of them. The hangars are standing, the coffee is hot, and it isn't even breakfast time."],
+	"a01": ["MARLOW", "Captain on the bridge! I gave the tours on this ship for nineteen years, so if you get lost, ask me. The big guns are at the front."],
+	"a02": ["MARLOW", "All ships report ready. They only know one speed, so nobody is going to outrun anything today. Let's see them home."],
+	"a03": ["BISHOP", "Bishop here. I could see you from the moon, old girl. I'll keep their planes busy for you."],
+	"a04": ["HAVEN", "The destroyer is coming up ahead of the convoy, Auk. She's small, but she bites."],
+	"a05": ["HAVEN", "The spotter plane is overhead. It will call your splashes before they've come down."],
+	"a06": ["CHIEF", "New hands are aboard, Captain. Half of them have never been to sea. They'll learn by lunchtime."],
+	"a10": ["MARLOW", "One of ours is falling back. That engine doesn't sound well at all. Do we wait?"],
+	"a11": ["CHIEF", "There's a short cut across the shallows. The old chart says there are mines. Mind you, it's a very old chart."],
+	"a12": ["MARLOW", "A tanker, all by herself, with every light on. Nobody is that stupid. Or somebody is that clever."],
+	"a13": ["CHIEF", "It was bait! Torpedo boats, coming out from behind her!"],
+	"a20": ["MARLOW", "Torpedo planes, right down on the water! Somebody get to the flak director!"],
+	"a21": ["CHIEF", "Dive bombers, way up high! When they tip over, turn the ship, and keep turning!"],
+	"a22": ["CHIEF", "Torpedo boats! Quick little devils. Keep the big guns for something bigger and let the flak have them."],
+	"a23": ["MARLOW", "Two destroyers on the horizon. They want to get close and throw a whole fan of torpedoes at us. Don't let them."],
+	"a24": ["MARLOW", "A cruiser. The pink splashes are hers. Fire one barrel, see where it falls, and then give her the lot."],
+	"a25": ["CHIEF", "Periscope! It has to come up to shoot. After that it's just a boat, and not a good one."],
+	"a26": ["MARLOW", "Torpedoes in the water! Put the bow into them and they'll run right past us!"],
+	"a27": ["MARLOW", "They've found our range! Change course, Captain! Any course!"],
+	"a28": ["CHIEF", "That's a whole fan of them! Point her nose at the one in the middle!"],
+	"a30": ["MARLOW", "That's no cruiser. Four turrets, and her splashes are red. Captain, that is Behemoth. She's bigger than we are."],
+	"a32": ["CHIEF", "She's rolling over! Behemoth is going down! Ninety years old, and just look at you, girl!"],
+	"a33": ["MARLOW", "They're through, every one that's left. Behemoth can have the sea to herself tonight. We got what we came for."],
+	"a34": ["MARLOW", "They're through, and Behemoth is on the bottom. I shall have to change the sign at the entrance."],
+	"a40": ["MARLOW", "We've lost one of them. Close up, all of you. Close up."],
+	"a41": ["CHIEF", "That one came right through the wall! We're taking on water down here! Tell us, pumps or fires?"],
+	"a42": ["CHIEF", "She can't take much more of this. She was built for it, but that was ninety years ago."],
+	"a50": ["MARLOW", "That's all, Captain. Everybody into the boats. She was a good ship. She was a very good ship."],
+	"a51": ["HAVEN", "Too many of them are gone. Turn around, Auk. Bring home whoever is left."],
+	"a60": ["CHIEF", "The jump jet is fuelled and pointing the right way. Try not to burn a hole in her deck."],
+	"a61": ["MARLOW", "We have the ship, Captain. Off you go. Do come back."],
+	"a62": ["MARLOW", "Welcome aboard again. We kept her more or less in one piece."],
+	"a63": ["CHIEF", "Got you, Captain! Soaking wet, but we've got you. The jet's gone to the fishes, so no more flying today."],
 	"i44": ["HAVEN", "None of our big guns sees that beach, so the crews have pulled one over there. It's all yours."],
 	"i41": ["HAVEN", "They know where our big guns are. They're coming in from the side we don't cover."],
 	"own": ["HAMMER", "Check your fire! That's the shelter!"],
@@ -313,8 +345,8 @@ static var place := 0             # which of them is chosen
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city, with waves of enemies in it and bombs without end (FREE).
 const STRIKES := 13
-const FREE := 32
-const ISLE := 33                 # a mission of the island war: orders.gd writes it when it is needed
+const FREE := 33
+const ISLE := 34                 # a mission of the island war: orders.gd writes it when it is needed
 
 const LIST := [
 	{
@@ -615,6 +647,13 @@ const LIST := [
 			{"say": "td"}, {"goal": "KEEP THE DOT IN THE RING"}, {"hint": "nose"}, {"t": "above", "m": 9000.0}, {"say": "te"}, {"t": "dry"}, {"goal": "DROP THE SIDE BOOSTERS"}, {"hint": "stage"}, {"say": "tf"}, {"t": "drop"},
 			{"goal": "TRIDENT HEAVY"}, {"say": "tg"}, {"wait": 9.0}, {"t": "home"}, {"goal": "LAND ON THE RIGHT PLATFORM"}, {"hint": "fins"}, {"say": "th"}, {"t": "now"}, {"hint": "burn"}, {"say": "ti"}, {"t": "down"},
 			{"goal": "BOTH ARE HOME"}, {"wait": 1.0}, {"say": "tj"}, {"wait": 7.0}, {"t": "orbit"}, {"goal": "TRIDENT IN ORBIT"}, {"wait": 7.0}, {"say": "tk"}, {"wait": 12.0}, {"win": true},
+		],
+	},
+	{
+		"id": "auk", "music": "boss", "name": "THE LAST BATTLESHIP", "day": "heat", "start": "air", "clouds": 900.0, "par": 520, "near": "field", "skill": 0.45, "wing": false, "only": ["auk"],
+		"brief": "Five transports have to get through, and a museum is all that is left to go with them. Take GREAT AUK out: guns, flak and the wheel are yours, and the way through is your choice.",
+		"steps": [
+			{"s": "begin"}, {"goal": "BRING THE CONVOY THROUGH"}, {"wait": 1.0}, {"say": "a01"}, {"wait": 3.5}, {"s": "help"}, {"s": "chosen"}, {"say": "a02"}, {"s": "through"}, {"goal": "THEY ARE THROUGH"}, {"s": "last"}, {"wait": 5.0}, {"win": true},
 		],
 	},
 	{

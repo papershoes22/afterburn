@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import army
 import buildings
 import city
+import dread
 import fleet
 import forts
 import navy
@@ -30,7 +31,7 @@ from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, 
                     Part, bar, canopy, fin_rudder, lamps, lamps_one, lid, merge, nozzle, roundel, stores)
 
 OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
-ALONE = {'trident': trident.make_all, 'forts': forts.make_all}                   # sets with a file of their own: models.py -- trident makes only that one
+ALONE = {'trident': trident.make_all, 'forts': forts.make_all, 'dread': dread.make_all}                   # sets with a file of their own: models.py -- trident makes only that one
 
 
 def merlin():

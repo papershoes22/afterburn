@@ -86,7 +86,7 @@ func tick(dt: float) -> void:
 	if g.view == "top":
 		r = Vector3.RIGHT
 	m.set_shader_parameter("right", Vector2(r.x, r.z).normalized())
-	m.set_shader_parameter("reach", 1700.0)
+	m.set_shader_parameter("reach", 1700.0 if not g.ship.aboard() else 5200.0)
 	if not g.saying.is_empty():
 		typed = minf(g.said_t / maxf(g.saying.long * 0.85, 0.1), 1.0)
 	glass.queue_redraw()
@@ -328,6 +328,11 @@ func _front() -> void:
 	elif g.seats.dome() and g.state == "fly":
 		_marks(c)
 		_tail_sight(c, w, h)
+	elif g.ship.aboard():
+		if g.state == "fly":
+			ShipPanel.draw(self, c, w, h)
+			blips(c, map.position + map.size * 0.5, map.size, 5200.0)
+			Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
 	elif g.seats.at == "post" and g.state == "fly":
 		_marks(c)
 		_post_sight(c, w, h)
@@ -405,6 +410,8 @@ func _corner(c: Control, w: float) -> void:
 		Pix.text(c, Vector2(8, 7), "TRIES", Pix.DIM)
 		for i in 3:
 			c.draw_rect(Rect2(42 + i * 10, 7, 4, 8), Pix.FIRE if i < g.jets else Color(0.22, 0.24, 0.31))
+	elif g.ship.aboard():
+		pass                                          # (ship_panel.gd says it all)
 	elif g.beach.post.gun:
 		Pix.panel(c, Rect2(4, 4, 92, 14), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 		Pix.text(c, Vector2(8, 7), "GUN", Pix.DIM)
@@ -455,7 +462,7 @@ func _corner(c: Control, w: float) -> void:
 	if g.razed > 0 and not g.seats.thermal():
 		Pix.text(c, Vector2(right, under), "%d BUILDINGS" % g.razed, Pix.DIM, 1, 2)
 	var y := 38.0
-	if (g.veil.hides() or g.veil.dim()) and k < 0.5 and g.seats.at != "post":
+	if (g.veil.hides() or g.veil.dim()) and k < 0.5 and not g.seats.at in ["post", "ship"]:
 		_seen(c, Vector2(4, 30))
 		y += 10.0
 	if not g.saying.is_empty() and w < 560.0:         # the radio box is there: go under it
@@ -491,6 +498,8 @@ func _corner(c: Control, w: float) -> void:
 ## Our landing ships and transports, or how many of theirs have got through. Returns where the next line goes.
 func _landing(c: Control, y: float) -> float:
 	var b := g.beach
+	if g.ship.on:                                     # (ship_panel.gd has them)
+		return y
 	if b.on in ["landing", "convoy"]:
 		for i in b.ships.size():
 			Pix.text(c, Vector2(8, y), "SHIP %d" % (i + 1), Pix.BLUE if b.fate[i] != "lost" else Pix.DIM)
@@ -1443,7 +1452,7 @@ func _radio(c: Control, w: float) -> void:
 	var pop := clampf(g.said_t * 7.0, 0.0, 1.0)
 	Pix.panel(c, Rect2(x, y + (1.0 - pop) * 5.0, wide, tall), Color(0.04, 0.06, 0.11, 0.84 * pop), Color(0.34, 0.42, 0.54, pop))
 	var who: String = g.saying.who
-	var col: Color = {"HAVEN": Pix.GOLD, "BISHOP": Pix.BLUE, "SABLE": Color(0.80, 0.52, 1.0), "FERRY": Color(0.6, 1.0, 0.8), "HAMMER": Color(1.0, 0.62, 0.34)}[who]
+	var col: Color = {"HAVEN": Pix.GOLD, "BISHOP": Pix.BLUE, "SABLE": Color(0.80, 0.52, 1.0), "FERRY": Color(0.6, 1.0, 0.8), "HAMMER": Color(1.0, 0.62, 0.34), "MARLOW": Color(0.98, 0.82, 0.52), "CHIEF": Color(1.0, 0.56, 0.40)}[who]
 	var tx := x + 7.0
 	if not faces.has(who):
 		faces[who] = load(face) if ResourceLoader.exists(face) else null
@@ -1466,6 +1475,15 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
 		"post": "%s: AIM  %s: FIRE  %s: ZOOM.  AHEAD OF THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire"), Main.key("zoom")],
+		"shiphelm": "%s: STEER HER.  UP AND DOWN: FASTER, SLOWER" % Main.key("steer"),
+		"shipturns": "TORPEDO!  %s: TURN THE BOW TOWARDS IT" % Main.key("steer"),
+		"shipseat": "%s: TO THE BIG GUNS, THE FLAK, BACK TO THE BRIDGE" % Main.key("seat"),
+		"shipfire": "%s: AIM AT THE GOLD RING  %s: ALL THAT ARE LOADED" % [Main.key("aim"), Main.key("fire")],
+		"shipone": "%s: ONE BARREL, TO FIND THE RANGE" % Main.key("rocket"),
+		"shipflak": "HOLD %s: ALL GUNS ON THIS SIDE.  THE GOLD RINGS" % Main.key("fire"),
+		"shipsmoke": "THEY FIND THE RANGE.  TURN, OR %s: SMOKE" % Main.key("flap_up"),
+		"shipparty": "%s: FIRES, PUMPS OR GUNS FIRST" % Main.key("flap_down"),
+		"shipcard": "%s OR %s: YOUR CHOICE" % [Main.key("swap_back"), Main.key("swap")],
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],
@@ -1496,7 +1514,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		return
 	var y := (h - 62.0 if not g.aim.on() or g.player.wheels else h - 22.0) if k < 0.35 else h - 89.0
 	if g.seats.gunning():
-		y = h - 34.0 if g.seats.at != "post" else h - 66.0
+		y = h - 34.0 if not g.seats.at in ["post", "ship"] else (h - 66.0 if g.seats.at == "post" else (h - 31.0 if g.ship.sea.card.is_empty() else h - 108.0))
 	if g.trident.has():
 		y = h - 92.0
 	if g.scoped() > 0.0:                              # inside the eyepiece, clear of its numbers
