@@ -10,6 +10,8 @@ const FAR_OUT := 1500.0           # nobody builds further away from the runway t
 const APART := deg_to_rad(48.0)   # two ways in are two only if so much lies between them
 const RUNWAY := Vector2(62.0, 540.0)      # half its size, with room for whoever takes off
 const HIT_S := 16.0               # m/s of a landing ship: how long it is under fire
+const HELD_S := 45.0              # a way in on which no gun, wherever it stands, sees a ship for so long is none they take
+const LOOK := 14.0                # so many metres apart a line of sight is looked at near the gun, where trees and banks hide the most
 
 static var _ways := {}            # site -> what `ways` found
 static var _slots := {}           # site -> kind -> places
@@ -44,10 +46,27 @@ static func ways(site: String) -> Array:
 				break
 	more.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
 	for w: Array in more:
-		if out.size() < 4 and out.all(func(o: Array) -> bool: return absf((o[0] as Vector2).angle_to(w[0])) > APART):
+		if out.size() < 4 and out.all(func(o: Array) -> bool: return absf((o[0] as Vector2).angle_to(w[0])) > APART) and _can_be_held(site, w):
 			out.append(w)
 	_ways[site] = out
 	return out
+
+
+## Is there a place at all from which a coast gun sees who comes this way? (Behind a mountain nothing the player builds would ever fire.)
+static func _can_be_held(site: String, way: Array) -> bool:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([site, "held"])
+	for n in 900:
+		var p := _beside(way, r, 1.0)
+		if why_not(site, "coast", p, []) == "" and under_fire(site, way, [p]) >= HELD_S:
+			return true
+	return false
+
+
+## Any place between the runway and the beach of this way, so far to its sides (an angle).
+static func _beside(way: Array, r: RandomNumberGenerator, wide: float) -> Vector2:
+	var a := (way[0] as Vector2).angle() + r.randf_range(-wide, wide)
+	return (Vector2.from_angle(a) * r.randf_range(230.0, minf(float(way[1]) - 25.0, FAR_OUT))).round()
 
 
 ## A place on the water of this way: so far off the beach, so far beside the middle.
@@ -73,21 +92,29 @@ static func under_fire(site: String, way: Array, guns: Array) -> float:
 
 ## The best place for a big gun against ships on this way. others: what stands there already.
 static func best_for(site: String, way: Array, others: Array) -> Vector2:
-	var c := middle(site)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([site, "field gun"])
+	var best := _look_for(site, way, r, func(p: Vector2) -> bool: return why_not(site, "coast", p, others) == "")
+	return best if best != Vector2.INF else _anywhere(site, "coast", others)
+
+
+## Tries places beside this way in, and takes the one that has its ships in sight the longest. Where the ground is good that is soon found; on an
+## island full of rock and forest it has to look for a while. may: can one stand there?
+static func _look_for(site: String, way: Array, r: RandomNumberGenerator, may: Callable) -> Vector2:
+	var c := middle(site)
 	var best := Vector2.INF
 	var good := 0.0
-	for n in 160:
-		var a := (way[0] as Vector2).angle() + r.randf_range(-0.8, 0.8)
-		var p := (Vector2.from_angle(a) * r.randf_range(230.0, minf(float(way[1]) - 25.0, FAR_OUT))).round()
-		if why_not(site, "coast", p, others) != "":
+	for n in 2400:
+		if n >= 90 and good > HELD_S * 1.7:
+			break
+		var p := _beside(way, r, 0.75 if n < 90 else 1.0)
+		if not may.call(p):
 			continue
 		var worth := under_fire(site, way, [p]) + World.land(c.x + p.x, c.z + p.y) * 0.1
 		if worth > good:
 			good = worth
 			best = p
-	return best if best != Vector2.INF else _anywhere(site, "coast", others)
+	return best
 
 
 ## Which way they take: where the fewest coast guns reach them. Returns its number in `ways`.
@@ -117,15 +144,18 @@ static func way_taken(w: Isles, i: int) -> int:
 
 # ---------------------------------------------------------------- what a gun sees
 
-## Is there a free line from a gun of this kind at p to something so high (above the sea) at q?
+## Is there a free line from a gun of this kind at p to something so high (above the sea) at q? Hills hide it, and so do trees.
 static func sees(c: Vector3, p: Vector2, kind: String, q: Vector2, high: float) -> bool:
 	var from := Vector3(p.x, World.floor_y(c.x + p.x, c.z + p.y) + float(EYES.get(kind, 6.0)), p.y)
 	var to := Vector3(q.x, high, q.y)
-	var n := int(p.distance_to(q) / 45.0)
-	for i in range(1, n):
-		var a := from.lerp(to, float(i) / n)
-		if World.land(c.x + a.x, c.z + a.z) > a.y:
+	var far := p.distance_to(q)
+	var d := LOOK
+	while d < far - LOOK:
+		var a := from.lerp(to, d / far)
+		var y := World.land(c.x + a.x, c.z + a.z)
+		if y > a.y or y > 5.0 and y + 19.0 > a.y and y + World.treetops(c.x + a.x, c.z + a.z) > a.y:
 			return false
+		d += LOOK if d < 420.0 else 40.0
 	return true
 
 
@@ -145,7 +175,13 @@ static func fan(c: Vector3, p: Vector2, kind: String, high: float, rays: int, st
 			var far := (i + 1) * step
 			var y := maxf(World.land(c.x + p.x + to.x * far, c.z + p.y + to.y * far), 0.0)
 			line[i] = int((y + high - eye) / far >= steep if high > 50.0 else (high - eye) / far >= steep and y <= 0.0)
-			steep = maxf(steep, (y - eye) / far)
+			for k: float in ([0.34, 0.67, 1.0] if far < 440.0 else [1.0]):      # (what hides the rest stands near by)
+				var f := (i + k) * step
+				var at := Vector2(c.x + p.x + to.x * f, c.z + p.y + to.y * f)
+				var top := maxf(World.land(at.x, at.y), 0.0)
+				if top > 5.0:
+					top += World.treetops(at.x, at.y)
+				steep = maxf(steep, (top - eye) / f)
 		out.append(line)
 	return out
 
@@ -270,15 +306,13 @@ static func slots(site: String, kind: String) -> Array:
 			for way: Array in ways(site):
 				var best := Vector2.INF
 				var good := 0.0
-				for n in 90:
-					var a := (way[0] as Vector2).angle() + r.randf_range(-0.75, 0.75)
-					var p := Vector2.from_angle(a) * r.randf_range(230.0, minf(float(way[1]) - 25.0, FAR_OUT))
-					if kind == "tanks":
-						p = on_way(way, -r.randf_range(30.0, 330.0), r.randf_range(-260.0, 260.0))
-					p = p.round()
+				if kind == "coast":
+					best = _look_for(site, way, r, func(p: Vector2) -> bool: return _fits(site, kind, p, out))
+				for n in 90 if kind == "tanks" else 0:
+					var p := on_way(way, -r.randf_range(30.0, 330.0), r.randf_range(-260.0, 260.0)).round()
 					if not _fits(site, kind, p, out):
 						continue
-					var worth := under_fire(site, way, [p]) + World.land(c.x + p.x, c.z + p.y) * 0.1 if kind == "coast" else 500.0 - p.distance_to(on_way(way, 0.0))
+					var worth := 500.0 - p.distance_to(on_way(way, 0.0))
 					if worth > good:
 						good = worth
 						best = p

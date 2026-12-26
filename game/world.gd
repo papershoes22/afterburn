@@ -78,6 +78,21 @@ const DAYS := {
 		"top": Color(0.16, 0.38, 0.62), "mid": Color(0.52, 0.72, 0.78), "hor": Color(0.86, 0.92, 0.84),
 		"fog": 5000.0, "night": 0.0, "swell": 0.8, "tall": 1.5, "cloud_y": 900.0, "shade": "afternoon",
 	},
+	"mist": {                                         # fog off the sea
+		"sun": [235.0, 33.0], "sun_col": Color(0.46, 0.46, 0.44), "amb": Color(0.56, 0.59, 0.62),
+		"top": Color(0.44, 0.52, 0.60), "mid": Color(0.62, 0.67, 0.71), "hor": Color(0.77, 0.79, 0.79),
+		"fog": 1150.0, "night": 0.0, "swell": 0.4, "tall": 0.7, "cloud_y": 900.0, "shade": "afternoon",
+	},
+	"sand": {                                         # the desert in the air
+		"sun": [150.0, 56.0], "sun_col": Color(0.62, 0.48, 0.32), "amb": Color(0.52, 0.44, 0.36),
+		"top": Color(0.50, 0.38, 0.26), "mid": Color(0.68, 0.52, 0.34), "hor": Color(0.80, 0.63, 0.42),
+		"fog": 1500.0, "night": 0.0, "swell": 1.6, "tall": 0.6, "cloud_y": 1200.0, "shade": "noon",
+	},
+	"monsoon": {                                      # the jungle under a wall of rain
+		"sun": [200.0, 48.0], "sun_col": Color(0.32, 0.38, 0.36), "amb": Color(0.38, 0.46, 0.44),
+		"top": Color(0.17, 0.24, 0.25), "mid": Color(0.30, 0.39, 0.38), "hor": Color(0.46, 0.55, 0.52),
+		"fog": 3000.0, "night": 0.0, "swell": 1.8, "tall": 1.6, "cloud_y": 1000.0, "shade": "storm", "rain": 1.0,
+	},
 	"rain": {                                         # the jungle at night, in the monsoon
 		"sun": [130.0, 38.0], "sun_col": Color(0.26, 0.34, 0.42), "amb": Color(0.22, 0.30, 0.36),
 		"top": Color(0.04, 0.06, 0.09), "mid": Color(0.08, 0.12, 0.15), "hor": Color(0.17, 0.24, 0.26),
@@ -344,6 +359,14 @@ static func wet(x: float, z: float) -> bool:
 	var q: Array = sites.lines.lake
 	var mid: Array = q[q.size() / 2]
 	return Vector2(fposmod(x - float(mid[0]) + W * 0.5, W) - W * 0.5, fposmod(z - float(mid[1]) + W * 0.5, W) - W * 0.5).length() < 3300.0
+
+
+## How high the trees reach here above their ground, 0 = there are none. (The shader's `crown`: what one can't look through.)
+static func treetops(x: float, z: float) -> float:
+	if woods[(posmod(floori(z / 8.0), N) * N + posmod(floori(x / 8.0), N)) * 2] < 108:
+		return 0.0
+	var c := climate(x, z)
+	return 13.7 if c.y > 0.5 else (18.8 if c.z > 0.5 else (9.3 if c.x > 0.5 else 7.5))
 
 
 ## The height of whatever is solid here: ground, sea or treetops.

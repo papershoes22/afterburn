@@ -111,8 +111,13 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   cursor. `beach.gd` puts it all on the ground (`_our_posts`), switches the power (`relight`) and says what is left. Their models: `tools/forts.py`, `data/forts.bin.gz`.
   How strong guns are: `Post.HIS`, `THEIRS`, `LOAD_S`, `CREW_S`; what they are worth to command: `Supply.KINDS.worth`.
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
-  attacks them, what came through (`report`). `Orders._run` makes the mission, `Supply._convoys` counts an escorted one (`d.guarded`). `drill` = practice at the
+  attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
   guns: `Main.next_day` lets the war know nothing of it.
+- Weather and night: `Isles.sky(i, ahead)` = clear, storm or fog, worked out from the war's seed (nothing of it is saved); `Orders._sky` turns it into the
+  mission's `day`, `murk` (how much of everybody's sight is left, `SEES`), `night` and `gusts`. In the air only `veil.gd` decides what that means (`dim`, `share`,
+  `crews` = our own guns, which need a radar then); `Game._gusts` = what a storm does to the plane. `d.dark` = their next attack comes at night.
+- Air raids: `raiders.gd` (`game.raiders`, steps `airraid`, `stopped`), the order `intercept`; what bombs cost: `Isles._bombed`, what the guns stop alone:
+  `Isles.umbrella`. Submarines: `subs.gd` (`game.convoy.subs`): under water a `Foe` is `shut`, so nothing can lock on to it; `Strike.blast` tells it about bombs.
 - Every whole runway of ours is home: `Beach.our_runways` and `_nearest_runway` move `game.field` to the nearest one. Never remember `game.field` over a flight.
 - Better guns: a post may have a fourth number, its level (`Supply.level`), and `RATE`, `AIM`, `TOUGH`, `WORTH` say what that does; `Foe.improve` puts walls round it
   (`ring_2`, `ring_3` in `tools/forts.py`). `tarmac` and `hangar` are numbers of the island (`Supply.FIELD`).
@@ -182,7 +187,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
   outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
-  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
+  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning.
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
@@ -217,9 +222,16 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   whether `win` was called.
 - Hitting a building's box is not hitting the building: aerials made the boxes twice as high as the roofs, and bombs went off in the air.
 - An enemy that always knows the best way makes the player's work useless: nothing he built ever fired. Let him guess sometimes.
+- A line of sight has to ask for trees, too (`World.treetops`): command put its guns where the hills left the sea open and the forest didn't. And a way in
+  that no gun can see from anywhere is none (`Cover._can_be_held`). `look_cover.tscn` says so if one is left.
 - Near the horizon a line of sight meets the water far behind the ship: a gunner's shell has to be aimed at the distance of the ship, not of the water.
 - Enemies that wander one by one make the end of a wave a search. Those who come together march together (`Siege.march_on`).
 - What costs time in `terrain.gdshader` (steps of a ray, how far trees and houses are drawn, the gap between trees) stands together at its top.
+  `look_medium.tscn -- --look 2` changes one of these numbers at a time and prints what it costs. The clouds are a third of the land's time: most of it goes
+  into the small steps inside a cloud (`PUFF_S`, `SKIP`), not into the empty air between them.
+- Whether a village's house stands is asked once, at its middle (`stands` in the shader = `World.house`), never where the ray happens to be: houses at a
+  village's edge were drawn as torn halves that no bomb could hit. Nearer than `WALL_T` a ray meets the walls exactly (`free_way`); `look_house.tscn` compares it
+  with the slow, exact picture.
 - A new sortie goes before `FREE` in the list; count `FREE` and `ISLE` up. In code ask for a sortie by its id, not its number.
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - Glass and its frames: `canopy` in `shapes.py` lays the bars on the curve of the glass. Straight strips over it stuck out like a gate.
@@ -252,4 +264,6 @@ With step 2 (version 1.5), same chip, flat out: at 1280 x 800 a gun battle, a be
 3440 x 1440 MEDIUM 0.64 to 0.70, HEAVY 2.5 to 2.9. On a Steam Deck, eleven flights of 45 to 75 s: 90 frames a second; graphics 3.0 to 5.6 ms on NORMAL (gun battle, beach, two
 attacks), the rocket 2.3; MEDIUM 6.2 to 9.7, once one step coarser by itself, one single second at 84. The cursor on the island's map: 1.3 ms, its shading 39 ms on another core.
 The island war, same chip, flat out: 0.18 to 0.23 ms at 1280 x 800, like the old missions (0.22 beside it); HEAVY at 3440 x 1440 2.5 to 2.9.
+With weather, raids and submarines, same chip: the land alone in seven frozen views on MEDIUM at 1280 x 720 takes 3.03 ms together instead of 3.35, on HEAVY 2 percent more
+than without the exact house walls. Test flights in storm, fog and night on NORMAL at 1280 x 800: 0.23 to 0.27 ms a frame. Whole flights side by side with the version before, and a Steam Deck: not measured.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

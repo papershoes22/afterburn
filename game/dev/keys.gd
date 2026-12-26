@@ -191,6 +191,7 @@ func run() -> void:
 	check("the hangar has every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
+		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
 		await wait(0.7)
 		await shot("hangar_" + str(s.fleet[s.sel].id))
 		await tap("right")
@@ -583,7 +584,7 @@ func _isles() -> void:
 	await tap("ok")
 	await tap("down")
 	await tap("ok")
-	check("then what it can be given on the way", s.page == "with" and s.items == ["go", "ship", "destroyer", "bombs"] and s.asked.with == [])
+	check("then what it can be given on the way", s.page == "with" and s.items == ["go", "ship", "destroyer", "bombs", "night"] and s.asked.with == [])
 	await tap("down")
 	await tap("ok")
 	check("ok ticks a box", s.page == "with" and s.asked.with == ["ship"])
@@ -814,6 +815,10 @@ func _isles_built() -> void:
 	await _practice()
 	await _better()
 	await _land_there()
+	await _room_for_words()
+	await _weather()
+	await _air_raid()
+	await _submarine()
 	await _ranks()
 
 

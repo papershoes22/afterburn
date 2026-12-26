@@ -29,11 +29,15 @@ const float VEIL_Y = 9500.0;             // the thin ice clouds
 // ---- what costs time. All of it stands here, so that it can be turned up or down in one place. (A big graphics card gets other numbers:
 // look.gd, LAND. It writes them over these before the shader is built.)
 const int STEPS = 170;                   // the longest walk of one ray over the land
+const float WALL_T = 350.0;              // nearer than this the walls of houses are met exactly, not by feeling the way
 const float CARE = 1.0;                  // 1 = the game. Smaller = the slow, exact walk that tools/land_check.py compares with
 const float NEAT = 1.0;                  // smaller = shorter steps close to the ground: smoother trees, dearer
 const float HURRY = 90.0;                // after so many steps a ray begins to run, so that it gets there at all
 const int PUFFS = 88;                    // ... and through the clouds
 const float PUFF_HURRY = 48.0;
+const float SKIP = 0.0;                  // just outside a cloud: so much of the way to its skin at once
+const float PUFF_S = 1.3;                // ... and inside: steps of so many pixels
+const int BUMPS = 3;                     // how many sizes of bumps its skin has
 const float SEE_T = 24000.0;             // how far the land is drawn; beyond it there is only the round sea
 const float TREE_T = 1500.0;             // every tree by itself up to here
 const float HOUSE_T = 1700.0;            // ... and every house
@@ -142,6 +146,36 @@ vec3 house(vec2 p, vec3 cl) {
 	}
 	vec2 form = roof_form(cl);
 	return vec3(form.x + form.y * (1.0 - abs(z)), r, z);
+}
+
+// where a house stands in its square of 30 m
+vec2 middle(vec2 c, float r) { return (c + 0.5 + 0.2 * (vec2(fract(r * 31.0), fract(r * 77.0)) - 0.5)) * 30.0; }
+
+// Beside a house, below its roof: how far a ray can go before it meets the wall, or the next square of 30 m. 0 = it is in the house already.
+float free_way(vec2 p, vec2 to, out vec2 at) {
+	vec2 c = floor(p / 30.0);
+	to += vec2(1e-5);
+	vec2 edge = ((c + step(vec2(0.0), to)) * 30.0 - p) / to;
+	float next = min(edge.x, edge.y) + 0.05;
+	float r = hash(c + 1200.0);
+	if (r < 0.52) return next;
+	at = middle(c, r);
+	vec2 q = p - at;
+	if (fract(r * 13.0) > 0.5) { q = q.yx; to = to.yx; }
+	vec2 half_s = vec2(5.0 + 2.0 * fract(r * 19.0), 7.0 + 4.0 * fract(r * 53.0));
+	vec2 mid = -q / to;
+	vec2 wide = half_s / abs(to);
+	float a = max(mid.x - wide.x, mid.y - wide.y);
+	float b = min(mid.x + wide.x, mid.y + wide.y);
+	if (a > b || b < 0.0) return next;
+	return a > 0.0 ? a + 0.02 : 0.0;
+}
+
+// Does a house with its middle here stand? The same sums as World.village: a house at the edge of its village is drawn whole or not at all.
+bool stands(vec2 at) {
+	vec4 c = texelFetch(cover_map, ivec2(floor(mod(at, W) / 8.0)), 0);
+	float h = textureLod(world_map, at / W, 0.0).r;
+	return h > 7.0 && h < 62.0 && c.r < 0.2529 && c.g < 0.3 && texelFetch(noise_map, ivec2(floor(mod(at, 2048.0) / 8.0)), 0).g > 0.60;
 }
 
 // How much of the sun reaches a place among trees and houses: a few steps towards it, over what stands there.
@@ -308,8 +342,12 @@ vec3 lit(vec3 a, float k, float ao) {
 	return a * (amb_col * ao + sun_col * k + flash * vec3(0.5, 0.55, 0.7));
 }
 
+float cloud_top_k(vec2 p, float lod, float how_thin) {
+	return textureLod(cloud_map, (p + cloud_off) / CLOUDS_W, lod).r * 127.5 * cloud_tall * how_thin;
+}
+
 float cloud_top(vec2 p, float lod) {
-	return textureLod(cloud_map, (p + cloud_off) / CLOUDS_W, lod).r * 127.5 * cloud_tall * thin(p);
+	return cloud_top_k(p, lod, thin(p));
 }
 
 // How much sun gets through the clouds down to p.
@@ -344,6 +382,7 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 		if (d.y < 0.0002) return vec4(0.0);
 		t0 = (lo - o.y) / d.y;
 	}
+	t1 = min(t1, fog_len * 2.3 * exp(min(o.y, cloud_y) / HAZE_H));      // further out the haze has swallowed them
 	if (d.y > 0.0002) t1 = min(t1, (hi - o.y) / d.y);
 	else if (d.y < -0.0002) t1 = min(t1, (o.y - lo) / -d.y);
 	if (t0 >= t1) return vec4(0.0);
@@ -355,13 +394,18 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 		float t = t0 + (dith + 0.5) * min(5.0, 0.3 + t0 * 0.01);
 		float left = 1.0;
 		vec3 c_sum = vec3(0.0);
+		float some = thin(o.xz + d.xz * t), next = t + 200.0 + t * 0.03;      // (it changes over kilometres, and it is a long sum: not at every step)
 		for (int i = 0; i < PUFFS; i++) {
 			if (t > t1 || left < 0.05) break;
 			vec3 p = o + d * t;
+			if (t > next) {
+				some = thin(p.xz);
+				next = t + 200.0 + t * 0.03;
+			}
 			float w = t * px_ang;
 			float lod = clamp(log2(w / 4.0) - 0.5, 0.0, 5.0);
 			vec2 c = textureLod(cloud_map, (p.xz + cloud_off) / CLOUDS_W, lod).rg;
-			float tall = c.r * 127.5 * cloud_tall * thin(p.xz);
+			float tall = c.r * 127.5 * cloud_tall * some;
 			float least = min(5.0, 0.6 + t * 0.022) + max(float(i) - PUFF_HURRY, 0.0) * 0.5;
 			float s;
 			if (tall < 0.8) {
@@ -374,13 +418,15 @@ vec4 clouds(vec3 o, vec3 d, float hl, float t_end, float dith, out float at) {
 				} else {
 					vec2 q = (p.xz + cloud_off);
 					float n = textureLod(noise_map, q / 300.0 + p.y * vec2(0.0036, -0.0021), max(lod - 1.0, 0.0)).r * 0.46
-						+ textureLod(noise_map, q.yx / 118.0 + p.y * vec2(-0.0062, 0.0071), max(lod - 0.5, 0.0)).g * 0.32 + textureLod(noise_map, q / 61.0 + p.y * vec2(0.0150, 0.0090), max(lod, 0.0)).r * 0.22;
+						+ (BUMPS > 1 ? textureLod(noise_map, q.yx / 118.0 + p.y * vec2(-0.0062, 0.0071), max(lod - 0.5, 0.0)).g : 0.5) * 0.32
+						+ (BUMPS > 2 ? textureLod(noise_map, q / 61.0 + p.y * vec2(0.0150, 0.0090), max(lod, 0.0)).r : 0.5) * 0.22;
 					float into = (n - 0.44) * 30.0 * smoothstep(0.0, 14.0, tall) - off;
+					float bare = into;
 					into = min(into, 7.0) * smoothstep(20.0, 110.0, t) + min(into, 7.0) * 0.10;      // never quite hides our own jet
-					s = max(3.2, w * 1.3);
+					s = max(max(3.2, w * PUFF_S), -bare * SKIP);
 					if (into > 0.0) {
 						vec3 ps = p + sun_dir * 20.0;
-						float t2 = cloud_top(ps.xz, lod);
+						float t2 = cloud_top_k(ps.xz, lod, some);
 						float deep = clamp((min(cloud_y + t2 - ps.y, ps.y - cloud_y + 0.30 * t2) + (n - 0.44) * 26.0) / 26.0, 0.0, 1.0);
 						float up = clamp((p.y - bot) / max(top - bot, 1.0), 0.0, 1.0);
 						float k = (1.0 - 0.80 * deep) * (0.40 + 0.60 * up) + 0.10 * (n - 0.5);
@@ -452,6 +498,7 @@ void fragment() {
 		float gap = p.y - h;
 		woods = false;
 		town = false;
+		float most_s = 1e9;
 		if (t < HOUSE_T && h > 5.0) {              // what stands on the land only counts near by, and low down
 			if (gap > 60.0) {
 				gap -= 20.0;
@@ -462,10 +509,24 @@ void fragment() {
 					cl = climate(p.xz);
 					float most = crown(cl);
 					if (gap < most + 1.5) gap -= tree(p.xz, c.r, cl); else gap -= most;
-				} else if (village(vec4(raw, c.rgb), p.xz)) {
-					town = true;
+				} else {
+					town = village(vec4(raw, c.rgb), p.xz);
+				}
+				if (!woods && (town || t < WALL_T)) {   // (a step over the grass beside a village may not end behind its first house)
 					cl = climate(p.xz);
-					if (gap < 9.7) gap -= house(p.xz, cl).x; else gap -= 9.2;
+					if (gap > 9.7) {
+						gap -= 9.2;
+						most_s = 2.5 + gap;
+					} else {
+						vec2 at;
+						most_s = t < WALL_T ? free_way(p.xz, d.xz, at) : 2.5 + gap;
+						if (most_s == 0.0) town = stands(at);
+						if (town && (t > WALL_T || most_s == 0.0)) {
+							vec3 hs = house(p.xz, cl);
+							if (t < WALL_T || hs.x < gap || stands(middle(floor(p.xz / 30.0), hs.y))) gap -= hs.x;
+						}
+						if (most_s == 0.0) most_s = town ? 0.4 + gap * 0.4 : 3.0;
+					}
 				}
 			}
 		}
@@ -473,7 +534,7 @@ void fragment() {
 		float cn = texelFetch(cone_map, ivec2(floor(mod(p.xz, W) / 16.0)), 0).r;
 		if (CARE < 1.0) cn = 1.0;
 		float s = gap / max(cn * cn * 6.0 * hl - dy, 0.004);
-		if (town) s = min(s, 2.5 + gap);
+		s = min(s, most_s);
 		last = t;
 		t += max(s, (0.35 + t * (woods || town ? 0.0022 : 0.0040)) * CARE * NEAT * rush);
 	}

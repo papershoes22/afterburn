@@ -3,12 +3,13 @@ class_name Orders
 ## is, where we start and what has to be done. The rules: isles.gd. What only these missions have (landing ships, invasions, our own flak,
 ## the way there): beach.gd.
 
-const DAYS := {
-	"islands": ["afternoon", "dawn", "noon", "sunset", "storm", "night"], "desert": ["heat", "dusk", "dawn", "night"],
-	"north": ["polar", "dawn", "whiteout", "night"], "jungle": ["steam", "sunset", "rain", "dawn"],
-}
+const DAYS := {"islands": ["afternoon", "dawn", "noon", "sunset"], "desert": ["heat", "dusk", "dawn"], "north": ["polar", "dawn"], "jungle": ["steam", "sunset", "dawn"]}      # with a clear sky
+const STORM := {"islands": "storm", "desert": "sand", "north": "whiteout", "jungle": "monsoon"}
+const FOG := {"islands": "mist", "desert": "sand", "north": "mist", "jungle": "mist"}
+const SEES := {"clear": 1.0, "storm": 0.60, "fog": 0.45}      # so much of their usual reach is left to everybody (Veil.murk) ...
+const SEES_AT_NIGHT := 0.55
 const CLOUDS := {"islands": 860.0, "desert": 1200.0, "north": 1100.0, "jungle": 1200.0}
-const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day"}
+const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day"}
 
 ## What stands along every runway: the enemy's airstrip without its guns (they depend on how strong the island is).
 const CAMP := [["tower", 112, 0, Bases.WEST], ["jet", 104, -108, Bases.WEST], ["jet", 104, -80, Bases.WEST], ["jet", 104, 52, Bases.WEST], ["jet", 104, 80, Bases.WEST],
@@ -31,16 +32,16 @@ static func give(w: Isles, o: Dictionary) -> void:
 	var home := from if from >= 0 and w.strip_ok(from) else w.haven_for(i)      # (ours, but in pieces: we start in the air and land somewhere else)
 	var guns := float(q.guns)
 	var land := w.area(i)
-	var days: Array = DAYS[land]
 	data = (Sorties.LIST[Sorties.ISLE] as Dictionary).duplicate()
 	data.merge({
 		"name": w.title(i), "brief": Isles.PLANS[plan].text, "near": q.site, "home": w.d.isles[home if home >= 0 else maxi(from, 0)].site, "music": MUSIC[plan],
-		"day": days[posmod(int(w.d.day) + i, days.size())], "clouds": CLOUDS[land], "skill": clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.8),
+		"day": "noon", "clouds": CLOUDS[land], "skill": clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.8),
 		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
 	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
 	data.isle["tarmac"] = int(q.tarmac)
+	_sky(w, i, plan, o)
 	if home >= 0 and not plan in ["guns", "drill"]:
 		data["jets"] = Supply.JETS + int(w.d.isles[home].hangar)
 	data.isle["gives"] = q.gives
@@ -49,6 +50,10 @@ static func give(w: Isles, o: Dictionary) -> void:
 		_launch(plan)
 	elif plan in ["hunt", "escort"]:
 		_run(w, plan, i, home)
+	elif plan == "intercept":
+		data.isle["posts"] = Cover.posts(w, i)
+		data.isle["way"] = Cover.ways(q.site)[0]
+		_intercept(w)
 	elif w.ours(i):
 		Cover.settle(w, i)
 		data.isle["posts"] = Cover.posts(w, i)
@@ -58,6 +63,34 @@ static func give(w: Isles, o: Dictionary) -> void:
 		data.isle["with"] = o.get("with", [])
 		data["seen"] = int(w.d.sky_ours) > 0              # our satellite has found every gun
 		_attack(w, plan)
+	if data.has("says"):                              # what the tower says about the weather, before anything else
+		data.steps.insert(1, {"say": data.says})
+
+
+## The time of day and the weather, and how far anybody sees in it. Practice and the rocket wait for a clear sky.
+static func _sky(w: Isles, i: int, plan: String, o: Dictionary) -> void:
+	var land := w.area(i)
+	var days: Array = DAYS[land]
+	data["day"] = days[posmod(int(w.d.day) + i, days.size())]
+	data["murk"] = 1.0
+	for k: String in ["night", "gusts", "says"]:
+		data.erase(k)
+	if plan in ["drill", "sat", "lift"]:
+		return
+	var sky := w.sky(i)
+	var night: bool = o.get("with", []).has("night") or plan in ["sea", "beach", "guns"] and bool(w.d.dark)
+	if plan in ["hunt", "escort", "intercept"]:       # (at first light)
+		data["day"] = "polar" if land == "north" else "dawn"
+	if sky != "clear":
+		data["day"] = (STORM if sky == "storm" else FOG)[land]
+		data["says"] = "i56" if sky == "storm" else "i57"
+	if night:
+		data["night"] = true
+		data["day"] = "rain" if sky == "storm" and land != "north" else "night"
+		data["says"] = "i59" if w.ours(i) else "i58"
+	if sky == "storm":
+		data["gusts"] = 1.0
+	data["murk"] = minf(SEES[sky], SEES_AT_NIGHT if night else 1.0)
 
 
 ## The rest of the chain, for whoever looks out of the window: [site, whose it is, whether its runway is whole].
@@ -138,7 +171,7 @@ static func _attack(w: Isles, plan: String) -> void:
 	if isle.head:
 		data["best"] = "albatross"
 		steps.append_array([{"say": "i8"}, {"goal": "BOMB THE HEADQUARTERS"}, {"clear": 0, "of": "hq"}, {"heal": 25}])
-	steps.append_array([{"say": "i9"}, {"goal": "COVER THE LANDING"}, {"landing": 3 + int(isle.with.has("ship")), "planes": 2, "force": 2 + roundi(guns * 3.0), "destroyer": isle.with.has("destroyer")}])
+	steps.append_array([{"say": "i9"}, {"goal": "COVER THE LANDING"}, {"landing": 3 + int(isle.with.has("ship")), "planes": 2 if not data.has("night") else 0, "force": 2 + roundi(guns * 3.0), "destroyer": isle.with.has("destroyer")}])
 	data["steps"] = steps + [{"take": true}, {"land": true}, {"win": true}]
 
 
@@ -172,6 +205,22 @@ static func _defend(w: Isles, plan: String) -> void:
 	if plan != "guns":
 		steps.append({"land": true})
 	data["steps"] = steps + [{"win": true}]
+
+
+## An air raid on an island of ours: from its own runway up to them, before they are here.
+static func _intercept(w: Isles) -> void:
+	var isle: Dictionary = data.isle
+	if isle.strip:
+		data["home"] = data.near
+	data["skill"] = clampf(0.26 + 0.02 * int(w.d.day) + 0.04 * (int(w.d.no) - 1), 0.25, 0.75)
+	data["best"] = "peregrine"
+	data["high"] = 620.0
+	data["steps"] = [{"goal": "TAKE OFF" if data.start == "runway" else "STOP THE BOMBERS"}, {"ours": true}, {"say": "i62"}, {"airraid": Isles.BOMBERS}]
+	if data.start == "runway":
+		data.steps.append({"air": true})
+	else:
+		data["from_sea"] = 1200.0
+	data.steps.append_array([{"goal": "STOP THE BOMBERS"}, {"stopped": true}, {"wait": 1.0}, {"say": "i64"}, {"land": true}, {"win": true}])
 
 
 ## A supply run: ours on tonight's route, or theirs to an island at the front. Now and then it flies; where there is no open water, always.

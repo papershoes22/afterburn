@@ -21,6 +21,7 @@ const TYPES := {
 		"tips": Vector3(18.0, 1.7, 0), "flames": [], "wide": 0.4, "title": "FERRY ONE"},
 	"gunboat": {"part": "gunboat", "size": 1.7, "hp": 70, "grow": 5.0, "pts": 150, "go": [9.0, 13.0, 16.0], "turn": 0.10, "kind": "sea", "boom": 18.0, "title": "GUNBOAT",
 		"guns": [Vector3(0, 2.6, -8.0)], "gun_size": 0.7},
+	"sub": {"part": "sub", "size": 1.5, "hp": 190, "grow": 4.0, "pts": 500, "go": [6.0, 15.0, 15.0], "turn": 0.05, "kind": "sea", "boom": 30.0, "title": "SUBMARINE"},
 	"destroyer": {"part": "destroyer", "size": 1.6, "hp": 300, "grow": 4.0, "pts": 600, "go": [8.0, 11.0, 13.0], "turn": 0.05, "kind": "sea", "boom": 40.0, "title": "DESTROYER",
 		"guns": [Vector3(0, 5.2, -32), Vector3(0, 8.2, 18), Vector3(0, 4.4, 28)], "gun_size": 1.3},
 	"cruiser": {"part": "cruiser", "size": 1.7, "hp": 760, "grow": 4.0, "pts": 1500, "go": [7.0, 9.0, 11.0], "turn": 0.03, "kind": "sea", "boom": 60.0, "title": "CRUISER",
@@ -634,6 +635,10 @@ func _sail(g: Game, dt: float) -> void:
 
 
 func _sea(g: Game, dt: float) -> void:
+	if mode == "deep":                                # a submarine: subs.gd moves it
+		if position.y > -5.0:
+			_wake(g, dt)
+		return
 	if mode in ["sail", "ashore", "stalk"]:
 		_sail(g, dt)
 		if side == 1 and not fled:
@@ -730,7 +735,7 @@ func _ours(g: Game, dt: float) -> void:
 	if mode_t <= 0.0 or not is_instance_valid(prey) or not (prey as Foe).alive() or (prey as Foe).side == 0:
 		mode_t = 0.8
 		prey = null
-		var far: float = OUR_GUNS[type][0]
+		var far: float = OUR_GUNS[type][0] * g.veil.crews()      # (in the dark and in fog only with a radar)
 		for f in g.foes:
 			if f.side == 1 and f.alive() and not f.fled and f.kind in OUR_GUNS[type][1] and f.position.distance_to(position) < far:
 				if type == "coast" and not g.beach.in_sight(self, f):
