@@ -393,8 +393,11 @@ SETTLING      Straight down and fast, a helicopter sinks into the air its
 OSPREY is both. Rotors up: it hovers and lands like a helicopter. Rotors
 forward: a plane, and nearly twice as fast. F (D-pad down) turns them up a
 step, R (D-pad up) forward a step; with SIMPLE steering it does that by
-itself. Slow down before you turn them up. It has guns under its belly and
-in its tail, and carries bombs.
+itself. Slow down before you turn them up. Forward they go only when it is
+fast enough: 130 km/h for the second step, 200 for the last (in FULL REAL
+nobody stops you). Wheels down (G) before you land. The trigger tells its
+gunners, under the belly and in the tail, to hold their fire or to fire at
+will. It carries bombs, too.
 
 
 BOMBING

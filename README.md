@@ -266,7 +266,7 @@ mission from back there.
 
 ## The helicopters, and the Osprey
 
-![The Cobra over the city](pictures/cobra.png)
+![Through the sight under the Cobra's nose](pictures/cobra.png)
 
 The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they stand in the air
 and keep their height. They start lower and closer to the fight than a jet does.
@@ -282,13 +282,17 @@ and keep their height. They start lower and closer to the fight than a jet does.
 - **The gunners** look for targets by themselves and take the one you picked with X first. They shoot well, but you shoot better.
 - **Sit down at a gun yourself:** press N (or the left stick). In the Cobra you get the turret under the nose, with a sight that zooms and shows the distance, and you can
   fire the guided missiles from there. In the Heron there is a gun in each door. The helicopter goes on hovering, or flies on, as you left it.
+
+![At the Heron's open door](pictures/heron.png)
+
 - **Landing:** no gates, no wheels. Fly to the ring beside the runway, stop, and let it down slowly. They repair it and bring new rockets.
 - **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it.
 - High up the air gets too thin to stand in. It still flies there as long as it moves.
 
 The **Osprey** is both. With its rotors up it hovers and lands like a helicopter; with its rotors forward it is a plane, and nearly twice as fast. F turns
-them up a step, R forward a step (with Simple steering it does that by itself). In between it is a bit of each: slow down before you turn them up. It has guns under its
-belly and in its tail, and carries bombs.
+them up a step, R forward a step (with Simple steering it does that by itself). In between it is a bit of each: slow down before you turn them up. Forward they go only
+when it is fast enough, 130 km/h for the second step and 200 for the last (in Full real nobody stops you). Put the wheels down before you land. The trigger tells its
+gunners, under the belly and in the tail, to hold their fire or to fire at will, and it carries bombs.
 
 ## Finding your way, and your target
 
