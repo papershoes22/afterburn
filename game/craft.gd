@@ -256,8 +256,7 @@ func _air_step(dt: float) -> void:
 			if cmd.x * -tilts > 0.0:                      # no further than 40 degrees: more it couldn't carry
 				cmd.x *= clampf((0.70 - absf(tilts)) / 0.25, 0.0, 1.0)
 			if hop == 2:
-				if low < 25.0:                        # (what the engine has gained down there the wing never takes back)
-					hop_h = maxf(hop_h, h)
+				hop_h = maxf(hop_h, h - (5.0 if low > 25.0 else 0.0))      # (what the engine has gained the wing never takes back: they would pull against each other)
 				var wish := want.y * 10.0 if auto and absf(want.y) > 0.12 else (speed * hop_way if guided and absf(hop_way) > 0.03 else 0.0)
 				if wish > 0.0 or wish < 0.0 and low > 25.0:      # he, or whoever flies for him, wants up or down: so fast
 					hop_h = h + wish * 3.0
@@ -447,7 +446,7 @@ func _nozzles_by_button(dt: float) -> float:
 			lever = lever_for(maxf(speed, cruise))
 		return 0.0
 	var carries := clampf(wing_now * att.y.y, 0.0, G * 1.05)
-	if hold_now * _leads() > 1.12 and (hop_free or carries > G * 0.62 and vel.y > -1.5):      # (it can, and its nose is up already: the last bit it takes over while they swing back)
+	if hold_now * _leads() > 1.12 and (hop_free or (carries > G * 0.62 or hold_now * _leads() > 1.5) and vel.y > -1.5):      # (it can, and its nose is up already: the last bit it takes over while they swing back)
 		return 0.0
 	var up := 2.0 if low < 25.0 or position.y < hop_h + 5.0 else 0.0
 	if not auto and not guided and stick.y < -0.15 and low > 25.0:      # he holds the nose down: not up, then

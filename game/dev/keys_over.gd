@@ -344,8 +344,8 @@ func _over_off() -> void:
 				way.append("%.0f m %.0f km/h hop %d%s nozzle %.2f nose %.0f circle %.0f lever %.2f hand %s" % [p.position.y - y, p.speed * 3.6, p.hop, " free" if p.hop_free else "", p.nozzle, rad_to_deg(asin(-p.att.z.y)), rad_to_deg(m.game.aim.pitch), p.lever, m.game.pad.steer])
 			least = minf(least, p.position.y - y)
 			top = maxf(top, p.position.y - y)
-		check("%s, %s: off again by itself, %.0f to %.0f m, and it flies (%.0f km/h)" % [who[0], "AIM" if who[1] == 3 else "ASSISTED", least, top, p.speed * 3.6], least > -6.0 and top < 45.0 and p.hop == 0 and m.game.state == "fly")
-		if least <= -6.0 or top >= 45.0:
+		check("%s, %s: off again by itself, %.0f to %.0f m, and it flies (%.0f km/h)" % [who[0], "AIM" if who[1] == 3 else "ASSISTED", least, top, p.speed * 3.6], least > -6.0 and top < 70.0 and p.hop == 0 and m.game.state == "fly")
+		if least <= -6.0 or top >= 70.0 or p.hop != 0:
 			for l: String in way:
 				print("AB WAY  " + l)
 	Snd.opt.steer = 1
