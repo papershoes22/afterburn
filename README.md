@@ -6,7 +6,7 @@ towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (73 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
-![The title screen](pictures/title.png)
+![The title screen](pictures/title.jpg)
 
 ## Starting it on a Linux PC
 
@@ -94,7 +94,7 @@ every tree and house much further out. If it's too much for your PC, the game no
 
 ## Your first flight
 
-![On the runway](pictures/runway.png)
+![On the runway](pictures/runway.jpg)
 
 1. Choose **Air Campaign**, then **First Light**, then a plane. **Merlin** is the easiest one to learn.
 2. **Taking off:** hold Shift until the game tells you to raise the circle, then move the mouse up a little. Press G to put the
@@ -117,7 +117,7 @@ General, and three planes come with them: the enemy's own, captured (see [The pl
 **Island War** on the title screen: eight islands, seven of them theirs, and one long war for all of them. It takes an evening or two. The war
 stands still while the game is off.
 
-![The map of the war](pictures/islands.png)
+![The map of the war](pictures/islands.jpg)
 
 1. **Pick an island** on the map. Only those next to one of yours can be reached.
 2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
@@ -130,13 +130,13 @@ stands still while the game is off.
 5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, wait for them at the beach, or sit down at one of your own guns.
    If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
 
-![Landing ships on their way in](pictures/landing.png)
+![Landing ships on their way in](pictures/landing.jpg)
 
 ### Building, supplies, and the big rocket
 
 None of this takes a day, and all of it is up to you: as long as you don't touch it, command builds and sends by itself.
 
-![Placing a coast gun](pictures/defenses.png)
+![Placing a coast gun](pictures/defenses.jpg)
 
 - **Build defenses** on any island of yours: flak, coast guns, launchers with a radar, generators, tanks, a depot. You put each one where you want it, on a
   model of the island: colors and lines show how high the ground is, and you can tilt it, turn it and go closer (right stick and triggers; I J K L and
@@ -173,14 +173,14 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
   of attacks a day earlier) or crates for an island in need. Land the booster, and the next rocket is ready in two days instead of three. If they hold
   the site, their satellite sees you: then nobody sneaks in below their radar, and they know where your guns are.
 
-![At a coast gun](pictures/coastgun.png)
+![At a coast gun](pictures/coastgun.jpg)
 
 An island of theirs that is cut off from its friends runs out of guns. One of yours gets no more supplies, except from above. The last
 island is their headquarters: bring something heavy.
 
 ## The war
 
-![A street in Port Vesper](pictures/robots.png)
+![A street in Port Vesper](pictures/robots.jpg)
 
 **The War** on the title screen: twenty missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
@@ -200,19 +200,19 @@ The world is about 33 kilometers across. The islands are a quarter of it. Fly ea
   **Below the Rim** you hunt a convoy at the bottom of the canyon: as long as you fly lower than 200 meters above the ground, the
   launchers on the rim can't see you.
 
-![The canyon](pictures/canyon.png)
+![The canyon](pictures/canyon.jpg)
 
 - **The frozen north:** mountains, glaciers and ice on the sea. **Under the Ice** goes up a fjord to a submarine base. **Cold Launch** is
   six rocket silos, a snowstorm and seven minutes.
 
-![The fjord](pictures/fjord.png)
+![The fjord](pictures/fjord.jpg)
 
 - **The jungle:** a volcano, and a river with a dam. In **High Water** you break it, and the water takes the valley with it. In
   **Last Plane Out** you hold robots off three transports from the gunship, at night, in the rain.
 
-![The dam above Mokara](pictures/dam.png)
+![The dam above Mokara](pictures/dam.jpg)
 
-![... and the water on its way to the town](pictures/flood.png)
+![... and the water on its way to the town](pictures/flood.jpg)
 
 Each of them has a runway of ours. When you need bombs there, that's where you land.
 
@@ -248,7 +248,7 @@ Tents, trucks, fuel drums and oil tanks are not buildings: bullets will do.
 
 ### The gunship
 
-![The gunship's thermal camera](pictures/gunship.png)
+![The gunship's thermal camera](pictures/gunship.jpg)
 
 The **AC-130** circles its target by itself, and you sit at the guns.
 
@@ -268,7 +268,7 @@ concrete. It takes four seconds to load.
 
 ### The gunners
 
-![The tail gunner's seat](pictures/tailgunner.png)
+![The tail gunner's seat](pictures/tailgunner.jpg)
 
 In the **Albatross**, the **Vulture** and the **Pelican** press N (or the left stick) to climb into the tail. The Pelican has two more
 seats, on its back and under its belly, with guns that turn all the way round: press again. The plane keeps flying by itself; the arrow keys or the left
@@ -277,7 +277,7 @@ mission from back there.
 
 ## The helicopters, and the Osprey
 
-![Through the sight under the Cobra's nose](pictures/cobra.png)
+![Through the sight under the Cobra's nose](pictures/cobra.jpg)
 
 The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they stand in the air
 and keep their height. They start lower and closer to the fight than a jet does.
@@ -294,7 +294,7 @@ and keep their height. They start lower and closer to the fight than a jet does.
 - **Sit down at a gun yourself:** press N (or the left stick). In the Cobra you get the turret under the nose, with a sight that zooms and shows the distance, and you can
   fire the guided missiles from there. In the Heron there is a gun in each door. The helicopter goes on hovering, or flies on, as you left it.
 
-![At the Heron's open door](pictures/heron.png)
+![At the Heron's open door](pictures/heron.jpg)
 
 - **Landing:** no gates, no wheels. Fly to the ring beside the runway, stop, and let it down slowly. They repair it and bring new rockets.
 - **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it.
@@ -307,7 +307,7 @@ gunners, under the belly and in the tail, to hold their fire or to fire at will,
 
 ## The last battleship
 
-![GREAT AUK fires a broadside](pictures/battleship.png)
+![GREAT AUK fires, her convoy beside her](pictures/battleship.jpg)
 
 **The Last Battleship**, under *The War*: five transports have to get through, and a ninety-year-old museum ship is all that is left to go with them.
 You are her captain. Pick one of three ways through (the page says what the weather is like there today, and most of what has been seen), and no two trips
@@ -350,7 +350,7 @@ house in a street, or a spot on the ground.
 
 ## Bombing
 
-![Through the bomb sight](pictures/sight.png)
+![Through the bomb sight](pictures/sight.jpg)
 
 1. Press T until you have the bomb you want.
 2. Press V for the **bomb sight** (all bombers, Condor, Nightjar and Blackbird). The cross lies where a bomb dropped now would land. The plane keeps level and
@@ -361,7 +361,7 @@ house in a street, or a spot on the ground.
 
 Out of bombs? Land at Haven (or at the strip of the land you're in), stop on the runway, and the ground crew loads you up again.
 
-![The bomb camera](pictures/bombcam.png)
+![The bomb camera](pictures/bombcam.jpg)
 
 | Bomb | Good for |
 |---|---|
@@ -376,7 +376,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 
 ## The planes
 
-![The cockpit](pictures/cockpit.png)
+![The cockpit](pictures/cockpit.jpg)
 
 | Plane | |
 |---|---|
@@ -391,7 +391,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Gannet** | Wings that swing: spread for turning and landing, swept back for speed. A computer does it, as in the real ones. |
 | **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |
 
-![The Kingfisher coming down on its engine](pictures/hover.png)
+![The Kingfisher coming down on its engine](pictures/hover.jpg)
 
 **Helicopters, and one that is half of each**
 
@@ -426,7 +426,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Nightjar** | Flat plates, no gun, two very heavy guided bombs. |
 | **Raven** | A flying wing with 21 bombs, more than half of them guided or bunker busters, and no gun. |
 
-![Raven on its way to the power station](pictures/raven.png)
+![Raven on its way to the power station](pictures/raven.jpg)
 
 A stealth plane is not invisible. Fighters, missile launchers and flak notice it much later than any other plane, and they aim worse at it.
 **SEEN** at the top left shows how much of it they see, and how many of them know where you are. Open bomb doors, firing, the
@@ -434,7 +434,7 @@ afterburner, wheels and the air brake give you away, and so does coming too clos
 
 ## To space
 
-![The Earth from the X-1B](pictures/space.png)
+![The Earth from the X-1B](pictures/space.jpg)
 
 **Edge of Space** is a mission of its own (The War, near the end of the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
 flew from 1954 to 1958 hanging under a bomber, and it was the first to try small jets for steering where the air is too thin. The real one never
@@ -450,7 +450,7 @@ reached space. This one has a stronger rocket.
 
 ## Trident Heavy
 
-![Two boosters, home again](pictures/trident.png)
+![One of the boosters on its way home](pictures/trident.jpg)
 
 A mission of The War, and no plane at all: three boosters side by side on a platform in the sea, and twenty-seven engines.
 
