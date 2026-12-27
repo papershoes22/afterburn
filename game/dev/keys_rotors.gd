@@ -252,7 +252,7 @@ func _goes_with() -> void:
 	put("look", false)
 	await wait(0.4)
 	_stop(400.0)
-	await tap("flap_up")
+	await tap("flap_up" if pad else "seat")           # (by keys that is another one, and the tap below would have put him there instead of back)
 	await wait(0.6)
 	check("at the gun", g.seats.at == "chin")
 	who = await _sent_after(1200.0)

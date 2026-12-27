@@ -260,7 +260,7 @@ func _circle(dt: float, s: Vector2) -> void:
 func tick(dt: float) -> void:
 	since += dt
 	kick = maxf(kick - dt * 6.0, 0.0)
-	if g.state != "fly" and at != "pilot":
+	if at != "pilot" and (g.state != "fly" or dome() and not (g.plane.get("seats", []) as Array).has(at)):      # (another plane, and no such seat in it)
 		at = "pilot"
 	_shells(dt)
 	for i in GUNS.size():
