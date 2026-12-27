@@ -167,7 +167,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   (`outline.gdshader`) and smooth edges (`Look.EDGES`).
   Fine detail has to fade BEFORE it gets smaller than a pixel (`w` = metres for one pixel), and a colour step needs a soft edge, or it flickers in flight:
   `look_moments.tscn -- --calm` moves the camera by half a pixel and counts what jumps (jungle on MEDIUM: 2.4 % with the old look, 8 % at first, 4.8 % now).
-  `look_moments.tscn` = seven frozen moments at any level, with what they cost; `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = four more.
+  `look_moments.tscn` = eight frozen moments at any level, with what they cost; `look_rich.tscn -- --scene blast` (or `night`, `low`, `street`) = four more.
 - Rounds in the air are all drawn by `Fx.draw_tracers` with `tracer.gdshader`: at least a pixel or two wide at any distance, white hot for the
   thermal camera. The gunship's fall and keep the plane's own speed; `Seats._shoot` aims ahead of both.
 - `machines.gd` (`game.machines`) = robots, hives, trucks (`Foe` kind "bot"): streets, bridges, roads, the giant and its beam. A robot has no moving
@@ -223,7 +223,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   (`escort --auk` = with the battleship, `--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four, `--shellcam` = he goes with every shell, `--glass 2` = the zoom's third step, `coast:2:3` = two of level 3; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning. And once more with `--low`: seen from the
-  ground, as at a coast gun (0.15 % is what is left there; from the air 0.01).
+  ground, as at a coast gun (0.06 % is what is left there; from the air 0.02).
 - All of it runs off-screen, silent, memory-capped, with its saves in build/. Several at once: give each its own AB_DATA and AB_OUT.
 
 ## Rules learned here
@@ -265,8 +265,12 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - The land's shader comes in two versions (`WALKS`, chosen by `World._tread`): a fast one for the air, and a careful one for an eye less than 45 m above the ground. With the fast
   one a gunner saw whole rows of trees and the mountains behind them torn into strips: a ray knew how steeply the land rises, but not that trees stand on it, and later it had to
   run. `World.dress` draws a speck with the other version for some pictures, so that it is ready when it is needed.
-- The NVIDIA driver (620.73) crashes while it builds the shader if a ray's exact meeting with four trees is worked out inside the walk, however it is written. The distance to the
-  nearest tree is enough. After a change there start the game at all three levels.
+- `data/tops.pix` (`world_gen.py tops`, two seconds) = the highest thing in squares of 64, 256 and 1,024 m, and where trees and houses stand. A ray that is higher crosses the
+  square in one step (`LEAPS` in the land's shader), and near the ground no step is shorter than 4 m, because the map has a height only every 8. Through a gun's sight, where every
+  ray skims over the ground, that took a third (NORMAL) and two fifths (MEDIUM) of the time away, and less land is missing than before.
+- The NVIDIA driver (620.73) can crash while it builds the land's shader (always at the same place in libnvidia-gpucomp). Forms that did it: a ray's exact meeting with four trees
+  inside the walk, a textureGather there, `LEAPS` with HEAVY's numbers. So HEAVY has the older walk (look.gd takes `LEAPS` out). After a change there start the game at all three
+  levels. Twice it came in the middle of a long test, and never again in the same place: why is not known.
 - Whatever drifts for ever (`cloud_off`) has to wrap at the size it is drawn at, or it jumps once an hour.
 - Whether a village's house stands is asked once, at its middle (`stands` in the shader = `World.house`), never where the ray happens to be: houses at a
   village's edge were drawn as torn halves that no bomb could hit. Nearer than `WALL_T` a ray meets the walls exactly (`free_way`); `look_house.tscn` compares it
@@ -315,7 +319,8 @@ than without the exact house walls. Test flights in storm, fog and night on NORM
 The new look, same chip, flat out, six frozen moments (`look_moments`), before and after: NORMAL at 640 x 400 0.28 and 0.27 ms (four of them: city and night cheaper, coast and jungle 2 percent
 dearer), MEDIUM at 1280 x 720 0.67 and 0.71, HEAVY at 3440 x 1440 4.2 and 4.5. On a Steam Deck, the six moments: NORMAL 3.8 and 4.1 ms, MEDIUM 9.0 and 9.7 (a big blast close by
 11.1 and 12.9); whole flights, three missions twice each: NORMAL 2.97 and 2.97, MEDIUM 9.90 and 9.78.
-At a coast gun the careful version of the land costs more, 0.66 and 0.86 ms on MEDIUM (`--only gun`). That was not measured on a Steam Deck.
+A battle at a coast gun, mostly through its sight, 60 s: NORMAL 0.56 before and 0.58 now, MEDIUM 2.19 and 1.56 (same chip). On a Steam Deck only the version before `LEAPS` was
+measured: NORMAL 7.8 (1.7) and 10.7 ms, MEDIUM 30 and 40, far too much for it. Everything joined there: NORMAL battleship 2.4, COBRA over the city 3.9, OSPREY 3.4.
 The helicopters and OSPREY, same chip, flat out, the same mission over the city at 1280 x 800 (MERLIN beside them): NORMAL 0.27 to 0.28 ms a frame (0.23), MEDIUM 0.66 to 0.71
 (0.69), HEAVY 1.09 to 1.17 (1.03). They fly lower and slower, so they see more of the city. The veil of the blades first cost 0.11 ms on MEDIUM because it worked out the haze for
 every pixel; now it does that at its corners and costs nothing that can be measured. Not measured on a Deck.
