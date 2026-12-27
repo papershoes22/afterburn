@@ -404,6 +404,13 @@ func _tilts() -> bool:
 				step_t = 1.0
 			return false
 		var f := Vector3(me.ahead().x, 0, me.ahead().z).normalized()      # up, and the rotors over, a step at a time
+		if not Snd.easy() and not me.bare:            # one button, and the computer does the rest
+			if me.low > 28.0 and me.hop == 1 and step_t <= 0.0:
+				p.flaps = -1
+				step_t = 1.0
+			p.more = 1.0 if me.hop == 1 else 0.0
+			p.steer = Vector2.ZERO
+			return true
 		if me.low > 28.0 and step_t <= 0.0 and not Snd.easy() and me.speed > [0.0, 60.0, 40.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:
 			p.flaps = -1
 			step_t = 2.2
@@ -415,7 +422,10 @@ func _tilts() -> bool:
 	if far > 2600.0 and me.nozzle_to < 0.1:
 		return false
 	# ---- home: slow down, the rotors up a step at a time as the speed allows, and over the field like a helicopter
-	if not Snd.easy() and step_t <= 0.0 and me.nozzle_to < 0.9 and me.speed < [100.0, 78.0, 58.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:
+	if not Snd.easy() and not me.bare and me.hop != 1 and step_t <= 0.0 and me.wheels == false and far < 60.0 + me.speed * 6.5:
+		p.flaps = 1
+		step_t = 2.0
+	elif me.bare and step_t <= 0.0 and me.nozzle_to < 0.9 and me.speed < [100.0, 78.0, 58.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:
 		p.flaps = 1
 		step_t = 2.2
 	if not me.gear_out and me.ias * 3.6 < float(g.plane.wheels) * 0.96 and step_t <= 0.0:
@@ -436,6 +446,17 @@ func _tilts() -> bool:
 		p.brake = me.speed > 70.0
 		if Snd.easy():
 			p.more = 0.0
+		return true
+	if not Snd.easy() and not me.bare and me.hop_in:  # the stick is how fast ahead, the pedals (or the circle) turn it, and let go it stands
+		var turn := _turn_to(there.normalized()) if there.length() > 30.0 else 0.0
+		var y := clampf(v / 30.0, 0.0, 1.0) if absf(turn) < 0.5 else 0.0
+		p.steer = Vector2(0.0, -y if g.hovers() or not Snd.aims() or Snd.opt.invert else y)
+		p.rudder = clampf(turn * 1.3, -1.0, 1.0)
+		if Snd.aims() and not g.hovers():
+			p.rudder = 0.0
+			b._mouse(g, g.aim.yaw, g.aim.pitch, (there if there.length() > 30.0 else f).normalized(), 0.35 + 0.13 * float(Snd.opt.aim_speed), 0.12)
+		p.more = clampf(up / 10.0, 0.0, 1.0)
+		p.less = clampf(-up / 6.0, 0.35, 1.0) if up < -0.2 else 0.0      # (a key is all or nothing: less than a third doesn't count)
 		return true
 	_lean(there.normalized() if there.length() > 30.0 else f, clampf((on - v) * 0.035, -0.55, 0.45) if absf(on - v) > 1.5 else 0.0, true)
 	if Snd.easy():

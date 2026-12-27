@@ -80,17 +80,24 @@ var mouse := Vector2.ZERO          # where the mouse has turned the head
 var mouse_t := 0.0
 var mouse_now := Vector2.ZERO      # how far it has moved since the last frame
 var wheel := 0.0                   # ... and its wheel
+static var hovering := false      # both sticks are a hovering jump jet's (key)
+var how_was := ""                 # what the sticks meant a moment ago (Game.grip),
+var calm_l := true                # and whether he has let go of them since
+var calm_r := true
 var foot := 0.0                   # the rudder pedals: keys are all or nothing, feet are not
 var here := true                  # our window is the one he is looking at
 var held_for := {}                # buttons with two jobs (_tap_or_hold): how long they have been down
 
 
 static func key(what: String) -> String:
-	if Snd.both():                                    # a helicopter with both sticks
+	if Snd.both() or hovering:                        # a helicopter with both sticks, or something that stands on its engine
 		var its := {"head": "DPAD DOWN, R STICK", "boost": "L STICK UP", "less": "L STICK DOWN", "power": "L STICK UP DOWN", "rudder": "L STICK < >", "bank": "R STICK < >",
 			"climb": "R STICK BACK", "dive": "R STICK AWAY", "steer": "RIGHT STICK", "seat": "DPAD UP", "brake": "L1"}
 		if Snd.opt.pull:
 			its.merge({"boost": "R2", "less": "L2", "power": "R2  L2", "fire": "R1", "zoom": "L1", "rocket": "Y", "view": "R3", "brake": "L3"}, true)
+		if hovering:
+			its.seat = "L3"
+			its.head = "B + R STICK"
 		if its.has(what):
 			return its[what]
 	if what == "head":
@@ -567,14 +574,37 @@ func _pulled(axis: JoyAxis, a: String) -> float:
 	return pow(v, 1.3)
 
 
+## Back from the hover to the wing: what he still holds counts for nothing until he has let go of it once.
+func _let_go(p: Dictionary) -> void:
+	calm_l = calm_l or _raw(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y).length() < 0.2
+	calm_r = calm_r or _raw(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y).length() < 0.2
+	if not calm_l:
+		p.steer = Vector2.ZERO
+		p.more = 0.0
+		p.less = 0.0
+	if not calm_r:
+		p.aim = Vector2.ZERO
+		p.head = Vector2.ZERO
+		p.rudder = 0.0
+		foot = 0.0
+
+
 ## A helicopter with both sticks (rotor.gd). Left: the lever, and the tail. Right: the nose (away is down, whatever STICK UP says), and the lean.
 ## With Snd.opt.pull the triggers are the lever: rockets and zoom move to the bumpers, the missile to Y, the view to R3, stopping to L3.
-func _both(p: Dictionary) -> void:
+## jet: a jump jet, standing on its engine: the same two sticks, but its own buttons.
+func _both(p: Dictionary, jet: bool) -> void:
 	var stick := _raw(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	var other := _raw(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	calm_l = calm_l or stick.length() < 0.2           # (what he still holds from flying means something else here: let go once)
+	calm_r = calm_r or other.length() < 0.2
+	if not calm_l:
+		stick = Vector2.ZERO
+	if not calm_r:
+		other = Vector2.ZERO
 	if Snd.opt.pull:
 		stick.y = 0.0
 	var l := apart(stick, Vector2(1.7, 1.3))
-	var r := apart(_raw(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y), Vector2(1.7, 1.7))
+	var r := apart(other, Vector2(1.7, 1.7))
 	p.more = maxf(l.y, 0.0)
 	p.less = maxf(-l.y, 0.0)
 	if Snd.opt.pull:
@@ -582,15 +612,15 @@ func _both(p: Dictionary) -> void:
 		p.less = _pulled(JOY_AXIS_TRIGGER_LEFT, "left_trigger")
 		p.fire = Press.on("rocket")
 		p.zoom = Press.on("left_bumper")
-		p.brake = Press.on("seat")
+		p.brake = Press.on("seat") and not jet
 		p.rocket = Press.hit("view")
-		p.release = false
+		p.release = jet and Press.on("view")
 	p.rudder = l.x
 	foot = l.x
-	var looks := Press.on("flap_down") and not game.spy.on      # the right stick turns his head instead
+	var looks := (Press.on("flap_down") if not jet else Press.on("look")) and not game.spy.on      # the right stick turns his head instead
 	p.head = _right() if looks else Vector2.ZERO
 	p.steer = Vector2(r.x, -r.y) if not looks and not game.spy.on else Vector2.ZERO
-	if game.spy.on:
+	if game.spy.on or jet:
 		return
 	p.flaps = 0
 	p.roll = p.roll or Press.hit("swap_back")         # flares, without letting go of the right stick
@@ -652,7 +682,7 @@ func _process(dt: float) -> void:
 	elif Press.hit("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
 	var back := _tap_or_hold("gear_or_map", dt)
-	var eyes := _tap_or_hold("view" if not Snd.opt.pull or game.grip() != "both" else "stick", dt)
+	var eyes := _tap_or_hold("view" if not Snd.opt.pull or not game.grip() in ["both", "hover"] else "stick", dt)
 	if (back == 2 or Press.hit("map")) and not screens.up and not paused and game.state == "fly" and fade < 0.5:
 		look_at_map()
 	if not paused:
@@ -700,9 +730,16 @@ func _process(dt: float) -> void:
 		p.release = live and Press.on("rocket")
 		p.head = _head(dt) if live else Vector2.ZERO
 		p.rudder = foot if live else 0.0
-		if live and how == "both":
-			_both(p)
-		if live and Press.hit("stick") and game.state == "fly" and how != "both":
+		if (how == "hover") != (how_was == "hover"):   # the sticks have just changed their meaning
+			calm_l = false
+			calm_r = false
+		how_was = how
+		hovering = how == "hover"
+		if live and how in ["both", "hover"]:
+			_both(p, how == "hover")
+		elif not (calm_l and calm_r):
+			_let_go(p)
+		if live and Press.hit("stick") and game.state == "fly" and not how in ["both", "hover"]:
 			if how == "point":
 				game.aim.look_at_dir(-game.player.att.z)      # the circle back on the nose
 				Snd.play("tick", -6.0)

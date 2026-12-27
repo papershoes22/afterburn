@@ -105,6 +105,8 @@ func _put(dt: float) -> void:
 	p.face((astern + Vector3.UP * 0.10 * smoothstep(1.6, 3.2, t)).normalized())
 	if dt > 0.0:
 		p.vel = (at - was) / dt
+	p.hop = 0
+	p.hop_in = false
 	p.nozzle_to = 0.0
 	p.nozzle = 1.0 - smoothstep(1.5, 3.3, t)
 	p.gear = 1.0 - smoothstep(1.2, 2.6, t)
@@ -184,6 +186,9 @@ func _fly_to(at: Vector3, dt: float, slow: float) -> void:
 	p.frame = now
 	p.bank = lerpf(p.bank, clampf(turn * 0.9, -0.9, 0.9) * (1.0 - slow), 1.0 - exp(-4.0 * dt))
 	p.att = now * Basis(Vector3.BACK, p.bank)
+	p.hop = 0
+	p.hop_in = false
+	p.nozzle_to = 0.0
 	p.nozzle = slow
 	p.gear = slow
 	p.thrust = lerpf(0.5, 0.9, slow)

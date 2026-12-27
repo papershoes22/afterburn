@@ -41,6 +41,14 @@ var guide := Vector3.FORWARD
 var pedal := 0.0                  # what the instructor does with the rudder
 var notch := 0                    # the flap lever: 0 up, 1 combat, 2 take-off, 3 landing
 var nozzle_to := 0.0              # where the nozzles should point: 0 back .. 1 down
+# ---- one button to the hover and one back (hands.gd: _hop_keys). A computer turns the nozzles, brakes, and keeps the height all the way
+var hop := 0                      # 0 = nobody asked, 1 = to the hover, and stay there, 2 = off again, until the wing carries it
+var hop_in := false               # it stands on its engine: the sticks mean something else now
+var hop_h := 0.0                  # the height it keeps
+var hop_up := 0.0                 # what his hand says: so fast up or down (m/s)
+var hop_stop := false             # and the button that only says stop
+var hop_by := Vector3.ZERO        # it stands still against this (a ship that sails)
+var dry := 0.0                    # what the engine gives without water in it
 
 # what the machine can do (set_wings)
 var gmax := 10.0
@@ -142,6 +150,7 @@ func set_wings(d: Dictionary) -> void:
 	grip = gmax * G / (0.6125 * float(d.corner) * float(d.corner))
 	mil = d.mil
 	burn = d.burn
+	dry = 0.0
 	ram = d.ram
 	pk = d.pk
 	roll_rate = d.roll
@@ -198,6 +207,8 @@ func _air_step(dt: float) -> void:
 	aoa = atan2(-wind.y, maxf(-wind.z, 0.01) if speed > 25.0 else 25.0)
 	slip = atan2(wind.x, maxf(absf(wind.z), 25.0))
 	_surfaces(dt)
+	if jump:
+		_water()
 	var hold := q * grip * (1.0 - 0.32 * smoothstep(0.95, 1.5, mach)) * more_lift()       # the most this air can push on the wing
 	if wheels:
 		foot_off = 0.0
@@ -211,8 +222,10 @@ func _air_step(dt: float) -> void:
 	var held_up := thrust * burn * breath(thick) * sin(tilt)
 	gee = (lift + held_up) / G
 	hover = smoothstep(0.30, 0.75, nozzle) * (1.0 - smoothstep(45.0, 95.0, speed)) * clampf(thrust * 1.8, 0.0, 1.0)
+	if hops():                                        # (its small jets work as soon as the nozzles are a little down)
+		hover = smoothstep(0.12, 0.35, nozzle) * (1.0 - smoothstep(45.0, 95.0, speed))
 	firm = clampf(q / 3000.0, 0.0, 1.0)               # how firmly the air holds the tail
-	stalled = (absf(x) > 1.04 or q < 1300.0 and not (pods and held_up + hold > G)) and hover < 0.4 and not (rocket and h > 15000.0)
+	stalled = (absf(x) > 1.04 or q < 1300.0 and not (pods and held_up + hold > G)) and hover < 0.4 and not (rocket and h > 15000.0) and not hops()
 	# ---- the hands
 	var down := att.inverse() * Vector3.DOWN
 	var by_foot := rudder if not auto else 0.0
@@ -231,6 +244,14 @@ func _air_step(dt: float) -> void:
 		else:
 			cmd = _by_hand()
 		steer = steer.lerp(Vector2(cmd.x, clampf((cmd.y - 1.0) / (gmax - 1.0), -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
+		if hops():
+			var tilts := atan2(att.x.y, att.y.y)
+			if cmd.x * -tilts > 0.0:                      # no further than 40 degrees: more it couldn't carry
+				cmd.x *= clampf((0.70 - absf(tilts)) / 0.25, 0.0, 1.0)
+			if not auto and not guided and absf(stick.y) > 0.02:      # he pulls: then that is the height from now on
+				hop_h = h
+			else:
+				cmd.y = (G + clampf((hop_h - h) * 0.6 - vel.y * 1.8, -3.0, 5.0)) / G / maxf(att.y.y, 0.5)
 		var pull := cmd.y - held_up / G                # what the engine carries the wing doesn't have to
 		x_want = clampf(pull * G / maxf(hold, 1.0), -0.62, 1.0 if hold > pull * G * 0.92 or pull < gmax * 0.8 else _steepest())
 		if rocket and mach > 1.4 and hold < gmax * G * 1.5 and not (stick.y != 0.0 and not auto):       # so little air: the nose goes where it is pointed, not along the path
@@ -286,6 +307,8 @@ func _air_step(dt: float) -> void:
 	# ---- add it all up
 	var rise := (att.y - way * att.y.dot(way)).normalized()
 	var push_all := rise * lift - way * drag + (att.y * sin(tilt) - att.z * cos(tilt)) * thrust * most - att.x * slip * side_k + Vector3.DOWN * G
+	if hop == 1 and hops():                           # (and it brakes a little harder than the air alone would)
+		push_all -= way * 4.0 * smoothstep(12.0, 30.0, (vel - hop_by).length())
 	vel += push_all * dt
 	position += vel * dt
 	speed = vel.length()
@@ -335,6 +358,95 @@ func _small_jets() -> Vector3:
 	return Vector3(s.y * 0.6, -foot * 0.6, -s.x * 1.2)
 
 
+# ---------------------------------------------------------------- one button to the hover
+
+const WATER := 1.15               # with its nozzles down and a computer along the engine gives so much more (the real Harrier sprays water into it)
+const GOES := [30.0, 10.0, 12.5]  # standing on its engine: ahead, back, to the side (m/s)
+const TURNS := 1.22               # ... and round (rad/s)
+const STOPS := 3.8                # so hard it brakes there (m/s2)
+
+
+func to_hover() -> void:
+	hop = 1
+	hop_h = position.y
+	hop_up = 0.0
+
+
+func to_wing() -> void:
+	hop = 2
+	hop_h = position.y
+	hop_up = 0.0
+	brake = false
+
+
+## Is a computer working the nozzles?
+func hops() -> bool:
+	return hop > 0 and (auto or not bare)
+
+
+## Could it stand in this air at all? (Standing: big rotors bite less while it is still fast.)
+func can_stand() -> bool:
+	return (dry if dry > 0.0 else mil) * WATER * pow(air(position.y), 0.72) > G * 1.02
+
+
+## The sticks of the hover. Simple steering, and whoever keeps it there for a gunner: the engine says how fast ahead, the stick turns it.
+func _hop_hands() -> Vector2:
+	if hop_stop and not auto:
+		return Vector2.ZERO
+	return Vector2(0.0, -push if hop == 1 else 0.0) if auto else stick
+
+
+func _water() -> void:
+	if dry == 0.0:
+		dry = mil
+	var now := dry * lerpf(1.0, WATER, smoothstep(0.30, 0.55, nozzle) if auto or not bare else 0.0)
+	thrust *= burn / now
+	mil = now
+	burn = now
+
+
+## Where the computer wants the nozzles. To the hover: brake out, and as soon as the air allows it straight down and a little past that. The engine
+## carries, the wing is left nothing to do: that is what stops it. Off again: as far back as the wing can already carry, never further.
+func _nozzles_by_button() -> float:
+	var v := (vel - hop_by).length()
+	if hop == 1:
+		lever = 0.0
+		brake = v > 16.7
+		if speed > (125.0 if not pods else 80.0):
+			return 0.0
+		if hop_in and _hop_hands().y < -0.05:         # he wants ahead: they push along a little, instead of braking
+			return lerpf(0.918, 0.80, -_hop_hands().y)
+		return lerpf(0.918, 1.0, smoothstep(1.0, 8.0, (vel - hop_by).dot(Vector3(-att.z.x, 0, -att.z.z).normalized())))
+	lever = 1.0
+	var carries := minf(0.6125 * air(position.y) * speed * speed * grip * more_lift() * 0.80, G * 1.05)
+	if carries > G:
+		if nozzle < 0.02:                             # that was it
+			hop = 0
+			lever = lever_for(maxf(speed, cruise))
+		return 0.0
+	var up := 2.0 if low < 25.0 or position.y < hop_h + 5.0 else 0.0
+	return minf(asin(clampf((G + (up - vel.y) * 1.2 - carries) / (mil * breath(air(position.y))), 0.0, 1.0)), 1.19) / NOZZLE
+
+
+## Standing on its engine with a computer along: like a helicopter that levels itself (rotor.gd), but the stick is a speed, because no air would end it.
+## Let go and it stops within a few metres. Small jets of air turn it: no tail that swings on. It never leans further than it can still carry itself.
+func _stands(s: Vector2, by: float) -> Vector3:
+	var f := Vector3(-att.z.x, 0, -att.z.z).normalized()
+	var v := vel - hop_by
+	var on := v.dot(f)
+	var aside := v.dot(f.cross(Vector3.UP))
+	var nose := asin(clampf(-att.z.y, -1.0, 1.0))
+	var tilt := atan2(att.x.y, att.y.y)
+	var most := minf(acos(clampf(G * 1.03 / (mil * breath(air(position.y))), 0.80, 1.0)), 0.35)
+	var ahead_by := clampf((-s.y * (float(GOES[0]) if s.y < 0.0 else float(GOES[1])) - on) * 0.9, -STOPS, STOPS) if hop == 1 else 0.0      # (off again: nothing holds it back)
+	var side_by := clampf((s.x * float(GOES[2]) - aside) * 0.9, -STOPS, STOPS)
+	var backs := G * tan(clampf(nozzle * NOZZLE - PI * 0.5, 0.0, 0.2)) if hop == 1 else 0.0      # (what the nozzles brake)
+	var nose_to := clampf(-atan((ahead_by + backs) / G), -most, most)
+	var bank_to := clampf(atan(side_by / G), -most, most)
+	var turn := by * TURNS + G * tan(clampf(-tilt, -0.7, 0.7)) / maxf(on, 14.0) * smoothstep(14.0, 28.0, on)
+	return Vector3(clampf((nose_to - nose) * 4.2, -1.1, 1.1), -clampf(turn, -1.4, 1.4), clampf((-bank_to - tilt) * 4.5, -1.7, 1.7))
+
+
 ## Wheels, flaps, wings and nozzles need time to get where the levers say.
 func _surfaces(dt: float) -> void:
 	gear = move_toward(gear, 1.0 if gear_out else 0.0, dt * 0.6)
@@ -342,6 +454,8 @@ func _surfaces(dt: float) -> void:
 		notch = 0
 		if pods and (wheels or low < 14.0 and gear > 0.5):      # their blades would strike the ground
 			nozzle_to = maxf(nozzle_to, 0.612)
+		if hops() and not wheels:
+			nozzle_to = _nozzles_by_button()
 		nozzle = move_toward(nozzle, nozzle_to, dt * (0.75 if not pods else 0.19))
 		flap = clampf(nozzle * 1.6, 0.0, 1.0)
 	else:
@@ -387,10 +501,15 @@ func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) ->
 				keep = 0.0
 			give = maxf(give, clampf(drag + G * way.y + (keep - speed) * 0.35, 0.0, mil * b))
 		rpm = lerpf(rpm, clampf(give / maxf(mil * b, 0.01), 0.0, 1.0), 1.0 - exp(-3.0 * dt))
-	var stands := smoothstep(0.15, 0.45, nozzle) * (1.0 - smoothstep(60.0, 110.0, speed))
-	if stands > 0.0 and not (bare and not auto):      # the computer keeps the height; the lever says up or down
+	var stands := smoothstep(0.15, 0.45, nozzle) * (1.0 - smoothstep(60.0, 110.0, speed) if not hops() or hop == 2 else 1.0)
+	if hops() and hop == 2:                           # all it has: the nozzles see to it that it carries
+		give = mil * b
+	elif stands > 0.0 and not (bare and not auto):    # the computer keeps the height; the lever says up or down
 		var up := climb_wish()
-		var need := (G + (up - vel.y) * 1.2 - lift * att.y.y) / maxf(sin(nozzle * NOZZLE) * att.y.y, 0.3)
+		var by_wing := lift * att.y.y
+		if hops():
+			by_wing = minf(by_wing, 0.0) + maxf(by_wing - 4.0, 0.0)
+		var need := (G + (up - vel.y) * (1.2 if not hop_in else 2.2) - by_wing) / maxf(sin(nozzle * NOZZLE) * att.y.y, 0.3)
 		if pods and auto and not by_lever:            # (tipped forward they have to pull it on as well, or it never gets fast enough for its wing)
 			need = maxf(need, push * mil * b * (1.0 - smoothstep(0.70, 0.88, nozzle)))
 		give = lerpf(give, clampf(need, 0.0, mil * b), stands)
@@ -399,6 +518,13 @@ func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) ->
 
 ## Standing on the engine: how fast we want to go up, in m/s. The middle of the lever's way holds the height.
 func climb_wish() -> float:
+	if hops():
+		var hand := want.y * 11.0 if auto else hop_up
+		if absf(hand) > 0.15:
+			hop_h = position.y + vel.y * (0.53 if hop_in else 0.8)      # (where it comes to rest when he lets go)
+		else:
+			hand = clampf((hop_h - position.y) * (0.8 if not hop_in else 1.1), -3.0, 4.0)
+		return maxf(hand, -1.4 - maxf(low, 0.0) * 0.14)
 	var up := want.y * 11.0 if auto else 0.0          # simple: the stick says up or down, the throttle is for getting on
 	if pods and auto and not by_lever and push > 0.05 and low < 30.0:      # (first of all off the ground)
 		up = maxf(up, 7.0 * push)
@@ -412,6 +538,8 @@ func _on_the_jet(by_foot: float) -> Vector3:
 	var s := want if auto else stick
 	if bare and not auto:
 		return Vector3(s.y * 0.9, -by_foot * 0.9, -s.x * 1.4)
+	if hop > 0:
+		return _stands(_hop_hands(), by_foot if not auto else want.x)
 	var f := Vector3(-att.z.x, 0, -att.z.z).normalized()
 	var on := vel.dot(f)
 	var aside := vel.dot(f.cross(Vector3.UP))

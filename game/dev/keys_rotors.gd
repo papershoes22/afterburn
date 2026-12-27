@@ -298,6 +298,35 @@ func _goes_with() -> void:
 		check("until it has burnt out: %s" % [s.report.map(func(q: Array) -> String: return q[0])], s.dart == null and not s.report.is_empty())
 		put("look", false)
 		await wait(0.3)
+	for i in 6:                                       # a bomb, while a missile is still on its way: the picture belongs to the bomb
+		if g.arm == "bomb":
+			break
+		await tap("swap")
+	_put_up(g.player, 180.0)
+	g.player.position.y = maxf(World.solid_y(g.player.position.x, g.player.position.z), 0.0) + 700.0
+	await wait(0.2)
+	g.arm = "missile"
+	await tap("rocket")
+	g.arm = "bomb"
+	await tap("rocket")
+	check("a missile and then a bomb are on their way", s.dart != null and s.drops.size() > 0)
+	put("look", true)
+	await wait(0.5)
+	check("the camera goes with the bomb", s.watching and not s.with_dart and s.eye != null)
+	for i in 200:
+		if s.dart == null:
+			break
+		await wait(0.05)
+	await wait(0.2)
+	check("the missile has burnt out, and the picture is still the bomb's", s.dart == null and s.watching and (s.eye != null or s.hit_kind in Bomb.KINDS))
+	for i in 200:
+		if s.drops.is_empty():
+			break
+		await wait(0.05)
+	await wait(0.4)
+	check("and shows where it came down", s.watching and s.hit_kind in Bomb.KINDS and s.hit_age < 3.0)
+	put("look", false)
+	await wait(0.3)
 	Snd.opt.steer = 1
 	alone = true
 
@@ -682,14 +711,28 @@ func _doors() -> void:
 	check("and back to the pilot", g.seats.at == "pilot")
 
 
+func _up_now(secs: float) -> void:
+	if g_hovers():
+		lean("up", true)
+	else:
+		put("boost", true)
+	await wait(secs)
+	if g_hovers():
+		lean("up", false)
+	else:
+		put("boost", false)
+
+
+func g_hovers() -> bool:
+	return m.game.hovers()
+
+
 func _tilts() -> void:
 	await _take("osprey", 420.0)
 	var g := m.game
 	var p := g.player
-	for i in 3:
-		await tap("flap_down")
-	check("OSPREY: three steps, and the rotors point up", p.nozzle_to > 0.9)
-	p.lever = 0.5
+	await tap("flap_down")
+	check("OSPREY: one tap, and the computer turns the rotors up", p.hop == 1)
 	for i in 300:
 		await wait(0.1)
 		if p.speed < 4.0 and p.nozzle > 0.9:
@@ -697,12 +740,10 @@ func _tilts() -> void:
 	await wait(2.0)
 	check("it stands in the air (%.1f m/s)" % p.speed, p.speed < 5.0 and p.hover > 0.9)
 	await shot("osprey_stands")
-	put("boost", true)
-	await wait(1.4)
-	put("boost", false)
 	var at := p.position
-	await wait(2.0)
-	check("more engine: up", p.position.y > at.y + 5.0)
+	await _up_now(1.6)
+	await wait(1.0)
+	check("up", p.position.y > at.y + 5.0)
 	for id: String in ["belly", "tail"]:
 		await tap("seat")
 		await wait(0.6)
@@ -721,19 +762,19 @@ func _tilts() -> void:
 	await tap("fire")
 	check("and fire at will", not g.crew.hold)
 	var had := g.bombs
-	put("boost", true)
+	await _up_now(1.0)
 	await wait(1.0)
-	put("boost", false)
+	at = p.position
 	await tap("flap_up")
-	await tap("flap_up")
-	check("too slow to turn them all the way: it says so", p.nozzle_to > 0.5 and String(g.hands.line[0]).begins_with("TOO SLOW"))
-	for i in 16:
-		if p.nozzle_to < 0.05:
-			break
-		await tap("flap_up")
-		await wait(1.0)
+	check("one tap: off again", p.hop == 2)
+	await wait(2.5)
 	await shot("osprey_turns")
-	await wait(8.0)
+	for i in 200:
+		await wait(0.1)
+		if p.hop == 0:
+			break
+	check("and it has not sunk (%.0f m)" % (p.position.y - at.y), p.position.y > at.y - 15.0)
+	await wait(4.0)
 	check("rotors forward: a plane (%.0f km/h)" % (p.speed * 3.6), p.nozzle < 0.05 and p.speed > 70.0 and g.state == "fly")
 	await shot("osprey_flies")
 	for i in 3:

@@ -550,8 +550,15 @@ func _plain(c: Control, w: float, h: float) -> void:
 	Pix.text(c, Vector2(x + 69, y), str(int(g.player.speed * 3.6)), Pix.PAPER, 1, 2)
 	if g.player.mach > 0.8:
 		Pix.text(c, Vector2(x + 69, y - 14), "MACH %.2f" % g.player.mach, Pix.GOLD if g.player.mach >= 1.0 else Pix.PAPER, 1, 2)
-	Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
-	Pix.text(c, Vector2(x + 69, y + 9), str(int(g.player.position.y)), Pix.PAPER, 1, 2)
+	if g.player.hop_in and not g.player.wheels:       # standing in the air: over the ground, and up or down
+		var low := maxf(g.player.low, 0.0)
+		var v := g.player.vel.y
+		Pix.text(c, Vector2(x, y + 9), "UP", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(low), Pix.PAPER if low > 12.0 else Pix.GOLD, 1, 2)
+		Pix.text(c, Vector2(x + 69, y - 14), ("CLIMB %.0f" if v > 0.0 else "SINK %.0f") % absf(v) if absf(v) > 0.4 else "", Pix.PAPER, 1, 2)
+	else:
+		Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 9), str(int(g.player.position.y)), Pix.PAPER, 1, 2)
 	if g.plane.has("crew"):
 		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
@@ -882,7 +889,11 @@ func levers() -> Array:
 	var out := []
 	var blink := fmod(seen, 0.3) < 0.18
 	if p.jump:
-		if p.nozzle_to > 0.0 or p.nozzle > 0.02:
+		if p.hop == 1 and not p.wheels:
+			out.append(["HOVER" if p.speed < 8.0 else ("HOVER  %d KM/H" % int(p.speed * 3.6)), Pix.PAPER if p.hop_in else Pix.GOLD])
+		elif p.hop == 2:
+			out.append(["OFF AGAIN", Pix.GOLD])
+		elif p.nozzle_to > 0.0 or p.nozzle > 0.02:
 			if p.pods:
 				out.append(["ROTORS %d UP" % int(roundf(rad_to_deg(p.nozzle * Craft.NOZZLE))), Pix.PAPER if absf(p.nozzle - p.nozzle_to) < 0.01 else Pix.GOLD])
 			else:
@@ -1757,7 +1768,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		g.hint = "podfire" if g.hint in ["bomb", "gun", "missile"] else ("blades" if not Snd.both() else "bothup")
 	elif g.player.pods and g.hint == "gun":
 		g.hint = "crew"
-	if g.seats.dome() and g.hint in ["podfire", "blades", "crew", "steady", "lift", "bothup", "bothtail", "bothstop"]:
+	if g.seats.dome() and g.hint in ["podfire", "blades", "crew", "steady", "lift", "bothup", "bothtail", "bothstop", "hop", "hopin"]:
 		g.hint = "tail"
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
@@ -1797,6 +1808,8 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"chamber": "%s: ONE MORE CHAMBER  %s: ONE LESS" % [Main.key("rocket"), Main.key("less")],
 		"smalljets": "NO AIR LEFT.  %s: THE SMALL JETS TURN YOU" % (Main.key("aim") if Snd.aims() else Main.key("steer")),
 		"rudder": "PRESS THE RIGHT STICK IN: IT WORKS THE RUDDER",
+		"hop": "%s: HOVER.  %s: FLY ON" % [Main.key("flap_down"), Main.key("flap_up")],
+		"hopin": (("L STICK: UP, DOWN, TURN.  R STICK: MOVE" if not Snd.opt.pull else "R2 L2: UP, DOWN.  L STICK: TURN.  R: MOVE")) if g.hovers() else "%s: UP  %s: DOWN.  LET GO: IT STANDS" % [Main.key("boost"), Main.key("less")],
 		"jump": ("%s: NOZZLES DOWN.  HALF THROTTLE: IT HOVERS" if not g.player.pods else "%s: ROTORS UP.  HALF THROTTLE: IT HOVERS") % Main.key("flap_down"),
 		"pull": "%s: PULL UP AND FLY" % Main.key("climb") if not Snd.aims() else "%s: RAISE THE CIRCLE" % Main.key("aim"),
 		"steer": ("%s: POINT.  THE JET FLIES TO THE CIRCLE" % Main.key("aim")) if Snd.aims() else ("%s: STEER" % Main.key("steer")) if Snd.easy() else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),

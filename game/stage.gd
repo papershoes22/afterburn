@@ -131,6 +131,8 @@ var over_k := 0.0
 var sun_here := 1.0               # how much sun falls on us
 var a_lag := Basis.IDENTITY       # the chase camera's two lags
 var b_lag := Basis.IDENTITY
+var hop_k := 0.0                  # how far the camera has gone over to that of the hover, and that one
+var hop_eye := Basis.IDENTITY
 var orbit := 0.0
 var seat: Node3D
 var chute: Node3D
@@ -616,7 +618,7 @@ func shell_eye() -> ShellCam:
 
 
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera,
-## "both" = a helicopter with both sticks (rotor.gd).
+## "both" = a helicopter with both sticks (rotor.gd), "hover" = the same for something that stands on its engine (Hands._hop).
 func grip() -> String:
 	if state != "fly" or trident.has():
 		return "stick"
@@ -624,7 +626,14 @@ func grip() -> String:
 		return "gun"
 	if Snd.both() and view != "top":
 		return "both"
+	if hovers():
+		return "hover"
 	return "point" if Snd.aims() and view in ["chase", "cockpit"] else "stick"
+
+
+## Standing on its engine, and both sticks are a helicopter's.
+func hovers() -> bool:
+	return player.hop_in and Main.by_pad and int(Snd.opt.heli) < 2 and not Snd.easy() and view != "top" and seats.at == "pilot" and not strike.watching and state == "fly"
 
 
 ## The two that are made for bombing.

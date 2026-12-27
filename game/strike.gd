@@ -244,9 +244,10 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 	if not roof:
 		at.y = ground
 	var fx := g.fx
-	hit_at = at
-	hit_age = 0.0
-	hit_kind = b.kind
+	if not with_dart:                                 # (he is out there with a missile: the picture stays with that one)
+		hit_at = at
+		hit_age = 0.0
+		hit_kind = b.kind
 	if not wet:
 		g.ground.burn(at, {"iron": 24.0, "smart": 22.0, "bomblet": 9.0, "fire": 26.0, "deep": 20.0, "giant": 150.0}[b.kind], 1.0 if b.kind != "bomblet" else 0.7)
 		if b.kind != "bomblet":
@@ -387,6 +388,9 @@ func sent(o: Object, to: Foe, aim: Vector3) -> void:
 ## It is over with it: it has hit somebody, or a house, or the ground, or it has burnt out (then nothing is reported yet).
 func arrived(o: Object, at: Vector3, who: Foe) -> void:
 	if o != dart:
+		return
+	if not dart_last and not with_dart:               # he has let go of a bomb since: that is what he wants to see
+		dart = null
 		return
 	hit_kind = "missile" if o is Missile else "rocket"
 	dart = null

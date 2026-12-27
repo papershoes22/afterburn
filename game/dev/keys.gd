@@ -1700,7 +1700,20 @@ func _trident() -> void:
 	await shot("trident_results")
 
 
-## The jump jet: nozzles down, standing still, up, down, and off again.
+## Up or down in the hover: the left stick, or the keys for more and less engine.
+func _lifts(up: bool, secs: float) -> void:
+	if pad:
+		lean("up" if up else "down", true)
+	else:
+		put("boost" if up else "less", true)
+	await wait(secs)
+	if pad:
+		lean("up" if up else "down", false)
+	else:
+		put("boost" if up else "less", false)
+
+
+## The jump jet: one button to the hover, standing still, up, down, to the side, and off again.
 func _hover() -> void:
 	m.save.plane = "kingfisher"
 	m.game.plane = Planes.find("kingfisher")
@@ -1713,45 +1726,74 @@ func _hover() -> void:
 	alone = true
 	_put_up(p, 120.0)
 	p.position.y = maxf(World.solid_y(p.position.x, p.position.z) + 350.0, 700.0)
-	for i in 3:
-		await tap("flap_down")
-	check("the nozzles go down in three steps", p.nozzle_to > 0.9)
-	p.lever = 0.5
+	await tap("flap_down")
+	check("one tap: to the hover", p.hop == 1)
 	for i in 400:
 		await wait(0.1)
-		if p.speed < 5.0:
+		if p.hop_in and p.speed < 1.0:
 			break
-	check("it comes to a stop in the air", p.speed < 6.0 and p.hover > 0.9)
-	await wait(3.0)
+	check("it comes to a stop in the air, and has kept its height (%.0f m)" % (p.position.y - p.hop_h), p.speed < 1.5 and p.hover > 0.9 and absf(p.position.y - p.hop_h) < 8.0)
+	check("and the sticks are a helicopter's now", g.hovers() == pad)
+	await wait(1.0)
 	var at := p.position
 	await wait(5.0)
-	check("and hangs there (%.1f m in 5 s)" % at.distance_to(p.position), at.distance_to(p.position) < 12.0 and not p.stalled)
+	check("and hangs there (%.1f m in 5 s)" % at.distance_to(p.position), at.distance_to(p.position) < 4.0 and not p.stalled)
 	await shot("hover")
 	var f := p.ahead()
-	lean("right", true)
-	await wait(1.5)
-	lean("right", false)
-	check("the stick turns it on the spot", f.cross(p.ahead()).y < -0.4)
-	put("boost", true)
-	await wait(1.2)
-	put("boost", false)
-	at = p.position
-	await wait(3.0)
-	check("more engine: straight up", p.position.y > at.y + 8.0)
-	put("less", true)
-	await wait(1.4)
-	put("less", false)
-	at = p.position
-	await wait(2.0)
-	check("less: down", p.position.y < at.y - 4.0)
-	put("boost", true)
+	if pad:
+		lean("right", true)
+	else:
+		put("rud_right", true)
 	await wait(1.0)
-	put("boost", false)
+	if pad:
+		lean("right", false)
+	else:
+		put("rud_right", false)
+	check("%s turns it on the spot (%.1f m)" % ["the left stick" if pad else "Q and E", at.distance_to(p.position)], f.cross(p.ahead()).y < -0.4 and p.speed < 3.0)
+	await _lifts(true, 2.0)
+	check("up", p.position.y > at.y + 5.0)
+	await wait(2.5)
+	var y := p.position.y
+	await wait(2.0)
+	check("let go: it keeps that height", absf(p.position.y - y) < 1.5)
+	await _lifts(false, 1.5)
+	check("down", p.position.y < y - 4.0)
+	at = p.position
+	var side := p.ahead().cross(Vector3.UP)
+	f = p.ahead()
+	lean("right", true, LOOK if pad else STICK)
+	await wait(2.0)
+	lean("right", false, LOOK if pad else STICK)
+	check("sideways, and its nose stays", (p.position - at).dot(side) > 5.0 and f.angle_to(p.ahead()) < 0.08)
+	await wait(4.0)
+	check("let go: it stands again", p.speed < 1.5)
+	lean("up", true, LOOK if pad else STICK)          # (by keys STICK UP says what up does: here it climbs, so it leans back)
+	await wait(2.5)
+	lean("up", false, LOOK if pad else STICK)
+	check("%s" % ["the right stick away: ahead" if pad else "the arrow: back"], p.vel.dot(p.ahead()) * (1.0 if pad else -1.0) > 5.0)
+	await wait(4.0)
+	y = p.position.y
+	await tap("flap_up")
+	check("one tap: off again", p.hop == 2)
+	for i in 200:
+		await wait(0.1)
+		if p.hop == 0:
+			break
+	check("on its wing again (%.0f km/h, %.0f m lower)" % [p.speed * 3.6, y - p.position.y], p.hop == 0 and p.nozzle < 0.05 and p.speed > 45.0 and p.position.y > y - 15.0 and g.state == "fly")
+	await tap("flap_down")
+	await wait(0.6)
+	await tap("flap_up")
+	await wait(1.0)
+	check("a change of mind costs nothing", p.position.y > y - 25.0)
+	Snd.opt.steer = 2
+	await wait(0.2)
 	for i in 3:
-		await wait(2.5)
+		await tap("flap_down")
+	check("full real: three steps, by hand", p.nozzle_to > 0.9 and p.hop == 0)
+	for i in 3:
 		await tap("flap_up")
-	await wait(5.0)
-	check("nozzles back: it flies on its wing again (%.0f m/s)" % p.speed, p.speed > 80.0 and p.nozzle < 0.05 and g.state == "fly")
+	check("and three back", p.nozzle_to < 0.01)
+	Snd.opt.steer = 1
 	# down on to the runway at Haven, standing on the engine, and up again
 	p.position = g.field + Vector3(8, 60, 60)
 	p.speed = 0.0
@@ -1768,28 +1810,30 @@ func _hover() -> void:
 	await wait(0.5)
 	await tap("gear")
 	await wait(2.0)
-	put("less", true)
-	await wait(0.32)
-	put("less", false)
-	await wait(5.0)
-	await shot("hover_low")
+	check("put there with its nozzles down: the computer has it", p.hop == 1 and p.hop_in)
+	if pad:
+		lean("down", true)
+	else:
+		put("less", true)
 	for i in 200:
 		await wait(0.1)
+		if i == 45:
+			await shot("hover_low")
 		if p.wheels:
 			break
+	if pad:
+		lean("down", false)
+	else:
+		put("less", false)
 	check("a landing without a runway (%.1f m/s down)" % g.touch_v, p.wheels and g.state == "fly" and g.touch_v < 4.0)
-	put("less", true)
-	await wait(1.0)
-	put("less", false)
-	await wait(4.5)
+	await wait(5.5)
 	check("the ground crew comes", g.hull > 90.0)
-	put("boost", true)
-	await wait(2.6)
-	put("boost", false)
+	await _lifts(true, 3.0)
 	await wait(1.5)
 	check("and straight up again", not p.wheels and p.low > 3.0 and p.speed < 25.0)
 	Snd.opt.steer = 0
-	var y := p.position.y
+	await wait(0.3)                                   # (the stick means something else now: what he held before wouldn't count)
+	y = p.position.y
 	lean("up", true)
 	await wait(2.5)
 	lean("up", false)

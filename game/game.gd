@@ -274,6 +274,9 @@ func _fly(dt: float) -> void:
 		player.want = _top_stick(s)
 	elif Snd.easy():
 		player.want = s.limit_length(1.0)
+	elif player.hop_in and not player.wheels:         # standing on its engine, a computer along
+		player.auto = false
+		player.stick = hands.hop_stick(s)
 	elif Snd.aims():
 		player.auto = false
 		player.guided = not player.wheels and player.hover < 0.4
@@ -1842,15 +1845,16 @@ func rig(which: String) -> Array:
 	var turn := Basis(Vector3.UP, -head.x * 1.15) * Basis(Vector3.RIGHT, clampf(head.y, -0.9, 0.9))      # look around the jet
 	var over := over_k                                # with the bomb sight on, look over the plane at the ground
 	if Snd.aims() and state == "fly" and not player.wheels:                     # AIM: the camera looks at the circle, the jet turns in front of it
-		var e := aim.eye * turn * Basis(Vector3.RIGHT, -0.13 * over)
+		var e := aim.eye.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k)) * turn * Basis(Vector3.RIGHT, -0.13 * over)
 		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
-	var at := p + a_lag * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
+	var behind := a_lag if hop_k <= 0.0 else a_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))
+	var at := p + behind * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
 	turn = turn * Basis(Vector3.RIGHT, -0.20 * over)
 	if pad.look and is_instance_valid(mark) and not strike.watching:          # keep both of us in the picture
 		var to := (mark.position - p).normalized()
 		var from := p - to * 46.0 + Vector3.UP * 14.0
 		return [from, Basis.looking_at(mark.position - from, Vector3.UP if absf(to.y) < 0.95 else Vector3.BACK), 62.0]
-	return [at, b_lag * turn, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
+	return [at, (b_lag if hop_k <= 0.0 else b_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))) * turn, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
 
 
 func head_turn() -> Basis:
@@ -1883,6 +1887,9 @@ func _camera(dt: float) -> void:
 	if player.rotor and player.rotor.own and state == "fly":
 		a_lag = aim.behind(dt)
 		b_lag = a_lag
+	hop_k = move_toward(hop_k, 1.0 if hovers() else 0.0, dt / 0.85)
+	if hop_k > 0.0:                                   # over to a helicopter's camera, and back
+		hop_eye = aim.behind(dt)
 	var which := view
 	match state:
 		"eject": which = "eject"

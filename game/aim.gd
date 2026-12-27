@@ -45,7 +45,7 @@ func _basis() -> Basis:
 
 ## Are we flying by the circle right now?
 func on() -> bool:
-	return Snd.aims() and g.view in ["chase", "cockpit"] and g.seats.at == "pilot" and not g.strike.watching
+	return Snd.aims() and g.view in ["chase", "cockpit"] and g.seats.at == "pilot" and not g.strike.watching and not g.hovers()
 
 
 func tick(dt: float) -> void:

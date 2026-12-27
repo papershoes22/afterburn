@@ -5,7 +5,6 @@ extends Node
 ## quietly puts them away in time (assisted).
 
 const STEPS: Array[String] = ["UP", "COMBAT", "TAKE-OFF", "LANDING"]
-const ROOM: Array[float] = [55.0, 36.0, 0.0, 0.0]            # so fast the OSPREY has to be before its rotors go so far forward (m/s)
 const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and 90 degrees down
 
 var g: Game
@@ -36,6 +35,8 @@ func fresh_in_the_air() -> void:
 	p.flap = 0.0
 	p.nozzle_to = 0.0
 	p.nozzle = 0.0
+	p.hop = 0
+	p.hop_in = false
 	p.swing = 0.0
 	p.lever = p.lever_for(maxf(p.speed, p.cruise))
 	p.rpm = p.lever
@@ -57,6 +58,8 @@ func fresh_on_the_ground() -> void:
 	p.flap = Craft.NOTCH[p.notch]
 	p.bare = Snd.full()
 	p.speed = 0.0
+	p.hop = 0
+	p.hop_in = false
 	if p.pods:                                        # its rotors point up: there is no other way to stand
 		p.nozzle_to = NOZZLES[3]
 		p.nozzle = NOZZLES[3]
@@ -93,6 +96,7 @@ func work(dt: float) -> void:
 	p.bare = Snd.full()                               # (it can be changed in the pause menu)
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
+	_hop()
 	_power(dt)
 	_flap_keys(dt)
 	_wheel_keys(dt)
@@ -106,6 +110,67 @@ func say(t: String, c: Color) -> void:
 	line = g.feed.back()
 
 
+## The jump jet and the OSPREY with a computer along: is it standing on its engine now? Then the sticks are a helicopter's (Main._both, Craft._stands).
+func _hop() -> void:
+	var p := g.player
+	if not p.jump:
+		return
+	if p.bare or p.pods and Snd.easy():               # there nobody works the nozzles but he, or simple steering does it all
+		p.hop = 0
+	elif p.hop == 0 and p.nozzle_to > 0.3:            # (he has just changed over from full real, or it stands on the ground with its rotors up)
+		p.to_hover()
+	var was := p.hop_in
+	if p.hop == 1:
+		p.hop_in = p.wheels or was or p.nozzle > 0.61 and p.speed < 41.7
+	else:
+		p.hop_in = p.hop == 2 and was and p.nozzle > 0.61 and p.speed < 41.7
+	if p.hop_in and not was:
+		if p.hop == 1 and not p.wheels:
+			Snd.play("detent", -7.0, 0.9)
+			if not (Snd.opt.told as Dictionary).has("hopin"):
+				Snd.opt.told["hopin"] = true
+				g.hint = "hopin"
+				g.hint_t = 9.0
+	p.hop_by = Vector3.ZERO
+	if g.ship.on and g.ship.foe and is_instance_valid(g.ship.foe) and g.ship.foe.position.distance_to(p.position) < 170.0:      # beside her it stands still when it sails along with her
+		p.hop_by = Vector3(g.ship.foe.vel.x, 0, g.ship.foe.vel.z)
+
+
+## The sticks of whatever stands on its engine with a computer along (Craft._stands). On a pad both sticks are a helicopter's. By mouse the circle turns it
+## and nothing else does, W and S are ahead and back, A and D to the side; by keys the arrows are ahead, back and to the side, Q and E turn it.
+func hop_stick(s: Vector2) -> Vector2:
+	if g.hovers() or not Snd.aims():
+		return s
+	var l := g.player.frame.inverse() * g.aim.dir()
+	g.player.rudder = clampf(g.player.rudder + clampf(atan2(l.x, -l.z) * 1.8, -1.0, 1.0), -1.0, 1.0)
+	if Main.by_pad:                                   # (a pad, and he wants no helicopter's sticks: the circle well below the horizon is ahead, above it back)
+		var up := g.aim.pitch + 0.05
+		return Vector2(s.x, signf(up) * clampf((absf(up) - 0.10) * 2.5, 0.0, 1.0))
+	return Vector2(s.x, s.y if Snd.opt.invert else -s.y)
+
+
+## His hands on the lever while the computer has the engine: up, down, and nothing in between.
+func _hop_power() -> void:
+	var p := g.player
+	var pad := g.pad
+	var by := float(pad.more) - (float(pad.less) if pad.less > 0.3 or g.grip() == "hover" else 0.0)
+	if Snd.easy():                                    # simple: the stick is up and down, the trigger is how fast
+		by = 0.0
+	p.by_lever = not Snd.easy()
+	p.push = 0.0
+	if p.hop == 1 and p.hop_in:
+		p.hop_up = by * (10.0 if by > 0.0 else 6.0)
+		p.hop_stop = pad.brake
+		p.push = pad.more if Snd.easy() else 0.0
+	else:
+		p.hop_up = 0.0
+		p.push = 1.0 if p.hop == 2 else 0.0
+	p.brake = pad.brake and p.wheels
+	if p.wheels:
+		p.lever = 1.0 if by > 0.2 or p.push > 0.2 or Snd.easy() and p.want.y > 0.3 else 0.0
+		p.hop_h = p.position.y + 4.0
+
+
 func _power(dt: float) -> void:
 	var p := g.player
 	var pad := g.pad
@@ -117,6 +182,9 @@ func _power(dt: float) -> void:
 		return
 	if p.pods:
 		p.spun = move_toward(p.spun, 1.0, dt * 0.24)
+	if p.hop > 0:
+		_hop_power()
+		return
 	if Snd.easy():                                    # simple: hold the trigger for power, let go to cruise
 		p.by_lever = false
 		p.push = pad.more
@@ -187,7 +255,39 @@ func _turn_pods() -> void:
 	p.nozzle_to = to
 
 
-## Down: one step more; up: one step less. The jump jet turns its nozzles with the same lever, its flaps come along by themselves.
+## Down once: HOVER. Up once: FLY. The computer does the rest (Craft.to_hover, to_wing).
+func _hop_key(way: int) -> void:
+	var p := g.player
+	g.used["flaps"] = true
+	g.used["jump"] = true
+	g.used["hop"] = true
+	if way > 0:
+		if p.hop == 1:
+			say("IT DOES ALREADY.  %s: FLY" % Main.key("flap_up"), Pix.DIM)
+			return
+		if not p.can_stand():
+			say("THE AIR IS TOO THIN TO STAND IN", Pix.GOLD)
+			Snd.play("empty", -8.0)
+			return
+		p.to_hover()
+		if p.wheels:
+			p.nozzle_to = NOZZLES[3]
+		Snd.play("flaps", -5.0, 1.25)
+		say("TO THE HOVER" if not p.wheels else "NOZZLES DOWN", Pix.PAPER)
+	elif p.wheels:
+		p.hop = 0
+		p.nozzle_to = 0.0
+		Snd.play("flaps", -5.0, 1.0)
+		say("NOZZLES BACK", Pix.PAPER)
+	elif p.hop == 1:
+		p.to_wing()
+		Snd.play("flaps", -5.0, 1.0)
+		say("OFF AGAIN", Pix.PAPER)
+	else:
+		say("IT FLIES ALREADY.  %s: HOVER" % Main.key("flap_down"), Pix.DIM)
+
+
+## Down: one step more; up: one step less. In full real the jump jet turns its nozzles with the same lever, its flaps come along by themselves.
 func _flap_keys(dt: float) -> void:
 	var p := g.player
 	var way: int = g.pad.flaps
@@ -204,6 +304,10 @@ func _flap_keys(dt: float) -> void:
 	if p.pods and p.wheels and way < 0:
 		say("ROTORS STAY UP ON THE GROUND", Pix.DIM)
 		return
+	if p.jump and not p.bare:
+		if way != 0:
+			_hop_key(way)
+		return
 	if p.jump:
 		if way != 0:
 			var at := 0
@@ -211,10 +315,6 @@ func _flap_keys(dt: float) -> void:
 				if absf(NOZZLES[i] - p.nozzle_to) < 0.1:
 					at = i
 			at = clampi(at + way, 0, NOZZLES.size() - 1)
-			if p.pods and way < 0 and not p.bare and p.speed < ROOM[at]:      # (the real one has a computer for this, too: without speed the wing carries nothing)
-				say("TOO SLOW FOR THAT: %d KM/H FIRST" % int(ROOM[at] * 3.6), Pix.GOLD)
-				Snd.play("empty", -8.0)
-				return
 			p.nozzle_to = NOZZLES[at]
 			g.used["flaps"] = true
 			g.used["jump"] = true
@@ -541,8 +641,10 @@ func teach() -> void:
 	var now := ""
 	if not told.has("power"):
 		now = "power"
-	elif p.jump and not told.has("jump"):
+	elif p.jump and p.bare and not told.has("jump"):
 		now = "jump"
+	elif p.jump and not p.bare and not told.has("hop"):
+		now = "hop"
 	elif not told.has("flaps") and int(g.plane.flaps[0]) > 0 and air_time > 24.0 and p.gee > 3.5 and p.ias * 3.6 < float(g.plane.flaps[0]) and p.hold_now < p.gmax:
 		now = "flaps"
 	elif not told.has("rudder") and air_time > 45.0 and Main.by_pad and not Snd.opt.rudder and not Snd.aims():

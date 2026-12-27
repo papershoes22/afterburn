@@ -950,9 +950,9 @@ func _control_sheet(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
 	var flying := [["aim", "The circle: the jet flies to it"], ["bank", "Roll by hand"], ["boost", "More engine. It stays there. Hold it up: afterburner"], ["less", "Less engine"], ["brake", "Air brake. On the ground: wheel brakes"],
-		["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"], ["gear", "Wheels. Rolling after a landing: brake parachute"], ["zoom", "Zoom in, for a careful shot"],
+		["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these are HOVER and FLY"], ["gear", "Wheels. Rolling after a landing: brake parachute"], ["zoom", "Zoom in, for a careful shot"],
 		["head", "Look around. After a drop: bomb camera"], ["view", "The next view. Hold it: binoculars, to look far away"], ["map", "The big map: where the airfields are"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]] if Snd.aims() else [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
-		["less", "Less. Keep holding: air brake. On the ground: brakes"], ["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these turn the nozzles"],
+		["less", "Less. Keep holding: air brake. On the ground: brakes"], ["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these are HOVER and FLY"],
 		["gear", "Wheels. Rolling after a landing: brake parachute"], ["rudder", "Rudder. R3 changes the right stick over"],
 		["head", "Look around"], ["view", "The next view. Hold it: binoculars, to look far away"], ["map", "The big map: where the airfields are"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]]
 	if not Main.by_pad:
@@ -995,7 +995,7 @@ func _hovering() -> Array:
 			["steer", "Away: nose down, forward. Lean. " + ("Let go: level" if helps else "It stays so")], ["brake", "Hold: it stops by itself, and stands there"],
 			["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["zoom", "Zoom in. Tail, nose and lean get gentler"], ["next", "Pick a target. The gunners take it first"],
 			["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself. L3: back to the pilot"], ["swap_back", "Flares, like A"], ["head", "Look around"],
-			["flap_down", "OSPREY (it listens to STEERING): rotors up"], ["flap_up", "OSPREY: rotors forward, to fly like a plane"]]
+			["flap_down", "OSPREY, jump jet: HOVER, and these sticks work there"], ["flap_up", "OSPREY, jump jet: FLY, and it is a plane again"]]
 	if Snd.easy():
 		out = [["steer", "Turn it, up and down"], ["boost", "How fast. Let go: it stops and stands in the air"]]
 	elif Snd.aims():
@@ -1007,8 +1007,8 @@ func _hovering() -> Array:
 	if Snd.easy() or Snd.aims() or not Snd.full() and not Main.by_pad:      # (on a pad, and in full real, it stops by pulling its nose up)
 		out.append(["brake", "Stop"])
 	out.append_array([["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["next", "Pick a target. The gunners take it first"],
-		["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself: under the nose, at a door"], ["flap_down", "OSPREY: rotors up a step, to land and to stand"],
-		["flap_up", "OSPREY: rotors forward a step, to fly like a plane"]])
+		["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself: under the nose, at a door"], ["flap_down", "OSPREY, jump jet: HOVER. Full real: a step down"],
+		["flap_up", "OSPREY, jump jet: FLY. Full real: a step back"]])
 	return out
 
 
