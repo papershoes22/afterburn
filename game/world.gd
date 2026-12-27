@@ -111,6 +111,7 @@ static var cover_tex: ImageTexture             # forest, rock, coast, ground of 
 static var cloud_tex: ImageTexture
 static var noise_tex: ImageTexture
 static var cone_tex: ImageTexture
+static var tops_tex: ImageTexture
 static var shades := {}                       # a day's mountain shadows, read when that day first comes up
 static var home := Vector2.ZERO
 static var noise_img: Image
@@ -145,6 +146,7 @@ func _ready() -> void:
 	mat.set_shader_parameter("cloud_map", cloud_tex)
 	mat.set_shader_parameter("noise_map", noise_tex)
 	mat.set_shader_parameter("cone_map", cone_tex)
+	mat.set_shader_parameter("top_map", tops_tex)
 	mat.set_shader_parameter("home", home)
 	_lake()
 	var q := QuadMesh.new()
@@ -188,6 +190,9 @@ static func _load() -> void:
 	var ci := Image.new()
 	ci.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/cones.pix"))
 	cone_tex = ImageTexture.create_from_image(ci)
+	var ti := Image.new()
+	ti.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/tops.pix"))
+	tops_tex = ImageTexture.create_from_image(ti)
 	sites = JSON.parse_string(FileAccess.get_file_as_string("res://data/sites.json"))
 	home = Vector2(sites.field[0], sites.field[1])
 	for q: Dictionary in sites.grounds:               # (an island of the war is asked for by its name, like every other place)

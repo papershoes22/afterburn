@@ -1,9 +1,9 @@
 extends Node
-## Seven frozen moments of the game, what each costs and how steady it is in flight: res://dev/look_moments.tscn -- --look 2 --w 1280 --h 720
+## Eight frozen moments of the game, what each costs and how steady it is in flight: res://dev/look_moments.tscn -- --look 2 --w 1280 --h 720
 ## --out DIR [--only city,coast] [--calm]. AB_HZ=1000 and --disable-vsync for honest numbers. (The look of 12-26 was picked from these.)
 
 const DT := 1.0 / 60.0
-const SCENES: Array[String] = ["city", "coast", "blast", "night", "jungle", "cockpit", "gun"]
+const SCENES: Array[String] = ["city", "coast", "blast", "night", "jungle", "cockpit", "gun", "sight"]
 
 var g: Game
 var sv: SubViewport
@@ -94,7 +94,7 @@ func _stage(s: String) -> void:
 	g.begin(Sorties.FREE if town else -1)
 	pane.add_child(g.war.grade)
 	Look.spill(g.cam.environment, sv.size.y)
-	g.world.set_day({"city": "afternoon", "coast": "afternoon", "blast": "afternoon", "night": "burning", "jungle": "steam", "cockpit": "dawn", "gun": "noon"}[s])
+	g.world.set_day({"city": "afternoon", "coast": "afternoon", "blast": "afternoon", "night": "burning", "jungle": "steam", "cockpit": "dawn", "gun": "noon", "sight": "noon"}[s])
 	g.world.raise_clouds(900.0 if s != "coast" else 620.0)
 	g.state = "demo"
 	g.steps = []
@@ -120,6 +120,13 @@ func _alone(s: String) -> void:
 		"cockpit":
 			at = Cover.middle("field") + Vector3(-1500, 0, 1500)
 			head = 25.0
+		"sight":                                      # ... and through its sight, at the place where that was slowest: every ray skims over the ground
+			g.player.visible = false
+			g.world.raise_clouds(860.0)
+			g.cam.position = Vector3(15169.0, 28.94, -1228.0)
+			g.cam.rotation = Vector3(-0.008, -2.90, 0.0)
+			g.cam.fov = 13.0
+			return
 		"gun":                                        # where the crews would put their first coast gun, looking out to sea
 			var spot: Vector2 = Cover.slots("airstrip", "coast")[0]
 			var out: Vector2 = Cover.ways("airstrip")[0][0]

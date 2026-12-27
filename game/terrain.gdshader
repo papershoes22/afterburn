@@ -7,11 +7,18 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_always, fog_di
 #include "res://air.gdshaderinc"
 #include "res://war.gdshaderinc"
 
+// The walk over the land comes in two forms. LEAPS: with a map of the highest things around, across whatever is lower in one step. It is faster, and nothing gets lost;
+// NORMAL and MEDIUM take it. HEAVY takes the other one (look.gd takes this line out): built with its numbers this one makes the NVIDIA driver 620.73 crash.
+#define LEAPS
+
 uniform sampler2D world_map : filter_linear_mipmap, repeat_enable;    // height
 uniform sampler2D cover_map : filter_linear_mipmap, repeat_enable;    // forest, rock, coast (see cover), ground of a kind of its own
 uniform sampler2D cloud_map : filter_linear_mipmap, repeat_enable;    // tall, far
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cone_map : filter_linear, repeat_enable;            // how steeply land can rise from here
+#ifdef LEAPS
+uniform sampler2D top_map : filter_nearest, repeat_enable;            // the highest thing in each square of 64, 256 and 1,024 m; a: trees (80), houses (160) or both
+#endif
 uniform sampler2D shade_map : filter_linear, repeat_enable;           // up to what height the mountains hide the sun
 uniform float cloud_y = 430.0;
 uniform float cloud_tall = 1.0;
@@ -571,6 +578,27 @@ void fragment() {
 		p.y += bend * t * t;
 		float dy = d.y + 2.0 * bend * t;
 		if (dy > 0.0 && p.y > ROOF) { t = t_max + 1.0; break; }
+#ifdef LEAPS
+		// Higher than anything in this square (64, 256 or 1,024 m wide): across it in one step, or down to where the first thing could be. Low over a bay a ray
+		// crept along before, because a mountain stood behind it: through a gun's sight that was half of the whole picture's time.
+		vec2 spot = mod(p.xz, W) / 64.0;
+		vec4 tops = texelFetch(top_map, ivec2(spot), 0) * vec4(637.5, 637.5, 637.5, 255.0);
+		float wide = p.y > tops.b ? 16.0 : (p.y > tops.g ? 4.0 : 1.0);
+		vec2 to = d.xz + vec2(1e-6);
+		vec2 edge = (step(vec2(0.0), to) - fract(spot / wide)) * wide * 64.0 / to;
+		float open = CARE < 1.0 ? 1e9 : min(edge.x, edge.y) + 0.3;      // as far as this square goes
+		if (p.y > tops.r && CARE >= 1.0) {
+			float leap = min(open, dy < 0.0 ? (p.y - (wide > 8.0 ? tops.b : (wide > 2.0 ? tops.g : tops.r))) / -dy : 1e9);
+			if (leap > 12.0) {
+				last = t;
+				t += leap;
+				continue;
+			}
+			open = min(open, leap + 12.0);          // (it is about to sink below them)
+		}
+		bool grown = CARE < 1.0 || abs(tops.a - 80.0) < 40.0 || tops.a > 200.0;      // trees stand in it, or houses, or neither
+		bool built = CARE < 1.0 || tops.a > 120.0;
+#endif
 		float w = t * px_ang;
 		float lod = clamp(log2(w / 8.0), 0.0, 6.0);
 		float raw = textureLod(world_map, p.xz / W, lod).r;
@@ -604,7 +632,12 @@ void fragment() {
 				}
 				if (c.r <= 0.42) {
 					town = village(vec4(raw, c.rgb), p.xz);
+#ifdef LEAPS
+					if (near && !built) most_s = min(most_s, open);
+					else if (town || near) {              // (a step over the grass beside a village may not end behind its first house)
+#else
 					if (town || near) {                   // (a step over the grass beside a village may not end behind its first house)
+#endif
 						cl = climate(p.xz);
 						if (gap > 9.7) {
 							vec2 at;
@@ -629,15 +662,23 @@ void fragment() {
 				else woods = false;
 			}
 		}
+#ifdef LEAPS
+		if (WALKS > 0.5 && !woods && up < 20.5 && t < tree_t) most_s = min(most_s, grown ? 6.0 : open);      // low over open ground: a wood may begin before the next step ends
+#else
 		if (WALKS > 0.5 && !woods && up < 20.5 && t < tree_t && h > 5.0) {      // low over open ground: does a wood begin before the next step ends?
 			float wood = textureLod(cover_map, p.xz / W, 3.0).r;
 			most_s = min(most_s, wood < 0.012 ? 44.0 : (wood > 0.15 ? 6.0 : 12.0));
 		}
+#endif
 		if (gap < 0.0) { hit = 1; break; }
 		float cn = texelFetch(cone_map, ivec2(floor(mod(p.xz, W) / 16.0)), 0).r;
 		if (CARE < 1.0) cn = 1.0;
 		float fall = max(cn * cn * 6.0 * hl - dy, 0.004);
+#ifdef LEAPS
+		float s = min(WALKS > 0.5 ? max(gap / fall, 4.0) : gap / fall, most_s);      // (the map has a height every 8 m: between them the land is a smooth sheet)
+#else
 		float s = min(gap / fall, most_s);
+#endif
 		if (least < 1e8) s = max(s, min(up / fall, least));
 		last = t;
 		t += max(s, (0.35 + t * (woods || town ? 0.0022 : 0.0040)) * CARE * NEAT * rush);

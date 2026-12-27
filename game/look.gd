@@ -57,6 +57,9 @@ static func land_shader(anew := false, walks := false) -> Shader:
 		var with: Dictionary = ((LAND if heavy() else LAND_MEDIUM) if rich() else {}).merged(tried, true)
 		if walks:
 			with["float WALKS"] = 1.0
+		if heavy():
+			assert(code.contains("#define LEAPS\n"))
+			code = code.replace("#define LEAPS\n", "")      # (see there: the NVIDIA driver)
 		for k: String in with:
 			var at := code.find("const %s = " % k)
 			assert(at >= 0, "terrain.gdshader has no " + k)
