@@ -804,7 +804,7 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 		g.bang(q, 1.3 if s[6] > 60.0 else 0.8)
 		g.fx.debris(q, 7, 40.0, 1.6, Color(0.30, 0.30, 0.34))
 		if f == g.ship.foe:
-			g.ship.hit(float(s[6]) * 0.038, q, "shell", (s[1] as Vector3).normalized())
+			g.ship.hit(float(s[6]) * 0.034, q, "shell", (s[1] as Vector3).normalized())
 			if s[9]:
 				(s[9] as Rival).saw(0.0)
 		elif ours:
