@@ -655,7 +655,7 @@ func _turret_sight(c: Control, w: float, h: float) -> void:
 				Pix.line(c, q + Vector2(sx * (16 + i * 12), -2), q + Vector2(sx * (16 + i * 12), 2), col)
 		c.draw_rect(Rect2(q, Vector2.ONE), col)
 		_bracket(c, q, 62.0, Color(col, col.a * 0.8), 10.0)
-	var far := _range(Crew.eye_of(g, s.at), s.tail_dir())
+	var far := _how_far(Crew.eye_of(g, s.at), s.tail_dir())
 	Pix.text(c, o + Vector2(66, -4), "%d M" % int(far) if far > 0.0 else "- - -", ink)
 	Pix.text(c, o + Vector2(-66, -4), "%.0f X" % (60.0 / maxf(g.cam.fov, 1.0)) if g.cam.fov < 40.0 else "1 X", Color(ink, 0.7), 1, 2)
 	var k: Dictionary = Seats.DOMES[s.at]                     # a bar over it: how far to the side the turret is turned
@@ -692,7 +692,7 @@ func _seat_line(c: Control, w: float, h: float, t: String) -> void:
 
 
 ## How far away is what lies there: water, land or a wall. 0: only sky.
-func _range(from: Vector3, way: Vector3) -> float:
+func _how_far(from: Vector3, way: Vector3) -> float:
 	var t := 20.0
 	for i in 90:
 		var q := from + way * t
