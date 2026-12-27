@@ -1,6 +1,6 @@
 class_name ShellCam
 extends RefCounted
-## At the guns of our own island (post.gd): the camera that follows his last shell or missile while the look button is held, the way the big ships of
+## At the guns of our own island (post.gd) and of the battleship (flagship.gd): the camera that follows his last shell or missile while the look button is held, the way the big ships of
 ## other games do it, and the spotter, who calls out by how much a shell has missed. The gun goes on loading meanwhile. On a pad the right thumb
 ## holds that button, so the left stick takes the camera round, the triggers nearer and further, as with the bomb camera (strike.gd).
 
@@ -11,13 +11,14 @@ const LET_GO := 0.45              # so many seconds before the end the camera st
 const NEAR_SHIP := 900.0          # further from every ship than this nobody counts metres
 
 var g: Game
-var post: Post
+var post: Node3D                  # whose guns: Post or Flagship. Both have sits, power, hold_fire, nothing_flies and loaded_share
 var on := false
 var since := 0.0
 var asked := false                # the button has been held since before there was anything to follow
 var shell: Array = []             # his last one, as it flies (one of Post.shells); empty: none
 var ends := Vector3.ZERO          # where it comes down, if no ship is in the way ...
 var ends_in := 0.0                # ... and after how many seconds
+var full_s := 0.0                 # so many seconds it had when it left the barrel
 var rocket: Missile
 var rising := false               # ... that is still on its way
 var what := "SHELL"              # ... or "MISSILE"
@@ -48,7 +49,7 @@ var focus := Vector3.ZERO
 var zoom_was := 0.0
 
 
-func _init(game: Game, guns: Post) -> void:
+func _init(game: Game, guns: Node3D) -> void:
 	g = game
 	post = guns
 
@@ -63,8 +64,10 @@ func sent(s: Array) -> void:
 	var a: Vector3 = s[0]
 	var v: Vector3 = s[1]
 	ends_in = 0.0
-	for n in 180:
-		v += Vector3.DOWN * Craft.G * 0.05
+	full_s = s[3]
+	var fall: float = post.falls()
+	for n in 400:
+		v += Vector3.DOWN * fall * 0.05
 		a += v * 0.05
 		ends_in += 0.05
 		if a.y <= World.floor_y(a.x, a.z):
@@ -171,7 +174,7 @@ func tick(dt: float) -> void:
 	if not shell.is_empty():
 		head = shell[0]
 		speed = shell[1]
-		left = maxf(ends_in - (Post.SHELL_S - float(shell[3])), 0.0)
+		left = maxf(ends_in - (full_s - float(shell[3])), 0.0)
 		away = head.distance_to(ends)
 	elif rising:
 		var there := is_instance_valid(prey)
@@ -186,7 +189,7 @@ func tick(dt: float) -> void:
 			rising = false
 			_say("HIT" if hit else "MISSED", Pix.GOLD if hit else Pix.PAPER)
 			_over(head, prey if hit and there else null)
-	if on and (g.state != "fly" or not post.on()):
+	if on and (g.state != "fly" or not post.sits()):
 		shut()
 	_show_it()
 
@@ -219,7 +222,7 @@ func hold(dt: float) -> bool:
 			return false
 		if not flies() and hit_age > FRESH:
 			asked = true                              # (whoever holds it and fires follows that one)
-			if post.gun.type == "flak":
+			if post.nothing_flies():
 				g.say_feed("NOTHING TO FOLLOW AT A FLAK GUN", Pix.DIM)
 			Snd.play("empty", -8.0)
 			return false

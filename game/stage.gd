@@ -21,6 +21,7 @@ var spy: Spy                      # his binoculars
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
+var ship: Flagship                # the last battleship and the fight round her
 var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
 var war: War
@@ -216,6 +217,8 @@ func _ready() -> void:
 	add_child(xplane)
 	trident = Trident.new(self)
 	add_child(trident)
+	ship = Flagship.new(self)
+	add_child(ship)
 	player = _new_jet()
 	aim.reset()
 	sun_cam = SunCam.new(self)
@@ -602,7 +605,14 @@ func sight_dir() -> Vector3:
 		return beach.post.dir()
 	if player.rotor and aim.on() and (-player.att.z).angle_to(aim.dir()) < 0.75:      # (it stands level in the air, and looks down at them)
 		return aim.dir()
+	if seats.at == "ship":
+		return ship.dir()
 	return player.ahead()
+
+
+## The camera that follows a big shell: that of our island's guns, or the battleship's.
+func shell_eye() -> ShellCam:
+	return ship.eye if ship.on else beach.post.eye
 
 
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.

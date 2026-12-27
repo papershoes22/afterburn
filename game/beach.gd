@@ -582,6 +582,8 @@ func exposed() -> Array[Foe]:
 		var some := afloat()
 		if is_instance_valid(escort) and escort.alive():
 			some.append(escort)
+		if g.ship.afloat():
+			some.append(g.ship.foe)
 		return some
 	var out: Array[Foe] = []
 	for f in posts:
@@ -771,6 +773,8 @@ func _crates(dt: float) -> void:
 func reached() -> bool:
 	if rocket():
 		return g.trident.land_v > 0.0
+	if g.ship.on:
+		return g.ship.sea.over() and g.ship.sea.won()
 	if g.data.isle.has("run"):
 		return not g.convoy.ships.is_empty() and g.convoy.many("") == 0 and g.convoy.won()
 	if g.data.isle.plan == "intercept":
@@ -812,6 +816,8 @@ func report(won: bool) -> Dictionary:
 	if rocket():
 		out["up"] = g.trident.dropped
 		return out
+	if g.ship.on:
+		return g.ship.sea.report(won)
 	if isle.has("run"):
 		return g.convoy.report(won)
 	if isle.plan == "intercept":

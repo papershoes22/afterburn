@@ -257,7 +257,7 @@ func tick(dt: float) -> void:
 				left[i] = GUNS[i].clip
 				if at == "guns" and i == gun:
 					Snd.play("loaded", -8.0)
-	if g.state == "fly" and g.pad.seat and at != "post":
+	if g.state == "fly" and g.pad.seat and not at in ["post", "ship"]:
 		g.pad.seat = false
 		if not g.strike.watching:
 			swap()
@@ -651,6 +651,8 @@ func _mate(dt: float) -> void:
 func rig() -> Array:
 	if at == "post":                                  # a gun on the ground: post.gd
 		return g.beach.post.rig()
+	if at == "ship":
+		return g.ship.rig()
 	var p := g.player
 	if dome() and DOMES[at].has("mid"):
 		var k: Dictionary = DOMES[at]

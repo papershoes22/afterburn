@@ -48,6 +48,8 @@ static func give(w: Isles, o: Dictionary) -> void:
 	data.isle["gear"] = Cover.gear(w, i)
 	if plan in ["sat", "lift"]:
 		_launch(plan)
+	elif plan == "escort" and o.get("auk", false):
+		_sail(w, i)
 	elif plan in ["hunt", "escort"]:
 		_run(w, plan, i, home)
 	elif plan == "intercept":
@@ -251,6 +253,35 @@ static func _run(w: Isles, plan: String, i: int, home: int) -> void:
 		data.steps.append({"air": true})
 	data.steps.append_array([{"goal": "FLY TO THE CONVOY"}, {"trip": 4000.0}, {"run": "ours" if ours else "theirs"},
 		{"goal": "BRING THEM THROUGH" if ours else ("SHOOT DOWN THE TRANSPORTS" if air else "SINK THE SUPPLY SHIPS")}, {"through": true}, {"wait": 1.0}, {"say": "i53" if ours else "i49"}, {"land": true}, {"win": true}])
+
+
+## The same with GREAT AUK: the long way round, through the open sea next to that land. As long as BEHEMOTH is afloat it comes last.
+static func _sail(w: Isles, i: int) -> void:
+	var to := int(w.d.isles[i].route)
+	var lane: String = {"desert": "blue", "north": "ice", "jungle": "rain"}.get(w.area(i), "")
+	if lane == "":
+		lane = SeaFight.ORDER[posmod(hash([int(w.d.seed), int(w.d.day), i]), 3)]
+	var l: Dictionary = SeaFight.LANES[lane]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([int(w.d.seed), int(w.d.day), i, "sea"])
+	var deck: Array = (l.deck as Array).duplicate()
+	for k in range(deck.size() - 1, 0, -1):           # (a shuffle that belongs to the day)
+		var j := r.randi() % (k + 1)
+		var was: String = deck[k]
+		deck[k] = deck[j]
+		deck[j] = was
+	deck = deck.slice(0, 4)
+	if deck[0] == "cruiser":
+		deck.reverse()
+	if w.sky(i) != "clear":                           # (planes stay on the ground)
+		deck = deck.map(func(k: String) -> String: return {"skimmers": "subs", "divers": "destroyers"}.get(k, k))
+	data.merge({"name": "GREAT AUK TO %s" % w.title(to), "start": "air", "only": ["auk"], "best": "auk", "jets": 1, "wing": false, "par": 460, "sea": lane, "spot": [(l.mid as Vector2).x, (l.mid as Vector2).y],
+		"skill": clampf(0.30 + 0.03 * int(w.d.day) + 0.06 * (int(w.d.no) - 1), 0.3, 0.8), "brief": "GREAT AUK takes %d transports to %s, the long way round." % [5, w.title(to)]}, true)
+	data.erase("out")
+	data.isle["run"] = {"from": i, "to": to, "air": false, "n": 5, "auk": float(w.d.auk), "big": bool(w.d.big)}
+	SeaFight.plan = {"lane": lane, "sky": [data.day, data.murk, data.has("night"), {"clear": "CLEAR SKY", "storm": "STORM", "fog": "FOG"}[w.sky(i)]], "deck": deck}
+	data["steps"] = [{"s": "begin", "ships": 5, "deck": deck}, {"goal": "BRING THE CONVOY THROUGH"}, {"wait": 1.0}, {"say": "a02"}, {"wait": 2.0}, {"s": "help"}, {"s": "chosen"}, {"s": "through"},
+		{"goal": "THEY ARE THROUGH"}, {"s": "last"}, {"wait": 5.0}, {"win": true}]
 
 
 ## The big rocket, from the platforms off the shore of the launch island. In the war there is one try: whatever breaks is gone.

@@ -424,6 +424,50 @@ func word() -> void:
 	g.gun_t = 0.25
 
 
+## Everything that sounds as long as something is so: engines, wind, rain, warnings; and the spray when he skims the sea.
+func sounds(dt: float) -> void:
+	var near: bool = g.player.visible and g.state != "demo" and not g.strike.watching
+	var push := clampf((g.player.speed - 60.0) / 260.0, 0.0, 1.0)
+	if g.player.mach > 1.0 and g.view != "cockpit":       # faster than our own noise: it stays behind
+		near = false
+	if g.beach and g.beach.post.gun or g.ship.aboard():
+		near = false
+	var turns := 0.62 + 0.42 * g.player.rpm + 0.32 * push if g.player.by_lever else 0.75 + push * 0.55      # by the engine first, then by the speed
+	var turning: bool = g.plane.has("rotors") or g.plane.has("pods")
+	Snd.loop("engine", (-60.0 if turning else (-13.0 if near else (-24.0 if g.state in ["demo", "fly"] and not (g.beach and g.beach.post.gun or g.ship.aboard()) else -60.0))) + push * 2.0 + g.player.rpm * 2.5 - 1.0, turns + absf(g.player.steer.x) * 0.05)
+	if turning:
+		blades(near)
+	if g.plane.has("props"):
+		Snd.loop("props", -11.0 if near else (-20.0 if g.state == "fly" else -60.0), 0.85 + 0.25 * g.player.rpm)
+	Snd.loop("burner", -9.0 if near and g.player.boost else -60.0, 0.9 + push * 0.2)
+	var rush := clampf(0.6125 * Craft.air(g.player.position.y) * g.player.speed * g.player.speed / 60000.0, 0.0, 1.0)
+	if g.plane.has("rocket"):
+		g.xplane.sounds()
+	if g.trident.has():
+		g.trident.sounds()
+	Snd.loop("wind", -30.0 + rush * 14.0 + g.mist * 12.0 + (8.0 if g.state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
+	var falling_one: bool = g.strike.watching and g.strike.eye != null and g.strike.eye.fuse < 0.0
+	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(g.strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)
+	Snd.loop("rain", -14.0 if World.DAYS[g.world.day].has("rain") else -60.0, 1.0)
+	Snd.loop("warn", -13.0 if g.rockets_at_me() > 0 and g.state == "fly" else -60.0, 1.0)
+	Snd.loop("pull", -13.0 if g.pull_up and g.state == "fly" and not g.player.wheels else -60.0, 1.0)
+	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, g.player.gee) if g.state == "fly" and g.player.gee > 5.0 else -60.0, 1.0)
+	Snd.loop("tyres", -30.0 + 18.0 * clampf(g.player.speed / 80.0, 0.0, 1.0) if g.player.wheels and g.player.speed > 2.0 else -60.0, 0.6 + g.player.speed / 130.0)
+	Snd.loop("alarm", -19.0 if g.state == "fly" and g.hull < g.plane.hull * 0.25 else -60.0, 1.0)
+	Snd.loop("seek", -26.0 if g.state == "fly" and g.choice.ready and g.lock < 1.0 else -60.0, 1.0)
+	# spray when we skim the sea
+	g.spray_t -= dt
+	var p := g.player.position
+	if g.player.visible and p.y < 34.0 and g.spray_t <= 0.0 and World.land(p.x, p.z) < 0.0:
+		g.spray_t = 0.03
+		for side: float in [-1.0, 1.0]:
+			g.fx.puff(Vector3(p.x, 0.5, p.z) + g.player.frame.x * side * 5.0 + g.player.frame.z * 12.0, g.player.frame.x * side * 9.0 + Vector3.UP * randf_range(5, 12), 1.4, 6.0, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -6.0, 1.2)
+	if (g.player.boost or g.shake > 0.5) and g.state == "fly":
+		Snd.rumble(0.12, 0.05, 0.08)
+	if g.pad.fire and not g.jammed and g.state == "fly":
+		Snd.rumble(0.0, 0.28, 0.06)
+
+
 ## The beat of the blades and the turbines behind it. The harder they work, and the deeper it sits in its own wash, the harder they slap.
 func blades(near: bool) -> void:
 	var p := g.player

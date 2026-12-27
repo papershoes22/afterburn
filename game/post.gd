@@ -56,6 +56,24 @@ func on() -> bool:
 	return gun != null
 
 
+# ---- what the shell camera asks (and asks the battleship as well)
+
+func sits() -> bool:
+	return gun != null
+
+
+func falls() -> float:
+	return Craft.G
+
+
+func nothing_flies() -> bool:
+	return gun.type == "flak"
+
+
+func loaded_share() -> float:
+	return -1.0 if gun.type == "flak" else clampf(1.0 - wait / load_s(), 0.0, 1.0)
+
+
 ## All he could sit at now: those that stand, and have power if they need any.
 func usable() -> Array[Foe]:
 	var out: Array[Foe] = []

@@ -1,5 +1,5 @@
 class_name Models
-## The machines' meshes, read once from data/models.bin.gz, trident.bin.gz, forts.bin.gz and rotors.bin.gz (tools/models.py makes them all).
+## The machines' meshes, read once from data/models.bin.gz, trident.bin.gz, forts.bin.gz, rotors.bin.gz and dread.bin.gz (tools/models.py makes them all).
 
 static var meshes := {}
 static var _open := {}            # a shader -> the same one with OPEN
@@ -37,6 +37,7 @@ static func mesh(part: String) -> ArrayMesh:
 		_load("trident")
 		_load("forts")
 		_load("rotors")
+		_load("dread")
 	return meshes[part]
 
 

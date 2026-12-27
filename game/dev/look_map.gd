@@ -44,6 +44,13 @@ func _ready() -> void:
 	m.screens.chart.sel = 0
 	m.screens._order("send")
 	await _shot("route")
+	m.isles.d.isles[0].crates = 9
+	m.isles.d.isles[0].fuel = 5
+	m.isles.d.isles[0].route = m.isles.beside(0)[0]
+	m.isles.d.isles[m.isles.beside(0)[0]].own = Isles.OURS
+	m.screens._order("escort")
+	m.screens.sel = 1
+	await _shot("beside")
 	m.screens.chart.sel = Supply.pad(m.isles)
 	m.screens._order("rocket")
 	await _shot("load")

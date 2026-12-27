@@ -164,6 +164,15 @@ const LIST := [
 		"tips": Vector3(7.3, 0.0, 0.0), "eye": Vector3(0, 0, -45.0), "nose": 49.2, "tail": 26.0, "leg": 28.4, "legs": [], "load": {}, "blast": 100.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 27500, "lag": 1.0, "para": false, "burner": false, "cabin": "merlin", "trident": true, "special": true,
 	},
+	# ---- not a plane at all (flagship.gd; of these numbers only the hangar uses any)
+	{
+		"id": "auk", "name": "GREAT AUK", "role": "THE LAST BATTLESHIP", "size": 1.0, "hull": 100.0, "rack": 0, "reload": 9.0,
+		"text": "A museum piece until last week. Nine guns as long as a bus, and nothing in her that anybody could jam.",
+		"gmax": 1.0, "corner": 178.0, "mil": 34.0, "burn": 34.0, "top": 900.0, "ram": 0.0, "pk": 0.9, "roll": 1.0, "cruise": 15.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 1.0,
+		"tips": Vector3(17.0, 8.0, 0.0), "eye": Vector3(0, 40, -30.0), "nose": 60.0, "tail": 60.0, "leg": 0.0, "legs": [], "load": {}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 0, "vne": 66, "lag": 1.0, "para": false, "burner": false, "cabin": "merlin", "ship": true, "special": true,
+	},
 	# ---- the SR-71. The real one carried cameras and never a bomb; its brother, the YF-12, had three missiles in its belly
 	{
 		"id": "sr71", "name": "BLACKBIRD", "role": "MACH 3", "size": 1.6, "hull": 105.0, "rack": 3, "reload": 7.0,
@@ -235,7 +244,7 @@ const LIST := [
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "viper8", "hornet8", "sable8", "condor", "nightjar", "cobra", "heron", "osprey", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "viper8", "hornet8", "sable8", "condor", "nightjar", "cobra", "heron", "osprey", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident", "auk"]
 
 
 static func find(id: String) -> Dictionary:

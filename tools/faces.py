@@ -1,4 +1,4 @@
-"""The five voices on the radio, modelled in Blender and shot at 26 x 26 pixels: game/art/face_*.png."""
+"""The voices on the radio, modelled in Blender and shot at 26 x 26 pixels: game/art/face_*.png. -- NAME ... makes only these."""
 import os
 import sys
 
@@ -8,7 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cockpit as c  # noqa: E402  (mat, shoot, prism)
 
-SKIN = {'haven': ('sk1', (.80, .55, .40)), 'bishop': ('sk2', (.47, .30, .21)), 'sable': ('sk3', (.92, .76, .66)), 'ferry': ('sk4', (.86, .62, .46)), 'hammer': ('sk5', (.70, .47, .34))}
+SKIN = {'haven': ('sk1', (.80, .55, .40)), 'bishop': ('sk2', (.47, .30, .21)), 'sable': ('sk3', (.92, .76, .66)), 'ferry': ('sk4', (.86, .62, .46)), 'hammer': ('sk5', (.70, .47, .34)),
+        'marlow': ('sk6', (.90, .70, .58)), 'chief': ('sk7', (.74, .50, .38))}
 
 
 def ball(x, y, z, rx, ry, rz, m, cut=None):
@@ -128,7 +129,49 @@ def hammer():
     bust(('coat5', (.30, .33, .25)), ('strap', (.70, .62, .40)))
 
 
-for f in (haven, bishop, sable, ferry, hammer):
+def marlow():
+    """She ran the museum: grey hair pinned up, round glasses, a brass-buttoned coat out of one of her own glass cases."""
+    c.reset()
+    back(('bg6', (.12, .19, .30)))
+    grey = ('hair6', (.74, .74, .78))
+    ball(0, 14.6, -1.8, 8.0, 7.6, 7.4, grey)
+    ball(0, 22.0, -2.2, 3.6, 3.0, 3.6, grey)
+    face('marlow', SKIN['marlow'])
+    c.prism([(-6.2, 15.2), (-1.0, 17.8), (1.0, 17.8), (6.2, 15.2), (5.0, 19.8), (0, 21.0), (-5.0, 19.8)], 2.5, 6.4, grey, 1.2)
+    for s in (-1, 1):
+        c.ring(s * 2.7, 12.0, 2.15, 2.6, 7.6, 8.2, ('rim', (.34, .24, .20)), 20)
+        c.box(s * 5.9, 12.4, 1.4, .4, 4.0, 7.8, ('rim', (.34, .24, .20)), 0)
+        c.box(s * 2.6, 15.0, 2.4, .7, 6.8, 7.6, ('brow6', (.52, .52, .56)), 0)
+    c.box(0, 12.2, 1.0, .5, 7.8, 8.2, ('rim', (.34, .24, .20)), 0)
+    c.box(0, 6.9, 3.2, .9, 6.3, 7.3, ('lips6', (.66, .28, .28)), 0)
+    bust(('navy6', (.10, .16, .30)), ('brass', (.86, .66, .26)))
+    for s in (-1, 1):
+        c.box(s * 6.0, -.6, 1.6, 1.6, .6, 1.8, ('brass', (.86, .66, .26)), 0)
+
+
+def chief():
+    """The engine room: a cap that was white once, ginger beard, soot, and the furnace behind him."""
+    c.reset()
+    back(('bg7', (.34, .15, .06)))
+    face('chief', SKIN['chief'])
+    red = ('beard', (.62, .28, .10))
+    ball(0, 7.0, 1.6, 5.9, 4.6, 5.6, red)
+    c.box(0, 8.6, 6.4, 1.6, 5.4, 7.4, red, .3)
+    c.box(0, 7.0, 2.6, .8, 6.4, 7.5, ('ink7', (.22, .08, .06)), 0)
+    for s in (-1, 1):
+        ball(s * 6.2, 11.0, -.6, 1.8, 4.4, 3.8, red)
+        c.box(s * 2.6, 14.4, 2.9, 1.1, 6.8, 7.7, red, 0)
+    cap = ('cap7', (.80, .78, .72))
+    c.prism([(-8.2, 16.4), (8.2, 16.4), (8.6, 20.0), (4.0, 22.0), (-5.0, 21.4), (-8.6, 19.0)], -4, 6.8, cap, 1.6)
+    c.prism([(-6.6, 14.8), (0, 14.0), (6.6, 14.8), (6.8, 16.6), (-6.8, 16.6)], 6.0, 9.4, c.DARK, .5)
+    c.box(3.4, 9.8, 1.8, 1.0, 7.2, 7.9, ('soot', (.30, .20, .17)), 0)
+    bust(('coat7', (.26, .30, .36)), ('rag', (.72, .20, .14)))
+
+
+want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+for f in (haven, bishop, sable, ferry, hammer, marlow, chief):
+    if want and f.__name__ not in want:
+        continue
     f()
     c.shoot(os.path.join(c.ART, 'face_%s.png' % f.__name__), 26, 26, -13, -1)
 sys.exit(0)

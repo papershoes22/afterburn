@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-31 the war (30 = the X-1B, 31 = the big rocket), 32 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --sortie N (0-12 air campaign, 13-32 the war (30 = the X-1B, 31 = the big rocket, 32 = the battleship), 33 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
 ##   --sky storm | fog | clear, --with night, --dark (they come at night), --watch (to defend: no planes, and he only looks on, on the runway (beach) or at a flak gun (guns): what the coast guns' crews do alone)
@@ -58,6 +58,12 @@ func _init(main: Main) -> void:
 	fast = int(o.get("fast", "1"))
 	Snd.opt.steer = 0 if o.has("easy") else (2 if o.has("full") else (1 if o.has("stick") else 3))
 	m.save.plane = o.get("plane", "merlin")
+	if o.has("lane"):                                 # --lane blue|ice|rain  --deck cruiser,boats ...  --today 1 (which of its three skies)
+		SeaFight.draw(o.lane)
+		if o.has("today"):
+			SeaFight.plan.sky = SeaFight.LANES[o.lane].sky[int(o.today)]
+		if o.has("deck"):
+			SeaFight.plan.deck = Array((o.deck as String).split(","))
 	seed(int(o.get("seed", "7")))
 	Sorties.place = int(o.get("place", str(Sorties.place)))
 	for i in Sorties.LIST.size():
@@ -125,7 +131,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		while war.sky(at) != o.sky:
 			war.d.day = int(war.d.day) + 1
 	war.d.dark = o.has("dark")
-	_fly_order({"at": at, "plan": a[1], "with": Array((o.get("with", "") as String).split(",", false))})
+	_fly_order({"at": at, "plan": a[1], "with": Array((o.get("with", "") as String).split(",", false)), "auk": o.has("auk")})      # --auk: the escort is the battleship
 
 
 func _next_order() -> void:
@@ -274,6 +280,8 @@ func _play(g: Game, dt: float) -> void:
 			TYPE_FLOAT: p[k] = 0.0
 			TYPE_VECTOR2: p[k] = Vector2.ZERO
 			TYPE_VECTOR3: p[k] = Vector3.ZERO
+	if g.ship.on and _at_sea(g, dt * fast):
+		return
 	view_t += dt * fast
 	if o.has("head"):                                 # --head 0.4,0.1: look that way
 		var hd: PackedStringArray = (o.head as String).split(",")
@@ -313,9 +321,7 @@ func _fly_it(g: Game, dt: float) -> void:
 		p.look = fmod(g.step_t, 5.0) > 2.0            # (letting go now and then: right after a drop the same button is the bomb camera)
 	elif g.state == "fly" and (g.landing or home):
 		_land(g, dt * fast)
-	if g.state != "fly" or g.landing or home:
-		return
-	if o.has("lose"):
+	if g.state != "fly" or g.landing or home or o.has("lose"):
 		return
 	if g.seats.at in ["guns", "post"]:
 		_gunner(g, dt * fast)
@@ -445,6 +451,118 @@ func _fly_it(g: Game, dt: float) -> void:
 	for r in g.rockets:
 		if not r.mine and not r.lost and r.target == me and r.position.distance_to(me.position) < 200.0 and randf() < 0.25:
 			p.roll = true
+
+
+var swerve := 0.0                 # seconds left of a turn away from somebody's shells
+var swerve_way := 1.0
+var one_t := 0.0
+var post_t := 0.0
+
+
+## Aboard the battleship, or on the way home to her in the jump jet. (Out there he flies like everybody else.)
+func _at_sea(g: Game, dt: float) -> bool:
+	if g.ship.aboard():
+		if g.state == "fly":
+			_captain(g, dt)
+		return true
+	if g.state != "fly":
+		return false
+	if g.ship.jet.act == "out" and g.ship.jet.out_t < 45.0 and g.hull > 45.0:
+		return false
+	if g.ship.jet.act == "out":                       # enough: back to the ship
+		var off := g.ship.foe.position - g.player.position
+		g.pad.seat = off.length() < 1300.0
+		_to(g, Vector3(off.x, 0, off.z).normalized() + Vector3.UP * clampf((380.0 - g.player.position.y) / 900.0, -0.25, 0.25), 2.0)
+		_hands(g)
+	return true
+
+
+## Runs the battleship the way somebody would who has understood her: into torpedoes, out of a salvo's way, one barrel before all nine. --clumsy 0.02: a bad shot,
+## who doesn't turn either.
+func _captain(g: Game, dt: float) -> void:
+	var s := g.ship
+	var p := g.pad
+	var bad := o.has("clumsy")
+	if o.has("idle"):                                 # --idle: he only watches, and her crews do what they can
+		return
+	if not s.sea.card.is_empty() and float(s.sea.card.left) < 9.0:
+		if randf() < 0.5:
+			p.swap = true
+		else:
+			p.swap_back = true
+	var fish := s.sea.danger()
+	var turn := 0.0
+	if not fish.is_empty() and not bad:
+		var way := Vector3.ZERO
+		for q: Array in s.sea.fish:
+			if q[0] == fish[0]:
+				way = q[1]
+		var a := s.ahead().signed_angle_to(-way, Vector3.UP)
+		var b := s.ahead().signed_angle_to(way, Vector3.UP)
+		turn = -clampf((a if absf(a) < absf(b) + 0.4 else b) * 3.0, -1.0, 1.0)
+	else:
+		var hot := s.sea.rivals.any(func(r: Rival) -> bool: return r.it == s.foe and r.fix > 0.74 and r.kind != "destroyer")
+		if hot and swerve <= 0.0 and not bad:
+			swerve = 9.0
+			swerve_way = -swerve_way
+			if s.smokes > 0 and s.hull < 75.0 and s.smoke_left <= 0.0:
+				p.flaps = -1
+		if swerve > 0.0:
+			swerve -= dt
+			turn = swerve_way
+	p.steer = Vector2(turn, 0.0)
+	# ---- which post
+	post_t -= dt
+	var air := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and not f.fled and f.kind in ["air", "path"] and f.position.distance_to(s.foe.position) < 2700.0)
+	var boats := g.foes.filter(func(f: Foe) -> bool: return f.type == "stinger" and f.alive() and not f.fled and f.position.distance_to(s.foe.position) < 1900.0)
+	var big := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and f.kind == "sea" and not f.shut and f.type != "stinger")
+	var want := "flak" if not air.is_empty() or not boats.is_empty() else ("guns" if not big.is_empty() else "bridge")
+	if o.has("jet") and s.sea.age > float(o.jet) and s.jet.ready_now() and s.jet.trips < 2 and s.sea.card.is_empty() and s.sea.afloat().size() > 0:      # --jet 40: he flies himself after so many seconds
+		p.swap = true
+		return
+	if o.has("bridge"):                               # --bridge: he stays out there and gives the crews the word
+		want = "bridge"
+		g.hint_t = 0.0                                # (no big hints in the pictures)
+		s.orbit = s.orbit.lerp(Vector2(float((o.bridge as String).get_slice(",", 0)), float((o.bridge as String).get_slice(",", 1))), 0.1) if "," in str(o.bridge) else s.orbit
+		p.fire = s.set_up.count(true) == 3 and s.loads.all(func(l: Array) -> bool: return l.all(func(t: float) -> bool: return t <= 0.0))
+	if s.seat != want and post_t <= 0.0:
+		post_t = 0.6
+		p.seat = true
+		return
+	var rate := 0.35 + 0.13 * float(Snd.opt.aim_speed)
+	if bad and int(clock * 0.4) != int((clock - dt) * 0.4):
+		amiss = Vector2(randfn(0.0, float(o.clumsy)), randfn(0.0, float(o.clumsy) * 0.4))
+	match s.seat:
+		"flak":
+			var all := air if not air.is_empty() else boats
+			if all.is_empty():
+				return
+			all.sort_custom(func(a: Foe, b: Foe) -> bool: return a.position.distance_squared_to(s.foe.position) < b.position.distance_squared_to(s.foe.position))
+			var to := (g.lead_to(all[0]) + g.player.position - g.cam.position).rotated(Vector3.UP, amiss.x * 2.0)
+			_mouse(g, s.yaw, s.pitch, to, rate, 0.035 if not bad else 0.02)
+			p.fire = s.dir().angle_to(to) < 0.07 and s.heat < 0.9
+		"guns":
+			if big.is_empty():
+				return
+			var who: Foe = s.mark if is_instance_valid(s.mark) and s.mark in big else big[0]
+			for f: Foe in big:
+				if f.position.distance_to(s.foe.position) < who.position.distance_to(s.foe.position) - 900.0:
+					who = f
+			var to := (s.lead_to(who) - s.eye_at()).rotated(Vector3.UP, amiss.x)
+			p.zoom = to.length() > 1500.0
+			_mouse(g, s.yaw, s.pitch, to, rate * lerpf(1.0, 0.30 * s.steady(), g.aim.zoom), 0.03 if not bad else 0.012)
+			one_t -= dt
+			if s.dir().angle_to(to) > 0.010 + absf(amiss.x) or s.mark != who:
+				return
+			var full := 0
+			for i in 3:
+				for k in 3:
+					full += int(s.set_up[i] and float(s.loads[i][k]) <= 0.0)
+			if s.fix > 0.5 or bad:
+				p.fire = full >= (6 if absf(turn) < 0.5 else 3)
+			elif one_t <= 0.0 and full > 0:
+				one_t = 3.0
+				p.rocket = true
 
 
 var amiss := Vector2.ZERO
@@ -1018,6 +1136,8 @@ func after(dt: float) -> void:
 		m.screens._ok()
 	var t := RenderingServer.viewport_get_measured_render_time_gpu(m.sv.get_viewport_rid())
 	gpu += t
+	if o.has("log") and t > maxf(worst, 2.0):        # (which moment was it?)
+		print("AB  %6.1f dearest picture so far: %.1f ms, seat %s" % [clock, t, m.game.ship.seat if m.game.ship.aboard() else m.game.seats.at])
 	worst = maxf(worst, t)
 	cpu += m.think_ms
 	cpu_top = maxf(cpu_top, m.think_ms) if frames > 60 else 0.0
@@ -1041,6 +1161,10 @@ func after(dt: float) -> void:
 		ended = true
 		m.screens.res["hurt"] = m.game.hurt_by
 		print("AB RESULT ", JSON.stringify(m.screens.res))
+		if m.game.ship.on:
+			var s := m.game.ship
+			print("AB SEA %s hull %d water %.1f %s, through %d lost %d of %d, big one %s, deck %s, help %s, salvos %d hits %d of %d, hurt by %s" % ["WON" if m.screens.res.won else "LOST", int(s.hull), s.water[0] + s.water[1] + s.water[2], "SUNK" if s.sinking >= 0.0 else "afloat",
+				s.sea.many("through"), s.sea.many("lost"), s.sea.ships.size(), s.sea.last_word, ",".join(SeaFight.plan.deck), s.sea.help, s.salvos, s.hits, m.game.fired, str(m.game.hurt_by)])
 	if ended:
 		end_t += dt
 	if (ended and end_t > (2.5 if o.has("shots") else 0.1)) or clock > float(o.get("secs", "400")) or float(frames) * dt > float(o.get("secs", "400")) * 2.0 + 60.0:

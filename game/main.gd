@@ -601,7 +601,7 @@ func _process(dt: float) -> void:
 			p.more = maxf(p.more, trigger)
 			p.less = maxf(p.less, 1.0 if bumper else 0.0)
 		else:                                         # War Thunder's way, and all gunners: left trigger zooms, left bumper brakes
-			p.zoom = p.zoom or (trigger > 0.35 and not game.strike.watching and not game.beach.post.eye.on)
+			p.zoom = p.zoom or (trigger > 0.35 and not game.strike.watching and not game.shell_eye().on)
 			p.brake = p.brake or bumper
 			if how == "point":                        # and the left stick is the throttle, up and down
 				if live:

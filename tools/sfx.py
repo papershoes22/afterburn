@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Every sound effect, made from nothing but arithmetic: game/snd/*.wav (22,050 Hz, 16 bit, one channel)."""
+"""Every sound effect, made from nothing but arithmetic: game/snd/*.wav (22,050 Hz, 16 bit, one channel).
+sfx.py NAME ... writes only these."""
 import os
+import sys
 import wave
 
 import numpy as np
@@ -77,6 +79,8 @@ def ring(x, cross=.25):
 
 
 def save(name, x, peak=.9):
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        return
     x = np.asarray(x, float)
     x = x - x.mean()
     x = np.tanh(x / max(np.abs(x).max(), 1e-9) * 1.3) / np.tanh(1.3) * peak
@@ -339,4 +343,40 @@ q = t(2.75)                                               # the turbines behind 
 x = sum(np.sin(2 * np.pi * f * q + 1.6 * np.sin(2 * np.pi * w * q)) * a for f, a, w in ((1180, .50, 2.0), (1192, .30, 4.0), (2360, .22, 2.0), (3540, .10, 4.0), (590, .18, 2.0)))
 x = x * (.86 + .14 * np.sin(2 * np.pi * 8 * q)) + band(noise(2.75), 1500, 5200) * .42 + low(noise(2.75), 380) * .7
 save('turbine', ring(x, .5), .7)
+
+# ---- the last battleship
+s = 3.6                                                   # sixteen inches: a crack, a blow in the stomach, and then the whole sea answers
+n_ = int(s * R)
+x = moving(noise(s), 5200, 48, .30) * env(n_, .0008, .15) * 2.0 + sweep(s, 120, 19, k=.32) * env(n_, .001, .42) * 2.6
+x += low(noise(s), 95) * env(n_, .03, .75) * 3.2 + band(noise(s), 60, 260) * env(n_, .12, .9) * .9
+for f, d in ((58, .8), (87, .5), (141, .3), (236, .16)):
+    x += np.sin(2 * np.pi * f * t(s)) * env(n_, .002, d) * .30
+save('gun16', echo(np.tanh(x * 1.7), 1.1, .55, 1.6), .98)
+
+
+def horn(s, notes, rough=.35, beat=1.3):
+    """Steam through a bell: a few low notes, a little out of tune, slow to speak."""
+    q = t(s)
+    y = sum(low(sg.sawtooth(2 * np.pi * f * q + .4 * np.sin(2 * np.pi * beat * q)), f * 7) * a for f, a in notes)
+    y += low(noise(s), 900) * rough
+    return y * np.minimum(q / .16, 1) * np.clip((s - q) / .30, 0, 1)
+
+
+save('horn', echo(horn(1.7, ((147, .8), (185, .6), (220, .4))), .9, .45, 1.4), .85)
+save('horn2', echo(horn(2.9, ((62, 1.0), (93, .8), (124, .5), (156, .25)), .5, .8), 1.4, .5, 1.9), .95)
+x = np.zeros(int(1.3 * R))                                # the engine telegraph: two strokes on a brass bell
+for a in (0, int(.19 * R)):
+    m = len(x) - a
+    x[a:] += sum(np.sin(2 * np.pi * f * t(1.3)[:m]) * env(m, .0006, d) * g for f, d, g in ((1318, .34, .6), (2790, .20, .35), (4120, .10, .25), (659, .42, .25)))
+save('bell', x, .6)
+q = t(1.5)
+save('sonar', echo(np.sin(2 * np.pi * (1180 - 20 * q) * q) * env(len(q), .004, .22), .7, .5, .9), .55)
+s = 2.6                                                   # a siren in the wind: something falls out of the sky on purpose
+q = t(s)
+f = 420 * (2.6 ** (q / s))
+x = np.sin(2 * np.pi * np.cumsum(f) / R + 1.6 * np.sin(2 * np.pi * np.cumsum(f * .5) / R)) * .8 + band(noise(s), 500, 2600) * (.2 + .5 * q / s)
+save('whistle_dive', x * np.minimum(q / .5, 1) * np.clip((s - q) / .25, 0, 1), .8)
+q = t(1.1)                                                # everybody to his station
+x = low(sg.square(2 * np.pi * (330 + 120 * np.minimum((q % .55) / .30, 1)) * q), 2600) * ((q % .55) < .46)
+save('klaxon', x, .5)
 print()

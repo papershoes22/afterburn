@@ -1,4 +1,4 @@
-extends "res://dev/keys_war.gd"
+extends "res://dev/keys_ship.gd"
 ## Presses every control the way the player does (--keys pad | --keys keys) and checks that it did its job. --shots DIR takes a
 ## picture of each screen.
 
@@ -97,6 +97,9 @@ func run() -> void:
 	await tap("right")
 	check("and once more: helicopters", s.sheet == 3)
 	await shot("controls_4")
+	await tap("right")
+	check("and the last: the battleship", s.sheet == 4)
+	await shot("controls_ship")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)
@@ -191,7 +194,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	check("the hangar has every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
+	check("the hangar has every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
 		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
@@ -554,6 +557,7 @@ func run() -> void:
 	await _unseen()
 	await _rocket()
 	await _trident()
+	await _ship()
 	await _siege()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
@@ -604,7 +608,7 @@ func _isles() -> void:
 	await tap("ok")
 	await wait(0.5)
 	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
-	check("with every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
+	check("with every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
 	await shot("isle_hangar")
 	var mine: String = m.game.plane.id
 	await tap("right")

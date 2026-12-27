@@ -57,7 +57,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   the ground becomes a `spot`, a `Foe` that is in no list. `Strike._best_for_guided` and `line_up` ask it first.
 - `spy.gd` (`game.spy`) = the binoculars: a camera of their own (`rig`), the plane and the cockpit out of the picture, `World.see_through` for the haze.
   While `spy.on` the right stick and the d-pad are theirs. `air_map.gd` = the big map in flight; `AirMap.airfields` = every runway of a sortie.
-- `hands.gd` (`game.hands`) = throttle, flaps, nozzles, wheels, brake parachute, what tears off, and the one-line tips a player sees once
+- `hands.gd` (`game.hands`) = throttle, flaps, nozzles, wheels, brake parachute, every sound that lasts (`sounds`), what tears off, and the one-line tips a player sees once
   (`teach`). `HANDS`, `KEYS` and `MOUSE` in `main.gd` = every key and button, laid out like War Thunder's. What the two sticks do depends on
   `game.grip()`: "stick", "point" (AIM) or "gun" (gunners, bomb camera).
 - `seats.gd` (`game.seats`) = who the player is: "pilot", a gunner in one of the `DOMES` ("tail", "top", "belly") or "guns" (AC-130). The plane flies itself meanwhile. Also the
@@ -128,6 +128,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `shell_cam.gd` (`game.beach.post.eye`) = at those guns: the camera that follows his last shell or missile while the look button is held (`on`), and the
   spotter (`missed_by`, `marks`). Whatever draws or steers there asks `eye.on` as well as `strike.watching`. The zoom's steps: `Post.POWER`, one more for
   each level of the gun; `clear` = how much haze good glass takes away, much less in bad weather and at night, so that `veil.gd` keeps the last word.
+- GREAT AUK, the last battleship (sortie `auk`, and `escort` with `"auk": true` in the island war), is six files. `flagship.gd` (`game.ship`) = the ship: seats
+  ("guns", "flak", "bridge", all with `seats.at = "ship"`), helm, gunnery, what her crews do without him, damage, the steps `{"s": ...}`. `sea_fight.gd` (`ship.sea`) = the battle: the three
+  ways through (`LANES`), convoy, what comes when (`due`), planes, boats, torpedoes, smoke, choices (`ask`), and all big shells: `_lands` is the only place where they hit ships, `_worth` the
+  only one that says how much more a hit counts. `rival.gd` = a ship that shoots back. `deck_jet.gd` (`ship.jet`) = the jump jet: while `ship.away`, `game.player` is an ordinary plane and
+  the ship runs herself. `hulk.gd` = her looks and BEHEMOTH's, turrets that turn. `ship_panel.gd` = her panel. Ask `ship.aboard()` (he is at one of her posts) or `ship.on` (she is part of the mission).
+  Both sides find the range the same way: `fix` (0 to 1, how well it is known) and `bias` (how far off until then); turning and smoke take it away. `BIG_FAST` and `FALL` = how high a shell's arc is: with a flat one nearly every shell strikes a ship's side, and nobody has to
+  find the range. Nobody to fight for 7 s: `_hurry` brings what comes next. Models: `tools/dread.py`,
+  `data/dread.bin.gz`, alone with `-- dread`. In the war's dictionary: `auk` (what is left of her), `big` (BEHEMOTH still sails); the rules are in `supply.gd` (`why_no_auk`, `auk_back`).
 - Supply runs (orders `hunt`, `escort`): `convoy.gd` (`game.convoy`) = the ships or planes, their lane (`lane`: open water between two islands), who guards and who
   attacks them, what came through (`report`). `Orders._run` makes the mission, `Isles._run_over` says what comes of it: at once, one a day (`d.ran`), no night in between. `drill` = practice at the
   guns: `Main.next_day` lets the war know nothing of it.
@@ -187,14 +195,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON and OSPREY, alone with `-- rotors`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON and OSPREY, alone with `-- rotors`, `dread.py` = the battleships, their planes and boats, alone with `-- dread`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
-  a sortie's id; 13 to 31 = the war, 32 = free fire, 33 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  a sortie's id; 13 to 32 = the war, 33 = free fire, 34 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
-  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
+  `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` (or `ship`) after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
   round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_rotors.tscn` how the helicopters and OSPREY hover, climb, turn, stop and land in every way of steering; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving (`--nose` = their windows from close up). `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
@@ -203,14 +211,16 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   (start it with `AB_HZ=1000` and `--disable-vsync`: with little to do the chip clocks down and every number is too high).
   `look_break.tscn --kinds c_tower --gun 2 --hits 4 --same` = shells (0, 1, 2), `bomb` or `rocket` on one building, `--base command` = on a base's;
   `look_guns.tscn --gun 0` = the gunship's fire from five places; `look_siege.tscn --at safran` = do the waves work in another town, or round a base (`--at command`);
-  `look_war.tscn --sortie 32 --theme 1 --at panzer` = one theme's enemies from close up;
+  `look_war.tscn --sortie 33 --theme 1 --at panzer` = one theme's enemies from close up;
   `look.sh world` / `look_models.tscn --only merlin` = pictures;
+  `play.sh 420 1280 800 --sortie auk --lane ice --today 1 --deck subs,cruiser` = the battleship's mission with this way, weather and enemy (`--jet 40` = he takes the jump jet then, `--clumsy 0.03` = a
+  captain who can't aim); `look_dread.tscn -- --out DIR --hurt 0.7 --list 8` = both battleships from all sides;
   `look_bases.tscn --hurt 0.7` = every base, whole or bombed; `look_bombs.tscn --day night` = each kind of bomb going off.
 - The island war: `look_isles.tscn -- --wars 1000` = the rules alone, wars won and lost by players of different skill (`--who command`, `player`, `nothing` or `old`: who builds);
   `look_cover.tscn` = on every island, where guns can stand, what they see of each way in, whether the rocket has water; `look_beach.tscn` = where ships can land
   and whether every gun finds a place, on all islands (both need no picture); `look_approach.tscn` = is the way down free; `look_landing.tscn -- --out DIR --isle airstrip,blind,0.5` = a landing seen from
   outside, with nobody to protect it; `look_navy.tscn` = the ships; `look_map.tscn -- --out DIR --war 5` = every page of the map; `look_table.tscn -- --out DIR` = every island as a model, `--page` = the whole page with guns, a card and a rehearsal. The test pilot: `play.sh 300 1280 800 --isle seal+island,cut,0.4` = one order
-  (`--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four, `--shellcam` = he goes with every shell, `--glass 2` = the zoom's third step, `coast:2:3` = two of level 3; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
+  (`escort --auk` = with the battleship, `--with ship,destroyer,bombs`, `--gives oil`, `--seen`, `--sky storm` or `fog`, `--with night`, `--dark`; to defend: `airstrip,guns,0.6` with `--posts coast:2,power:1,flak:3`, and `--clumsy 0.014` = a gunner who hits with one shot in four, `--shellcam` = he goes with every shell, `--glass 2` = the zoom's third step, `coast:2:3` = two of level 3; the rocket: `dune_field,sat,0.5 --gives launch --plane trident`),
   `--war 5` = a whole war, order after order (give it `--fast 6 --secs 14000 --hurry`; `--all` = he builds, launches and sits at guns, too).
 - `land_check.py 200 SEED` = is any land missing? Run it after any change to `terrain.gdshader`, with a seed not used while tuning. And once more with `--low`: seen from the
   ground, as at a coast gun (0.15 % is what is left there; from the air 0.01).
@@ -265,6 +275,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Land steeper than about 5 metres up for one across costs the ray many steps: `lands.py: not_too_steep`.
 - Glass and its frames: `canopy` in `shapes.py` lays the bars on the curve of the glass. Straight strips over it stuck out like a gate.
 - What is cut away round the pilot (`cut`) is counted from his seat, not from the plane's middle: in a long plane he saw the inside of its nose.
+- `Fx.puff`: a puff comes to rest after speed / drag metres and goes on at `rise` metres a second all the while: that is a speed, no pull. And look at a colour in
+  front of the sky it will stand before: orange splashes in an evening haze were invisible.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
@@ -307,4 +319,6 @@ At a coast gun the careful version of the land costs more, 0.66 and 0.86 ms on M
 The helicopters and OSPREY, same chip, flat out, the same mission over the city at 1280 x 800 (MERLIN beside them): NORMAL 0.27 to 0.28 ms a frame (0.23), MEDIUM 0.66 to 0.71
 (0.69), HEAVY 1.09 to 1.17 (1.03). They fly lower and slower, so they see more of the city. The veil of the blades first cost 0.11 ms on MEDIUM because it worked out the haze for
 every pixel; now it does that at its corners and costs nothing that can be measured. Not measured on a Deck.
+The battleship's fight, same chip, flat out: 0.18 to 0.20 ms at 1280 x 800, at 3440 x 1440 0.58 on MEDIUM and 2.8 to 3.1 on HEAVY (an old mission beside them: 0.19, 0.67, 3.3).
+Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

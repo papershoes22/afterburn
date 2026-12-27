@@ -24,7 +24,7 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
 | 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | **built** (1.5) |
-| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines, following your own shells, rangefinder and better sights at the guns | **built** |
+| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines, following your own shells, rangefinder and better sights at the guns, GREAT AUK (the last battleship) to take a convoy through | **built** |
 | 3 | Two players in one war | next, not started |
 | 4 | One shared war on a server | last |
 
@@ -65,6 +65,9 @@ Then the owner asked for more of it, "make this a full game":
   something to plan with, never bad luck.
 - What hunts the player's side can be seen coming: air raids are announced the evening before, submarines leave a streak on the water.
 - One free flight each morning: a supply run, theirs or ours, or stopping an air raid. So there is always something to give up.
+- GREAT AUK, the last battleship, is a third way to bring a convoy through, beside flying with it and leaving it to command. Her port is where the refinery
+  is; a trip costs three fuel, half a rocket, so it is one or the other. What breaks on her stays broken for days, and sunk she is gone for that war.
+  BEHEMOTH, their biggest ship, exists once: whoever sinks it has one ship less in every landing. She also has a mission of her own in The War.
 - Ranks come from every part of the game, and nothing is ever taken away. Planes that everybody had stay everybody's; only new ones are earned.
 
 ### Helicopters, and one that is half of each (built)
