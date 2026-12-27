@@ -521,7 +521,12 @@ func _submarine() -> void:
 	var f: Foe = g.convoy.subs.all[0]
 	await wait(0.6)
 	check("under water nobody can lock on to it, but its periscope looks out", f.shut and f.position.y < -8.0 and not g.choice.can(f))
-	f.position = mid + g.convoy.way.cross(Vector3.UP) * 600.0
+	var beside := g.convoy.way.cross(Vector3.UP) * 600.0      # (on the side where the water is deep all the way: over a shoal its torpedo would be gone at once)
+	for k in 13:
+		if World.land(mid.x + beside.x * k / 10.0, mid.z + beside.z * k / 10.0) > -14.0:
+			beside = -beside
+			break
+	f.position = mid + beside
 	f.position.y = Subs.DEEP
 	f.rest = 0.0
 	g.player.position = f.position + Vector3(260, 90, 0)
