@@ -121,6 +121,7 @@ func fire() -> bool:
 	s.col = Color(1.0, 0.74, 0.36)
 	s.set_meta("way", dir)
 	out.append([s, 0.0, 0.0])
+	g.strike.sent(s, null, ring[0] if not ring.is_empty() else Vector3.INF)
 	g.veil.noise(1.5)
 	g.shake = maxf(g.shake, 0.10)
 	g.fx.puff(from - dir * 2.0, p.vel * 0.6 - dir * 22.0, 1.6, 5.0, 0.5, Color(0.86, 0.86, 0.88), 0, 0.5, 1.2)
@@ -169,7 +170,9 @@ func _fly_on(dt: float) -> void:
 			r[2] = 0.026
 			if float(r[1]) < BURNS + 0.25:
 				g.fx.puff(a.lerp(s.pos, randf()), s.vel * 0.03 + Fx.anywhere() * 1.5, 0.9, 3.4, randf_range(0.7, 1.3), Color(0.88, 0.88, 0.90), 0, 0.4, 1.0)
-		if float(r[1]) < LIFE and not _lands(s, a, s.pos):
+		if float(r[1]) >= LIFE:
+			g.strike.arrived(s, s.pos, null)
+		elif not _lands(s, a, s.pos):
 			keep.append(r)
 	out = keep
 
@@ -196,6 +199,7 @@ func _lands(s: Shot, a: Vector3, b: Vector3) -> bool:
 	if hit == Vector3.INF:
 		return false
 	_bang(hit, on, house, s.vel.normalized())
+	g.strike.arrived(s, hit, on)
 	return true
 
 

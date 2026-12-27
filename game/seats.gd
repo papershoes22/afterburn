@@ -91,8 +91,7 @@ func sit(where: String) -> void:
 	since = 0.0
 	g.view_t = 0.0
 	g.view_was = g.view
-	hold = g.player.position.y
-	course = Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized()
+	let_go()
 	if dome():
 		yaw = atan2(-g.player.att.z.x, -g.player.att.z.z) + (PI if DOMES[at].ahead else 0.0)
 		pitch = {"tail": 0.0, "top": 0.25, "belly": -0.35}.get(at, -0.12)
@@ -102,19 +101,11 @@ func sit(where: String) -> void:
 				var to := g.mark.position - Crew.eye_of(g, at)
 				yaw = atan2(-to.x, -to.z)
 				pitch = asin(clampf(to.normalized().y, -0.9, 0.9))
-		if g.player.rotor:                            # who flies now? It keeps its height, and hovers or flies on, as he left it
-			g.player.rotor.go = g.player.rotor.flat_speed() if g.player.rotor.flat_speed() > 14.0 else 0.0
 	elif at == "guns":
 		_find_hub()
 	else:
 		g.aim.reset()
-		if g.player.rotor:
-			g.player.rotor.keep = g.player.rotor.flat_speed() if g.player.rotor.flat_speed() > 14.0 else 0.0
-			g.player.rotor.go = INF
-			if not Snd.full():
-				g.player.lever = Rotor.REST
-			else:
-				g.player.lever = g.player.rotor.level_lever()
+		take_over()
 	if view:                                          # (each seat has its own gun)
 		view.queue_free()
 		view = null
@@ -123,6 +114,24 @@ func sit(where: String) -> void:
 		door = null
 	Snd.play("whoosh", -12.0, 1.2)
 	g.say_feed("PILOT'S SEAT" if at == "pilot" else ("GUNNER" if at == "guns" else str(DOMES[at].name)), Pix.PAPER)
+
+
+## Nobody has his hands on the sticks: it keeps its height, and a helicopter hovers or flies on, as he left it.
+func let_go() -> void:
+	hold = g.player.position.y
+	course = Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized()
+	if g.player.rotor:
+		g.player.rotor.go = g.player.rotor.flat_speed() if g.player.rotor.flat_speed() > 14.0 else 0.0
+
+
+## His hands are back on them.
+func take_over() -> void:
+	var r := g.player.rotor
+	if r == null:
+		return
+	r.keep = r.flat_speed() if r.flat_speed() > 14.0 else 0.0
+	r.go = INF
+	g.player.lever = Rotor.REST if not Snd.full() else r.level_lever()
 
 
 ## The next seat this plane has.
@@ -151,7 +160,7 @@ func fly(dt: float, s: Vector2) -> void:
 		_circle(dt, s)
 		return
 	if p.rotor or p.pods and p.nozzle_to > 0.3:
-		_stand_by(dt, s)
+		stand_by(dt, s)
 		return
 	course = course.rotated(Vector3.UP, -s.x * 0.42 * dt).normalized()
 	if absf(s.x) < 0.1 and g.goal_of == "home" and not p.wheels:      # hands off: it goes home by itself
@@ -165,7 +174,7 @@ func fly(dt: float, s: Vector2) -> void:
 
 
 ## A helicopter while its pilot is at a gun: it stays where it is, or flies on along its course. The left stick turns it, and lets it climb or sink.
-func _stand_by(dt: float, s: Vector2) -> void:
+func stand_by(dt: float, s: Vector2) -> void:
 	var p := g.player
 	if Snd.opt.invert:                                # (that is for flying by hand; here up is up)
 		s.y = -s.y
@@ -264,13 +273,14 @@ func tick(dt: float) -> void:
 		if not g.strike.watching:
 			swap()
 	if dome():
-		_tail(dt)
+		if not g.strike.watching:
+			_tail(dt)
 	elif at == "guns":
 		_gunship(dt)
 	elif g.plane.has("gunship") and g.state == "fly" and not g.player.wheels:
 		_mate(dt)
 	if view:
-		view.visible = dome() and g.state == "fly" and since > 0.25
+		view.visible = dome() and g.state == "fly" and since > 0.25 and not g.strike.watching
 		view.position = Vector3(0, 0, kick * 0.05)
 	if door:
 		door.visible = view.visible

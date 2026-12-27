@@ -752,6 +752,7 @@ func missile_away() -> void:
 			m.turn = 1.35
 	add_child(m)
 	rockets.append(m)
+	strike.sent(m, m.target as Foe, Vector3.INF)
 	player.doors_t = 1.3                              # (if it has a bay, they come out of it)
 	veil.noise(1.6)
 	Snd.play("missile", -3.0)

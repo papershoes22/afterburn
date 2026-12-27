@@ -1567,9 +1567,12 @@ func _bomb_camera(c: Control, w: float, h: float) -> void:
 	var s := g.strike
 	var ink := Color(0.90, 0.96, 0.92, 0.92)
 	_far_picture(c, w, h, s.watch_t, ink)
-	var falls: bool = s.eye != null and is_instance_valid(s.eye)
-	var what: String = Bomb.KINDS[s.eye.kind if falls else s.hit_kind].one
-	Pix.text(c, Vector2(33, h - 31), "BOMB CAMERA" + ("  " + what if what != "" else ""), ink)
+	var falls: bool = s.eye != null and is_instance_valid(s.eye) and not s.with_dart
+	if s.with_dart:
+		Pix.text(c, Vector2(33, h - 31), Strike.DARTS[s.hit_kind if s.dart == null else ("missile" if s.dart is Missile else "rocket")] + " CAMERA", ink)
+	else:
+		var what: String = Bomb.KINDS[s.eye.kind if falls else s.hit_kind].one
+		Pix.text(c, Vector2(33, h - 31), "BOMB CAMERA" + ("  " + what if what != "" else ""), ink)
 	Pix.text(c, Vector2(w - 24, h - 31), "ON AUTOPILOT  %d M" % int(g.player.position.y), Color(ink, 0.7), 1, 2)
 	if s.watch_t < 5.0 or not s.by_hand:
 		_round_it(c, w, h, ink)
@@ -1586,6 +1589,20 @@ func _bomb_camera(c: Control, w: float, h: float) -> void:
 			var a := _see(b.goal.position + Vector3.UP * 6.0)
 			if a.z > 0.0:
 				_ring(c, Vector2(a.x, a.y), 9.0, Bomb.KINDS.smart.col)
+	if s.with_dart and s.dart != null:
+		var q := _see(s.head)
+		var to := s.dart_left()
+		if q.z > 0.0:
+			var o := Vector2(q.x, q.y).round()
+			_bracket(c, o, 9.0, ink, 4.0)
+			if to < 90000.0:
+				var secs := to / maxf(s.speed.length(), 1.0)
+				Pix.text(c, o + Vector2(14, -9), "%.1f S" % secs, Pix.GOLD if secs > 1.0 else Pix.RED)
+				Pix.text(c, o + Vector2(14, 1), "%d M" % (roundi(to / 10.0) * 10), ink)
+		if is_instance_valid(s.dart_to) and s.dart_to.alive():
+			var a := _see(s.dart_to.position)
+			if a.z > 0.0:
+				_ring(c, Vector2(a.x, a.y), 9.0, Pix.RED)
 	var y := h - 44.0 - s.report.size() * 11.0
 	for r: Array in s.report:
 		c.draw_rect(Rect2(21, y - 2, Pix.wide(r[0]) + 7.0, 11), Color(0.02, 0.03, 0.05, 0.62))
@@ -1785,6 +1802,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"steer": ("%s: POINT.  THE JET FLIES TO THE CIRCLE" % Main.key("aim")) if Snd.aims() else ("%s: STEER" % Main.key("steer")) if Snd.easy() else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),
 		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else ("%s DROPS A BOMB WHERE THE RING IS.  %s: OTHER BOMBS" % [Main.key("rocket"), Main.key("swap")] if g.view != "chase" or not g.big_plane() else "%s: BOMB SIGHT.  %s DROPS.  %s: OTHER BOMBS" % [Main.key("view"), Main.key("rocket"), Main.key("swap")]),
 		"shellcam": "HOLD %s: FOLLOW THE %s.  %s: LOOK ROUND IT" % [Main.key("look"), g.shell_eye().what, "LEFT STICK" if Main.by_pad else "MOUSE"],
+		"dartcam": "HOLD %s: GO WITH IT.  %s: LOOK ROUND IT" % [Main.key("look"), "LEFT STICK" if Main.by_pad else "MOUSE"],
 		"bombcam": "HOLD %s: FOLLOW THE BOMB.  %s: LOOK ROUND IT" % [Main.key("look"), "LEFT STICK" if Main.by_pad else "MOUSE"],
 		"gear": "%s: WHEELS.  FOLLOW THE GREEN GATES" % Main.key("gear"),
 		"gun": "HOLD %s: GUN.  AIM AT THE GOLD RING" % Main.key("fire"),

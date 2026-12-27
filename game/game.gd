@@ -1034,6 +1034,7 @@ func _rockets(dt: float) -> void:
 		var was := m.position
 		var done := m.step(dt, fx)
 		var at := m.position
+		var who: Foe = null
 		if m.mine:
 			for f in foes:
 				if f == boss and is_instance_valid(m.target) and m.target is Foe and (m.target as Foe).hull_part == f:
@@ -1045,6 +1046,7 @@ func _rockets(dt: float) -> void:
 					if hit != null:
 						done = true
 						at = hit
+						who = f
 						if not f.shut and f.kind != "boss" and m.punch > 0.0 and f.kind in Foe.GROUND:      # made against tanks: thick walls count for little
 							strike.blast(at, m.punch, m.punch * 1.9, 15.0, false, 0.4)
 						elif not f.shut and f.kind != "boss":
@@ -1069,6 +1071,7 @@ func _rockets(dt: float) -> void:
 		if done:
 			fx.boom(at, 7.0, m.vel * 0.1)
 			bang(at, 0.6)
+			strike.arrived(m, at, who)
 			rockets.erase(m)
 			m.queue_free()
 

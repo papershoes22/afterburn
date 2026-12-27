@@ -6,6 +6,7 @@ extends "res://dev/keys_eyes.gd"
 func _rotors() -> void:
 	if pad:
 		await _both_sticks()
+	await _goes_with()
 	Snd.opt.heli = 2                                  # (from here on it listens to STEERING)
 	await _cobra_helped()
 	await _cobra_arms()
@@ -168,6 +169,137 @@ func _both_sticks() -> void:
 	lean("up", false)
 	check("and up again", not p.wheels and p.low > 5.0)
 	Snd.opt.steer = 1
+
+
+## One of theirs, standing still in the air ahead, and a missile sent after it with the lock on. The look button is down from then on.
+func _sent_after(far: float) -> Foe:
+	var g := m.game
+	alone = false
+	for f in g.foes:
+		if f.kind == "air" and f.side == 1:
+			f.position = g.player.position + Vector3(5000, 1500, 0)
+	var who: Foe = g.spawn("viper", g.player.position - g.player.att.z * far, Vector3.FORWARD)
+	var had := g.rack
+	g.lock = 0.0
+	for i in 400:
+		if not is_instance_valid(who):
+			return null
+		var to := g.seats.tail_dir() if g.seats.at != "pilot" else (g.aim.dir() if g.aim.on() else -g.player.att.z)
+		who.position = g.player.position + to * far
+		who.vel = Vector3.ZERO
+		if g.lock >= 1.0 and i > 100 and g.mark == who:
+			break
+		await m.get_tree().process_frame
+	await tap("rocket")
+	check("a missile leaves", g.rack < had - 0.8 and g.strike.dart is Missile)
+	put("look", true)
+	await wait(0.35)
+	return who
+
+
+## The camera that goes with a missile or a rocket (strike.gd: sent, arrived), from a helicopter, from its gunner's seat, and from a jet.
+func _goes_with() -> void:
+	Snd.opt.heli = 1
+	await _take("cobra", 140.0)
+	var g := m.game
+	var s := g.strike
+	await wait(0.8)
+	var y := g.player.position.y
+	put("fire", true)
+	await wait(0.4)
+	put("fire", false)
+	check("rockets are on their way", s.dart is Shot)
+	lean("up", true)                                  # (still held from flying)
+	put("look", true)
+	await wait(0.3)
+	check("B held: the camera goes with the last rocket (%.0f m from it)" % g.cam.position.distance_to(s.head), s.watching and s.with_dart and not s.by_hand and g.cam.position.distance_to(s.head) < 45.0)
+	await shot("rocket_camera")
+	for i in 80:
+		if s.dart == null:
+			break
+		await wait(0.05)
+	check("down it comes", s.dart == null and s.hit_age < 0.3)
+	await wait(1.4)
+	check("it stays and shows what it did: %s" % [s.report.map(func(r: Array) -> String: return r[0])], s.watching and g.cam.position.distance_to(s.hit_at) < 260.0 and not s.report.is_empty())
+	await shot("rocket_hit")
+	lean("up", false)
+	await wait(0.2)
+	var turn := s.turn
+	lean("right", true)
+	await wait(0.6)
+	lean("right", false)
+	check("the left stick takes the camera round", s.by_hand and absf(wrapf(s.turn - turn, -PI, PI)) > 0.2)
+	put("look", false)
+	await wait(0.3)
+	check("let go: back behind the COBRA, which has kept its place (%.1f m)" % (g.player.position.y - y), not s.watching and g.cam.position.distance_to(g.player.position) < 110.0 and absf(g.player.position.y - y) < 6.0 and g.player.speed < 4.0 and g.grip() == "both")
+	await wait(3.4)
+	put("look", true)
+	await wait(0.3)
+	check("later the button only shows him the target", not s.watching)
+	put("look", false)
+	_stop(400.0)
+	await wait(0.4)
+	var who := await _sent_after(1400.0)
+	check("B held: the camera goes with the missile (%.0f m)" % g.cam.position.distance_to(s.head), s.watching and s.dart is Missile and g.cam.position.distance_to(s.head) < 45.0)
+	await shot("missile_camera")
+	for i in 120:
+		if s.dart == null:
+			break
+		await wait(0.05)
+	await wait(0.5)
+	check("and shows what it hit: %s" % [s.report.map(func(r: Array) -> String: return r[0])], s.watching and not s.report.is_empty() and "VIPER" in str(s.report[0][0]).to_upper())
+	await shot("missile_hit")
+	put("look", false)
+	await wait(0.4)
+	_stop(400.0)
+	await tap("flap_up")
+	await wait(0.6)
+	check("at the gun", g.seats.at == "chin")
+	who = await _sent_after(1200.0)
+	check("from the gunner's seat, too", s.watching and s.with_dart and g.cam.position.distance_to(s.head) < 45.0)
+	for i in 120:
+		if s.dart == null:
+			break
+		await wait(0.05)
+	await wait(0.4)
+	put("look", false)
+	await wait(0.4)
+	check("and back at the gun", g.seats.at == "chin" and not s.watching)
+	await tap("seat")
+	for how: int in [3, 1]:                           # a jet, by the circle and by the stick
+		Snd.opt.steer = how
+		await _take("merlin", 1500.0)
+		g = m.game
+		s = g.strike
+		y = g.player.position.y
+		who = await _sent_after(1500.0)
+		check("a jet, %s: the camera goes with its missile (%.0f m)" % [["", "assisted", "", "AIM"][how], g.cam.position.distance_to(s.head)], s.watching and s.dart is Missile and g.cam.position.distance_to(s.head) < 45.0)
+		for i in 120:
+			if s.dart == null:
+				break
+			await wait(0.05)
+		await wait(1.5)
+		check("what it hit: %s" % [s.report.map(func(r: Array) -> String: return r[0])], s.watching and not s.report.is_empty())
+		check("the jet flew on by itself", g.state == "fly" and absf(g.player.position.y - y) < 200.0)
+		await shot("jet_missile_hit")
+		put("look", false)
+		await wait(0.3)
+		check("let go: back in the plane", not s.watching and g.cam.position.distance_to(g.player.position) < 140.0)
+		var r := g.rack
+		await tap("rocket")                           # at nobody
+		put("look", true)
+		await wait(0.4)
+		check("one at nobody can be followed, too", g.rack < r and s.watching and s.with_dart)
+		for i in 180:
+			if s.dart == null:
+				break
+			await wait(0.05)
+		await wait(0.3)
+		check("until it has burnt out: %s" % [s.report.map(func(q: Array) -> String: return q[0])], s.dart == null and not s.report.is_empty())
+		put("look", false)
+		await wait(0.3)
+	Snd.opt.steer = 1
+	alone = true
 
 
 ## The same with the lift on the triggers: everything else has to find another place.
