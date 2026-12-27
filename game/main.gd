@@ -221,7 +221,7 @@ func set_look(n: int) -> void:
 	Look.set_level(n)
 	coarse = 0
 	slow_t = 0.0
-	game.world.mat.shader = Look.land_shader()
+	game.world.dress()
 	game.sun_cam.sv.size = Vector2i.ONE * int(Look.of(Look.SUN_SIDE))
 	game.fx.make_room()
 	_fit()

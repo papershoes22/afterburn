@@ -28,11 +28,14 @@ const float VEIL_Y = 9500.0;             // the thin ice clouds
 
 // ---- what costs time. All of it stands here, so that it can be turned up or down in one place. (A big graphics card gets other numbers:
 // look.gd, LAND. It writes them over these before the shader is built.)
-const int STEPS = 170;                   // the longest walk of one ray over the land
+const int STEPS = 260;                   // the longest walk of one ray over the land
 const float WALL_T = 350.0;              // nearer than this the walls of houses are met exactly, not by feeling the way
+const float WALKS = 0.0;                 // 1 = for an eye close to the ground: trees and woods are felt for with care, and near by every tree stands whole.
+                                         // From the air nothing gets lost and it would only cost; world.gd changes from one to the other (`_tread`).
+const float LOW_T = 1000.0;              // ... and so far by whoever looks along the ground (from a coast gun)
 const float CARE = 1.0;                  // 1 = the game. Smaller = the slow, exact walk that tools/land_check.py compares with
 const float NEAT = 1.0;                  // smaller = shorter steps close to the ground: smoother trees, dearer
-const float HURRY = 90.0;                // after so many steps a ray begins to run, so that it gets there at all
+const float HURRY = 130.0;               // after so many steps a ray begins to run, so that it gets there at all
 const int PUFFS = 88;                    // ... and through the clouds
 const float PUFF_HURRY = 48.0;
 const int BUMPS = 3;                     // how many sizes of bumps its skin has
@@ -97,24 +100,53 @@ float thin(vec2 p) {
 
 // ---- things that stand on the land
 // Round ones on the islands, firs in the north, a tall canopy in the jungle, palms in the desert.
+// dens = how thick the wood is; below zero: every tree asks at its own foot, so it stands there whole or not at all (near by, and dearer).
+// The tree of this square of the grid: where its foot is, how wide it is (0 = none grows here), and a number of its own.
+vec4 stem(vec2 c, float dens) {
+	float r1 = hash(c), r2 = hash(c + 911.0);
+	vec2 m = (c + 0.25 + 0.5 * vec2(r2, fract(r1 * 7.7))) * TREE_GAP;
+	float own = dens;
+	if (dens < 0.0) {
+		own = textureLod(cover_map, m / W, 0.0).r;
+		own = own > 0.42 ? own : 0.0;
+	}
+	return vec4(m, r1 * 0.75 + 0.2 > own ? 0.0 : 3.6 + 1.9 * fract(r2 * 9.1), r2);
+}
+
+float tall(float q, float r, float r2, vec3 cl) {
+	float h = sqrt(q) * 1.15 + 1.5;
+	if (cl.y > 0.5) h = (r - sqrt(max(r * r - q, 0.0))) * 2.3 + 1.0;
+	else if (cl.z > 0.5) h = h * 1.25 + 4.5 + (r2 > 0.86 ? 4.5 : 0.0);
+	else if (cl.x > 0.5) h = q > r * r * 0.40 ? h * 0.6 + 4.6 : 0.0;
+	return h;
+}
+
 float tree(vec2 p, float dens, vec3 cl) {
 	vec2 b = floor(p / TREE_GAP - 0.5);
 	float top = 0.0;
 	for (int i = 0; i < 4; i++) {
-		vec2 c = b + vec2(float(i & 1), float(i >> 1));
-		float r1 = hash(c), r2 = hash(c + 911.0);
-		if (r1 * 0.75 + 0.2 > dens) continue;
-		vec2 m = (c + 0.25 + 0.5 * vec2(r2, fract(r1 * 7.7))) * TREE_GAP;
-		float r = 3.6 + 1.9 * fract(r2 * 9.1);
-		float q = r * r - dot(p - m, p - m);
-		if (q <= 0.0) continue;
-		float h = sqrt(q) * 1.15 + 1.5;
-		if (cl.y > 0.5) h = (r - distance(p, m)) * 2.3 + 1.0;
-		else if (cl.z > 0.5) h = h * 1.25 + 4.5 + (r2 > 0.86 ? 4.5 : 0.0);
-		else if (cl.x > 0.5) h = q > r * r * 0.40 ? h * 0.6 + 4.6 : 0.0;
-		top = max(top, h);
+		vec4 s = stem(b + vec2(float(i & 1), float(i >> 1)), dens);
+		float q = s.z * s.z - dot(p - s.xy, p - s.xy);
+		if (q > 0.0) top = max(top, tall(q, s.z, s.w, cl));
 	}
 	return top;
+}
+
+// The same for a ray on its way: x = how high the trees are here, y = how far away the next one is (below zero: it is over one already). Feeling the way
+// with longer steps lost whole rows of trees when somebody looked along the ground. (Working out where exactly the ray meets them made the
+// NVIDIA driver 620 crash while it built the shader, in every form tried.)
+vec2 trees(vec2 p, float dens, vec3 cl) {
+	vec2 b = floor(p / TREE_GAP - 0.5);
+	float top = 0.0;
+	float near = 9.0;
+	for (int i = 0; i < 4; i++) {
+		vec4 s = stem(b + vec2(float(i & 1), float(i >> 1)), dens);
+		if (s.z <= 0.0) continue;
+		float e = distance(p, s.xy);
+		near = min(near, e - s.z);
+		if (e < s.z) top = max(top, tall(s.z * s.z - e * e, s.z, s.w, cl));
+	}
+	return vec2(top, near);
 }
 
 // how high the treetops can be there
@@ -525,12 +557,15 @@ void fragment() {
 	float last = t;
 	bool woods = false;
 	bool town = false;
+	bool near = false;                           // houses and trees are met exactly here
 	vec3 cl = vec3(0.0);
 	float tree_t = TREE_T * (0.72 + 0.28 * hash(FRAGCOORD.xy + 40.0));
+	float from = 0.0;                            // (the steps it took among trees and houses don't count against it further out)
 	for (int i = 0; i < STEPS; i++) {
 		if (t > t_max) break;
 		// a long walk speeds up: a ray that ran out of steps would show sky through whatever stood behind
-		float late = CARE < 1.0 ? 0.0 : max(float(i) - HURRY, 0.0);
+		if (from == 0.0 && t > HOUSE_T) from = max(float(i) - 24.0, 0.1);
+		float late = CARE < 1.0 ? 0.0 : max(float(i) - from - HURRY, 0.0);
 		float rush = 1.0 + late * (0.03 + late * 0.002);
 		vec3 p = o + d * t;
 		p.y += bend * t * t;
@@ -541,45 +576,69 @@ void fragment() {
 		float raw = textureLod(world_map, p.xz / W, lod).r;
 		float h = max(raw - sunk(p.xz), 0.0);
 		float gap = p.y - h;
+		float up = gap;
 		woods = false;
 		town = false;
-		float most_s = 1e9;
+		float most_s = 1e9;                       // no further than this in one step ...
+		float least = 1e9;                        // ... but so far at least, as long as the land itself lets it: whatever stands there is asked for again then
 		if (t < HOUSE_T && h > 5.0) {              // what stands on the land only counts near by, and low down
 			if (gap > 60.0) {
 				gap -= 20.0;
 			} else {
 				vec4 c = cover(p.xz, lod);
-				woods = c.r > 0.42 && t < tree_t;
+				near = t < WALL_T || (WALKS > 0.5 && up < 20.5 && abs(dy) < 0.05 && t < LOW_T);
+				bool whole = WALKS > 0.5 && t < WALL_T;         // (every tree whole or not at all)
+				float over = gap;                         // ... above the trees
+				woods = c.r > (whole ? 0.16 : 0.42) && t < tree_t;
 				if (woods) {
 					cl = climate(p.xz);
 					float most = crown(cl);
-					if (gap < most + 1.5) gap -= tree(p.xz, c.r, cl); else gap -= most;
-				} else {
-					town = village(vec4(raw, c.rgb), p.xz);
-				}
-				if (!woods && (town || t < WALL_T)) {   // (a step over the grass beside a village may not end behind its first house)
-					cl = climate(p.xz);
-					if (gap > 9.7) {
-						gap -= 9.2;
-						most_s = 2.5 + gap;
+					if (gap < most + 1.5) {
+						vec2 q = trees(p.xz, whole ? -1.0 : c.r, cl);
+						over -= q.x;
+						if (WALKS > 0.5) most_s = q.y > 0.0 ? clamp(q.y, 1.0 + t * 0.003, 5.5) : 0.4 + max(over, 0.0) * 0.35;
 					} else {
-						vec2 at;
-						most_s = t < WALL_T ? free_way(p.xz, d.xz, at) : 2.5 + gap;
-						if (most_s == 0.0) town = stands(at);
-						if (town && (t > WALL_T || most_s == 0.0)) {
-							vec3 hs = house(p.xz, cl);
-							if (t < WALL_T || hs.x < gap || stands(middle(floor(p.xz / 30.0), hs.y))) gap -= hs.x;
-						}
-						if (most_s == 0.0) most_s = town ? 0.4 + gap * 0.4 : 3.0;
+						over -= most;
+						if (WALKS > 0.5) least = 2.5 + t * 0.002;
 					}
 				}
+				if (c.r <= 0.42) {
+					town = village(vec4(raw, c.rgb), p.xz);
+					if (town || near) {                   // (a step over the grass beside a village may not end behind its first house)
+						cl = climate(p.xz);
+						if (gap > 9.7) {
+							vec2 at;
+							float way = whole ? free_way(p.xz, d.xz, at) : 0.0;     // (over the roofs as far as the next house)
+							gap -= 9.2;
+							most_s = min(most_s, max(2.5 + gap, way));
+							if (whole) least = min(least, max(way, 1.0));
+						} else {
+							vec2 at;
+							float way = near ? free_way(p.xz, d.xz, at) : 2.5 + gap;
+							if (way == 0.0) town = stands(at);
+							if (town && (!near || way == 0.0)) {
+								vec3 hs = house(p.xz, cl);
+								if (near || hs.x < gap || stands(middle(floor(p.xz / 30.0), hs.y))) gap -= hs.x;
+							}
+							if (way == 0.0) way = town ? 0.4 + gap * 0.4 : 3.0;
+							most_s = min(most_s, way);
+						}
+					}
+				}
+				if (woods && over <= gap) { gap = over; town = false; }
+				else woods = false;
 			}
+		}
+		if (WALKS > 0.5 && !woods && up < 20.5 && t < tree_t && h > 5.0) {      // low over open ground: does a wood begin before the next step ends?
+			float wood = textureLod(cover_map, p.xz / W, 3.0).r;
+			most_s = min(most_s, wood < 0.012 ? 44.0 : (wood > 0.15 ? 6.0 : 12.0));
 		}
 		if (gap < 0.0) { hit = 1; break; }
 		float cn = texelFetch(cone_map, ivec2(floor(mod(p.xz, W) / 16.0)), 0).r;
 		if (CARE < 1.0) cn = 1.0;
-		float s = gap / max(cn * cn * 6.0 * hl - dy, 0.004);
-		s = min(s, most_s);
+		float fall = max(cn * cn * 6.0 * hl - dy, 0.004);
+		float s = min(gap / fall, most_s);
+		if (least < 1e8) s = max(s, min(up / fall, least));
 		last = t;
 		t += max(s, (0.35 + t * (woods || town ? 0.0022 : 0.0040)) * CARE * NEAT * rush);
 	}
@@ -602,8 +661,8 @@ void fragment() {
 				float q = (a + b) * 0.5;
 				vec3 pp = o + d * q;
 				float h = max(textureLod(world_map, pp.xz / W, 0.0).r - sunk(pp.xz), 0.0);
-				float dens = woods ? textureLod(cover_map, pp.xz / W, 0.0).r : 0.0;
-				if (woods && dens > 0.42) h += tree(pp.xz, dens, cl);
+				float dens = WALKS > 0.5 && t < WALL_T ? -1.0 : (woods ? textureLod(cover_map, pp.xz / W, 0.0).r : 0.0);
+				if (woods && (dens < 0.0 || dens > 0.42)) h += tree(pp.xz, dens, cl);
 				else if (town) h += house(pp.xz, cl).x;
 				if (pp.y + bend * q * q < h) b = q; else a = q;
 			}
@@ -884,9 +943,10 @@ void fragment() {
 				if (seam < 0.10) col *= mix(vec3(0.78, 0.78, 0.86), vec3(1.0), smoothstep(3.0, 9.0, w));
 				if (n.y > 0.86 && n1.b > 0.45) col = mix(col, vec3(0.33, 0.47, 0.20), 0.7);      // moss where it is flat
 			} else {
-				float x = 0.46 + (n1.g * 0.55 + n3.b * 0.45 - 0.5) * 0.95 + (grit - 0.5) * 0.85 + crest * 0.16 + smoothstep(0.55, 0.80, n3.a) * 0.18;      // meadow in clumps: teal in the hollows, gold on the rises
+				float afar = smoothstep(0.02, 0.55, w);                                         // (somebody who stands in it sees grass, not a camouflage net)
+				float x = 0.46 + (n1.g * 0.55 + n3.b * 0.45 - 0.5) * 0.95 * (0.62 + 0.38 * afar) + (grit - 0.5) * (0.42 + 0.43 * afar) + crest * 0.16 + smoothstep(0.55, 0.80, n3.a) * (0.06 + 0.12 * afar);      // meadow in clumps: teal in the hollows, gold on the rises
 				x -= 0.30 * smoothstep(0.20, 0.42, m.g);                                        // (the edge of the wood lies in its shade)
-				col = five(x, vec3(0.105, 0.300, 0.190), vec3(0.165, 0.415, 0.160), vec3(0.290, 0.545, 0.170), vec3(0.460, 0.665, 0.215), vec3(0.680, 0.765, 0.310));
+				col = five(x, vec3(0.105, 0.300, 0.190), vec3(0.165, 0.415, 0.160), vec3(0.290, 0.545, 0.170), vec3(0.430, 0.650, 0.215), vec3(0.600, 0.730, 0.300));
 				bool there = m.r > 7.0 && m.r < 62.0 && m.g < 0.25 && m.b < 0.31 && n3.g > 0.50;
 				if (there && slope < 0.30) {                                                    // fields around the villages
 					vec2 q = mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88)) * p.xz;
@@ -908,16 +968,18 @@ void fragment() {
 				warm += 0.10 * road;
 			}
 			warm += 0.12 + 0.10 * (n2.r - 0.5);
-			if (m.g > 0.42 && m.r > 5.0) {                                                      // woods
+			float wd = WALKS > 0.5 && solid_t < WALL_T ? -1.0 : m.g;
+			float t0 = woods && m.r > 5.0 ? tree(p.xz, wd, cl) : 0.0;
+			if (m.g <= 0.42 && t0 <= 0.0) woods = false;                                         // (the grass beside a wood)
+			if ((m.g > 0.42 || t0 > 0.0) && m.r > 5.0) {                                        // woods
 				vec3 dark = vec3(0.040, 0.165, 0.095), mid = vec3(0.075, 0.300, 0.130), lite = vec3(0.185, 0.460, 0.160);
 				if (kind == 2) { dark = vec3(0.040, 0.105, 0.100); mid = vec3(0.095, 0.205, 0.180); lite = vec3(0.70, 0.78, 0.86); }
 				else if (kind == 3) { dark = vec3(0.022, 0.130, 0.060); mid = vec3(0.055, 0.275, 0.090); lite = vec3(0.225, 0.480, 0.110); }
 				else if (kind == 1) { dark = vec3(0.140, 0.180, 0.070); mid = vec3(0.180, 0.340, 0.110); lite = vec3(0.400, 0.540, 0.200); }
 				if (woods) {
-					float t0 = tree(p.xz, m.g, cl);
 					if (t0 > 0.0) {
 						float te = max(0.9, w * 1.3);                                                // (asked no closer than a pixel is wide: else every treetop glitters)
-						vec2 tg = vec2(tree(p.xz + vec2(te, 0.0), m.g, cl), tree(p.xz + vec2(0.0, te), m.g, cl)) - t0;
+						vec2 tg = vec2(tree(p.xz + vec2(te, 0.0), wd, cl), tree(p.xz + vec2(0.0, te), wd, cl)) - t0;
 						float tk = mix(dot(normalize(vec3(-tg.x, te, -tg.y)), sun_dir), 0.62 * sun_dir.y + 0.12, 0.75 * smoothstep(0.35, 1.9, w)) + (n2.a - 0.5) * 0.3 * (1.0 - smoothstep(0.5, 2.0, w));
 						col = t0 < 2.6 ? dark : mix(mid, lite, steps(tk, 4.0, dith));
 						if (kind == 1 && t0 < 6.6) col = vec3(0.36, 0.27, 0.17);                      // a palm's stem
@@ -950,7 +1012,7 @@ void fragment() {
 				col = mix(col, mix(vec3(0.105, 0.085, 0.070), vec3(0.045, 0.042, 0.045), step(0.45, n2.g)), b * 0.92);
 				warm += 0.14 * b;
 			}
-			if ((woods || town) && t < SHADE_T) sun *= mix(among(vec3(p.x, py, p.z), m.r, m.g, woods, dith, cl), 1.0, smoothstep(SHADE_T * 0.64, SHADE_T, t));
+			if ((woods || town) && t < SHADE_T) sun *= mix(among(vec3(p.x, py, p.z), m.r, wd, woods, dith, cl), 1.0, smoothstep(SHADE_T * 0.64, SHADE_T, t));
 			if (town) {
 				vec3 hs = house(p.xz, cl);
 				if (hs.z > 8.0) {                                                                // rubble

@@ -131,13 +131,15 @@ var strike_in := 4.0
 var air := Vector3.ZERO           # which land's air we are in
 var clear := 1.0                  # so much further one sees than with the bare eye (the binoculars)
 var lake_low := 0.0               # how far the water behind the dam has run out (metres)
+var walks := false                # the eye is close to the ground (_tread)
+var warm: MeshInstance3D          # a speck drawn with the other version of the land's shader, so that it is ready when it is needed
+var warm_t := 0
 
 
 func _ready() -> void:
 	if world_tex == null:
 		_load()
 	mat = ShaderMaterial.new()
-	mat.shader = Look.land_shader()
 	mat.set_shader_parameter("world_map", world_tex)
 	mat.set_shader_parameter("cover_map", cover_tex)
 	mat.set_shader_parameter("cloud_map", cloud_tex)
@@ -153,6 +155,7 @@ func _ready() -> void:
 	m.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+	dress()
 	set_day("noon")
 
 
@@ -294,8 +297,44 @@ func tick(dt: float) -> bool:
 	return struck
 
 
-func view(fov_deg: float, tall_px: float) -> void:
+## eye: where the camera is, if the land is to be drawn for it (_tread).
+func view(fov_deg: float, tall_px: float, eye := Vector3.INF) -> void:
 	mat.set_shader_parameter("px_ang", 2.0 * tan(deg_to_rad(fov_deg) * 0.5) / tall_px)
+	if eye.is_finite():
+		_tread(eye)
+
+
+## The land's shader comes in two versions: a fast one for the air, and a careful one for an eye close to the ground, or whole rows of trees and the mountains
+## behind them get lost. It changes at 45 m, and back at 60.
+func _tread(eye: Vector3) -> void:
+	var low := eye.y - maxf(land(eye.x, eye.z), 0.0) < (60.0 if walks else 45.0)
+	if low != walks:
+		walks = low
+		mat.shader = Look.land_shader(false, walks)
+	if warm:
+		warm_t += 1
+		if warm_t > 4:
+			warm.queue_free()
+			warm = null
+
+
+## (Again) after the player has chosen another level of graphics.
+func dress() -> void:
+	mat.shader = Look.land_shader(false, walks)
+	if warm:
+		warm.queue_free()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.002
+	q.center_offset = Vector3(-0.998, -0.998, 0)
+	var other := mat.duplicate() as ShaderMaterial
+	other.shader = Look.land_shader(false, not walks)
+	warm = MeshInstance3D.new()
+	warm.mesh = q
+	warm.material_override = other
+	warm.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	warm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(warm)
+	warm_t = 0
 
 
 ## The map repeats every 32,768 m. Far from home each copy is a little different (the shader has the same sums).

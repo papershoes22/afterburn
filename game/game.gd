@@ -1882,7 +1882,7 @@ func _camera(dt: float) -> void:
 	b = b * Basis(Vector3.RIGHT, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.UP, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.BACK, randf_range(-1, 1) * 0.03 * jolt)
 	cam.transform = Transform3D(b.orthonormalized(), at + Fx.anywhere() * jolt * 0.5)
 	cam.fov = lerpf(cam.fov, r[2], 1.0 - exp(-6.0 * dt))
-	world.view(cam.fov, tall_px)
+	world.view(cam.fov, tall_px, cam.position)
 	_see_from_inside(inside())
 	mist = lerpf(mist, 1.0 if world.in_cloud(at + b * Vector3(0, 0, -6)) else 0.0, 1.0 - exp(-9.0 * dt))
 
