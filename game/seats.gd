@@ -162,6 +162,8 @@ func fly(dt: float, s: Vector2) -> void:
 	if p.rotor or p.pods and p.nozzle_to > 0.3:
 		stand_by(dt, s)
 		return
+	if Snd.opt.invert:                                # (up is up: he isn't flying it)
+		s.y = -s.y
 	course = course.rotated(Vector3.UP, -s.x * 0.42 * dt).normalized()
 	if absf(s.x) < 0.1 and g.goal_of == "home" and not p.wheels:      # hands off: it goes home by itself
 		var to := Vector3(g.field.x - p.position.x, 0, g.field.z - p.position.z)

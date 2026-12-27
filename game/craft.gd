@@ -11,6 +11,7 @@ extends Node3D
 ## frame = the same nose without the bank: "right" and "up" as a person on the ground would say it. For steering by direction and markers.
 
 const G := 9.81
+const FOOT: Array[float] = [14.0, 12.0, 7.0]      # the rudder: so many degrees a second at 340, 600 and 900 km/h
 const STALL := 0.42               # the wing's best angle to the wind, in radians
 const NOTCH: Array[float] = [0.0, 0.25, 0.6, 1.0]
 const NOZZLE := 1.71              # radians from straight back to the braking stop, a little past straight down
@@ -85,6 +86,8 @@ var hover := 0.0                  # how much the jet stands on its engine instea
 var para := false                 # the brake parachute
 var stress := 0.0                 # how close the wings are to coming off: 1 = gone (full real only)
 var lopsided := 0.0               # a shot-up wing pulls to one side (full real only)
+var foot_off := 0.0               # his feet have put the nose so far off the path (like slip: minus = to the right),
+var foot_was := 0.0               # and so fast it was turning a moment ago
 var drop_side := 0.0              # a spin: which way, and how far into it
 var doors := 0.0                  # the bomb bay: 0 shut .. 1 open, and how many seconds more it stays open
 var doors_t := 0.0
@@ -197,6 +200,8 @@ func _air_step(dt: float) -> void:
 	_surfaces(dt)
 	var hold := q * grip * (1.0 - 0.32 * smoothstep(0.95, 1.5, mach)) * more_lift()       # the most this air can push on the wing
 	if wheels:
+		foot_off = 0.0
+		foot_was = 0.0
 		_roll(dt, q, hold)
 		return
 	air_t += dt
@@ -240,12 +245,21 @@ func _air_step(dt: float) -> void:
 	var turn_x := (lift + held_up + down.y * G) / v
 	var turn_y := -(down.x * G) / v
 	var slip_want := -by_foot * 0.17 * (1.0 - 0.6 * smoothstep(9000.0, 45000.0, q))
+	var side_k := minf(q * grip * 1.6, 60.0)          # how hard the air pushes on its side (m/s2 for a radian)
+	var foot_turn := 0.0
+	if not auto and not guided and not rocket:        # his own feet
+		side_k = minf(q * grip * 1.6, 100.0)
+		foot_turn = _by_foot(dt, by_foot * (1.0 - hover), q, v, side_k) * firm
+		slip_want = foot_off
+	else:
+		foot_off = 0.0
+		foot_was = 0.0
 	var ask := Vector3(
 		clampf(turn_x * firm + (x_want * STALL - aoa) * (5.2 if not bare else 4.2) * firm, -1.9, 2.4),
-		clampf(turn_y * firm - (slip - slip_want) * 4.0 * firm, -0.9, 0.9),
+		clampf(turn_y * firm - (slip - slip_want) * 4.0 * firm - foot_turn, -0.9, 0.9),
 		-cmd.x * roll_rate * (1.0 - 0.25 * swing) * minf(1.0, 0.12 + 1.1 * firm))
 	if bare and not auto:                             # what a computer would hide from us
-		ask.z += slip * 1.5 * firm                    # the wing that is ahead lifts more
+		ask.z += slip * 0.4 * firm                    # the wing that is ahead lifts more
 		ask.y += cmd.x * clampf(x, 0.0, 1.0) * 0.30 * firm      # the wing that goes up drags
 		_spin_step(dt, x, by_foot)
 		ask += Vector3(-0.25 * absf(drop_side), drop_side * 1.1, drop_side * 2.9)
@@ -271,11 +285,29 @@ func _air_step(dt: float) -> void:
 	_engine(dt, thick, drag, way, lift)
 	# ---- add it all up
 	var rise := (att.y - way * att.y.dot(way)).normalized()
-	var push_all := rise * lift - way * drag + (att.y * sin(tilt) - att.z * cos(tilt)) * thrust * most - att.x * slip * minf(q * grip * 1.6, 60.0) + Vector3.DOWN * G
+	var push_all := rise * lift - way * drag + (att.y * sin(tilt) - att.z * cos(tilt)) * thrust * most - att.x * slip * side_k + Vector3.DOWN * G
 	vel += push_all * dt
 	position += vel * dt
 	speed = vel.length()
 	_level(dt)
+
+
+## The rudder under his own feet: so fast the nose turns, and where he leaves it, it stays; the path comes after it in a second or two. (It used to ask
+## for an angle to the path, and let go the nose sprang back: nobody could lay a gun with it.) Only so far off the path. Returns how fast it should turn
+## now, to the right; foot_off = the angle he has made himself.
+func _by_foot(dt: float, by: float, q: float, v: float, side_k: float) -> float:
+	var rate := lerpf(lerpf(FOOT[0], FOOT[1], clampf((v - 94.4) / 72.3, 0.0, 1.0)), FOOT[2], clampf((v - 166.7) / 83.3, 0.0, 1.0))
+	rate = deg_to_rad(rate) * clampf(0.35 + 0.19 * roll_rate, 0.5, 1.0)      # (a big plane is slower)
+	var far := deg_to_rad(lerpf(10.0, 5.0, smoothstep(3000.0, 34000.0, q)))
+	var follow := side_k / v                          # how fast the path comes round, for every radian
+	var room := clampf((far + foot_off * signf(by)) / (far * 0.4), 0.0, 1.0)
+	var turns := clampf(absf(by) * rate, 0.0, lerpf(minf(rate, far * follow), rate, room)) * signf(by)
+	var more := clampf((turns - foot_was) / dt / 8.0, -0.5, 0.5)      # (what the tail needs to get going, and to stop)
+	foot_was = turns
+	foot_off += (-turns - foot_off * follow) * dt
+	if hover > 0.5:
+		foot_off = 0.0
+	return turns + more
 
 
 ## How much the engine makes of this air: less high up, more with the speed.

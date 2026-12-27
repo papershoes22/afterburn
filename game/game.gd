@@ -400,7 +400,15 @@ func _look_ahead() -> void:
 	# what the jet needs to get out of it
 	var turn := minf(player.gmax * Craft.G, 0.6125 * Craft.air(p.y) * player.speed * player.speed * player.grip)
 	var down := asin(clampf(-player.vel.y / maxf(player.speed, 1.0), 0.0, 1.0))
-	pull_up = impact < 98.0 and impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0)
+	pull_up = impact < 98.0 and impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0) and not _comes_down_softly(p + sink * impact)
+
+
+## Wheels out (or standing on its engine), slowly down, and level ground below: that is a landing, nobody has to shout.
+func _comes_down_softly(at: Vector3) -> bool:
+	if player.vel.y < -7.0 or not (player.gear_out or player.hover > 0.5):
+		return false
+	var on := at + Vector3(player.vel.x, 0, player.vel.z).limit_length(60.0)
+	return town.inside(at) == null and absf(World.solid_y(on.x, on.z) - World.solid_y(at.x, at.z)) < 3.0
 
 
 ## Crossing the speed of sound, and what the air does near it.

@@ -1182,8 +1182,11 @@ func _levers(g: Game) -> void:
 		await wait(1.0)
 		check("rudder left", p.slip > 0.05)
 		put("rud_left", false)
-	await wait(0.6)
-	check("pedals free: straight again", absf(p.slip) < 0.03)
+	var nose_at := atan2(p.att.z.x, p.att.z.z)
+	await wait(0.4)
+	check("pedals free: the nose stays where he has left it", absf(wrapf(atan2(p.att.z.x, p.att.z.z) - nose_at, -PI, PI)) < 0.035)
+	await wait(4.0)
+	check("and the path comes after it", absf(p.slip) < 0.03)
 	await tap("seat")
 	check("one seat only: it says so", g.seats.at == "pilot")
 	# ---- full real

@@ -16,8 +16,10 @@ class Thumbs extends RefCounted:
 	func left_stick() -> Vector2:
 		return l
 
-	func right_stick() -> Vector2:
-		return r
+	func right_stick() -> Vector2:                    # (main.gd takes the slack out of a real right stick itself, unless both sticks fly)
+		if m.game.grip() == "both":
+			return r
+		return r * ((r.length() - 0.12) / 0.88 / r.length()) if r.length() > 0.12 else Vector2.ZERO
 
 	func pace(_dt: float) -> float:
 		return DT
@@ -31,7 +33,7 @@ class Thumbs extends RefCounted:
 	func after(dt: float) -> void:
 		if not whole:
 			m.game.clock += dt
-			Snd.bladed = true
+			Snd.bladed = m.game.player.rotor != null
 			m.game._fly(dt)
 			m.game._camera(dt)
 

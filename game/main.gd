@@ -607,12 +607,12 @@ func _head(dt: float) -> Vector2:
 	if aims and not Press.on("look"):  # the circle has the stick and the mouse
 		stick = Vector2.ZERO
 		mouse_t = 0.0
-	var pedals: bool = Snd.opt.rudder or game.player.rotor != null or game.player.hover > 0.3 and game.player.pods      # (nobody flies a helicopter without)
+	var pedals: bool = Snd.opt.rudder or game.player.rotor != null or game.player.hover > 0.3      # (nobody hovers without)
 	if pedals and not Snd.easy() and not aims and not game.spy.on:             # the right stick works the pedals; up and down still look
 		if absf(stick.x) > absf(feet):
 			feet = signf(stick.x) * pow(absf(stick.x), 1.3)
 		stick.x = 0.0
-	foot = move_toward(foot, feet, dt * 5.0)
+	foot = move_toward(foot, feet, dt * 12.0)
 	if stick.length() > s.length():
 		s = stick
 	mouse_t -= dt
