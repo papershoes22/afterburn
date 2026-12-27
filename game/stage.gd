@@ -638,9 +638,10 @@ func hovers() -> bool:
 	return stands_by_pad() and not from_above()
 
 
-## The same, whatever the view: from above the left stick points where to go, but the buttons stay where they are.
+## The same, whatever the view: from above the left stick points where to go, but the buttons stay where they are. (FLY ends it at once: from then on the
+## sticks are a plane's.)
 func stands_by_pad() -> bool:
-	return player.hop_in and Main.by_pad and int(Snd.opt.heli) < 2 and not Snd.easy() and seats.at == "pilot" and not strike.watching and state == "fly"
+	return player.hop_in and player.hop == 1 and Main.by_pad and int(Snd.opt.heli) < 2 and not Snd.easy() and seats.at == "pilot" and not strike.watching and state == "fly"
 
 
 ## A helicopter's pilot with both sticks: these are his buttons (Main._buttons), also in the overhead view.

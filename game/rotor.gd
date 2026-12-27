@@ -213,7 +213,7 @@ func _helped(on: float, aside: float, dt: float) -> Vector3:
 	if c.auto:
 		speed_to = go if go != INF else (fast * c.push if c.push > 0.0 else 0.0)
 		if c.brake:
-			speed_to = -10.0 if go == INF and on < 8.0 else 0.0
+			speed_to = -10.0 if go == INF and on < 8.0 and Snd.easy() else 0.0      # (simple steering: the only way back)
 		rise = s.y * climb * (1.0 if s.y > 0.0 else 0.8)
 		if go == INF and c.push > 0.05 and c.low < 18.0:      # off the ground first
 			rise = maxf(rise, 7.0 * c.push)

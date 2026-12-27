@@ -88,6 +88,7 @@ func sit(where: String) -> void:
 		return
 	was = at
 	at = where
+	Snd.bladed = g.player.rotor != null and at == "pilot"      # (at once: whose sticks these are is asked before the next moment of the game)
 	since = 0.0
 	g.view_t = 0.0
 	g.view_was = g.view

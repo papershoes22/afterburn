@@ -563,6 +563,7 @@ func run() -> void:
 	await _rotors()
 	await _circle()
 	await _over()
+	await _held()
 	await _drogue()
 	alone = false
 	await _domes()

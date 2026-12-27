@@ -10,6 +10,7 @@ extends RefCounted
 const LOCK := 1900.0              # so near it has to be for a missile
 
 var g: Game
+var looked := false               # he holds the look button for the one he has picked
 var who: Foe                      # what he has picked (null: nothing, the sights choose)
 var spot: Foe                     # ... if that is a house or a place on the ground
 var house: Town.Block
@@ -54,9 +55,9 @@ func shown() -> bool:
 	return Snd.aims() and is_instance_valid(who) and g.pad.look and g.looks_free < 0.12 and g.state == "fly" and not g.player.wheels and not g.strike.watching and g.seats.at == "pilot" and not g.spy.on
 
 
-## AIM with a target picked: the look button is for looking at it then, so it can't skip anything as well.
+## With a target picked the look button is for looking at it, so it can't skip anything as well; nor when that target has just gone and he still holds it.
 func takes_look() -> bool:
-	return Snd.aims() and is_instance_valid(who) and not g.player.wheels and g.seats.at == "pilot"
+	return looked or is_instance_valid(who) and not g.player.wheels and g.seats.at == "pilot" and g.view in ["chase", "cockpit"]
 
 
 ## Both of us in the picture.
@@ -224,6 +225,7 @@ func _new_spot(q: Town.Block, at: Vector3) -> void:
 
 func tick(dt: float) -> void:
 	since += dt
+	looked = g.pad.look and not g.strike.watching and takes_look()
 	if g.seats.at == "pilot" and g.state == "fly" and not g.strike.watching:
 		if g.pad.next:
 			g.pad.next = false

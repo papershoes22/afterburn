@@ -284,7 +284,8 @@ mission from back there.
 ![Through the sight under the Cobra's nose](pictures/cobra.jpg)
 
 The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they keep their height.
-With both sticks, or in Assisted, they stop below about 50 km/h and fly on above it; Simple always stops; in Aim the circle decides. They start lower and closer to the fight than a jet does.
+With *Both sticks, help*, or in Assisted, they stop below about 50 km/h and fly on above it; Simple always stops; in Aim the circle decides; with *Both sticks*
+alone nobody holds them but you. They start lower and closer to the fight than a jet does.
 
 **With a gamepad** a helicopter has sticks of its own, the way Battlefield has them, whatever you chose for the planes. The left stick is up and down, and
 the tail: push it sideways and the nose swings round while the machine flies on as before. The right stick tips the nose (away from you is down, and off you

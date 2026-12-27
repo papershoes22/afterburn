@@ -51,6 +51,7 @@ var hop_up := 0.0                 # what his hand says: so fast up or down (m/s)
 var hop_stop := false             # and the button that only says stop
 var hop_by := Vector3.ZERO        # it stands still against this (a ship that sails)
 var wing_now := 0.0               # what the wing carries at this moment (m/s2)
+var hop_way := 0.0                # off again by the circle: how steeply he wants up or down (Aim.tick)
 var hop_free := false             # ... and whether he wants something else meanwhile (Game._fly)
 var hop_t := 0.0                  # off again: how long it has been on its wing alone
 var dry := 0.0                    # what the engine gives without water in it
@@ -254,6 +255,12 @@ func _air_step(dt: float) -> void:
 			var tilts := atan2(att.x.y, att.y.y)
 			if cmd.x * -tilts > 0.0:                      # no further than 40 degrees: more it couldn't carry
 				cmd.x *= clampf((0.70 - absf(tilts)) / 0.25, 0.0, 1.0)
+			if hop == 2:
+				if low < 25.0:                        # (what the engine has gained down there the wing never takes back)
+					hop_h = maxf(hop_h, h)
+				var wish := want.y * 10.0 if auto and absf(want.y) > 0.12 else (speed * hop_way if guided and absf(hop_way) > 0.03 else 0.0)
+				if wish > 0.0 or wish < 0.0 and low > 25.0:      # he, or whoever flies for him, wants up or down: so fast
+					hop_h = h + wish * 3.0
 			if not auto and not guided and absf(stick.y) > 0.02:      # he pulls: then that is the height from now on
 				hop_h = h
 			else:
@@ -261,7 +268,8 @@ func _air_step(dt: float) -> void:
 		var pull := cmd.y - held_up / G                # what the engine carries the wing doesn't have to
 		x_want = clampf(pull * G / maxf(hold, 1.0), -0.62, 1.0 if hold > pull * G * 0.92 or pull < gmax * 0.8 else _steepest())
 		if hops() and hop == 2:                       # off again: the wing takes all it can already, and the engine what is left (the other way round neither began)
-			x_want = clampf(cmd.y * G / maxf(hold, 1.0), -0.3, _leads())
+			var both := held_up if nozzle > nozzle_to + 0.04 and speed > 40.0 else 0.0      # (called off on the way there: both together would throw it up)
+			x_want = clampf((cmd.y * G - both) / maxf(hold, 1.0), -0.3, _leads())
 		if rocket and mach > 1.4 and hold < gmax * G * 1.5 and not (stick.y != 0.0 and not auto):       # so little air: the nose goes where it is pointed, not along the path
 			var up_there := _steepest()
 			if guided:
@@ -389,6 +397,7 @@ func to_wing() -> void:
 	hop_up = 0.0
 	hop_t = 0.0
 	hop_free = false
+	hop_way = 0.0
 	brake = false
 
 
@@ -399,7 +408,7 @@ func hops() -> bool:
 
 ## Could it stand in this air at all? (Standing: big rotors bite less while it is still fast.)
 func can_stand() -> bool:
-	return (dry if dry > 0.0 else mil) * WATER * pow(air(position.y), 0.72) > G * 1.02
+	return (dry if dry > 0.0 else mil) * WATER * pow(air(position.y), 0.72) > G * (1.02 if not pods else 1.10)      # (higher up big rotors could stand, but never fly off again)
 
 
 ## The sticks of the hover. Simple steering, and whoever keeps it there for a gunner: the engine says how fast ahead, the stick turns it.
@@ -438,9 +447,11 @@ func _nozzles_by_button(dt: float) -> float:
 			lever = lever_for(maxf(speed, cruise))
 		return 0.0
 	var carries := clampf(wing_now * att.y.y, 0.0, G * 1.05)
-	if hold_now * _leads() > 1.12 and carries > G * 0.62 and vel.y > -1.5:      # (it can, and its nose is up already: the last bit it takes over while they swing back)
+	if hold_now * _leads() > 1.12 and (hop_free or carries > G * 0.62 and vel.y > -1.5):      # (it can, and its nose is up already: the last bit it takes over while they swing back)
 		return 0.0
 	var up := 2.0 if low < 25.0 or position.y < hop_h + 5.0 else 0.0
+	if not auto and not guided and stick.y < -0.15 and low > 25.0:      # he holds the nose down: not up, then
+		up = stick.y * 8.0
 	var nose := asin(clampf(-att.z.y, -1.0, 1.0))     # (a nose that is up points the engine up, too)
 	return clampf(asin(clampf((G + (up - vel.y) * 1.2 - carries) / (mil * breath(air(position.y))), 0.0, 1.0)) - nose, 0.0, 1.19) / NOZZLE
 

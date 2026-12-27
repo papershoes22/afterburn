@@ -31,8 +31,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 
 ## How it is put together (game/)
 - `main.gd` starts everything and stacks three pictures: the world (about 400 lines tall, HEAVY up to 1440), the cockpit (`cabin.gd`, its own small space) and the
-  lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser if
-  the graphics chip needs over 11.5 ms for 4 s.
+  lettering (about 267 lines), each blown up by a whole number. It reads the pad, keys and mouse, saves, and drops the world one step coarser for
+  the rest of the flight if its picture needs over 11.5 ms (12 on a screen with 60 pictures a second: `world_ms`) for 4 s. The next flight starts a step finer again.
 - `craft.gd` is how things fly: real forces for fighters (`fly`), simple paths for bombers and drones (`glide`), wheels (`_roll`). `att` = how it
   really lies, `frame` = the same nose without the bank. `planes.gd` = the player's planes, all their numbers and limits (`SHOW` = their order in
   the hangar, `special` = only for the sorties that ask for it).
@@ -248,7 +248,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
 - A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd` (its hands
-  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, helicopters in `keys_rotors.gd`, changing over from one way, view, seat or page to another in `keys_over.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
+  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, helicopters in `keys_rotors.gd`, changing over from one way, view, seat or page to another in `keys_over.gd`, what is still held down meanwhile in `keys_held.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
 - `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
 - An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
@@ -295,6 +295,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   before sent a hovering helicopter off. `Main._changes` (pad), `Main._stale_keys` (keys), `Rotor.was_free`, `mouse_free` in the cameras; `Stage.from_above`, `has_both`, `stands_by_pad` say whose
   buttons they are. Every such fault gets a check in `keys_over.gd`.
 - Off from the hover (`Craft.hop` 2) the wing leads and the engine gives what is left (`_leads`, `wing_now`). The other way round each waited for the other, and it sank.
+  `hop_way` = where he wants to go meanwhile by the circle, `Aim.lifted` = how much of the circle's height is only the wing's angle.
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
 - A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.

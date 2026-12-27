@@ -426,10 +426,11 @@ mission from back there.
 THE HELICOPTERS, AND THE OSPREY
 -------------------------------
 COBRA and HERON hover. In every way of steering except FULL REAL they do it
-by themselves: let go of everything, and they keep their height. With both
-sticks, or in ASSISTED, they stop below about 50 km/h and fly on above it;
-SIMPLE always stops; in AIM the circle decides. They start lower and closer
-to the fight than a jet does.
+by themselves: let go of everything, and they keep their height. With BOTH
+STICKS, HELP, or in ASSISTED, they stop below about 50 km/h and fly on
+above it; SIMPLE always stops; in AIM the circle decides; with BOTH STICKS
+alone nobody holds them but you. They start lower and closer to the fight
+than a jet does.
 
 WITH A GAMEPAD a helicopter has sticks of its own, the way Battlefield has
 them, whatever you chose for the planes. Left stick: up, down, and the tail

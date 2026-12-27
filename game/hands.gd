@@ -93,7 +93,13 @@ func mended() -> void:
 func work(dt: float) -> void:
 	var p := g.player
 	air_time = air_time + dt if not p.wheels else 0.0
-	p.bare = Snd.full()                               # (it can be changed in the pause menu)
+	if Snd.full() and not p.bare and p.jump and not p.wheels and p.nozzle > 0.3:      # (it can be changed in the pause menu:) the lever where the computer had the engine, or it falls
+		var stands := p.nozzle > 0.61 and p.speed < 41.7
+		p.lever = clampf(pow(maxf(Craft.G / maxf(p.dry * p.breath(Craft.air(p.position.y)), 1.0) - 0.05, 0.0) / 0.95, 0.8), 0.0, 1.0) if stands else 1.0
+		p.rpm = p.lever
+		if stands:
+			p.nozzle_to = NOZZLES[3]
+	p.bare = Snd.full()
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
 	_hop()
@@ -116,11 +122,6 @@ func _hop() -> void:
 	if not p.jump:
 		return
 	if p.bare or p.pods and Snd.easy():               # there nobody works the nozzles but he, or simple steering does it all
-		if p.bare and p.hop == 1 and not p.wheels:    # (he has just changed over: the lever where the computer had the engine, or it falls)
-			p.lever = clampf(pow(maxf(Craft.G / maxf(p.dry * p.breath(Craft.air(p.position.y)), 1.0) - 0.05, 0.0) / 0.95, 0.8), 0.0, 1.0) if p.hop_in else p.lever_for(maxf(p.speed, p.cruise))
-			p.rpm = p.lever
-			if p.hop_in:
-				p.nozzle_to = NOZZLES[3]
 		p.hop = 0
 	elif p.hop == 0 and p.nozzle_to > 0.3:            # (he has just changed over from full real, or it stands on the ground with its rotors up)
 		p.to_hover()
@@ -196,7 +197,7 @@ func _hop_power() -> void:
 	else:
 		p.hop_up = 0.0
 		p.push = 1.0 if p.hop == 2 else 0.0
-		p.hop_free = p.hop_free or absf(pad.steer.y) > 0.15
+		p.hop_free = p.hop == 2 and (g.aim.on() and absf(p.hop_way) > 0.25 or not Snd.aims() and absf(pad.steer.y) > 0.15)      # (he wants somewhere else: then as soon as the wing can)
 	p.brake = pad.brake and p.wheels
 	if p.wheels:
 		if Snd.easy() and p.want.y > 0.3:             # (in the hover his stick is up and down: so it is here)
@@ -314,8 +315,9 @@ func _hop_key(way: int) -> void:
 		Snd.play("flaps", -5.0, 1.0)
 		say("NOZZLES BACK", Pix.PAPER)
 	elif p.hop == 1:
+		var with_it := g.hovers()
 		p.to_wing()
-		p.hop_free = g.aim.on() and (-p.att.z).angle_to(g.aim.dir()) > 0.25      # (the circle is somewhere else already: there he wants to go)
+		g.aim.lifted = g.aim.pitch if with_it or absf(g.aim.pitch) < 0.12 else 0.0      # (near the horizon is level; and with a helicopter's sticks the circle has only lain on the nose)
 		Snd.play("flaps", -5.0, 1.0)
 		say("OFF AGAIN", Pix.PAPER)
 	else:

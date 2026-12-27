@@ -1005,7 +1005,8 @@ func hit(dmg: float, at: Vector3, what: String, from := Vector3.ZERO) -> void:
 
 ## She has run into one of our own.
 func scrape(at: Vector3, way: Vector3) -> void:
-	hull -= 2.0
+	if not g.state in ["won", "lost"]:
+		hull -= 2.0
 	fast *= 0.8
 	g.shake = maxf(g.shake, 0.6)
 	g.fx.sparks(at + Vector3.UP * 6.0, 14, 30.0, way * -4.0)

@@ -280,7 +280,7 @@ func _fly(dt: float) -> void:
 		player.want = _top_stick(s) if not player.hop_in else hands.from_above(s)
 	elif Snd.easy():
 		player.want = s.limit_length(1.0)
-	elif player.hop_in and not player.wheels:         # standing on its engine, a computer along
+	elif player.hop_in and player.hop == 1 and not player.wheels:      # standing on its engine, a computer along
 		player.auto = false
 		player.stick = hands.hop_stick(s)
 	elif Snd.aims():

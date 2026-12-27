@@ -75,6 +75,7 @@ var stick_rep := 0.0
 var paused := false
 var coarse := 0                   # one step coarser if this machine cannot keep up (_keep_up)
 var slow_t := 0.0
+var world_ms := 11.5              # so long the world's picture may take (fly): more on a screen with 60 pictures a second than on a Deck's with 90
 var think_ms := 0.0               # how long the last moment of the game took to work out
 var mouse := Vector2.ZERO          # where the mouse has turned the head
 var mouse_t := 0.0
@@ -82,12 +83,14 @@ var mouse_now := Vector2.ZERO      # how far it has moved since the last frame
 var wheel := 0.0                   # ... and its wheel
 static var hovering := false      # both sticks are a hovering jump jet's (key)
 static var above := false         # ... or it is flown in the overhead view: then the left stick points where to go
+var was_out := false              # the weapon camera was out a moment ago
 var how_was := ""                 # what the sticks meant a moment ago (Game.grip),
 var calm_l := true                # and whether he has let go of them since
 var calm_r := true
 var calm_t := true                # (the triggers, where they are the lever: HELICOPTER LIFT)
 var stale := {}                   # keys he still holds from the hover, or from another seat (_stale_keys)
 var stood := ""                   # which of those it was a moment ago
+var paged := false                # a page was up when this picture began
 var chose := false                # the button that has closed a page is still down: it must not fire or roll as well
 var foot := 0.0                   # the rudder pedals: keys are all or nothing, feet are not
 var here := true                  # our window is the one he is looking at
@@ -103,8 +106,10 @@ static func key(what: String) -> String:
 		if hovering:
 			its.seat = "L3"
 			its.head = "B + R STICK"
-		elif above:
+		if above:                                     # (from there the left stick says where to)
 			its.steer = "LEFT STICK"
+			if hovering and not Snd.opt.pull:
+				its.merge({"boost": "L2", "less": "L1", "power": "L2  L1"}, true)
 		if its.has(what):
 			return its[what]
 	if what == "head":
@@ -248,14 +253,13 @@ func set_look(n: int) -> void:
 	_fit()
 
 
-## If this machine needs too long for the world's picture, it is drawn one step coarser from then on. MEDIUM may take several steps, and
+## If this machine needs too long for the world's picture, it is drawn one step coarser for the rest of this flight. MEDIUM may take several steps, and
 ## hurries when it is far too slow: it has to find what suits very different graphics chips.
 func _keep_up(dt: float) -> void:
+	var most := world_ms
 	if coarse >= int(Look.of(Look.COARSER)) or sv.size.y < 300:
 		return
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(sv.get_viewport_rid())
-	var hz := DisplayServer.screen_get_refresh_rate()
-	var most := maxf(11.5, 850.0 / (hz if hz > 0.0 else 60.0))      # (a screen with 60 pictures a second leaves it more time than a Deck's with 90)
 	slow_t = maxf(slow_t + (dt * (clampf(ms / most, 1.0, 3.0) if Look.level == 2 else 1.0) if ms > most else -dt * 1.5), 0.0)
 	if slow_t > 4.0:
 		coarse += 1
@@ -336,6 +340,8 @@ func fly(which: int) -> void:
 	go(func() -> void:
 		use_given = not (bot != null and args.has("--bot"))
 		fresh()
+		var hz := DisplayServer.screen_get_refresh_rate()
+		world_ms = maxf(11.5, 720.0 / (hz if hz > 0.0 else 60.0))      # (the shadows, the cockpit and the lettering come on top, and nobody measures those)
 		if coarse > 0:                                # (one hard moment is not the whole evening: each flight starts a step finer)
 			coarse -= 1
 			slow_t = 0.0
@@ -501,7 +507,7 @@ func look_at_map() -> void:
 
 ## A button with two jobs: 1 = it was tapped (it counts when he lets go), 2 = he has held it (once), 0 = neither.
 func _tap_or_hold(a: String, dt: float) -> int:
-	if Press.hit(a) and not screens.up:
+	if Press.hit(a) and not screens.up and not paged:      # (that press has just closed a page)
 		held_for[a] = 0.0
 	if not held_for.has(a):
 		return 0
@@ -552,12 +558,14 @@ func _keys() -> Vector2:
 	return Vector2(on.call("fly_right") - on.call("fly_left"), on.call("fly_up") - on.call("fly_down")).limit_length(1.0)
 
 
-## By keyboard, too, a key means something else as soon as it stands on its engine or he sits at a gun: what is down at that moment counts for nothing
-## until it has been let go of once. (Off to the wing SHIFT stays: more engine is what he wants there.)
+## By keyboard, too, a key means something else as soon as it stands on its engine, he sits at a gun or the weapon camera is out: what is down at that moment
+## counts for nothing until it has been let go of once. (Off to the wing SHIFT stays: more engine is what he wants there.)
 func _stale_keys() -> void:
-	var now := "%s %s" % [game.seats.at, game.player.hop_in] if game.state == "fly" else ""
+	var stands: bool = game.player.hop_in and game.player.hop == 1
+	var now := "%s %s %s" % [game.seats.at, stands, "out" if game.strike.watching else ""] if game.state == "fly" else ""
 	if now != stood and now != "" and stood != "" and not by_pad:
-		for a: String in ["fly_up", "fly_down", "fly_left", "fly_right"] + (["boost", "less"] if game.player.hop_in and game.seats.at == "pilot" else []):
+		var more: Array = ["boost", "less"] if stands and game.seats.at == "pilot" else (["less"] if stood.ends_with("out") else [])      # (further away was less engine)
+		for a: String in ["fly_up", "fly_down", "fly_left", "fly_right", "fire"] + more:
 			if Press.on(a):
 				stale[a] = true
 	stood = now
@@ -616,11 +624,12 @@ func _changes(how: String) -> void:
 	if game.state != "fly":
 		how = ""
 	elif how_was != "" and how != how_was:
-		if how in its or how_was == "hover":
+		if how in its or how_was == "hover" or how_was == "both" and how == "stick" or was_out:      # (both to stick: into the overhead view)
 			calm_l = false
 			calm_r = false
-		if Snd.opt.pull and (how in its or how_was in its):      # (the lever, the zoom, the trigger, further away: all on the same two)
+		if how_was == "gun" or Snd.opt.pull and (how in its or how_was in its):      # (a gunner's trigger, further away, the lever, the zoom: all on the same two)
 			calm_t = false
+	was_out = game.strike.watching
 	how_was = how
 	calm_l = calm_l or _raw(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y).length() < 0.2
 	calm_r = calm_r or _raw(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y).length() < 0.2
@@ -629,12 +638,9 @@ func _changes(how: String) -> void:
 
 ## What he still holds from before counts for nothing until he has let go of it once.
 func _let_go(p: Dictionary, how: String) -> void:
-	if not calm_t:
-		p.fire = false
-		p.zoom = false
-		if how == "stick":
-			p.more = 0.0
-			p.less = 0.0
+	if not calm_t and how == "stick":
+		p.more = 0.0
+		p.less = 0.0
 	if not calm_l:
 		p.steer = Vector2.ZERO
 		p.more = 0.0
@@ -736,7 +742,8 @@ func _process(dt: float) -> void:
 			step = Vector2i(0, -int(signf(s.y))) if absf(s.y) > absf(s.x) else Vector2i(int(signf(s.x)), 0)
 			stick_rep = 0.34 if stick_was.length() <= 0.55 else 0.13
 	stick_was = s
-	chose = screens.up or chose and Press.on("ok")
+	paged = screens.up
+	chose = paged or chose and Press.on("ok")
 	if screens.up:
 		var shut: bool = screens.page == "map" and (Press.hit("map") or Press.hit("gear_or_map"))
 		screens.tick(dt, step, Press.hit("ok"), shut or Press.hit("no") or (paused and Press.hit("pause")))
@@ -744,14 +751,14 @@ func _process(dt: float) -> void:
 	elif Press.hit("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
 	var back := _tap_or_hold("gear_or_map", dt)
-	var eyes := _tap_or_hold("stick" if Snd.opt.pull and (game.has_both() or game.hovers()) else "view", dt)
-	if (back == 2 or Press.hit("map")) and not screens.up and not paused and game.state == "fly" and fade < 0.5:
+	var eyes := _tap_or_hold("stick" if Snd.opt.pull and (game.has_both() or game.stands_by_pad()) else "view", dt)
+	if (back == 2 or Press.hit("map") and not paged) and not screens.up and not paused and game.state == "fly" and fade < 0.5:
 		look_at_map()
 	if not paused:
 		var p := game.pad
 		var live := not screens.up
 		for a: String in ["fire", "brake", "look", "zoom"]:
-			p[a] = live and Press.on(a)
+			p[a] = live and Press.on(a) and not stale.has(a)
 		p.more = Press.strength("boost") if live and not stale.has("boost") else 0.0
 		p.less = Press.strength("less") if live and not stale.has("less") else 0.0
 		var trigger := Press.strength("left_trigger") if live else 0.0
@@ -802,8 +809,11 @@ func _process(dt: float) -> void:
 		p.head = _head(dt) if live else Vector2.ZERO
 		p.rudder = foot if live else 0.0
 		_changes(how)
-		hovering = how == "hover"
+		hovering = game.stands_by_pad()
 		above = game.from_above()
+		if not calm_t and by_pad:
+			p.fire = false
+			p.zoom = false
 		if live and how in ["both", "hover"]:
 			_both(p, how == "hover")
 			_buttons(p, how == "hover")
@@ -812,10 +822,15 @@ func _process(dt: float) -> void:
 				_let_go(p, how)
 			if live and game.has_both():
 				_buttons(p, false)
-		if live and Press.hit("stick") and game.state == "fly" and not how in ["both", "hover"] and not game.has_both():
-			if Snd.opt.pull and game.stands_by_pad():      # (that button has brought him into this view: it takes him on)
-				p.view = true
-			elif how == "point":
+			elif live and hovering:                   # (a jump jet, from above)
+				if Snd.opt.pull:
+					p.more = _pulled(JOY_AXIS_TRIGGER_RIGHT, "fire") if calm_t else 0.0
+					p.less = _pulled(JOY_AXIS_TRIGGER_LEFT, "left_trigger") if calm_t else 0.0
+				_buttons(p, true)
+			elif live and Snd.opt.pull and game.strike.watching and (Snd.both() or game.player.hop_in and by_pad and int(Snd.opt.heli) < 2):
+				p.release = not Snd.both() and Press.on("view")      # (the right bumper is the trigger there, also while the camera is out)
+		if live and Press.hit("stick") and game.state == "fly" and not how in ["both", "hover"] and not game.has_both() and not (hovering and Snd.opt.pull):
+			if how == "point":
 				game.aim.look_at_dir(-game.player.att.z)      # the circle back on the nose
 				Snd.play("tick", -6.0)
 			elif how == "gun":

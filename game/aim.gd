@@ -11,6 +11,7 @@ var yaw := 0.0
 var pitch := 0.0
 var zoom := 0.0                   # 0 .. 1 while the zoom button is held (all ways of flying)
 var eye := Basis.IDENTITY         # the camera, a moment behind the circle
+var lifted := 0.0                 # so much of its height is the wing's angle and not his wish (off from the hover)
 var stuck := false                # the circle lies on something we could shoot at
 var tail_yaw := 0.0               # the camera behind a helicopter with both sticks (behind): where it looks,
 var tail_up := 0.0
@@ -79,11 +80,11 @@ func tick(dt: float) -> void:
 			yaw = was.x + (yaw - was.x) * part
 			pitch = was.y + (pitch - was.y) * part
 	var m: Vector2 = g.pad.aim_mouse
-	if p.hop == 2 and not p.hop_free:                 # off from the hover, and he leaves it alone: the circle rises with the nose, or it would pull it down again
-		if s != Vector2.ZERO or m != Vector2.ZERO:
-			p.hop_free = true
-		else:
-			pitch = lerpf(pitch, asin(clampf(-p.att.z.y, -1.0, 1.0)), 1.0 - exp(-3.0 * dt))
+	if p.hop == 2:                                    # off from the hover: the circle rises as far as the nose has to be above its path, or it would pull it down again
+		var by := lerpf(lifted, clampf(p.aoa, 0.0, 0.35) if p.speed > 12.0 else 0.0, 1.0 - exp(-3.0 * dt))
+		pitch += by - lifted
+		lifted = by
+		p.hop_way = sin(clampf(pitch - lifted, -0.5, 0.5))      # (what is left of it is his: up or down)
 	if m != Vector2.ZERO and not g.pad.look:
 		yaw -= m.x * fine / maxf(cos(pitch), 0.35)
 		pitch += m.y * fine
