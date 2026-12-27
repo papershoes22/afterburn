@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Twenty-one planes, thirty-two missions, four
+takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Twenty-four aircraft, two of them helicopters, thirty-two missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (73 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -64,13 +64,18 @@ The game asks the first time, and you can change it any time under Options → *
 | Bomb camera after a drop; look at the target | C (hold) | B (hold) |
 | Bomb camera: look round the bomb | Mouse | Left stick (or the right one) |
 | Bomb camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
-| **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
+| **Change seats:** pilot, a bomber's gunners, the gunship's guns, a helicopter's gunners | N | Press the left stick in |
 | Change the view | V | Y |
 | Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
 | Wheels up / down; rolling after a landing: brake parachute | G | View / Back |
 | Air brake; on the ground: wheel brakes | H | Left bumper |
 | Rudder | Q and E | Right stick, after pressing it in (Assisted, Full real) |
 | Pause | Esc or P | Menu / Start |
+| **Helicopters:** rockets, guided missile | Left mouse button, Space | Right trigger, right bumper |
+| Helicopters: tell the gunners to hold their fire, or to fire at will | T | D-pad right |
+| Helicopters: up, down | Shift, Ctrl | Left stick up, down (Aim); left trigger, left bumper |
+| Helicopters: pedals, to turn on the spot (Assisted, Full real) | Q and E | Right stick |
+| **Osprey:** rotors up a step, rotors forward a step | F / R | D-pad down / up |
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores the mouse and the keyboard for two seconds.
 
@@ -270,6 +275,36 @@ seats, on its back and under its belly, with guns that turn all the way round: p
 stick still turn it and make it climb. Aim at the gold ring in front of a fighter, not at the fighter. **Long Way Home** is a whole
 mission from back there.
 
+## The helicopters, and the Osprey
+
+![Through the sight under the Cobra's nose](pictures/cobra.png)
+
+The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they stand in the air
+and keep their height. They start lower and closer to the fight than a jet does.
+
+| | |
+|---|---|
+| **Aim** | It turns to the circle. Put the circle below the horizon, and it flies forward, the lower the faster. Circle level: it stops and stands. A D slide it sideways, W S say how fast. Hold the zoom, and it stays where it is, or keeps its speed. |
+| **Assisted** | Lean it with the stick: nose down is forward. Let go, and it keeps its speed, or stands. The pedals turn it on the spot. |
+| **Full real** | Shift and Ctrl set the blades, and the lever stays. You hold it still yourself, with stick and pedals. |
+| **Simple** | The stick turns it and makes it climb or sink. Hold Shift to go forward; let go, and it stops. |
+
+- **Rockets** go where the ring on the ground is. The ring turns red when something of theirs will be there. Hold the trigger for a row of them.
+- **The gunners** look for targets by themselves and take the one you picked with X first. They shoot well, but you shoot better.
+- **Sit down at a gun yourself:** press N (or the left stick). In the Cobra you get the turret under the nose, with a sight that zooms and shows the distance, and you can
+  fire the guided missiles from there. In the Heron there is a gun in each door. The helicopter goes on hovering, or flies on, as you left it.
+
+![At the Heron's open door](pictures/heron.png)
+
+- **Landing:** no gates, no wheels. Fly to the ring beside the runway, stop, and let it down slowly. They repair it and bring new rockets.
+- **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it.
+- High up the air gets too thin to stand in. It still flies there as long as it moves.
+
+The **Osprey** is both. With its rotors up it hovers and lands like a helicopter; with its rotors forward it is a plane, and nearly twice as fast. F turns
+them up a step, R forward a step (with Simple steering it does that by itself). In between it is a bit of each: slow down before you turn them up. Forward they go only
+when it is fast enough, 130 km/h for the second step and 200 for the last (in Full real nobody stops you). Put the wheels down before you land. The trigger tells its
+gunners, under the belly and in the tail, to hold their fire or to fire at will, and it carries bombs.
+
 ## Finding your way, and your target
 
 **The map** (M, or hold View on a pad) shows every airfield with its distance and direction: blue is ours, red is theirs. The one in the white
@@ -327,6 +362,14 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |
 
 ![The Kingfisher coming down on its engine](pictures/hover.png)
+
+**Helicopters, and one that is half of each**
+
+| Aircraft | |
+|---|---|
+| **Cobra** | The gunship: narrow, two seats, 38 rockets, eight guided missiles, and a turret under the nose. 320 km/h. |
+| **Heron** | The big one: a gunner in each door, 14 rockets, four guided missiles, and it takes a lot of hits. |
+| **Osprey** | Turns its two rotors up to land and forward to fly. 560 km/h, six bombs, gunners under the belly and in the tail. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 

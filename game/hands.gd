@@ -5,6 +5,7 @@ extends Node
 ## quietly puts them away in time (assisted).
 
 const STEPS: Array[String] = ["UP", "COMBAT", "TAKE-OFF", "LANDING"]
+const ROOM: Array[float] = [55.0, 36.0, 0.0, 0.0]            # so fast the OSPREY has to be before its rotors go so far forward (m/s)
 const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and 90 degrees down
 
 var g: Game
@@ -39,7 +40,11 @@ func fresh_in_the_air() -> void:
 	p.lever = p.lever_for(maxf(p.speed, p.cruise))
 	p.rpm = p.lever
 	p.bare = Snd.full()
+	p.spun = 1.0
 	g.aim.reset()
+	if p.rotor:
+		p.rotor.ready_in_the_air()
+		p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
 
 
 ## On the runway: engine idling, flaps where they belong for the take-off.
@@ -52,7 +57,13 @@ func fresh_on_the_ground() -> void:
 	p.flap = Craft.NOTCH[p.notch]
 	p.bare = Snd.full()
 	p.speed = 0.0
+	if p.pods:                                        # its rotors point up: there is no other way to stand
+		p.nozzle_to = NOZZLES[3]
+		p.nozzle = NOZZLES[3]
+		p.spun = 0.35
 	g.aim.reset()
+	if p.rotor:
+		p.rotor.ready_on_the_ground()
 
 
 func _whole(p: Craft) -> void:
@@ -101,6 +112,11 @@ func _power(dt: float) -> void:
 	if p.rocket:
 		g.xplane.power(dt)
 		return
+	if p.rotor:
+		_collective(dt)
+		return
+	if p.pods:
+		p.spun = move_toward(p.spun, 1.0, dt * 0.24)
 	if Snd.easy():                                    # simple: hold the trigger for power, let go to cruise
 		p.by_lever = false
 		p.push = pad.more
@@ -133,11 +149,56 @@ func _power(dt: float) -> void:
 	p.brake = pad.brake or (less_t > 0.35 and (not Snd.aims() or p.lever <= 0.0)) or (p.wheels and pad.less > 0.3)
 
 
+## A helicopter's lever is the pitch of its blades. Full real: it stays where he puts it. With a computer along it says how fast up or down, and
+## goes back to its middle when he lets go; simple steering does without it: there the trigger is how fast it flies.
+func _collective(dt: float) -> void:
+	var p := g.player
+	var pad := g.pad
+	p.brake = pad.brake
+	if Snd.easy() or g.view == "top" and not p.wheels:
+		p.by_lever = false
+		if Snd.easy():
+			p.push = pad.more
+			p.brake = pad.brake or pad.less > 0.3 and pad.more <= 0.0
+		return
+	p.by_lever = true
+	if p.bare:
+		p.lever = clampf(p.lever + (float(pad.more) * 0.62 - (0.62 if pad.less > 0.3 else 0.0)) * dt, 0.0, 1.0)
+		return
+	var to := Rotor.REST + float(pad.more) * (1.0 - Rotor.REST) - (float(pad.less) if pad.less > 0.3 else 0.0) * Rotor.REST
+	p.lever = move_toward(p.lever, to, dt * 2.6)
+
+
+## OSPREY, simple steering: nobody turns the rotors but the computer. The trigger: forward, step by step with the speed. Let go: up, and it stands.
+func _turn_pods() -> void:
+	var p := g.player
+	var to := 0.0
+	if p.push > 0.08 and p.low > 12.0:                # a little forward at once, and then only as far as the wing can carry what the rotors no longer do
+		to = lerpf(0.77, 0.42, smoothstep(5.0, 45.0, p.speed))
+		if p.speed > (52.0 if p.nozzle_to > 0.05 else 46.0):      # now it is a plane, until it gets slow again
+			to = 0.0
+	else:
+		to = NOZZLES[3] if p.speed < 78.0 else NOZZLES[1]
+	p.nozzle_to = to
+
+
 ## Down: one step more; up: one step less. The jump jet turns its nozzles with the same lever, its flaps come along by themselves.
 func _flap_keys(dt: float) -> void:
 	var p := g.player
 	var way: int = g.pad.flaps
 	g.pad.flaps = 0
+	if p.rotor:
+		if way != 0:
+			say("IT HAS NO FLAPS", Pix.DIM)
+		return
+	if p.pods and Snd.easy():
+		_turn_pods()
+		if way != 0:
+			say("SIMPLE STEERING TURNS THE ROTORS", Pix.DIM)
+		return
+	if p.pods and p.wheels and way < 0:
+		say("ROTORS STAY UP ON THE GROUND", Pix.DIM)
+		return
 	if p.jump:
 		if way != 0:
 			var at := 0
@@ -145,11 +206,15 @@ func _flap_keys(dt: float) -> void:
 				if absf(NOZZLES[i] - p.nozzle_to) < 0.1:
 					at = i
 			at = clampi(at + way, 0, NOZZLES.size() - 1)
+			if p.pods and way < 0 and not p.bare and p.speed < ROOM[at]:      # (the real one has a computer for this, too: without speed the wing carries nothing)
+				say("TOO SLOW FOR THAT: %d KM/H FIRST" % int(ROOM[at] * 3.6), Pix.GOLD)
+				Snd.play("empty", -8.0)
+				return
 			p.nozzle_to = NOZZLES[at]
 			g.used["flaps"] = true
 			g.used["jump"] = true
 			Snd.play("flaps", -5.0, 1.25)
-			say("NOZZLES %s" % ["BACK", "30 DOWN", "60 DOWN", "90 DOWN: HOVER"][at], Pix.PAPER)
+			say("NOZZLES %s" % ["BACK", "30 DOWN", "60 DOWN", "90 DOWN: HOVER"][at] if not p.pods else "ROTORS %s" % ["FORWARD: IT IS A PLANE", "30 UP", "60 UP", "UP: IT HOVERS"][at], Pix.PAPER)
 		return
 	var max_of: Array = g.plane.flaps
 	var fast := p.ias * 3.6
@@ -231,6 +296,11 @@ func _wheel_keys(dt: float) -> void:
 		return
 	var most := float(g.plane.wheels)
 	var fast := p.ias * 3.6
+	if p.rotor:
+		if g.pad.gear:
+			g.pad.gear = false
+			say("ITS SKIDS STAY OUT" if g.plane.id == "cobra" else "ITS WHEELS STAY OUT", Pix.DIM)
+		return
 	if g.pad.gear:
 		g.pad.gear = false
 		if wheels_gone:
@@ -279,16 +349,21 @@ func _strain(dt: float) -> void:
 	else:
 		p.stress = maxf(p.stress - dt * 0.5, 0.0)
 	if p.stress >= 1.0:
-		g.say_feed("WINGS TORN OFF", Pix.RED)
+		g.say_feed("WINGS TORN OFF" if p.rotor == null else "BLADES TORN OFF", Pix.RED)
 		Snd.play("rip", 2.0, 0.8)
-		g._smash(p.position, false, "wings torn off")
+		g._smash(p.position, false, "wings torn off" if p.rotor == null else "blades torn off")
 
 
 ## Standing on the engine close to the ground: dust, or spray, in a ring that runs outwards.
 func _down_wash(dt: float) -> void:
 	var p := g.player
 	wash_t -= dt
-	if not p.jump or p.nozzle < 0.4 or p.thrust < 0.25 or p.low > 42.0 or wash_t > 0.0:
+	var wide := 4.0
+	if p.rotor or p.pods:                             # a whole disc of air: wider, and softer
+		wide = 9.0
+		if p.thrust < 0.3 or p.low > 26.0 or p.speed > 28.0 or wash_t > 0.0 or p.pods and p.nozzle < 0.4:
+			return
+	elif not p.jump or p.nozzle < 0.4 or p.thrust < 0.25 or p.low > 42.0 or wash_t > 0.0:
 		return
 	wash_t = 0.03
 	var strong := (1.0 - p.low / 42.0) * p.thrust
@@ -296,11 +371,70 @@ func _down_wash(dt: float) -> void:
 	var wet := y <= 0.05
 	for i in 2:
 		var way := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
-		var at := Vector3(p.position.x, y + 0.8, p.position.z) + way * randf_range(4.0, 9.0)
+		var at := Vector3(p.position.x, y + 0.8, p.position.z) + way * randf_range(wide, wide * 2.2)
 		if wet:
 			g.fx.puff(at, way * randf_range(16.0, 30.0) + Vector3.UP * randf_range(2.0, 7.0), 1.4, 6.5, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -5.0, 1.4)
 		else:
 			g.fx.puff(at, way * randf_range(16.0, 30.0) + Vector3.UP * randf_range(0.5, 3.0), 2.0, 5.0 + 5.0 * strong, randf_range(0.8, 1.5), Color(0.72, 0.66, 0.54) if not g.on_strip(p.position) else Color(0.80, 0.80, 0.80), 0, 1.0, 1.4)
+
+
+## A helicopter. Simple: the stick turns it, and lets it climb or sink; the trigger is how fast. AIM: the circle turns it, and leans it forward when it
+## lies below the horizon; the stick slides it sideways, W and S say how fast. While he zooms in, it keeps the speed it has.
+func fly_rotor(s: Vector2) -> void:
+	var p := g.player
+	p.guided = false
+	if g.view == "top" and not p.wheels:                # seen from above: the stick says where to
+		p.auto = true
+		p.push = s.length() if s.length() > 0.2 else 0.0
+		var f := Vector2(p.ahead().x, p.ahead().z).normalized()
+		var high := maxf(g.solid(p.position.x + p.vel.x * 1.5, p.position.z + p.vel.z * 1.5), g.solid(p.position.x, p.position.z)) + 90.0
+		p.want = Vector2(clampf(f.angle_to(Vector2(s.x, -s.y)) * 1.6, -1.0, 1.0) if s.length() > 0.2 else 0.0, clampf((high - p.position.y) * 0.05, -0.7, 1.0))
+	elif Snd.easy():
+		p.want = s.limit_length(1.0)
+	elif Snd.aims():
+		p.auto = false
+		p.guided = true
+		p.stick = Vector2(s.x, -s.y if Snd.opt.invert else s.y)
+		if g.pad.zoom and not p.rotor.steady:
+			p.rotor.keep = p.rotor.flat_speed() if p.rotor.flat_speed() > 14.0 else 0.0
+		p.rotor.steady = g.pad.zoom
+	else:
+		p.auto = false
+		p.stick = s
+
+
+## A helicopter's trigger is for rockets, the button beside it for missiles; the guns have gunners of their own, and a word for them.
+func arms() -> void:
+	var pad := g.pad
+	if pad.fire and not g.player.wheels and not g.pods.fire() and g.gun_t <= 0.0:
+		g.gun_t = 3.0
+		g.say_feed("NO ROCKETS. LAND AT %s FOR MORE" % Sorties.home_name(g.home_at), Pix.RED)
+	if pad.swap or pad.swap_back:
+		pad.swap = false
+		pad.swap_back = false
+		g.crew.order()
+	if pad.rocket and not g.player.wheels:
+		g.missile_away()
+
+
+## The OSPREY's trigger: he has no gun himself, but a word for those who have. Once for every pull.
+func word() -> void:
+	if g.gun_t <= 0.0:
+		g.crew.order()
+	g.gun_t = 0.25
+
+
+## The beat of the blades and the turbines behind it. The harder they work, and the deeper it sits in its own wash, the harder they slap.
+func blades(near: bool) -> void:
+	var p := g.player
+	var loud := -7.0 if near else (-19.0 if g.state in ["demo", "fly"] else -60.0)
+	if g.beach and g.beach.post.gun:
+		loud = -60.0
+	var work := p.thrust
+	var slap := clampf(p.rotor.sunk * 6.0 + maxf(p.gee - 1.2, 0.0) * 3.0, 0.0, 6.0) if p.rotor else 0.0
+	var how: String = "blades_two" if g.plane.id == "cobra" else "blades"
+	Snd.loop(how, loud - (1.0 - p.spun) * 16.0 + work * 3.0 + slap - (4.0 if g.view == "cockpit" else 0.0), lerpf(0.45, 1.0, p.spun) * (1.0 if p.rotor else lerpf(1.18, 1.0, p.nozzle)))
+	Snd.loop("turbine", loud - 5.0 + work * 3.0 + (3.0 if g.view == "cockpit" else 0.0), lerpf(0.55, 1.0, p.spun) + work * 0.10)
 
 
 # ---------------------------------------------------------------- the brake parachute
@@ -333,7 +467,15 @@ func show_drogue(dt: float) -> void:
 ## A new control gets one line the first time it would help. told: what this player has read before (saved with the options).
 func teach() -> void:
 	var p := g.player
-	if g.hint_t > 0.0 or p.wheels or p.rocket or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0 or g.spy.on:
+	if p.rotor and not p.wheels and g.hint_t <= 0.0 and not g.landing and not g.strike.watching and not g.spy.on:
+		for q: Array in [["blades", 3.0], ["podfire", 12.0], ["crew", 22.0], ["steady", 34.0]]:
+			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]) and not (q[0] == "steady" and not Snd.aims()):
+				Snd.opt.told[q[0]] = true
+				g.used.erase(q[0])
+				g.hint = q[0]
+				g.hint_t = 9.0
+				return
+	if g.hint_t > 0.0 or p.wheels or p.rocket or p.rotor or air_time < 5.0 or g.landing or Snd.easy() or g.strike.watching or g.scoped() > 0.0 or g.spy.on:
 		return
 	var told: Dictionary = Snd.opt.told
 	var now := ""

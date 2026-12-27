@@ -267,7 +267,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	if step.x != 0 and page == "options":
 		_turn(step.x)
 	if step.x != 0 and page == "controls":
-		sheet = posmod(sheet + step.x, 3)
+		sheet = posmod(sheet + step.x, 4)
 		Snd.play("move", -10.0)
 	if ok and t > 0.25:
 		_ok()
@@ -342,7 +342,7 @@ func _ok() -> void:
 			else:
 				show_title()
 		"hangar":
-			if Ranks.locked(fleet[sel], int(m.save.pilot)):
+			if Ranks.locked(fleet[sel], int(m.save.pilot)) or Planes.why_not(fleet[sel], _about()) != "":
 				Snd.play("empty", -4.0)
 				return
 			m.game.plane = fleet[sel]
@@ -585,7 +585,7 @@ func _draw() -> void:
 	elif page == "map":
 		Pix.text(self, Vector2(mid, h - 11), "WHITE FRAME: LAND THERE    GOLD: WHERE YOU ARE SENT", Pix.DIM, 1, 1)
 	elif page == "controls":
-		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "wave":
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page != "title":
@@ -795,13 +795,17 @@ func _hangar(w: float, h: float) -> void:
 		var need := "YOURS AS %s: %d POINTS TO GO" % [Ranks.LIST[int(p.earn)][0], int(Ranks.LIST[int(p.earn)][1]) - int(m.save.pilot)]
 		Pix.panel(self, Rect2(mid - Pix.wide(need) * 0.5 - 8, 46, Pix.wide(need) + 16, 17), Color(0.05, 0.06, 0.11, 0.90))
 		Pix.text(self, Vector2(mid, 51), need, Pix.GOLD, 1, 1)
+	var no := Planes.why_not(p, about)
+	if no != "":
+		Pix.panel(self, Rect2(mid - Pix.wide(no) * 0.5 - 8, 46, Pix.wide(no) + 16, 17), Color(0.05, 0.06, 0.11, 0.90))
+		Pix.text(self, Vector2(mid, 51), no, Pix.GOLD, 1, 1)
 	if best != "" and best == p.id:
 		Pix.text(self, Vector2(x, y + low + 22), "BEST FOR THIS SORTIE", Pix.GREEN)
-	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and pick != Sorties.FREE:
+	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and not p.has("rotors") and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + low + 22), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))], Pix.GOLD)
 	elif best != "" and pick == Sorties.ISLE:
 		Pix.text(self, Vector2(x, y + low + 22), "COMMAND SUGGESTS %s" % Planes.find(best).name, Pix.DIM)
-	elif pick >= 0 and p.gun.has("none") and not p.has("rocket") and not p.has("trident") and best == "" and pick != Sorties.FREE:
+	elif pick >= 0 and p.gun.has("none") and not p.has("crew") and not p.has("rocket") and not p.has("trident") and best == "" and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + low + 22), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
@@ -810,7 +814,7 @@ func _hangar(w: float, h: float) -> void:
 	for i in 3:
 		if int(limits[i]) > 0 and not p.get("jump", false):
 			steps.append("%d" % int(limits[i]))
-	Pix.text(self, Vector2(x, y + low), "76 M TALL, 27 ENGINES" if p.has("trident") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	Pix.text(self, Vector2(x, y + low), "76 M TALL, 27 ENGINES" if p.has("trident") else "ROTORS 0/30/60/90   WHEELS %d" % int(p.wheels) if p.has("pods") else "HOVERS UP TO %d M" % (int(_ceiling(p) / 100.0) * 100) if p.has("rotors") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
 	Pix.text(self, Vector2(x, y + low + 10), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []
@@ -826,6 +830,8 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(bx0, y + 24.0), "3. LAND THE RIGHT ONE", Pix.GOLD)
 	elif p.has("stealth"):
 		Pix.text(self, Vector2(bx0, y + 94.0), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
+	elif p.has("crew"):
+		Pix.text(self, Vector2(bx0, y + 94.0), {"cobra": "SEATS: PILOT, GUNNER", "heron": "SEATS: PILOT, BOTH DOORS", "osprey": "SEATS: PILOT, BELLY, TAIL"}[p.id], Pix.DIM)
 	elif p.has("seats"):
 		Pix.text(self, Vector2(bx0, y + 94.0), "TWO SEATS: PILOT, TAIL GUNNER" if (p.seats as Array).size() == 1 else "SEATS: PILOT, TAIL, TOP, BELLY", Pix.DIM)
 	for i in parts.size():
@@ -837,11 +843,16 @@ func _hangar(w: float, h: float) -> void:
 	for i in bars.size():
 		var by := y - 3.0 + i * 9.0
 		Pix.text(self, Vector2(bx, by), bars[i][0], Pix.DIM)
-		Pix.bar(self, Vector2(bx + 54, by + 1), 20, (clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") else 0.0) * clampf(t * 3.0, 0.0, 1.0), Pix.GOLD)
+		Pix.bar(self, Vector2(bx + 54, by + 1), 20, (clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") else 0.0) * clampf(t * 3.0, 0.0, 1.0), Pix.GOLD)
 	for s: float in [-1.0, 1.0] if fleet.size() > 1 else []:              # arrows at the sides
 		var ax := mid + s * (mid - 14.0)
 		for i in 7:
 			draw_rect(Rect2(ax - s * i * 1.0, h * 0.44 - i, 1, i * 2 + 1), Color(1, 1, 1, 0.8))
+
+
+## As high as a helicopter can stand still in the air: up there full pitch just carries it.
+static func _ceiling(p: Dictionary) -> float:
+	return 8500.0 / 0.95 * log(float(p.rotors.lift))
 
 
 func _controls(w: float, h: float) -> void:
@@ -871,8 +882,8 @@ func _controls(w: float, h: float) -> void:
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
 		flying[2][1] = "Air brake. On the ground: wheel brakes"
-	var rows: Array = [flying, fighting, guns][sheet]
-	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS"][sheet], Pix.FIRE, 1, 1)
+	var rows: Array = [flying, fighting, guns, _hovering()][sheet]
+	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY"][sheet], Pix.FIRE, 1, 1)
 	for i in rows.size():
 		var y := 43.0 + i * (16.0 if rows.size() < 13 else (15.0 if rows.size() < 14 else 14.0))
 		var label: String = Main.key(rows[i][0])
@@ -880,6 +891,25 @@ func _controls(w: float, h: float) -> void:
 		Pix.panel(self, Rect2(mid - 120 - wide, y - 4, wide, 14), Color(0.16, 0.18, 0.26))
 		Pix.text(self, Vector2(mid - 120 - wide * 0.5, y), label, Pix.GOLD, 1, 1)
 		Pix.text(self, Vector2(mid - 112, y), rows[i][1])
+
+
+## What the same buttons do in something with rotors.
+func _hovering() -> Array:
+	var out := []
+	if Snd.easy():
+		out = [["steer", "Turn it, up and down"], ["boost", "How fast. Let go: it stops and stands in the air"]]
+	elif Snd.aims():
+		out = [["aim", "It turns to the circle. Circle low: forward"], ["boost", "Up. Let go: it keeps its height"], ["less", "Down"], ["bank", "Sideways" if Main.by_pad else "Sideways. W S: how fast"],
+			["zoom", "Zoom in: it stays where it is, or keeps its speed"]]
+	else:
+		out = [["dive", "Nose down: forward"], ["climb", "Nose up: slower, then backwards"], ["bank", "Lean sideways"], ["boost", "Up: more lift from the blades"], ["less", "Down. Let go: it keeps its height" if not Snd.full() else "Down: less lift. The lever stays"],
+			["rudder" if not Main.by_pad else "aim", "The pedals: turn the nose"]]
+	if Snd.easy() or Snd.aims() or not Snd.full() and not Main.by_pad:      # (on a pad, and in full real, it stops by pulling its nose up)
+		out.append(["brake", "Stop"])
+	out.append_array([["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["next", "Pick a target. The gunners take it first"],
+		["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself: under the nose, at a door"], ["flap_down", "OSPREY: rotors up a step, to land and to stand"],
+		["flap_up", "OSPREY: rotors forward a step, to fly like a plane"]])
+	return out
 
 
 func _debrief(w: float, h: float) -> void:

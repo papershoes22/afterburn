@@ -24,13 +24,14 @@ import forts
 import navy
 import prizes
 import robots
+import rotors
 import towns
 import trident
 from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, OCHRE, OLIVE, ORANGE, PARTS, RUST, SAND, SHIP, SKYB, SLATE, SMOKE, STEEL, VIOLET, WHITE,
                     Part, bar, canopy, fin_rudder, lamps, lamps_one, lid, merge, nozzle, roundel, stores)
 
 OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
-ALONE = {'trident': trident.make_all, 'forts': forts.make_all}                   # sets with a file of their own: models.py -- trident makes only that one
+ALONE = {'trident': trident.make_all, 'forts': forts.make_all, 'rotors': lambda: (rotors.make_all(), rotors.cabins(cabin))}                   # sets with a file of their own: models.py -- trident makes only that one
 
 
 def merlin():
@@ -945,10 +946,11 @@ def leviathan():
         p.box(8 * math.cos(a), 8 * math.sin(a), 2, 2.4, 2.4, 6, dark)
 
 
-def baked(bm, name):
-    """How open each spot is to the sky: corners and undersides of things come out darker."""
+def baked(bm, name, skip=()):
+    """How open each spot is to the sky: corners and undersides of things come out darker. skip: faces that keep no light away (turning rotors)."""
     from mathutils.bvhtree import BVHTree
-    tree = BVHTree.FromBMesh(bm)
+    bm.verts.index_update()
+    tree = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces if f not in skip]) if skip else BVHTree.FromBMesh(bm)
     size = max((v.co.length for v in bm.verts), default=1)
     reach = size * (.55 if name.startswith('cab') else .22)
     rays = []
@@ -1008,7 +1010,8 @@ def write(to=OUT):
             for v in f.verts:
                 k = tuple(round(c, 2) for c in v.co)
                 at[k] = at.get(k, Vector()) + f.normal * f.calc_area() ** .5
-        shade = baked(p.bm, name)
+        spins = {i + 1 for i, m in enumerate(p.moves) if m['kind'] in ('hub', 'rotor', 'disc')}
+        shade = baked(p.bm, name, {f for f in p.bm.faces if f[p.which] in spins})
         rows, apart = [], {}
         for f in p.bm.faces:
             mine = apart.setdefault(f[p.which], []) if p.moves else rows
@@ -1026,7 +1029,7 @@ def write(to=OUT):
                 mine.append((v.co.x, v.co.z, -v.co.y, n.x, n.z, -n.y, c[0] * k, c[1] * k, c[2] * k, c[3], o.x, o.z, -o.y))
         if p.moves:                                     # whole (for shadows and wingmen), then the body and each part that moves on its own
             moves[name] = p.moves
-            rows = [r for k in sorted(apart) for r in apart[k]]
+            rows = [r for k in sorted(apart) if k == 0 or p.moves[k - 1]['kind'] != 'disc' for r in apart[k]]
             for k in sorted(apart):
                 head[name + ('_m%d' % k if k else '_b')] = pack(apart[k], blob)
         head[name] = pack(rows, blob)
@@ -1034,13 +1037,16 @@ def write(to=OUT):
     h = json.dumps(head).encode()
     with open(to, 'wb') as f:
         f.write(gzip.compress(struct.pack('<I', len(h)) + h + bytes(blob), 9, mtime=0))
-    if to != OUT:
+    here = to[:-len('.bin.gz')] + '_' if to != OUT else os.path.join(os.path.dirname(OUT), '')
+    if CABINS:                                          # (a set of its own has its own cockpits and hinges beside it: rotors_cabins.json)
+        json.dump(CABINS, open(here + 'cabins.json', 'w'))
+        CABINS.clear()
+    if to != OUT and not moves:
         print('wrote', os.path.getsize(to))
         return
-    json.dump(CABINS, open(os.path.join(os.path.dirname(OUT), 'cabins.json'), 'w'))
-    with open(os.path.join(os.path.dirname(OUT), 'moves.json'), 'w') as f:
+    with open(here + 'moves.json', 'w') as f:
         json.dump({k: [{**m, 'at': [round(q, 4) for q in m['at']], 'axis': [round(q, 4) for q in m['axis']]} for m in v] for k, v in moves.items()}, f)
-    print('wrote', os.path.getsize(OUT))
+    print('wrote', os.path.getsize(to))
 
 
 only = [a for a in sys.argv[sys.argv.index('--') + 1:] if a in ALONE] if '--' in sys.argv else []

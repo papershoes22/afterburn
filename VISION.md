@@ -67,6 +67,16 @@ Then the owner asked for more of it, "make this a full game":
 - One free flight each morning: a supply run, theirs or ours, or stopping an air raid. So there is always something to give up.
 - Ranks come from every part of the game, and nothing is ever taken away. Planes that everybody had stay everybody's; only new ones are earned.
 
+### Helicopters, and one that is half of each (built)
+
+The owner asked for one or two helicopters and the Osprey, one of them a Cobra with a turret under its nose "that we can swap to or have a gunner man".
+
+- **COBRA, HERON and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
+- Their guns have gunners of their own. Alone they shoot well enough; the player at the same gun hits more. That is rule 3 for a single aircraft.
+- They hover by themselves unless somebody flies full real. Nobody has to learn hovering before the fun starts.
+- They are made for what stands and drives on the ground. Against fighters their missiles do half: a volley of eight had beaten the enemy's best pilot in two seconds.
+- What they can't do, the hangar says before the flight: SHEPHERD and supply runs by air, where the transports are faster than they are.
+
 ### Ideas, not decided
 
 - A destroyed base belongs to whoever rebuilds it.

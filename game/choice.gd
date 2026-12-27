@@ -226,6 +226,8 @@ func locks(dt: float) -> void:
 	tick(dt)
 	var nose := g.sight_dir()
 	var wide := 0.955 if g.view != "top" else 0.80
+	if g.player.rotor and g.seats.at == "pilot" and not g.aim.on():      # (no circle, and what it hunts lies far below its nose)
+		wide = minf(wide, 0.88)
 	var at_launcher := g.beach.post.gun != null and g.beach.post.gun.type == "sam"      # (its missiles are for planes)
 	var reach := LOCK * (lerpf(1.0, g.veil.murk, 0.5) if not g.veil.dark else 1.0)      # (in fog and storm a missile has to be nearer, too)
 	var ok := func(f: Foe) -> bool:

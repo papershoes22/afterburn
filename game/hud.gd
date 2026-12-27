@@ -325,6 +325,9 @@ func _front() -> void:
 		_bomb_camera(c, w, h)
 	elif g.seats.at == "guns" and g.state == "fly":
 		_gunner_picture(c, w, h)
+	elif g.seats.at == "chin" and g.state == "fly":
+		_marks(c)
+		_turret_sight(c, w, h)
 	elif g.seats.dome() and g.state == "fly":
 		_marks(c)
 		_tail_sight(c, w, h)
@@ -347,7 +350,11 @@ func _front() -> void:
 		_marks(c)
 		_way(c, w, h)
 		_bomb_sight(c)
-		_glide(c, h)
+		_rocket_ring(c)
+		if g.player.rotor or g.player.pods and g.player.nozzle_to > 0.3:
+			_touch_down(c, h)
+		else:
+			_glide(c, h)
 		if k < 0.35:
 			_plain(c, w, h)
 		if g.aim.on() and not g.player.wheels:
@@ -523,6 +530,9 @@ func _plain(c: Control, w: float, h: float) -> void:
 	if g.player.rocket:
 		_rocket(c, w, h)
 		return
+	if g.player.rotor and g.pods.has():               # (between two planes the panel can be a moment ahead)
+		_helicopter(c, w, h)
+		return
 	var x := w - 78.0
 	var y := h - 46.0
 	y -= 11.0
@@ -533,7 +543,10 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x + 69, y - 14), "MACH %.2f" % g.player.mach, Pix.GOLD if g.player.mach >= 1.0 else Pix.PAPER, 1, 2)
 	Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
 	Pix.text(c, Vector2(x + 69, y + 9), str(int(g.player.position.y)), Pix.PAPER, 1, 2)
-	if g.plane.gun.has("none"):
+	if g.plane.has("crew"):
+		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
+	elif g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, y + 18), "NO GUN", Pix.DIM)
 	elif not g.plane.has("gunship"):
 		Pix.text(c, Vector2(x, y + 18), "GUN", Pix.DIM)
@@ -563,6 +576,162 @@ func _plain(c: Control, w: float, h: float) -> void:
 		for i in range(2, 9):
 			var q := Vector2(p.x, p.y) + f * (16.0 + i * 9.0)
 			c.draw_rect(Rect2(q.round(), Vector2(2, 2)), Color(1, 1, 1, 0.75 - i * 0.07))
+
+
+## A helicopter's panel: how fast, how high over the ground, up or down, the blades, rockets, missiles, and what the gunners are told.
+func _helicopter(c: Control, w: float, h: float) -> void:
+	var p := g.player
+	var x := w - 78.0
+	var y := h - 67.0 - (18.0 if g.hint_t > 0.0 and g.hint != "" else 0.0)      # (a tip needs the lowest line)
+	Pix.panel(c, Rect2(x - 5, y - 4, 79, 65), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.text(c, Vector2(x, y), "SPD", Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y), str(int(p.speed * 3.6)), Pix.PAPER, 1, 2)
+	Pix.text(c, Vector2(x, y + 9), "UP", Pix.DIM)     # (over the ground: that is what counts here)
+	Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(maxf(p.low, 0.0)), Pix.PAPER if p.low > 12.0 else Pix.GOLD, 1, 2)
+	var v := p.vel.y
+	Pix.text(c, Vector2(x, y + 18), "LIFT" if p.bare else ("CLIMB" if v >= -0.4 else "SINK"), Pix.DIM)
+	if p.bare:
+		_throttle(c, Vector2(x + 26, y + 19))
+	else:
+		Pix.text(c, Vector2(x + 69, y + 18), "%.0f" % absf(v) if absf(v) > 0.4 else "0", Pix.RED if p.stalled else (Pix.GREEN if absf(v) < 0.5 else Pix.PAPER), 1, 2)
+	var rockets := g.pods.left()
+	Pix.text(c, Vector2(x, y + 28), "RKT", Pix.PAPER)
+	Pix.bar(c, Vector2(x + 24, y + 29), 6, float(rockets) / maxf(float(g.plane.load.rocket), 1.0), Pix.GOLD)
+	Pix.text(c, Vector2(x + 69, y + 28), str(rockets), Pix.PAPER if rockets > 0 else Pix.RED, 1, 2)
+	for i in int(g.plane.rack):
+		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 40 + (i / 4) * 5), clampf(g.rack - i, 0.0, 1.0))
+	Pix.text(c, Vector2(x, y + 38), "MSL", Pix.PAPER)
+	var one: bool = (g.plane.crew as Dictionary).size() == 1
+	Pix.text(c, Vector2(x, y + 51), "GUNNER" if one else "GUNS", Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y + 51), "HOLD" if g.crew.hold else ("FIRES" if g.crew.busy() else "LOOKS"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
+	if g.view == "top":
+		return
+	var n := _see(p.position + p.ahead() * 900.0)
+	if n.z > 0.0:
+		_cross(c, Vector2(roundf(n.x), roundf(n.y)), Color(1, 1, 1, 0.55))
+
+
+## Where the rockets would come down, and where our gunners are pointing.
+func _rocket_ring(c: Control) -> void:
+	if not g.pods.has() or g.player.wheels:
+		return
+	if not g.pods.ring.is_empty() and g.pods.left() > 0:
+		var q := _see(g.pods.ring[0])
+		if q.z > 0.0:
+			var o := Vector2(q.x, q.y).round()
+			var col := Pix.RED if g.pods.ring[2] else Pix.GOLD
+			var r := clampf(absf(_see((g.pods.ring[0] as Vector3) + g.cam.global_basis.x * 14.0).x - q.x), 5.0, 26.0)
+			for i in 20:
+				var e := Vector2.from_angle(i * TAU / 20.0) * r
+				c.draw_rect(Rect2((o + Vector2(e.x, e.y * 0.55)).round(), Vector2.ONE), col)
+			c.draw_rect(Rect2(o - Vector2(1, 0), Vector2(3, 1)), col)
+			c.draw_rect(Rect2(o - Vector2(0, 1), Vector2(1, 3)), col)
+	for seat: String in g.crew.men:
+		var m: Dictionary = g.crew.men[seat]
+		if m.who == null or not is_instance_valid(m.who) or g.crew.hold:
+			continue
+		var a: Vector2 = m.at
+		var q := _see(Crew.eye_of(g, seat) + g.player.att * -(Basis(Vector3.UP, a.x) * Basis(Vector3.RIGHT, a.y)).z * (m.who as Foe).position.distance_to(g.player.position))
+		if q.z > 0.0:
+			var o := Vector2(q.x, q.y).round()
+			for i in 4:
+				var e := Vector2.from_angle(i * PI * 0.5) * 4.0
+				Pix.line(c, o + e, o + e * 1.7, Color(Pix.BLUE, 0.9))
+
+
+## The gunner's sight under the nose: a cross with marks, how far it is, how far he can still turn, and what he has.
+func _turret_sight(c: Control, w: float, h: float) -> void:
+	var o := (Vector2(w, h) * 0.5).round()
+	var s := g.seats
+	var ink := Color(0.90, 0.97, 0.90, 0.95) if not g.jammed else Pix.RED
+	for y in range(0, int(h), 3):
+		c.draw_rect(Rect2(0, y, w, 1), Color(0, 0, 0, 0.07))
+	for q: Vector2 in [o + Vector2.ONE, o]:
+		var col := ink if q == o else Color(0.03, 0.04, 0.05, 0.7)
+		for sx: float in [-1.0, 1.0]:
+			Pix.line(c, q + Vector2(sx * 7, 0), q + Vector2(sx * 46, 0), col)
+			Pix.line(c, q + Vector2(0, sx * 7), q + Vector2(0, sx * 30), col)
+			for i in 3:
+				Pix.line(c, q + Vector2(sx * (16 + i * 12), -2), q + Vector2(sx * (16 + i * 12), 2), col)
+		c.draw_rect(Rect2(q, Vector2.ONE), col)
+		_bracket(c, q, 62.0, Color(col, col.a * 0.8), 10.0)
+	var far := _range(Crew.eye_of(g, s.at), s.tail_dir())
+	Pix.text(c, o + Vector2(66, -4), "%d M" % int(far) if far > 0.0 else "- - -", ink)
+	Pix.text(c, o + Vector2(-66, -4), "%.0f X" % (60.0 / maxf(g.cam.fov, 1.0)) if g.cam.fov < 40.0 else "1 X", Color(ink, 0.7), 1, 2)
+	var k: Dictionary = Seats.DOMES[s.at]                     # a bar over it: how far to the side the turret is turned
+	var a := Crew.angles(g.player, s.tail_dir())
+	var bar := Rect2(o.x - 40, 26, 80, 3)
+	c.draw_rect(bar, Color(0.05, 0.06, 0.08, 0.6))
+	c.draw_rect(Rect2(o.x, 25, 1, 5), Color(ink, 0.7))
+	c.draw_rect(Rect2(roundf(o.x - a.x / float(k.side) * 39.0) - 1.0, 24, 3, 7), Pix.GOLD)
+	blips(c, map.position + map.size * 0.5, map.size)
+	Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
+	var x := w - 78.0
+	var y := h - 49.0
+	Pix.panel(c, Rect2(x - 5, y - 4, 79, 47), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.text(c, Vector2(x, y), "SPD", Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y), str(int(g.player.speed * 3.6)), Pix.PAPER, 1, 2)
+	Pix.text(c, Vector2(x, y + 9), "UP", Pix.DIM)
+	Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(maxf(g.player.low, 0.0)), Pix.PAPER, 1, 2)
+	Pix.text(c, Vector2(x, y + 18), "20 MM", Pix.DIM)
+	Pix.bar(c, Vector2(x + 34, y + 19), 7, g.heat, Pix.RED if g.jammed else Pix.GOLD)
+	Pix.text(c, Vector2(x, y + 28), "MSL", Pix.DIM)
+	for i in int(g.plane.rack):
+		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 30 + (i / 4) * 5), clampf(g.rack - i, 0.0, 1.0))
+	_seat_line(c, w, h, "%s: PILOT  %s: TURN  %s: MISSILE" % [Main.key("seat"), Main.key("steer"), Main.key("rocket")])
+
+
+## What the keys do in this seat: between the map and the panel if there is room, above them if not.
+func _seat_line(c: Control, w: float, h: float, t: String) -> void:
+	var left := map.position.x + map.size.x + 6.0
+	var room := w - 86.0 - left
+	if Pix.wide(t) < room:
+		Pix.text(c, Vector2(roundf(left + room * 0.5), h - 13), t, Color(Pix.DIM, 0.95), 1, 1)
+	else:
+		Pix.text(c, Vector2(w * 0.5, minf(map.position.y, h - 60.0) - 12.0), t, Color(Pix.DIM, 0.95), 1, 1)
+
+
+## How far away is what lies there: water, land or a wall. 0: only sky.
+func _range(from: Vector3, way: Vector3) -> float:
+	var t := 20.0
+	for i in 90:
+		var q := from + way * t
+		var y := World.solid_y(q.x, q.z)
+		if q.y < g.town.roofs:
+			y = maxf(y, g.town.roof_at(q.x, q.z, 1.0))
+		if q.y <= y:
+			return t
+		t += clampf((q.y - y) * 0.5, 5.0, 120.0)
+		if t > 4500.0:
+			break
+	return 0.0
+
+
+## The way home for a helicopter: no gates, it comes down anywhere beside the runway.
+func _touch_down(c: Control, h: float) -> void:
+	var p := g.player
+	if p.wheels or not g.landing:
+		return
+	var to := Vector3(clampf(p.position.x, g.field.x - 45.0, g.field.x + 45.0), g.field.y + 1.0, clampf(p.position.z, g.field.z - 430.0, g.field.z + 430.0))
+	var far := Vector2(to.x - p.position.x, to.z - p.position.z).length()
+	if far > 4000.0:
+		return
+	if far > 60.0:
+		var q := _see(to)
+		if q.z > 0.0:
+			var o := Vector2(q.x, q.y).round()
+			_ring(c, o, 8.0, Pix.GREEN)
+			Pix.text(c, o + Vector2(1, -4), "H", Pix.GREEN, 1, 1)
+		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "SET IT DOWN BESIDE THE RUNWAY", Pix.GREEN, 1, 1)
+	elif p.pods and p.nozzle < 0.55:
+		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "ROTORS UP FIRST.  %s" % Main.key("flap_down"), Pix.RED if fmod(seen, 0.5) < 0.3 else Pix.GOLD, 1, 1)
+	elif p.pods and not p.gear_out:
+		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), "WHEELS DOWN FIRST.  %s" % Main.key("gear"), Pix.RED if fmod(seen, 0.5) < 0.3 else Pix.GOLD, 1, 1)
+	else:
+		var say := "NOW DOWN" if p.speed < 8.0 else "STOP FIRST"
+		if p.vel.y < -6.5:
+			say = "TOO FAST DOWN"
+		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), say, Pix.GREEN if say == "NOW DOWN" else Pix.GOLD, 1, 1)
 
 
 ## The X-1B's panel: height, where the climb would end, chambers, fuel, gas and the skin.
@@ -705,7 +874,18 @@ func levers() -> Array:
 	var blink := fmod(seen, 0.3) < 0.18
 	if p.jump:
 		if p.nozzle_to > 0.0 or p.nozzle > 0.02:
-			out.append(["NOZZLES %d" % int(roundf(rad_to_deg(p.nozzle * Craft.NOZZLE))), Pix.PAPER])
+			if p.pods:
+				out.append(["ROTORS %d UP" % int(roundf(rad_to_deg(p.nozzle * Craft.NOZZLE))), Pix.PAPER if absf(p.nozzle - p.nozzle_to) < 0.01 else Pix.GOLD])
+			else:
+				out.append(["NOZZLES %d" % int(roundf(rad_to_deg(p.nozzle * Craft.NOZZLE))), Pix.PAPER])
+	elif p.rotor:
+		if p.spun < 0.93:
+			out.append(["BLADES %d%%" % int(p.spun * 100.0), Pix.GOLD])
+		if p.rotor.steady and p.guided:
+			out.append(["HOLDS STILL" if p.rotor.keep == 0.0 else "HOLDS %d KM/H" % int(p.rotor.keep * 3.6), Pix.GREEN])
+		if p.brake:
+			out.append(["STOPS", Pix.FIRE])
+		return out
 	elif g.hands.flaps_gone:
 		out.append(["NO FLAPS", Pix.RED])
 	elif p.notch > 0 or p.flap > 0.02:
@@ -823,7 +1003,7 @@ func _tail_sight(c: Control, w: float, h: float) -> void:
 	Pix.bar(c, Vector2(x + 24, y + 19), 9, g.heat, Pix.RED if g.jammed else Pix.GOLD)
 	var all := g.seats.all()
 	var after: String = all[(all.find(g.seats.at) + 1) % all.size()]
-	Pix.text(c, Vector2(w * 0.5, h - 13), "%s   %s: %s   %s: TURN AND CLIMB" % [Seats.DOMES[g.seats.at].name, Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name, Main.key("steer")], Color(Pix.DIM, 0.9), 1, 1)
+	_seat_line(c, w, h, "%s: %s  %s: TURN, CLIMB" % [Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name, Main.key("steer")])
 
 
 ## One of the guns on our own island: its sight, how it is loaded, and what stands beside it. (post.gd)
@@ -1508,7 +1688,9 @@ func _edges(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(w * 0.5, y - 13), "PULL UP", Color.WHITE, 1, 1, false)
 	elif g.player.stalled and not g.seats.gunning() and not g.player.wheels and g.player.position.y < 14000.0 and fmod(seen, 0.4) < 0.26:
 		c.draw_rect(Rect2(w * 0.5 - 38, y - 15, 76, 12), Color(0.75, 0.08, 0.06, 0.88))
-		Pix.text(c, Vector2(w * 0.5, y - 13), "STALL", Color.WHITE, 1, 1, false)
+		Pix.text(c, Vector2(w * 0.5, y - 13), "STALL" if g.player.rotor == null else "SETTLING", Color.WHITE, 1, 1, false)
+		if g.player.rotor:
+			Pix.text(c, Vector2(w * 0.5, y - 1), "FLY FORWARD, OUT OF YOUR OWN WASH", Pix.PAPER, 1, 1)
 	elif g.jammed and k < 0.5:
 		Pix.text(c, Vector2(w * 0.5, y - 13), "GUN TOO HOT", Color(Pix.FIRE, 0.9), 1, 1)
 
@@ -1545,6 +1727,12 @@ func _radio(c: Control, w: float) -> void:
 
 
 func _hint(c: Control, w: float, h: float) -> void:
+	if g.player.rotor and g.hint in ["bomb", "gun", "missile", "roll", "boost", "steer", "view"]:      # (what a sortie tells a jet)
+		g.hint = "podfire" if g.hint in ["bomb", "gun", "missile"] else "blades"
+	elif g.player.pods and g.hint == "gun":
+		g.hint = "crew"
+	if g.seats.dome() and g.hint in ["podfire", "blades", "crew", "steady", "lift"]:
+		g.hint = "tail"
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
 		"power": "%s: MORE ENGINE  %s: LESS.  IT STAYS" % [Main.key("boost"), Main.key("less")],
@@ -1552,6 +1740,11 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"seat": "%s: %s" % [Main.key("seat"), "TO THE GUNS" if g.plane.has("gunship") else "TAIL GUNNER'S SEAT"],
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],
+		"lift": ("HOLD %s: UP" % Main.key("boost")) if not Snd.easy() else "HOLD %s: OFF THE GROUND AND FORWARD" % Main.key("boost"),
+		"blades": ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")]) if Snd.easy() else ("%s: UP  %s: DOWN.  LET GO: IT KEEPS ITS HEIGHT" % [Main.key("boost"), Main.key("less")] if not g.player.bare else "%s %s: THE BLADES.  RIGHT STICK: PEDALS" % [Main.key("boost"), Main.key("less")]),
+		"podfire": "HOLD %s: ROCKETS, WHERE THE RING IS.  %s: MISSILE" % [Main.key("fire"), Main.key("rocket")],
+		"crew": "%s: HOLD FIRE, FIRE AT WILL.  %s: TAKE A GUN YOURSELF" % [Main.key("swap" if g.player.rotor else "fire"), Main.key("seat")],
+		"steady": "CIRCLE LOW: FORWARD.  HOLD %s: ZOOM, AND IT STAYS" % Main.key("zoom"),
 		"flaps": "TIGHT TURN?  %s: COMBAT FLAPS" % Main.key("flap_down"),
 
 		"ignite": "%s: LIGHT THE ENGINES" % Main.key("rocket"),
@@ -1564,7 +1757,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"chamber": "%s: ONE MORE CHAMBER  %s: ONE LESS" % [Main.key("rocket"), Main.key("less")],
 		"smalljets": "NO AIR LEFT.  %s: THE SMALL JETS TURN YOU" % (Main.key("aim") if Snd.aims() else Main.key("steer")),
 		"rudder": "PRESS THE RIGHT STICK IN: IT WORKS THE RUDDER",
-		"jump": "%s: NOZZLES DOWN.  HALF THROTTLE: IT HOVERS" % Main.key("flap_down"),
+		"jump": ("%s: NOZZLES DOWN.  HALF THROTTLE: IT HOVERS" if not g.player.pods else "%s: ROTORS UP.  HALF THROTTLE: IT HOVERS") % Main.key("flap_down"),
 		"pull": "%s: PULL UP AND FLY" % Main.key("climb") if not Snd.aims() else "%s: RAISE THE CIRCLE" % Main.key("aim"),
 		"steer": ("%s: POINT.  THE JET FLIES TO THE CIRCLE" % Main.key("aim")) if Snd.aims() else ("%s: STEER" % Main.key("steer")) if Snd.easy() else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),
 		"bomb": "%s: BOMBS.  THEN %s WHEN THE RING IS RED" % [Main.key("swap"), Main.key("rocket")] if g.arm != "bomb" else ("%s DROPS A BOMB WHERE THE RING IS.  %s: OTHER BOMBS" % [Main.key("rocket"), Main.key("swap")] if g.view != "chase" or not g.big_plane() else "%s: BOMB SIGHT.  %s DROPS.  %s: OTHER BOMBS" % [Main.key("view"), Main.key("rocket"), Main.key("swap")]),
@@ -1578,7 +1771,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 	}.get(g.hint, "")
 	if t == "":
 		return
-	var y := (h - 62.0 if not g.aim.on() or g.player.wheels else h - 22.0) if k < 0.35 else h - 89.0
+	var y := (h - 62.0 if (not g.aim.on() or g.player.wheels) and g.player.rotor == null else h - 22.0) if k < 0.35 else h - 89.0
 	if g.seats.gunning():
 		y = h - 34.0 if g.seats.at != "post" else h - 66.0
 	if g.trident.has():

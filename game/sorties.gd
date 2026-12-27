@@ -367,7 +367,7 @@ const LIST := [
 		],
 	},
 	{
-		"id": "shepherd", "music": "day", "name": "SHEPHERD", "day": "dawn", "start": "air", "par": 215, "near": ["sea", 14], "skill": 0.44, "wing": true,
+		"id": "shepherd", "music": "day", "name": "SHEPHERD", "day": "dawn", "start": "air", "par": 215, "near": ["sea", 14], "skill": 0.44, "wing": true, "no_rotors": "FERRY ONE IS FASTER THAN A HELICOPTER",
 		"brief": "Ferry One is carrying two hundred people to the mainland. Keep every fighter off it until it gets there.",
 		"steps": [
 			{"goal": "PROTECT FERRY ONE"}, {"ferry": true}, {"say": "5a"}, {"wait": 6.0}, {"say": "5b"}, {"foes": {"viper": 4}, "side": "front", "far": 2300, "to": "ferry"}, {"clear": 0},

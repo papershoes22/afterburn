@@ -312,3 +312,31 @@ for _ in range(26):
     b = band(noise(.09), 300, rng.uniform(1400, 3600)) * env(int(.09 * R), .0005, .018) * rng.uniform(.4, 1.5)
     x[a:a + len(b)] += b[:max(n_ - a, 0)]
 save('wall', echo(np.tanh(x * 1.2), .3, .3, .5), .9)
+
+# ---- helicopters of our own (hands.gd: blades). Whole numbers of blades in every loop, also where its end meets its start
+def slaps(secs, each, deep, crack, long, uneven):
+    """Blade after blade: a thump that pushes, and the crack of its tip in the air."""
+    x_ = np.zeros(int(secs * R))
+    k_ = 0
+    while k_ / each < secs:
+        a_ = int(k_ / each * R)
+        m_ = min(int(long * R), len(x_) - a_)
+        push = np.sin(2 * np.pi * deep * t(long) * (1 - .25 * t(long) / long)) * env(int(long * R), .006, long * .30) * .8
+        tip = band(noise(long), 420, 2300) * env(int(long * R), .0012, .016) * crack
+        body = band(noise(long), 90, 420) * env(int(long * R), .003, long * .30) * 2.6      # (what a small speaker can still play)
+        x_[a_:a_ + m_] += ((push + tip + body) * (1.0 if k_ % 2 else 1 + uneven))[:m_]
+        k_ += 1
+    return x_
+
+
+q = t(2.4)                                                # the COBRA: two broad blades, ten beats a second, felt in the stomach
+x = slaps(2.4, 10, 43, 1.9, .095, .14) + low(noise(2.4), 500) * .10
+save('blades_two', ring(np.tanh(x * .9), .2), .95)
+q = t(2.0 + 4 / 18)                                       # four blades, or two times three
+x = slaps(len(q) / R, 18, 58, 1.1, .052, .10) + low(noise(len(q) / R), 620)[:len(q)] * .16 + np.sin(2 * np.pi * 36 * q) * .06
+save('blades', ring(np.tanh(x * .9), 4 / 18), .9)
+q = t(2.75)                                               # the turbines behind them
+x = sum(np.sin(2 * np.pi * f * q + 1.6 * np.sin(2 * np.pi * w * q)) * a for f, a, w in ((1180, .50, 2.0), (1192, .30, 4.0), (2360, .22, 2.0), (3540, .10, 4.0), (590, .18, 2.0)))
+x = x * (.86 + .14 * np.sin(2 * np.pi * 8 * q)) + band(noise(2.75), 1500, 5200) * .42 + low(noise(2.75), 380) * .7
+save('turbine', ring(x, .5), .7)
+print()

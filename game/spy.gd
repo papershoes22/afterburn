@@ -50,7 +50,7 @@ func shut() -> void:
 
 
 func tick(dt: float) -> void:
-	clear = lerpf(clear, 3.4, 1.0 - exp(-7.0 * dt)) if on else g.beach.post.clear()      # (a gun's sight is good glass, too)
+	clear = lerpf(clear, 3.4, 1.0 - exp(-7.0 * dt)) if on else (lerpf(1.0, 2.6, g.aim.zoom) if g.seats.at == "chin" else g.beach.post.clear())      # (a gun's sight is good glass, too: on the coast, and under the COBRA's nose)
 	g.world.see_through(clear)
 	if not on:
 		return

@@ -94,6 +94,9 @@ func run() -> void:
 	await tap("right")
 	check("and again: gunners and cameras", s.sheet == 2)
 	await shot("controls_3")
+	await tap("right")
+	check("and once more: helicopters", s.sheet == 3)
+	await shot("controls_4")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)
@@ -544,6 +547,7 @@ func run() -> void:
 	await _bomber()
 	await _seats()
 	await _hover()
+	await _rotors()
 	await _drogue()
 	alone = false
 	await _domes()

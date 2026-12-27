@@ -62,6 +62,16 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `game.grip()`: "stick", "point" (AIM) or "gun" (gunners, bomb camera).
 - `seats.gd` (`game.seats`) = who the player is: "pilot", a gunner in one of the `DOMES` ("tail", "top", "belly") or "guns" (AC-130). The plane flies itself meanwhile. Also the
   gunship's three guns, its circle and its thermal picture (`thermal` in the shaders: every material has a `heat`).
+- `rotor.gd` (`player.rotor`, only for planes with `rotors`) = how a helicopter flies: `Craft._air_step` hands over to it, in all four ways of
+  steering (`_helped` for simple, assisted and AIM, `_by_hand` for full real). `lift` = how much more it can carry than it weighs, `_push` = ground effect, thin air
+  and its own wash (`sunk`), `keep` / `go` / `steady` = who holds the speed. `lever` is the blades' pitch, `REST` = it carries itself. Helicopters start low and
+  near (`Stage._clear_of`), land without gates anywhere level, and have `gear_out` false for good.
+- OSPREY is KINGFISHER with other engines: `jump` plus `pods`. `nozzle` 0 to .918 turns the pods, near the ground never further forward than the rotors have room.
+- `crew.gd` (`game.crew`) = gunners who shoot by themselves (`crew` in `planes.gd`: how fast, how hard, how far), each in the arc of his seat in `Seats.DOMES`.
+  `pods.gd` (`game.pods`) = rockets without guidance: `load.rocket` counts them, `ring` = where one would land and whether something is there by then.
+  Trigger = rockets, release button = missile, next weapon = a word to the gunners (`Hands.arms`).
+- Their models: `tools/rotors.py`, alone with `-- rotors`, in `data/rotors.bin.gz` with `rotors_moves.json` and `rotors_cabins.json`. A rotor is a hub, blades (seen when it
+  turns slowly) and a `disc` (`rotor.gdshader`: what is left of the blades at full speed).
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
   `data/moves.json` with their hinges. `Craft.dress_plane` puts them together, `_show_surfaces` turns them.
@@ -177,7 +187,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON and OSPREY, alone with `-- rotors`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
@@ -186,7 +196,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
-  round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
+  round; `look_space.tscn -- --out DIR --day noon` = the world from 9 to 140 km up; `look_hands.tscn` what throttle, flaps, full real, spins and the nozzles do; `look_kick.tscn` whether full real calms down after a kick; `look_rotors.tscn` how the helicopters and OSPREY hover, climb, turn, stop and land in every way of steering; `look_top.tscn` flies the overhead view from 120 places and counts who hits the ground; `look_planes.tscn -- --out DIR` = pictures of
   the planes with everything moving (`--nose` = their windows from close up). `look_city.tscn --hurt 20 --day burning --bots --thermal` = the city; `--place 1` to `3` = the other towns; `look_areas.tscn` = the three
   lands from the ground, from flight height and from high up; `look_flood.tscn` = the dam breaks; `look_war.tscn --sortie 21 --at marcher`
   = close-ups of robots and trucks; `look_count.tscn` = how many buildings each place has; `look_cost.tscn` = what the city costs the graphics chip
@@ -220,7 +230,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
 - A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd` (its hands
-  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
+  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, helicopters in `keys_rotors.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
 - `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
 - An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
@@ -257,6 +267,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What is cut away round the pilot (`cut`) is counted from his seat, not from the plane's middle: in a long plane he saw the inside of its nose.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
+- What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
+- A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
+- A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.
+- A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.
+
 ## Making a release
 `tools/build.sh`, then put `build/afterburn`, `game/art/icon.png` and the two files from `release/` in a folder called Afterburn, pack it as
 Afterburn-Linux.tar.gz (`tar` keeps the file startable) and attach it to a new release. Keep that name: the README's download link points to it.
@@ -289,4 +304,7 @@ The new look, same chip, flat out, six frozen moments (`look_moments`), before a
 dearer), MEDIUM at 1280 x 720 0.67 and 0.71, HEAVY at 3440 x 1440 4.2 and 4.5. On a Steam Deck, the six moments: NORMAL 3.8 and 4.1 ms, MEDIUM 9.0 and 9.7 (a big blast close by
 11.1 and 12.9); whole flights, three missions twice each: NORMAL 2.97 and 2.97, MEDIUM 9.90 and 9.78.
 At a coast gun the careful version of the land costs more, 0.66 and 0.86 ms on MEDIUM (`--only gun`). That was not measured on a Steam Deck.
+The helicopters and OSPREY, same chip, flat out, the same mission over the city at 1280 x 800 (MERLIN beside them): NORMAL 0.27 to 0.28 ms a frame (0.23), MEDIUM 0.66 to 0.71
+(0.69), HEAVY 1.09 to 1.17 (1.03). They fly lower and slower, so they see more of the city. The veil of the blades first cost 0.11 ms on MEDIUM because it worked out the haze for
+every pixel; now it does that at its corners and costs nothing that can be measured. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

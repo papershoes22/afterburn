@@ -2,9 +2,9 @@ AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
-plane that goes to space, and a rocket whose boosters come home. Twenty-one
-planes, thirty-two missions, four towns you can take apart, and one long
-war for eight islands that change hands.
+plane that goes to space, and a rocket whose boosters come home. Twenty-four
+aircraft, two of them helicopters, thirty-two missions, four towns you can
+take apart, and one long war for eight islands that change hands.
 
 
 STARTING IT (Linux PC)
@@ -56,13 +56,21 @@ Look at the target        C (hold)             B (hold)
 Change seats              N                    Press the left stick in
 Change the view           V                    Y
 Flaps down / up a step    F / R                D-pad down / up
-  (jump jet: the nozzles)
+  (jump jet: the nozzles; OSPREY: the rotors)
 Wheels up / down          G                    View / Back
   (rolling after a landing: brake parachute)
 Air brake, wheel brakes   H                    Left bumper
 Rudder                    Q and E              Right stick, after pressing
                                                it in (ASSISTED, FULL REAL)
 Pause                     Esc or P             Menu / Start
+Helicopters: rockets      Left mouse button    Right trigger
+  guided missile          Space                Right bumper
+  gunners: hold fire,     T                    D-pad right
+  or fire at will
+  up / down               Shift / Ctrl         AIM: left stick up, down
+                                               others: left trigger / bumper
+  pedals (ASSISTED,       Q and E              Right stick
+  FULL REAL)
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores
 the mouse and the keyboard for two seconds.
@@ -371,6 +379,47 @@ ring in front of a fighter, not at the fighter. LONG WAY HOME is a whole
 mission from back there.
 
 
+THE HELICOPTERS, AND THE OSPREY
+-------------------------------
+COBRA and HERON hover. In every way of steering except FULL REAL they do it
+by themselves: let go of everything, and they stand in the air and keep
+their height. They start lower and closer to the fight than a jet does.
+
+AIM        It turns to the circle. Circle below the horizon: it flies
+           forward, the lower the faster. Circle level: it stops and
+           stands. A D slide it sideways, W S say how fast. Hold the zoom,
+           and it stays where it is, or keeps its speed.
+ASSISTED   Nose down is forward. Let go, and it keeps its speed, or
+           stands. The pedals turn it on the spot.
+FULL REAL  Shift and Ctrl set the blades, and the lever stays. You hold it
+           still yourself, with stick and pedals.
+SIMPLE     The stick turns it and makes it climb or sink. Hold Shift to go
+           forward; let go, and it stops.
+
+ROCKETS       go where the ring on the ground is. It turns red when
+              something of theirs will be there. Hold the trigger for a row.
+THE GUNNERS   look for targets by themselves, and take the one you picked
+              with X first. They shoot well, but you shoot better.
+A GUN FOR     N, or press the left stick in. COBRA: the turret under the
+YOU           nose, with a sight that zooms and shows the distance; the
+              guided missiles work from there, too. HERON: a gun in each
+              door. The helicopter hovers or flies on as you left it.
+LANDING       No gates, no wheels. Fly to the ring beside the runway, stop,
+              and let it down slowly. They repair it and bring new rockets.
+SETTLING      Straight down and fast, a helicopter sinks into the air its
+              own blades push down, and more lift doesn't help. Fly forward
+              out of it.
+
+OSPREY is both. Rotors up: it hovers and lands like a helicopter. Rotors
+forward: a plane, and nearly twice as fast. F (D-pad down) turns them up a
+step, R (D-pad up) forward a step; with SIMPLE steering it does that by
+itself. Slow down before you turn them up. Forward they go only when it is
+fast enough: 130 km/h for the second step, 200 for the last (in FULL REAL
+nobody stops you). Wheels down (G) before you land. The trigger tells its
+gunners, under the belly and in the tail, to hold their fire or to fire at
+will. It carries bombs, too.
+
+
 BOMBING
 -------
 1. Press T until you have the bomb you want.
@@ -450,6 +499,12 @@ GANNET      Wings that swing: spread for turning and landing, swept back
 KINGFISHER  The jump jet. Turn the nozzles down (F, three times) and put
             the throttle in the middle, and it stands still in the air.
             More engine goes up, less goes down.
+COBRA       The helicopter gunship: narrow, two seats, 38 rockets, eight
+            guided missiles, a turret under the nose. 320 km/h.
+HERON       The big helicopter: a gunner in each door, 14 rockets, four
+            guided missiles, and it takes a lot of hits.
+OSPREY      Turns its two rotors up to land and forward to fly. 560 km/h,
+            six bombs, gunners under the belly and in the tail.
 
 Taken from the enemy, and earned:
 VIPER       As a CAPTAIN. Wings swept forward: it rolls like nothing else.

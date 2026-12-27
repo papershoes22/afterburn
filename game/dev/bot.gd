@@ -8,6 +8,7 @@ extends RefCounted
 ##   --war 5 (a whole war with this seed, order after order; --no 2: the second war; --hurry: skips the landings)  --walk (doesn't skip the way there)
 
 var m: Main
+var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -188,7 +189,7 @@ func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket:
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts:
 		_give(g, dt * fast)
 
 
@@ -198,7 +199,7 @@ func _give(g: Game, dt: float) -> void:
 	var p := g.pad
 	p.brake = want_brake
 	if Snd.easy():
-		p.more = want_push
+		p.more = want_push if not me.pods else maxf(want_push, 0.7)      # (OSPREY: let go means stop)
 		return
 	var to := 1.1 if want_push > 0.6 else (1.0 if want_push > 0.0 else 0.0)
 	if want_push <= 0.0 and not me.wheels:            # hold a speed
@@ -284,7 +285,17 @@ func _play(g: Game, dt: float) -> void:
 			p.view = true
 	elif g.view != want_view and g.state == "fly" and g.view_t >= 1.0 and not (want_view == "sight" and (g.landing or home or not "sight" in g.views())):
 		p.view = true
-	if g.state == "fly" and g.player.wheels and not g.landing and not home:
+	if g.state == "fly" and g.player.rotor:
+		rotors.play(g, dt * fast)
+	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
+		_fly_it(g, dt)
+		if g.player.pods and not g.seats.gunning():       # (its trigger is a word to the gunners)
+			p.fire = false
+
+
+func _fly_it(g: Game, dt: float) -> void:
+	var p := g.pad
+	if g.player.wheels and not g.landing and not home:
 		want_push = 1.0 if g.state_t > 1.0 else 0.0
 		p.steer = Vector2(0, 0.6 if g.player.speed > 64.0 else 0.0)
 		return
