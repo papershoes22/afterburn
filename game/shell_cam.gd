@@ -301,7 +301,7 @@ func _round(at: Vector3) -> Vector3:
 ## True: he has taken the camera into his own hands. (The same moves as Strike._move_by_hand.)
 func _move(dt: float, goal: Vector3, up: bool) -> bool:
 	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
-	var near: float = float(g.pad.more) - float(g.pad.less)
+	var near: float = float(g.pad.more) - float(g.pad.less) if Main.by_pad else 0.0
 	if Main.by_pad:
 		var l: Vector2 = g.pad.left
 		left_free = left_free or l.length() < 0.15
@@ -311,7 +311,10 @@ func _move(dt: float, goal: Vector3, up: bool) -> bool:
 		if near_free:
 			near += float(g.pad.near)
 	else:
-		near += float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
+		var held: float = float(g.pad.more) - float(g.pad.less) + float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
+		near_free = near_free or float(g.pad.more) < 0.15 and float(g.pad.less) < 0.15 and absf(g.pad.steer.y) < 0.15
+		if near_free:
+			near += held
 	if not by_hand:
 		if s.length() < 0.004 and absf(near) < 0.25 and g.pad.wheel == 0.0:
 			return false

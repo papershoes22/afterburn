@@ -200,9 +200,14 @@ func _follow_the_shell() -> void:
 	at.call()
 	await tap("fire")
 	check("his shell is on its way", e.flies() and e.left > 0.2)
+	if not pad:                                       # a key he still holds when the camera opens
+		put("less", true)
 	put("look", true)
 	await wait(0.25)
 	check("holding look goes with the shell", e.on and (not e.flies() or g.cam.position.distance_to(e.head) < 60.0))
+	if not pad:
+		check("a key still held does not move that camera", e.on and not e.by_hand)
+		put("less", false)
 	await shot("shell_camera")
 	y = q.yaw
 	if pad:

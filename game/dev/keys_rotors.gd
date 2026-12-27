@@ -225,13 +225,22 @@ func _goes_with() -> void:
 	lean("up", false)
 	await wait(0.2)
 	var turn := s.turn
-	lean("right", true)
-	await wait(0.6)
-	lean("right", false)
-	check("the left stick takes the camera round", s.by_hand and absf(wrapf(s.turn - turn, -PI, PI)) > 0.2)
+	if pad:
+		lean("right", true)
+		await wait(0.6)
+		lean("right", false)
+	else:
+		await sight("right", 0.6)
+	check("the left stick (or the mouse) takes the camera round", s.by_hand and absf(wrapf(s.turn - turn, -PI, PI)) > 0.2)
+	if not pad:                                       # (pressed anew, the keys do bring it nearer)
+		turn = s.far
+		lean("up", true)
+		await wait(0.5)
+		lean("up", false)
+		check("the arrow keys bring it nearer or further (%.0f m, then %.0f)" % [turn, s.far], absf(s.far - turn) > 8.0)
 	put("look", false)
 	await wait(0.3)
-	check("let go: back behind the COBRA, which has kept its place (%.1f m)" % (g.player.position.y - y), not s.watching and g.cam.position.distance_to(g.player.position) < 110.0 and absf(g.player.position.y - y) < 6.0 and g.player.speed < 4.0 and g.grip() == "both")
+	check("let go: back behind the COBRA, which has kept its place (%.1f m)" % (g.player.position.y - y), not s.watching and g.cam.position.distance_to(g.player.position) < 110.0 and absf(g.player.position.y - y) < 6.0 and g.player.speed < 4.0 and (g.grip() == "both" or not pad))
 	await wait(3.4)
 	put("look", true)
 	await wait(0.3)

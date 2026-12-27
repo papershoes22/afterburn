@@ -856,7 +856,7 @@ func _move_by_hand(dt: float) -> bool:
 	if not falls:
 		eye = null
 	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
-	var near: float = float(g.pad.more) - float(g.pad.less) if not Main.by_pad else 0.0      # (on a pad that is still the lever he has just held)
+	var near := 0.0                                   # (nothing he still holds from flying counts, neither stick nor key, until he has let go of it once)
 	if Main.by_pad:
 		var l: Vector2 = g.pad.left
 		left_free = left_free or l.length() < 0.15
@@ -866,7 +866,10 @@ func _move_by_hand(dt: float) -> bool:
 		if near_free:
 			near += float(g.pad.near)
 	else:
-		near += float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
+		var held: float = float(g.pad.more) - float(g.pad.less) + float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
+		near_free = near_free or float(g.pad.more) < 0.15 and float(g.pad.less) < 0.15 and absf(g.pad.steer.y) < 0.15
+		if near_free:
+			near += held
 	var goal := (head if with_dart else eye.position) if falls else hit_at + Vector3.UP * (60.0 if hit_kind == "giant" else 9.0)
 	if not by_hand:
 		if s.length() < 0.004 and absf(near) < 0.25 and g.pad.wheel == 0.0:
