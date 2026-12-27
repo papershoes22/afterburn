@@ -131,6 +131,7 @@ var over_k := 0.0
 var sun_here := 1.0               # how much sun falls on us
 var a_lag := Basis.IDENTITY       # the chase camera's two lags
 var b_lag := Basis.IDENTITY
+var looks_free := 0.0             # so long he has been looking round himself while he holds the look button
 var hop_k := 0.0                  # how far the camera has gone over to that of the hover, and that one
 var hop_eye := Basis.IDENTITY
 var orbit := 0.0

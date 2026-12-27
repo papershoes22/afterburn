@@ -704,9 +704,14 @@ func _process(dt: float) -> void:
 			p.zoom = p.zoom or (trigger > 0.35 and not game.strike.watching and not game.shell_eye().on)
 			p.brake = p.brake or bumper
 			if how == "point":                        # and the left stick is the throttle, up and down
-				if live:
-					p.more = maxf(p.more, clampf((hand.y - 0.40) / 0.55, 0.0, 1.0))
-					p.less = maxf(p.less, clampf((-hand.y - 0.40) / 0.55, 0.0, 1.0))
+				var slack := 0.20 + 0.35 * absf(hand.x)      # (a push for power is never quite straight, and must not roll it)
+				var push := pow(clampf((absf(hand.y) - slack) / (0.95 - slack), 0.0, 1.0), 1.7)
+				if live and hand.y > 0.0:
+					p.more = maxf(p.more, push)
+				elif live:
+					p.less = maxf(p.less, push)
+				slack = 0.10 + 0.50 * absf(hand.y)
+				hand.x = signf(hand.x) * clampf((absf(hand.x) - slack) / (1.0 - slack), 0.0, 1.0)
 				hand.y = 0.0
 				s = hand if hand.length() > keys.length() else keys
 		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" and not game.trident.has() else s

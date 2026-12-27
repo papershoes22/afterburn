@@ -3,6 +3,7 @@ extends RefCounted
 ## Flying the way War Thunder does it: the right stick or the mouse moves a circle about the sky, and the jet flies to it by itself
 ## (Craft._instructor). The camera looks at the circle, not along the nose. Here: where the circle is, the zoom, and that camera.
 
+const LEAD := 0.61                # the stick brings the circle no further ahead of the nose than this (35 degrees): more would only be a longer way back
 const TURN := Vector2(2.0, 1.45)  # how fast the stick moves the circle, radians a second at the default speed
 
 var g: Game
@@ -62,6 +63,7 @@ func tick(dt: float) -> void:
 	var fine := lerpf(1.0, 0.36, zoom) * speed
 	var s: Vector2 = g.pad.aim
 	if s != Vector2.ZERO and not g.pad.look:
+		var was := Vector2(yaw, pitch)
 		stuck = _over_a_target()
 		var nose := p.att.inverse() * dir()
 		var lead := Vector2(atan2(nose.x, -nose.z), asin(clampf(nose.y, -1.0, 1.0)))
@@ -71,6 +73,10 @@ func tick(dt: float) -> void:
 		var hold := 0.55 if stuck else 1.0
 		yaw -= s.x * TURN.x * ahead_x * hold * fine * dt / maxf(cos(pitch), 0.35)
 		pitch += s.y * TURN.y * ahead_y * hold * fine * dt
+		var ahead := (-p.att.z).angle_to(dir())
+		if ahead > LEAD and ahead > acos(clampf(-nose.z, -1.0, 1.0)):      # (never a mouse: that hand means what it does)
+			yaw = was.x
+			pitch = was.y
 	var m: Vector2 = g.pad.aim_mouse
 	if m != Vector2.ZERO and not g.pad.look:
 		yaw -= m.x * fine / maxf(cos(pitch), 0.35)

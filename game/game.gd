@@ -1643,7 +1643,7 @@ func _step(s: Dictionary) -> bool:
 		if d < 4200.0 and not used.has("land1") and not player.wheels:
 			used["land1"] = true
 			say("land1" if home_at == "field" else "land3")
-		skip_t = skip_t + step_dt if pad.look and not strike.watching else 0.0
+		skip_t = skip_t + step_dt if pad.look and not strike.watching and choice.who == null else 0.0
 		if landed_ok:
 			say("land2")
 		if landed_ok or skip_t > 1.1:
@@ -1844,6 +1844,8 @@ func rig(which: String) -> Array:
 	var far_k: float = float(plane.get("look", plane.nose)) / 9.6
 	var turn := Basis(Vector3.UP, -head.x * 1.15) * Basis(Vector3.RIGHT, clampf(head.y, -0.9, 0.9))      # look around the jet
 	var over := over_k                                # with the bomb sight on, look over the plane at the ground
+	if choice.shown():
+		return choice.rig()
 	if Snd.aims() and state == "fly" and not player.wheels:                     # AIM: the camera looks at the circle, the jet turns in front of it
 		var e := aim.eye.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k)) * turn * Basis(Vector3.RIGHT, -0.13 * over)
 		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
@@ -1864,6 +1866,7 @@ func head_turn() -> Basis:
 ## The pilot turns his head: with the right stick, or to the target while the look button is held.
 func _look_around(dt: float) -> void:
 	var s: Vector2 = pad.head if not spy.on else Vector2.ZERO
+	looks_free = (looks_free + dt if s.length() > 0.25 or looks_free >= 0.12 else 0.0) if pad.look else 0.0
 	var to := Vector2(s.x * 2.35, s.y * (1.25 if s.y > 0.0 else 0.75))
 	if view == "cockpit" and aim.on() and not player.wheels and not pad.look:      # he looks at the circle
 		var c := player.pose().inverse() * aim.dir()

@@ -49,6 +49,19 @@ func can(f: Foe) -> bool:
 	return f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and (g.arm == "bomb" or not f.t.has("flat"))
 
 
+## AIM, from outside: the look button shows him whom he has picked, until he moves the stick or the mouse: then he looks round himself, as ever.
+func shown() -> bool:
+	return Snd.aims() and is_instance_valid(who) and g.pad.look and g.looks_free < 0.12 and g.state == "fly" and not g.player.wheels and not g.strike.watching and g.seats.at == "pilot" and not g.spy.on
+
+
+## Both of us in the picture.
+func rig() -> Array:
+	var p := g.player.position
+	var there := (middle(who) - p).normalized()
+	var from := p - there * 46.0 + Vector3.UP * 14.0
+	return [from, Basis.looking_at(middle(who) - from, Vector3.UP if absf(there.y) < 0.95 else Vector3.BACK), 62.0]
+
+
 static func middle(f: Foe) -> Vector3:
 	return f.position + (Vector3.UP * f.box.size.y * 0.35 if f.kind in ["sea", "site"] else Vector3.ZERO)
 

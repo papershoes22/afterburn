@@ -202,9 +202,9 @@ func _power(dt: float) -> void:
 			click_t = 0.22 if not Snd.aims() else 0.45
 			Snd.play("detent", -7.0)
 			Snd.rumble(0.25, 0.0, 0.05)
-	if pad.less > 0.3:
+	if pad.less > (0.3 if g.grip() != "point" else 0.02):
 		less_t += dt
-		p.lever = maxf(was - dt * 1.15, 0.0)
+		p.lever = maxf(was - dt * 1.15 * (float(pad.less) if g.grip() == "point" else 1.0), 0.0)
 		if was > 1.0 and p.lever <= 1.0 or was > 0.0 and p.lever <= 0.0:
 			Snd.play("detent", -10.0, 0.85)
 	else:

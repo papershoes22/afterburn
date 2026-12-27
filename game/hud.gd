@@ -364,6 +364,10 @@ func _front() -> void:
 			_plain(c, w, h)
 		if g.aim.on() and not g.player.wheels:
 			_aim_circle(c)
+			if k < 0.35 and g.player.rotor == null:   # from outside: where it is really going (the nose says only where the gun points)
+				var n := _see(g.cam.position - g.player.att.z * 3000.0)
+				if n.z > 0.0:
+					_path_mark(c, Color(1, 1, 1, 0.55), Vector2(n.x, n.y).round())
 	_edges(c, w, h)
 	_corner(c, w)
 	_radio(c, w)

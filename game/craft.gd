@@ -39,6 +39,8 @@ var bare := false                 # full real: nobody helps
 var guided := false               # an instructor flies to where `guide` points
 var guide := Vector3.FORWARD
 var pedal := 0.0                  # what the instructor does with the rudder
+var near_by := 0.0                # AIM: the circle is so near (0 .. 1) that the tail brings the nose on to it, and holds it there,
+var yaw_to := 0.0                 # turning so fast (rad/s, to the right); the path comes after it by leaning
 var notch := 0                    # the flap lever: 0 up, 1 combat, 2 take-off, 3 landing
 var nozzle_to := 0.0              # where the nozzles should point: 0 back .. 1 down
 # ---- one button to the hover and one back (hands.gd: _hop_keys). A computer turns the nozzles, brakes, and keeps the height all the way
@@ -279,6 +281,9 @@ func _air_step(dt: float) -> void:
 		clampf(turn_x * firm + (x_want * STALL - aoa) * (5.2 if not bare else 4.2) * firm, -1.9, 2.4),
 		clampf(turn_y * firm - (slip - slip_want) * 4.0 * firm - foot_turn, -0.9, 0.9),
 		-cmd.x * roll_rate * (1.0 - 0.25 * swing) * minf(1.0, 0.12 + 1.1 * firm))
+	if guided and not auto and not rocket and near_by > 0.0:
+		var far := lerpf(0.21, 0.06, smoothstep(2000.0, 30000.0, q))      # (so far off its path the tail can hold it)
+		ask.y = lerpf(ask.y, clampf((turn_y - yaw_to - (slip - clampf(slip, -far, far)) * 6.0) * firm, -0.9, 0.9), near_by)
 	if bare and not auto:                             # what a computer would hide from us
 		ask.z += slip * 0.4 * firm                    # the wing that is ahead lifts more
 		ask.y += cmd.x * clampf(x, 0.0, 1.0) * 0.30 * firm      # the wing that goes up drags
@@ -683,13 +688,17 @@ func _instructor(hold: float, way: Vector3, dt: float) -> Vector2:
 	var tilt := atan2(att.x.y, att.y.y)
 	var up := Vector3.UP - way * way.y
 	var side := guide - nose * guide.dot(nose)
-	if side.length() < 0.02:                          # dead ahead, or dead behind: keep pulling the way we lie
+	if side.length() < (0.02 if err > 1.5 or rocket else 0.0003):      # dead ahead, or dead behind: keep pulling the way we lie
 		side = att.y if err > 1.5 else Vector3.ZERO
 	side = side.normalized()
 	var near := 1.0 - smoothstep(0.02, 0.10, err)     # the last few degrees: flat, by foot
 	var turn := side * minf(err * 2.1 * maxf(speed, 60.0), most)
 	var flat := att.x * turn.dot(att.x)
-	turn -= flat * near * 0.75
+	turn -= flat * near * (0.75 if rocket else 1.0)
+	near_by = near
+	yaw_to = clampf(l.x * 5.0, -0.6, 0.6) + rudder * 0.22
+	if not rocket:                                    # the nose by the tail, at once; the path comes round by leaning
+		turn += att.x * clampf((l.x - slip) * 1.6 * speed, -0.5 * most, 0.5 * most) * near
 	pedal = lerpf(pedal, clampf(l.x * 9.0, -1.0, 1.0) * near, 1.0 - exp(-9.0 * dt))
 	var b := att.inverse() * (turn + up * G)
 	var r: float
@@ -703,10 +712,18 @@ func _instructor(hold: float, way: Vector3, dt: float) -> Vector2:
 		var long := Vector2(b.x, b.y).length()
 		r = off * 2.5 * minf(long / 7.0, 1.0)
 		pull = long / G * maxf(cos(off), 0.0)
-	if absf(stick.x) > 0.06:                          # he rolls by hand
-		r = signf(stick.x) * pow(absf(stick.x), 1.3)
-		pedal = 0.0
+	if absf(stick.x) > 0.0:                           # he rolls by hand: over to him, and not with a jerk
+		var his := smoothstep(0.0, 0.35, absf(stick.x))
+		r = lerpf(r, signf(stick.x) * pow(absf(stick.x), 1.3), his)
+		pedal *= 1.0 - his
+		if absf(stick.y) <= 0.06 and not rocket:      # ... and the nose stays on the circle meanwhile
+			var holds := 1.0 - smoothstep(0.12, 0.35, err)
+			pull = lerpf(pull, lerpf(pull, b.y / G, holds), his)
+			near_by = lerpf(near_by, holds, his)
+		else:
+			near_by *= 1.0 - his
 	if absf(stick.y) > 0.06:                          # ... or pulls
+		near_by = 0.0
 		pull = lerpf(1.0, gmax if stick.y > 0.0 else gmin, absf(stick.y))
 	return Vector2(clampf(r + rates.z * 0.16, -1.0, 1.0), clampf(pull, gmin, gmax))
 
