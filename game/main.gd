@@ -506,7 +506,7 @@ func _left() -> Vector2:
 		var v := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), -Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
 		if v.length() > s.length():
 			s = v
-	if bot and s == Vector2.ZERO:                     # (the control test has no real sticks)
+	if bot and (s == Vector2.ZERO or bot.left_stick() != Vector2.ZERO):      # (the control test has no real sticks, or one that lies about)
 		s = bot.left_stick()
 	var l := s.length()
 	return s.normalized() * pow(clampf((l - 0.13) / 0.82, 0.0, 1.0), 1.25) if l > 0.13 else Vector2.ZERO
@@ -542,8 +542,9 @@ func _raw(x: JoyAxis, y: JoyAxis) -> Vector2:
 		var v := Vector2(Input.get_joy_axis(j, x), -Input.get_joy_axis(j, y))
 		if v.length() > s.length():
 			s = v
-	if bot and s.length() < 0.05:
-		s = bot.left_stick() if x == JOY_AXIS_LEFT_X else bot.right_stick()
+	if bot:                                           # (a test's thumbs count more than a real stick that lies about)
+		var b: Vector2 = bot.left_stick() if x == JOY_AXIS_LEFT_X else bot.right_stick()
+		s = b if b != Vector2.ZERO else s
 	return s
 
 
@@ -553,6 +554,8 @@ static func apart(s: Vector2, bend: Vector2) -> Vector2:
 	for i in 2:
 		var slack := 0.06 + 0.10 * absf(s[1 - i])
 		out[i] = signf(s[i]) * pow(clampf((absf(s[i]) - slack) / (0.96 - slack), 0.0, 1.0), bend[i])
+		if absf(out[i]) < 0.01:                       # (a stick doesn't come back to its very middle: this is "let go")
+			out[i] = 0.0
 	return out
 
 
