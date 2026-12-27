@@ -51,10 +51,13 @@ void vertex() {
 		if (by_sun && (more.z > 0.5 || s < 5.0)) s = px = 0.0;
 		if (!by_sun) s = max(s, px * (more.z > 2.5 && more.z < 3.5 ? 1.0 : 1.4));
 		close = by_sun ? 1.0 : smoothstep(0.25, 1.5, -v.z / s);
+		float zoom = abs(PROJECTION_MATRIX[1][1]);            // (1.7 with the bare eye, 17 through a sight of 10X)
+		if (!by_sun && zoom > 3.0) close = min(close, 1.0 - smoothstep(0.7, 1.5, s * zoom / max(-v.z, 0.1)));      // through a sight our own smoke right before it is a wall: away with it
 		down = dot(at, sun_w.xyz) + sun_w.w;
 		in_sun = lavish > 0.5 && !by_sun && more.z < 0.5 ? 0.25 + 0.75 * soft_sun_at(at + sun_dir * s * 0.8, INSTANCE_CUSTOM.y) : 1.0;
 		v.xy += VERTEX.xy * s;
 		POSITION = PROJECTION_MATRIX * v;
+		if (zoom > 3.0 && close < 0.02 && (more.z < 1.5 || more.z > 3.5 && more.z < 4.5)) POSITION = vec4(0.0, 0.0, -2.0, 1.0);
 		info = vec4(k, INSTANCE_CUSTOM.y, more.z, haze(CAMERA_POSITION_WORLD, at, length(v.xyz)));
 		lit_by = more.z < 0.5 || more.z > 3.5 ? fire_glow(at, vec3(0.0, -0.4, 0.0)) : vec3(0.0);
 		if (more.z < 0.5 && COLOR.r < 0.25) lit_by += vec3(0.95, 0.40, 0.12) * exp(-k * 7.0) * (0.35 + 0.9 * night);      // black smoke still over its fire
