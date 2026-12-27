@@ -6,6 +6,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, skip_vertex
 #include "res://air.gdshaderinc"
 #include "res://war.gdshaderinc"
 
+uniform sampler2D dice : filter_linear, repeat_enable;
 varying vec4 col;
 varying flat vec4 info;              // age 0..1, seed, kind, fog
 varying vec2 uvv;
@@ -22,10 +23,11 @@ float h2(vec2 p) {
 	return float((h ^ (h >> 16u)) & 65535u) / 65535.0;
 }
 
+// Lumps of any size: random numbers from a small picture (fx.gd: _dice), smoothed by the graphics chip itself. Worked out here they were most of what a cloud of
+// smoke cost: four numbers for each lump, seven kinds of lumps for each pixel.
 float n2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y);
+	return textureLod(dice, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r;
 }
 
 void vertex() {
