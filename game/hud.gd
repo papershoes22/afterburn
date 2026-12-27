@@ -1737,10 +1737,10 @@ func _radio(c: Control, w: float) -> void:
 
 func _hint(c: Control, w: float, h: float) -> void:
 	if g.player.rotor and g.hint in ["bomb", "gun", "missile", "roll", "boost", "steer", "view"]:      # (what a sortie tells a jet)
-		g.hint = "podfire" if g.hint in ["bomb", "gun", "missile"] else "blades"
+		g.hint = "podfire" if g.hint in ["bomb", "gun", "missile"] else ("blades" if not Snd.both() else "bothup")
 	elif g.player.pods and g.hint == "gun":
 		g.hint = "crew"
-	if g.seats.dome() and g.hint in ["podfire", "blades", "crew", "steady", "lift"]:
+	if g.seats.dome() and g.hint in ["podfire", "blades", "crew", "steady", "lift", "bothup", "bothtail", "bothstop"]:
 		g.hint = "tail"
 	var t: String = {
 		"boost": "HOLD %s: FULL THROTTLE" % Main.key("boost"),
@@ -1762,6 +1762,9 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],
 		"lift": ("HOLD %s: UP" % Main.key("boost")) if not Snd.easy() else "HOLD %s: OFF THE GROUND AND FORWARD" % Main.key("boost"),
 		"blades": ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")]) if Snd.easy() else ("%s: UP  %s: DOWN.  LET GO: IT KEEPS ITS HEIGHT" % [Main.key("boost"), Main.key("less")] if not g.player.bare else "%s %s: THE BLADES.  RIGHT STICK: PEDALS" % [Main.key("boost"), Main.key("less")]),
+		"bothup": "%s: UP, DOWN.  RIGHT STICK AWAY: FORWARD" % ("LEFT STICK" if not Snd.opt.pull else "R2  L2"),
+		"bothtail": "LEFT STICK < >: THE TAIL.  RIGHT STICK < >: LEAN",
+		"bothstop": "HOLD %s: IT STOPS AND STANDS" % Main.key("brake") + (".  MORE HELP: PAUSE, OPTIONS" if int(Snd.opt.heli) == 0 else ".  NO HELP: PAUSE, OPTIONS"),
 		"podfire": "HOLD %s: ROCKETS, WHERE THE RING IS.  %s: MISSILE" % [Main.key("fire"), Main.key("rocket")],
 		"crew": "%s: HOLD FIRE, FIRE AT WILL.  %s: TAKE A GUN YOURSELF" % [Main.key("swap" if g.player.rotor else "fire"), Main.key("seat")],
 		"steady": "CIRCLE LOW: FORWARD.  HOLD %s: ZOOM, AND IT STAYS" % Main.key("zoom"),

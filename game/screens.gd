@@ -11,6 +11,12 @@ const WAYS := [
 ]
 const ORDER: Array[int] = [3, 1, 2, 0]                     # how the four are listed; the first is what we suggest
 
+const HELI := [                   # a helicopter on the pad (Snd.opt.heli)
+	["BOTH STICKS", "As in Battlefield, nobody helps. Left stick: lift, and the tail. Right stick: nose and lean. It stays the way you leave it."],
+	["BOTH STICKS, HELP", "The same sticks as in Battlefield, and a computer along: let go, and it levels itself and keeps its height."],
+	["LIKE A PLANE", "It listens to STEERING, like everything else. By keyboard and mouse it always does."],
+]
+
 const GIVE_UP := "START A NEW WAR"
 const WAR_PAGES: Array[String] = ["isles", "orders", "sure", "with", "route", "how", "load", "beside"]      # those that lie on the war's map
 
@@ -214,7 +220,7 @@ func show_wave(what: Dictionary) -> void:
 
 func show_options(from: String) -> void:
 	back_to = from
-	_open("options", ["MUSIC", "SOUND", "VOICES", "GRAPHICS", "RUMBLE", "STEERING", "STICK UP", "RIGHT STICK", "AIM SPEED", "AIM UP", "BACK"])
+	_open("options", ["MUSIC", "SOUND", "VOICES", "GRAPHICS", "RUMBLE", "STEERING", "HELICOPTER", "HELICOPTER LIFT", "STICK UP", "RIGHT STICK", "AIM SPEED", "AIM UP", "BACK"])
 
 
 func show_controls(from: String) -> void:
@@ -561,6 +567,8 @@ func _turn(way: int) -> void:
 			Snd.rumble(0.6, 0.6, 0.2)
 		"STICK UP": Snd.opt.invert = not Snd.opt.invert
 		"STEERING": Snd.opt.steer = ORDER[posmod(ORDER.find(int(Snd.opt.steer)) + way, ORDER.size())]
+		"HELICOPTER": Snd.opt.heli = posmod(int(Snd.opt.heli) + way, HELI.size())
+		"HELICOPTER LIFT": Snd.opt.pull = not Snd.opt.pull
 		"AIM SPEED": Snd.opt.aim_speed = clampi(int(Snd.opt.aim_speed) + way, 1, 10)
 		"AIM UP": Snd.opt.aim_invert = not Snd.opt.aim_invert
 		"RIGHT STICK": Snd.opt.rudder = not Snd.opt.rudder
@@ -756,10 +764,10 @@ func _options(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	Pix.text(self, Vector2(mid, 14), "OPTIONS", Pix.PAPER, 2, 1)
 	for i in items.size():
-		var y := 42.0 + i * 17.0
+		var y := 38.0 + i * 14.0
 		var on := i == sel
 		if on:
-			Pix.panel(self, Rect2(mid - 112, y - 5, 224, 17), Color(Pix.FIRE, 0.92))
+			Pix.panel(self, Rect2(mid - 112, y - 4, 224, 15), Color(Pix.FIRE, 0.92))
 		if items[i] == "BACK":
 			Pix.text(self, Vector2(mid, y), "BACK", Color.WHITE if on else Pix.PAPER, 1, 1)
 			continue
@@ -770,12 +778,16 @@ func _options(w: float, h: float) -> void:
 		elif items[i] == "AIM SPEED":
 			Pix.bar(self, Vector2(mid + 14, y + 1), 10, float(Snd.opt.aim_speed) / 10.0, Color.WHITE if on else Pix.GOLD, Color(0.1, 0.11, 0.16, 0.8), Vector2(7, 5))
 		else:
-			var v: String = {"GRAPHICS": Look.NAMES[Look.level], "RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0],
+			var v: String = {"GRAPHICS": Look.NAMES[Look.level], "RUMBLE": "ON" if Snd.opt.rumble else "OFF", "STICK UP": "DIVES" if Snd.opt.invert else "CLIMBS", "STEERING": WAYS[int(Snd.opt.steer)][0], "HELICOPTER": HELI[int(Snd.opt.heli)][0], "HELICOPTER LIFT": "TRIGGERS" if Snd.opt.pull else "LEFT STICK",
 				"RIGHT STICK": ("THE CIRCLE" if Snd.aims() else ("RUDDER" if Snd.opt.rudder else "LOOK AROUND")), "AIM UP": "LOWERS" if Snd.opt.aim_invert else "RAISES"}[items[i]]
 			Pix.text(self, Vector2(mid + 104, y), v, Color.WHITE if on else Pix.GOLD, 1, 2)
 	var tip: String = ""
 	if items[sel] == "STEERING":
 		tip = " ".join(WAYS[int(Snd.opt.steer)][2])
+	elif items[sel] == "HELICOPTER":
+		tip = HELI[int(Snd.opt.heli)][1]
+	elif items[sel] == "HELICOPTER LIFT":
+		tip = "For BOTH STICKS. " + ("R2 up, L2 down. R1 rockets, L1 zoom, Y missile, R3 view. L3 held: it stops." if Snd.opt.pull else "Left stick up, down. R2 rockets, L2 zoom, R1 missile. L1 held: it stops.")
 	elif items[sel] == "GRAPHICS":
 		tip = "NORMAL is for a Steam Deck and older PCs, MEDIUM for newer ones. HEAVY needs a big graphics card."
 	elif items[sel] == "RIGHT STICK":
@@ -788,7 +800,7 @@ func _options(w: float, h: float) -> void:
 		tip = "What pushing the right stick or the mouse up does to the circle and the sights."
 	var lines := Pix.wrap(tip, 60)
 	for i in lines.size():
-		Pix.text(self, Vector2(mid, 42.0 + items.size() * 17.0 + 4.0 + i * 10.0), lines[i], Color(0.72, 0.76, 0.84), 1, 1)
+		Pix.text(self, Vector2(mid, 38.0 + items.size() * 14.0 + 5.0 + i * 10.0), lines[i], Color(0.72, 0.76, 0.84), 1, 1)
 
 
 func _hangar(w: float, h: float) -> void:
@@ -927,6 +939,13 @@ func _way_through(w: float, h: float, p: Dictionary, mid: float) -> void:
 
 
 func _controls(w: float, h: float) -> void:
+	var was := Snd.bladed
+	Snd.bladed = sheet == 3                           # (only that page is about helicopters, wherever he is sitting now)
+	_control_sheet(w, h)
+	Snd.bladed = was
+
+
+func _control_sheet(w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))
 	var mid := roundf(w * 0.5)
 	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
@@ -970,6 +989,13 @@ func _controls(w: float, h: float) -> void:
 ## What the same buttons do in something with rotors.
 func _hovering() -> Array:
 	var out := []
+	if Snd.both():
+		var helps := int(Snd.opt.heli) == 1
+		return [["power", "Up, down. Let go: it keeps its height" if helps else "Up, down. Let go: it just carries itself"], ["rudder", "The tail: the nose swings, and it flies on"],
+			["steer", "Away: nose down, forward. Lean. " + ("Let go: level" if helps else "It stays so")], ["brake", "Hold: it stops by itself, and stands there"],
+			["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["zoom", "Zoom in. Tail, nose and lean get gentler"], ["next", "Pick a target. The gunners take it first"],
+			["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself. L3: back to the pilot"], ["swap_back", "Flares, like A"], ["head", "Look around"],
+			["flap_down", "OSPREY (it listens to STEERING): rotors up"], ["flap_up", "OSPREY: rotors forward, to fly like a plane"]]
 	if Snd.easy():
 		out = [["steer", "Turn it, up and down"], ["boost", "How fast. Let go: it stops and stands in the air"]]
 	elif Snd.aims():

@@ -4,6 +4,9 @@ extends "res://dev/keys_eyes.gd"
 
 
 func _rotors() -> void:
+	if pad:
+		await _both_sticks()
+	Snd.opt.heli = 2                                  # (from here on it listens to STEERING)
 	await _cobra_helped()
 	await _cobra_arms()
 	await _cobra_circle()
@@ -12,7 +15,219 @@ func _rotors() -> void:
 	await _doors()
 	await _tilts()
 	Snd.opt.steer = 1
+	Snd.opt.heli = 1
 	alone = false
+
+
+## Both sticks, with and without a computer along (rotor.gd: _both_sticks). How well it flies is measured by look_both.tscn; here: every control does its job.
+func _both_sticks() -> void:
+	Snd.opt.heli = 1
+	Snd.opt.steer = 3
+	await _take("cobra")
+	var g := m.game
+	var p := g.player
+	var q := p.rotor
+	await wait(0.6)
+	check("both sticks: that is what the pad does now", g.grip() == "both" and q.own and q.aid and not p.guided)
+	var at := p.position
+	await wait(3.0)
+	check("hands off: it stands (%.1f m in 3 s)" % at.distance_to(p.position), at.distance_to(p.position) < 3.0)
+	lean("up", true)
+	await wait(1.5)
+	lean("up", false)
+	check("left stick up: it climbs, and turns nowhere", p.position.y > at.y + 8.0 and absf(p.rates.y) < 0.05)
+	await wait(2.2)
+	check("let go: it keeps that height (%.1f m/s)" % p.vel.y, absf(p.vel.y) < 0.6)
+	var y := p.position.y
+	lean("down", true)
+	await wait(1.5)
+	lean("down", false)
+	check("left stick down: it sinks", p.position.y < y - 5.0)
+	var f := q.ahead()
+	lean("right", true)
+	await wait(0.8)
+	lean("right", false)
+	check("left stick right: the tail turns it", f.cross(q.ahead()).y < -0.3 and p.speed < 9.0)
+	await shot("both_tail")
+	for up_dives: bool in [false, true]:
+		Snd.opt.invert = up_dives
+		_stop(300.0)
+		await wait(0.3)
+		await sight("up", 1.2)
+		check("right stick away: nose down, whatever STICK UP says (%.0f km/h)" % (p.speed * 3.6), q.flat_speed() > 3.0)
+	Snd.opt.invert = false
+	_stop(300.0)
+	await wait(0.3)
+	lean("right", true, LOOK)
+	await wait(1.0)
+	check("right stick right: it leans (%.0f deg)" % rad_to_deg(q._tilt()), q._tilt() > 0.6)
+	lean("right", false, LOOK)
+	await wait(1.2)
+	check("let go: it leans back until it has stopped (%.0f deg)" % rad_to_deg(q._tilt()), q._tilt() < 0.1)
+	await wait(4.5)
+	check("and stands level (%.0f km/h)" % (p.speed * 3.6), absf(q._tilt()) < 0.05 and p.speed < 1.5)
+	lean("up", true, LOOK)
+	await wait(3.0)
+	await shot("both_forward")
+	await wait(2.0)
+	lean("up", false, LOOK)
+	put("brake", true)
+	await wait(5.0)
+	check("L1 held: it stops (%.0f km/h)" % (p.speed * 3.6), p.speed < 4.0)
+	put("brake", false)
+	put("flap_down", true)
+	await sight("right", 0.6)
+	check("d-pad down held: the right stick turns his head", g.head.x > 0.3 and absf(q._tilt()) < 0.1)
+	put("flap_down", false)
+	await wait(0.6)
+	put("zoom", true)
+	await wait(0.5)
+	check("zoomed in: gentler", q.fine < 0.6 and g.aim.zoom > 0.9)
+	put("zoom", false)
+	var held: bool = g.crew.hold
+	await tap("swap")
+	check("d-pad right: a word to the gunners", g.crew.hold != held)
+	await tap("swap")
+	var flares := g.flare_t
+	await tap("swap_back")
+	check("d-pad left: flares, and no word to the gunners", g.flare_t > flares and g.crew.hold == held)
+	await tap("seat")
+	check("the stick pressed in: he stays where he is", g.seats.at == "pilot")
+	await tap("flap_up")
+	check("d-pad up: at the gun", g.seats.at == "chin" and g.grip() == "gun")
+	Snd.opt.invert = true
+	y = g.seats.hold
+	lean("up", true)
+	await wait(1.0)
+	lean("up", false)
+	check("there the left stick up climbs, also with STICK UP: DIVES", g.seats.hold > y + 5.0)
+	Snd.opt.invert = false
+	await tap("seat")
+	await wait(0.3)
+	check("the stick pressed in: back to the pilot", g.seats.at == "pilot" and g.grip() == "both")
+	put("view", true)
+	await wait(0.6)
+	put("view", false)
+	await wait(0.2)
+	check("binoculars: the computer holds it", g.spy.on and q.halt)
+	await tap("view")
+	m.pause(true)
+	await wait(0.4)
+	m.screens.show_options("pause")
+	m.screens.sel = m.screens.items.find("HELICOPTER")
+	await wait(0.4)
+	await shot("both_option")
+	var before: int = Snd.opt.heli
+	await tap("left")
+	check("the option changes it in flight", int(Snd.opt.heli) == before - 1 and g.grip() == "both")
+	m.screens.show_controls("pause")
+	m.screens.sheet = 3
+	await wait(0.4)
+	await shot("both_page")
+	await tap("no")
+	await tap("no")
+	Snd.opt.heli = 0
+	await wait(0.4)
+	check("and he flies on", not m.paused and not m.screens.up)
+	_stop(500.0)
+	await wait(0.3)
+	check("nobody helps", not q.aid)
+	lean("right", true, LOOK)
+	await wait(0.35)
+	lean("right", false, LOOK)
+	await wait(0.3)
+	var tilt := q._tilt()
+	await wait(1.5)
+	check("it stays leaning (%.0f deg)" % rad_to_deg(tilt), tilt > 0.2 and absf(q._tilt() - tilt) < 0.05)
+	put("brake", true)
+	await wait(4.0)
+	put("brake", false)
+	check("L1: level, and it stands (%.0f km/h)" % (p.speed * 3.6), absf(q._tilt()) < 0.05 and p.speed < 4.0)
+	Snd.opt.heli = 1
+	await _pulls()
+	await _take("cobra")                              # down beside the runway, and off again
+	g = m.game
+	p = g.player
+	q = p.rotor
+	p.position = g.field + Vector3(36, 26, 40)
+	p.vel = Vector3.ZERO
+	p.face(Vector3.FORWARD)
+	q.ready_in_the_air()
+	q.keep = 0.0
+	lean("down", true)
+	for i in 150:
+		await wait(0.1)
+		if p.wheels:
+			break
+	lean("down", false)
+	check("down beside the runway (%.1f m/s)" % g.touch_v, p.wheels and g.state == "fly" and g.touch_v < 5.0)
+	await wait(6.0)
+	check("it stays down with the lever in its middle", p.wheels)
+	lean("up", true)
+	await wait(4.5)
+	lean("up", false)
+	check("and up again", not p.wheels and p.low > 5.0)
+	Snd.opt.steer = 1
+
+
+## The same with the lift on the triggers: everything else has to find another place.
+func _pulls() -> void:
+	Snd.opt.pull = true
+	var g := m.game
+	var p := g.player
+	var q := p.rotor
+	_stop(300.0)
+	await wait(0.4)
+	var y := p.position.y
+	var had := g.pods.left()
+	put("fire", true)                                 # (R2)
+	await wait(1.2)
+	put("fire", false)
+	check("lift on the triggers: R2 is up, and fires nothing", p.position.y > y + 5.0 and g.pods.left() == had)
+	await wait(2.2)
+	y = p.position.y
+	put("zoom", true)                                 # (L2)
+	await wait(1.2)
+	put("zoom", false)
+	check("L2 is down, and zooms nothing", p.position.y < y - 4.0 and g.aim.zoom < 0.05)
+	await wait(1.5)
+	y = p.position.y
+	var f := q.ahead()
+	left_now = Vector2(0.75, -0.65)
+	await wait(0.8)
+	left_now = Vector2.ZERO
+	check("the left stick is only the tail", f.cross(q.ahead()).y < -0.2 and absf(p.position.y - y) < 1.0)
+	put("rocket", true)                               # (R1)
+	await wait(0.5)
+	put("rocket", false)
+	check("R1: rockets, no missile", g.pods.left() < had and g.rack == float(g.plane.rack))
+	put("less", true)                                 # (L1)
+	await wait(0.4)
+	check("L1: zoom", g.aim.zoom > 0.9 and q.fine < 0.6)
+	put("less", false)
+	await sight("up", 2.5)
+	put("seat", true)
+	await wait(4.0)
+	check("L3 held: it stops, and he stays in his seat (%.0f km/h)" % (p.speed * 3.6), p.speed < 4.0 and g.seats.at == "pilot")
+	put("seat", false)
+	var v := g.view
+	await tap("stick")
+	check("R3: the next view", g.view != v)
+	g.set_view("chase")
+	await wait(1.0)
+	put("stick", true)
+	await wait(0.6)
+	put("stick", false)
+	await wait(0.2)
+	check("R3 held: binoculars", g.spy.on)
+	await tap("stick")
+	check("... and away again", not g.spy.on)
+	v = g.view
+	var said := g.feed.size()
+	var rack := g.rack
+	await tap("view")
+	check("Y: the missile, not the view", g.view == v and (g.rack < rack or g.feed.size() >= said))
+	Snd.opt.pull = false
 
 
 ## In the air, standing still, nobody about.

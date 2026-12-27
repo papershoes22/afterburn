@@ -11,6 +11,12 @@ var pitch := 0.0
 var zoom := 0.0                   # 0 .. 1 while the zoom button is held (all ways of flying)
 var eye := Basis.IDENTITY         # the camera, a moment behind the circle
 var stuck := false                # the circle lies on something we could shoot at
+var tail_yaw := 0.0               # the camera behind a helicopter with both sticks (behind): where it looks,
+var tail_up := 0.0
+var tail_was := 0.0               # where the nose pointed before,
+var tail_over := false            # whether it is lying on its back in a loop,
+var upright_t := 0.0              # how long it has been upright again,
+var tail_at := -1.0               # and when this was last worked out
 
 
 func _init(game: Game) -> void:
@@ -73,6 +79,37 @@ func tick(dt: float) -> void:
 	pitch = clampf(pitch, -1.45, 1.45)
 	eye = eye.slerp(_basis(), 1.0 - exp(-13.0 * dt)).orthonormalized()
 	p.guide = dir()
+
+
+## Behind a helicopter flown with both sticks. The horizon stays level, up and down goes with the nose at once, and to the side the picture comes a
+## moment later: that is when one sees the tail swing. Over the top of a loop it doesn't turn round.
+func behind(dt: float) -> Basis:
+	var n := -g.player.att.z
+	var to := tail_was
+	if Vector2(n.x, n.z).length() > 0.17:             # (pointing straight up or down it has no direction)
+		to = atan2(-n.x, -n.z)
+		if absf(wrapf(to - tail_was, -PI, PI)) > 2.0:
+			tail_over = not tail_over
+		tail_was = to
+	if absf(g.clock - tail_at) > 0.2:                   # just got in
+		tail_over = false
+		tail_yaw = to
+		tail_up = clampf(asin(clampf(n.y, -1.0, 1.0)), -1.2, 1.2)
+	tail_at = g.clock
+	upright_t = upright_t + dt if g.player.att.y.y > 0.1 else 0.0
+	if upright_t > 0.3:
+		tail_over = false
+	if tail_over:
+		to += PI
+	var off := wrapf(to - tail_yaw, -PI, PI)
+	tail_yaw += off * (1.0 - exp(-dt / lerpf(0.20, 0.07, zoom)))
+	off = wrapf(to - tail_yaw, -PI, PI)
+	var most := deg_to_rad(25.0) * lerpf(1.0, 0.3, zoom)
+	if absf(off) > most:
+		tail_yaw += signf(off) * minf(absf(off) - most, 8.0 * dt)
+	tail_yaw = wrapf(tail_yaw, -PI, PI)
+	tail_up = lerpf(tail_up, clampf(asin(clampf(n.y, -1.0, 1.0)), -1.2, 1.2), 1.0 - exp(-dt / 0.08))
+	return Basis(Vector3.UP, tail_yaw) * Basis(Vector3.RIGHT, tail_up)
 
 
 ## A stick is coarser than a mouse: near a target the circle moves slower.

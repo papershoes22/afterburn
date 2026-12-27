@@ -5,9 +5,11 @@ extends Node
 static var me: Snd
 ## steer: 0 simple, 1 assisted, 2 full real, 3 aim (War Thunder's way). rudder: the right stick works the rudder instead of turning the head.
 ## aim_speed, aim_invert: the circle of AIM and the gunners' sights. told: which tips were shown. asked: which version of the question how
-## to fly has been answered.
-static var opt := {"music": 7, "sound": 8, "voice": 9, "rumble": true, "invert": false, "steer": 3, "rudder": false, "aim_speed": 5, "aim_invert": false, "told": {}, "asked": 0, "look": 0}
+## to fly has been answered. heli: a helicopter with both sticks on the pad (rotor.gd): 0 nobody helps, 1 a computer along, 2 no, steer it like a plane.
+## pull: then up and down are on the triggers instead of the left stick.
+static var opt := {"music": 7, "sound": 8, "voice": 9, "rumble": true, "invert": false, "steer": 3, "heli": 1, "pull": false, "rudder": false, "aim_speed": 5, "aim_invert": false, "told": {}, "asked": 0, "look": 0}
 static var deaf := false          # tests: no sound at all
+static var bladed := false        # he sits at a helicopter's controls (Game.tick)
 
 var pool: Array[AudioStreamPlayer] = []
 var turn := 0
@@ -46,16 +48,21 @@ func _player(bus: String) -> AudioStreamPlayer:
 	return p
 
 
+## A helicopter flown with both sticks. Then none of the four ways to steer a plane counts.
+static func both() -> bool:
+	return bladed and int(opt.heli) < 2 and Main.by_pad
+
+
 static func easy() -> bool:
-	return int(opt.steer) == 0
+	return int(opt.steer) == 0 and not both()
 
 
 static func full() -> bool:
-	return int(opt.steer) == 2
+	return int(opt.steer) == 2 and not both()
 
 
 static func aims() -> bool:
-	return int(opt.steer) == 3
+	return int(opt.steer) == 3 and not both()
 
 
 static func volumes() -> void:

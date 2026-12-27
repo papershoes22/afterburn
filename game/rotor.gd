@@ -7,9 +7,19 @@ extends RefCounted
 ## Full real (bare): the lever is the pitch of the blades, the stick tilts the machine and leaves it tilted, the pedals stop it from turning when the
 ## blades work harder. In the three other ways a computer flies along: it keeps the height, stops the drift when the sticks are free, and never sinks
 ## into its own wash. The lever then says how fast up or down, and springs back to the middle (hands.gd).
+##
+## With both sticks (own, Snd.both): one hand has the lever and the tail, the other the nose and the lean, and it answers the way people know it from
+## Battlefield. A lever that springs back, a tail with weight that swings the nose while the machine flies on, air that brakes it when it lies
+## across, and air through the blades that lifts or holds back. With a computer along (aid) it levels itself and keeps its height. That is
+## _both_sticks, all the way down; nobody else flies through it.
 
 const NOSE := 0.25                # the nose is so far down at top speed (radians): that is what its drag is worked out from
 const REST := 0.52                # where the lever holds the height
+# ---- both sticks. How fast the tail swings it round, by the speed over the ground (m/s, share of `tail`): measured in Battlefield 6
+const TAIL_AT: Array[float] = [0.0, 22.2, 59.7, 91.7]
+const TAIL_BY: Array[float] = [1.0, 0.85, 0.54, 0.38]
+const SINK := 10.8                # the lever all the way down takes so much lift away (m/s2)
+const FIN := 0.7                  # how hard the wind turns the nose back into the way it goes (rad/s, lying right across it)
 
 var c: Craft
 var lift := 1.4                   # full pitch, times its weight, at the sea and out of the ground's reach
@@ -31,11 +41,25 @@ var helped := true                # the computer had the blades a moment ago
 var steady := false               # it keeps this speed, and the circle only turns it and aims
 var go := INF                     # somebody at a gun: fly on at this speed (m/s ahead)
 var rise := 0.0                   # what the computer would like: m/s up
+# ---- both sticks: numbers of the machine (planes.gd) ...
+var nose := 65.0                  # degrees a second
+var lean := 100.0
+var tail := 130.0
+var heave := 16.2                 # the lever all the way up, standing in the air: so much more lift (m/s2)
+var skid := 25.0                  # how much more the air holds it back when it comes from the side
+var lazy := 0.45                  # the tail needs so long to get going, and to stop (s)
+# ... and what the hands do
+var own := false                  # flown with both sticks
+var aid := true                   # the computer levels it and keeps its height
+var halt := false                 # the computer stops it and holds it there
+var power := 0.0                  # the lever: -1 .. 1, in the middle it carries exactly its own weight
+var fine := 1.0                   # zoomed in: gentler
+var swing := 0.0                  # how fast the tail turns it now (rad/s, to the left)
 
 
 func _init(craft: Craft, d: Dictionary) -> void:
 	c = craft
-	for k: String in ["lift", "fast", "climb", "side", "yaw", "wash", "torque"]:
+	for k: String in ["lift", "fast", "climb", "side", "yaw", "wash", "torque", "nose", "lean", "tail", "heave", "skid", "lazy"]:
 		set(k, float(d[k]))
 	drag = Craft.G * tan(NOSE) / (fast * fast)
 
@@ -50,6 +74,12 @@ func ready_in_the_air() -> void:
 	keep = flat_speed()
 	go = INF
 	steady = false
+	power = 0.0
+	swing = 0.0
+	if Snd.both():                                    # its nose as low as this speed wants it: hands off, it flies on
+		was_free = true
+		c.att = c.att * Basis(Vector3.RIGHT, _trim(keep))
+		c.frame = c.att
 
 
 func ready_on_the_ground() -> void:
@@ -114,6 +144,10 @@ func step(dt: float) -> void:
 	sunk = lerpf(sunk, into, 1.0 - exp(-(1.1 if into > sunk else 2.4) * dt))
 	over = smoothstep(fast * 1.10, fast * 1.32, on) if c.bare and not c.auto else 0.0
 	c.stalled = sunk > 0.45
+	if own and not c.auto:
+		_both_sticks(dt, on, aside, flat, thick)
+		return
+	swing = c.rates.y
 	# ---- the hands
 	var ask: Vector3
 	var blades: float
@@ -244,6 +278,98 @@ func _helped(on: float, aside: float, dt: float) -> Vector3:
 	# (a turn at a lean needs some pull as well: the nose would drop out of it)
 	var k := Vector3(clampf((nose_to - nose) * 3.2, -0.95, 0.95) + absf(sin(_tilt())) * absf(yaw_ask) * 0.9, -yaw_ask * maxf(cos(_tilt()), 0.35), clampf((-bank_to - atan2(c.att.x.y, c.att.y.y)) * 3.6, -1.9, 1.9))
 	return k
+
+
+## Both sticks: the whole moment, from the hands to where it is afterwards.
+func _both_sticks(dt: float, on: float, aside: float, flat: float, thick: float) -> void:
+	sunk = 0.0
+	over = 0.0
+	c.stalled = false
+	helped = true
+	var s := c.stick * fine
+	var helps := aid or halt
+	# ---- the body in the air: from the side it is a barn door
+	var wind := c.att.inverse() * c.vel
+	var slow := Vector3(wind.x * absf(wind.x) * drag * skid, wind.y * absf(wind.y) * (0.013 if wind.y < 0.0 else 0.0012), wind.z * absf(wind.z) * drag) * thick
+	slow += Vector3(wind.x * 0.13, 0.0, wind.z * 0.012)
+	# ---- the blades. Air that comes down through them takes lift away, air from below gives some: so the lever ends at a speed, and a nose pulled up bites
+	var through := c.vel.dot(c.att.y) - on * sin(-_trim(on))      # (more than in level flight at this speed)
+	var bite := lerpf(0.9, 0.5 if through > 0.0 else 0.8, smoothstep(5.0, 35.0, flat)) * thick
+	var spare := clampf((most / Craft.G - 1.0) / 0.22, 0.0, 1.0)      # (nothing left where the air is too thin to stand in)
+	var more := lerpf(heave, heave * 0.62, smoothstep(0.0, 25.0, flat)) * spare
+	var up := minf(Craft.G, most) + power * (more if power > 0.0 else SINK) - bite * through
+	if helps:
+		rise = power * (heave / 0.9 if power > 0.0 else 10.0)
+		if power <= 0.0:                              # softly down to the ground
+			rise = maxf(rise, -1.3 - maxf(c.low, 0.0) * 0.20)
+		var want := (Craft.G + (rise - c.vel.y) * 2.2 + (c.att * slow).y) / maxf(c.att.y.y, 0.45)
+		up = clampf(want, 0.0, minf(Craft.G, most) + more - bite * through)
+	up = clampf(up, 0.0, c.gmax * Craft.G)
+	pitch = lerpf(pitch, clampf(up / maxf(most, 1.0), 0.0, 1.0), 1.0 - exp(-8.0 * dt))
+	c.rpm = pitch
+	c.thrust = pitch
+	c.boost = false
+	c.gee = up / Craft.G
+	# ---- the tail pushes, and the nose needs a moment to come round and a moment to stop. The way it flies stays what it was
+	var push := -c.rudder * fine * deg_to_rad(tail) * _by_speed(flat)
+	push -= FIN * sin(atan2(aside, on)) * smoothstep(8.0, 40.0, flat)
+	swing = lerpf(swing, push, 1.0 - exp(-dt / lazy))
+	# ---- nose and lean
+	var ask := _level_by(s, on, aside) if helps else Vector3(s.y * deg_to_rad(nose), 0.0, -s.x * deg_to_rad(lean))
+	if not helps:                                     # nearly level and nobody at the stick: level
+		if s.x == 0.0 and absf(_tilt()) < 0.07 and c.att.y.y > 0.0:
+			ask.z = _tilt() / 1.5
+		if s.y == 0.0 and absf(c.att.z.y) < 0.07 and c.att.y.y > 0.0:
+			ask.x = c.att.z.y / 1.5 * (1.0 - smoothstep(5.0, 14.0, flat))
+	c.rates.x = _toward(c.rates.x, ask.x, helps, dt)
+	c.rates.z = _toward(c.rates.z, ask.z, helps, dt)
+	c.rates.y = swing + ask.y
+	c.steer = c.steer.lerp(Vector2(s.x, s.y), 1.0 - exp(-12.0 * dt))
+	c.att = (c.att * Basis(Vector3.RIGHT, c.rates.x * dt) * Basis(Vector3.UP, c.rates.y * dt) * Basis(Vector3.BACK, c.rates.z * dt)).orthonormalized()
+	c.vel += (c.att.y * up - c.att * slow + Vector3.DOWN * Craft.G) * dt
+	c.position += c.vel * dt
+	c.speed = c.vel.length()
+	c._level(dt)
+
+
+## Both sticks with a computer along: the stick is an angle, let go it is level. What it does when he lets go is decided at that moment: faster than
+## 50 km/h it keeps its speed, slower it stops and stands. Returns the turning it wants, about the machine's own axes.
+func _level_by(s: Vector2, on: float, aside: float) -> Vector3:
+	if halt:
+		s = Vector2.ZERO
+	var quick := smoothstep(5.0, 14.0, absf(on))
+	var across := absf(c.rudder) > 0.05 or absf(atan2(aside, maxf(on, 1.0))) > 0.35      # he swings it round on purpose: no speed to keep
+	if halt:
+		keep = 0.0
+	elif s.y != 0.0 or across or not was_free:
+		keep = on if on > 14.0 else 0.0
+	was_free = s.y == 0.0
+	var hurry := (keep - on) * (0.55 if not halt else 0.8)
+	var free := -atan((clampf(hurry, -5.0 if not halt else -6.4, 4.2) + _slowed(on)) / Craft.G)
+	# (counted from the angle that holds this speed: a small push is a little faster, never a brake)
+	var nose_to := lerpf(_trim(on), deg_to_rad(30.0) * signf(s.y), absf(s.y)) if s.y != 0.0 else free
+	var stop := atan(clampf(-aside * 0.7, -5.0, 5.0) / Craft.G) * (1.0 - absf(s.x)) * (1.0 - quick if not halt else 1.0)
+	var bank_to := s.x * deg_to_rad(45.0) + stop
+	var round := -Craft.G * tan(clampf(_tilt(), -1.1, 1.1)) / maxf(absf(on), 14.0) * quick * (1.0 if not halt else 0.0)      # it leans: it turns
+	var now := asin(clampf(-c.att.z.y, -1.0, 1.0))
+	var f := ahead()
+	var most_x := deg_to_rad(nose)
+	var most_z := deg_to_rad(lean)
+	var spin := f.cross(Vector3.UP) * clampf((nose_to - now) * 4.5, -most_x, most_x) + Vector3.UP * round
+	return c.att.inverse() * spin + Vector3.BACK * clampf((_tilt() - bank_to) * 5.0, -most_z, most_z)
+
+
+## A stick turns it up to its speed in a fifth of a second and stops it sooner.
+func _toward(now: float, to: float, helps: bool, dt: float) -> float:
+	var t := 0.10 if helps else (0.12 if absf(to) < absf(now) or to * now < 0.0 else 0.20)
+	return lerpf(now, to, 1.0 - exp(-dt / t))
+
+
+func _by_speed(flat: float) -> float:
+	for i in range(1, TAIL_AT.size()):
+		if flat < TAIL_AT[i]:
+			return lerpf(TAIL_BY[i - 1], TAIL_BY[i], (flat - TAIL_AT[i - 1]) / (TAIL_AT[i] - TAIL_AT[i - 1]))
+	return TAIL_BY[-1]
 
 
 ## Positive: leaning to the right.

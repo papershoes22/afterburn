@@ -167,6 +167,8 @@ func fly(dt: float, s: Vector2) -> void:
 ## A helicopter while its pilot is at a gun: it stays where it is, or flies on along its course. The left stick turns it, and lets it climb or sink.
 func _stand_by(dt: float, s: Vector2) -> void:
 	var p := g.player
+	if Snd.opt.invert:                                # (that is for flying by hand; here up is up)
+		s.y = -s.y
 	var moves := p.speed > 14.0
 	if p.wheels:
 		p.want = Vector2.ZERO

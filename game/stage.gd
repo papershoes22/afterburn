@@ -615,12 +615,15 @@ func shell_eye() -> ShellCam:
 	return ship.eye if ship.on else beach.post.eye
 
 
-## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.
+## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera,
+## "both" = a helicopter with both sticks (rotor.gd).
 func grip() -> String:
 	if state != "fly" or trident.has():
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"
+	if Snd.both() and view != "top":
+		return "both"
 	return "point" if Snd.aims() and view in ["chase", "cockpit"] else "stick"
 
 

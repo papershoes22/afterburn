@@ -155,6 +155,11 @@ func _collective(dt: float) -> void:
 	var p := g.player
 	var pad := g.pad
 	p.brake = pad.brake
+	if Snd.both() and g.view != "top":                # both sticks: it springs back by itself, he has it in his thumb
+		p.by_lever = true
+		p.rotor.power = float(pad.more) - float(pad.less)
+		p.lever = Rotor.REST + p.rotor.power * ((1.0 - Rotor.REST) if p.rotor.power > 0.0 else Rotor.REST)
+		return
 	if Snd.easy() or g.view == "top" and not p.wheels:
 		p.by_lever = false
 		if Snd.easy():
@@ -383,6 +388,14 @@ func _down_wash(dt: float) -> void:
 func fly_rotor(s: Vector2) -> void:
 	var p := g.player
 	p.guided = false
+	p.rotor.own = Snd.both() and g.view != "top"
+	if p.rotor.own:
+		p.auto = false
+		p.stick = s
+		p.rotor.aid = int(Snd.opt.heli) == 1
+		p.rotor.halt = g.pad.brake or g.spy.on        # (nobody flies with his eyes at the binoculars)
+		p.rotor.fine = lerpf(1.0, 0.5, g.aim.zoom)
+		return
 	if g.view == "top" and not p.wheels:                # seen from above: the stick says where to
 		p.auto = true
 		p.push = s.length() if s.length() > 0.2 else 0.0
@@ -512,7 +525,10 @@ func show_drogue(dt: float) -> void:
 func teach() -> void:
 	var p := g.player
 	if p.rotor and not p.wheels and g.hint_t <= 0.0 and not g.landing and not g.strike.watching and not g.spy.on:
-		for q: Array in [["blades", 3.0], ["podfire", 12.0], ["crew", 22.0], ["steady", 34.0]]:
+		var tips := [["blades", 3.0], ["podfire", 12.0], ["crew", 22.0], ["steady", 34.0]]
+		if Snd.both():
+			tips = [["bothup", 1.5], ["bothtail", 11.0], ["bothstop", 21.0], ["podfire", 31.0], ["crew", 41.0]]
+		for q: Array in tips:
 			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]) and not (q[0] == "steady" and not Snd.aims()):
 				Snd.opt.told[q[0]] = true
 				g.used.erase(q[0])

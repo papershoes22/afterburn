@@ -81,6 +81,7 @@ func begin(which: int) -> void:
 			var out := ((from - middle) * Vector3(1, 0, 1)).normalized()
 			player.position = middle + out * 1150.0 + Vector3.UP * (from.y - middle.y)
 			player.face(out.rotated(Vector3.UP, PI * 0.5))
+		Snd.bladed = player.rotor != null
 		hands.fresh_in_the_air()
 	a_lag = player.frame
 	b_lag = player.frame
@@ -166,6 +167,7 @@ func tick(dt: float) -> void:
 		slowmo -= dt
 		dt *= 0.35
 	state_t += dt
+	Snd.bladed = player.rotor != null and state != "demo" and seats.at == "pilot"
 	world.breathe(cam.position, dt)
 	if world.tick(dt):
 		Snd.play("thunder%d" % randi_range(1, 2), -4.0, randf_range(0.85, 1.1), randf_range(0.2, 1.4))
@@ -1867,6 +1869,9 @@ func _camera(dt: float) -> void:
 		body = Basis.looking_at(Vector3(player.ahead().x, player.ahead().y * 0.3, player.ahead().z).normalized(), Vector3.UP)
 	a_lag = a_lag.slerp(body, 1.0 - exp(-4.6 * dt)).orthonormalized()
 	b_lag = b_lag.slerp(body, 1.0 - exp(-6.5 * dt)).orthonormalized()
+	if player.rotor and player.rotor.own and state == "fly":
+		a_lag = aim.behind(dt)
+		b_lag = a_lag
 	var which := view
 	match state:
 		"eject": which = "eject"

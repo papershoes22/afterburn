@@ -217,7 +217,7 @@ const LIST := [
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(1.10, -0.54, -1.1),
 		"tips": Vector3(7.3, 2.28, 0.0), "eye": Vector3(0, 0.83, -1.30), "nose": 5.4, "tail": 8.7, "leg": 1.82, "legs": [], "load": {"rocket": 38}, "blast": 100.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 352, "lag": 0.4, "para": false, "burner": false, "flares": true, "cut": Vector3(0.47, 3.1, 1.1),
-		"rotors": {"lift": 1.46, "fast": 90.0, "climb": 14.0, "side": 24.0, "yaw": 1.25, "wash": 11.7, "torque": 1.0},
+		"rotors": {"lift": 1.46, "fast": 90.0, "climb": 14.0, "side": 24.0, "yaw": 1.25, "wash": 11.7, "torque": 1.0, "nose": 65.0, "lean": 100.0, "tail": 130.0, "heave": 16.2, "skid": 25.0, "lazy": 0.45},
 		"seats": ["chin"], "chin_seat": Vector3(0, -0.62, -3.72), "crew": {"chin": {"gap": 0.085, "dmg": 8.0, "far": 1350.0}},
 	},
 	{
@@ -227,7 +227,7 @@ const LIST := [
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "pod_at": Vector3(2.76, 0.21, -1.1),
 		"tips": Vector3(8.15, 2.46, 0.0), "eye": Vector3(0, 0.62, -3.02), "nose": 4.9, "tail": 10.4, "leg": 2.19, "legs": [], "load": {"rocket": 14}, "blast": 100.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 322, "lag": 0.5, "para": false, "burner": false, "flares": true, "cut": Vector3(1.36, 2.0, 1.5),
-		"rotors": {"lift": 1.38, "fast": 82.0, "climb": 12.0, "side": 20.0, "yaw": 1.0, "wash": 13.0, "torque": 0.8},
+		"rotors": {"lift": 1.38, "fast": 82.0, "climb": 12.0, "side": 20.0, "yaw": 1.0, "wash": 13.0, "torque": 0.8, "nose": 50.0, "lean": 75.0, "tail": 100.0, "heave": 12.6, "skid": 20.0, "lazy": 0.55},
 		"seats": ["left", "right"], "left_seat": Vector3(-1.75, 0.10, -0.78), "right_seat": Vector3(1.75, 0.10, -0.78),
 		"crew": {"left": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "right": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}},
 	},
