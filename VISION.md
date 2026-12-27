@@ -76,7 +76,9 @@ The owner asked for one or two helicopters and the Osprey, one of them a Cobra w
 
 - **COBRA, HERON and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
 - Their guns have gunners of their own. Alone they shoot well enough; the player at the same gun hits more. That is rule 3 for a single aircraft.
-- They hover by themselves unless somebody flies full real. Nobody has to learn hovering before the fun starts.
+- They hover by themselves unless somebody wants it otherwise. Nobody has to learn hovering before the fun starts.
+- How a helicopter feels is measured against Battlefield, which the owner flies well: the same two sticks, a tail with weight, no rails in the air. With a gamepad that is how it
+  flies, whatever somebody has chosen for the planes; a computer helps unless he switches it off. The jump jet and the Osprey hover with one button and the same two sticks.
 - They are made for what stands and drives on the ground. Against fighters their missiles do half: a volley of eight had beaten the enemy's best pilot in two seconds.
 - What they can't do, the hangar says before the flight: SHEPHERD and supply runs by air, where the transports are faster than they are.
 

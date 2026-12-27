@@ -50,14 +50,16 @@ Binoculars                Hold V               Hold Y
   look round              Mouse                Right stick
   closer / further        Wheel                D-pad up / down
 Dodge missiles            Z                    A
-Bomb camera, after a drop C (hold)             B (hold)
-  look round the bomb     Mouse                Left stick (or right)
+Go with your last bomb,   C (hold)             B (hold)
+  missile or rocket
+  look round it           Mouse                Left stick (or right)
   nearer / further        Wheel                Left / right trigger
 Look at the target        C (hold)             B (hold)
 Change seats              N                    Press the left stick in
 Change the view           V                    Y
 Flaps down / up a step    F / R                D-pad down / up
-  (jump jet: the nozzles; OSPREY: the rotors)
+Jump jet, OSPREY:         F / R                D-pad down / up
+  HOVER / FLY (FULL REAL: the nozzles, a step down / back)
 Wheels up / down          G                    View / Back
   (rolling after a landing: brake parachute)
 Air brake, wheel brakes   H                    Left bumper
@@ -68,10 +70,14 @@ Helicopters: rockets      Left mouse button    Right trigger
   guided missile          Space                Right bumper
   gunners: hold fire,     T                    D-pad right
   or fire at will
-  up / down               Shift / Ctrl         AIM: left stick up, down
-                                               others: left trigger / bumper
-  pedals (ASSISTED,       Q and E              Right stick
-  FULL REAL)
+  up / down               Shift / Ctrl         Left stick up, down
+  the tail                Q and E (ASSISTED,   Left stick sideways
+                          FULL REAL)
+  nose down: forward,     W S A D              Right stick
+  back, lean
+  stop, and stand there   H                    Left bumper (hold)
+  take a gun yourself     N                    D-pad up (back: press the
+                                               left stick in)
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores
 the mouse and the keyboard for two seconds.
@@ -106,6 +112,8 @@ the green bar is the engine catching up. Keep pushing past 100 % for the
 afterburner.
 Flaps have three steps: combat (tighter turns at low speed), take-off and
 landing. Each has a top speed, shown in the hangar.
+The rudder turns the nose, and where you let go it stays: for the last bit
+on to a target. The path comes after it a moment later.
 Out of a spin: let go of the stick and wait. The opposite rudder makes it
 quicker.
 
@@ -419,6 +427,18 @@ COBRA and HERON hover. In every way of steering except FULL REAL they do it
 by themselves: let go of everything, and they stand in the air and keep
 their height. They start lower and closer to the fight than a jet does.
 
+WITH A GAMEPAD a helicopter has sticks of its own, the way Battlefield has
+them, whatever you chose for the planes. Left stick: up, down, and the tail
+(sideways: the nose swings round, and the machine flies on as before).
+Right stick: away from you is nose down, and off you go; sideways it leans.
+OPTIONS, HELICOPTER: with help it levels itself and keeps its height when
+you let go; without, all that is yours; LIKE A PLANE is what stands below.
+OPTIONS, HELICOPTER LIFT: up and down on the triggers instead.
+To stop fast: nose up, or swing the tail until you fly sideways, or hold
+the left bumper. To circle a target: lean to one side, tail to the other.
+
+WITH MOUSE AND KEYBOARD, or LIKE A PLANE:
+
 AIM        It turns to the circle. Circle below the horizon: it flies
            forward, the lower the faster. Circle level: it stops and
            stands. A D slide it sideways, W S say how fast. Hold the zoom,
@@ -445,11 +465,12 @@ SETTLING      Straight down and fast, a helicopter sinks into the air its
               out of it.
 
 OSPREY is both. Rotors up: it hovers and lands like a helicopter. Rotors
-forward: a plane, and nearly twice as fast. F (D-pad down) turns them up a
-step, R (D-pad up) forward a step; with SIMPLE steering it does that by
-itself. Slow down before you turn them up. Forward they go only when it is
-fast enough: 130 km/h for the second step, 200 for the last (in FULL REAL
-nobody stops you). Wheels down (G) before you land. The trigger tells its
+forward: a plane, and nearly twice as fast. F (D-pad down) once: HOVER. A
+computer turns them up, brakes, and keeps the height until it stands. R
+(D-pad up) once: FLY. Standing in the air it moves like the helicopters: a
+gamepad's two sticks, or by mouse: it turns to the circle, W S forward and
+back, A D to the side, Shift Ctrl up and down. In FULL REAL you turn the
+rotors yourself, a step at a time. Wheels down (G) before you land. The trigger tells its
 gunners, under the belly and in the tail, to hold their fire or to fire at
 will. It carries bombs, too.
 
@@ -530,9 +551,9 @@ SHRIKE      An old one: no afterburner, an engine that takes its time,
             six guns, and the tightest turn of all once it gets slow.
 GANNET      Wings that swing: spread for turning and landing, swept back
             for speed. A computer does it.
-KINGFISHER  The jump jet. Turn the nozzles down (F, three times) and put
-            the throttle in the middle, and it stands still in the air.
-            More engine goes up, less goes down.
+KINGFISHER  The jump jet. F once (D-pad down): it brakes and stands still
+            in the air. R once (D-pad up): it flies on. In between it moves
+            like a helicopter. In FULL REAL you turn the nozzles yourself.
 COBRA       The helicopter gunship: narrow, two seats, 38 rockets, eight
             guided missiles, a turret under the nose. 320 km/h.
 HERON       The big helicopter: a gunner in each door, 14 rockets, four

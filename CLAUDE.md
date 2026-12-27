@@ -59,13 +59,21 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   While `spy.on` the right stick and the d-pad are theirs. `air_map.gd` = the big map in flight; `AirMap.airfields` = every runway of a sortie.
 - `hands.gd` (`game.hands`) = throttle, flaps, nozzles, wheels, brake parachute, every sound that lasts (`sounds`), what tears off, and the one-line tips a player sees once
   (`teach`). `HANDS`, `KEYS` and `MOUSE` in `main.gd` = every key and button, laid out like War Thunder's. What the two sticks do depends on
-  `game.grip()`: "stick", "point" (AIM) or "gun" (gunners, bomb camera).
+  `game.grip()`: "stick", "point" (AIM), "gun" (gunners, bomb camera), "both" (helicopters) or "hover".
 - `seats.gd` (`game.seats`) = who the player is: "pilot", a gunner in one of the `DOMES` ("tail", "top", "belly") or "guns" (AC-130). The plane flies itself meanwhile. Also the
   gunship's three guns, its circle and its thermal picture (`thermal` in the shaders: every material has a `heat`).
 - `rotor.gd` (`player.rotor`, only for planes with `rotors`) = how a helicopter flies: `Craft._air_step` hands over to it, in all four ways of
   steering (`_helped` for simple, assisted and AIM, `_by_hand` for full real). `lift` = how much more it can carry than it weighs, `_push` = ground effect, thin air
   and its own wash (`sunk`), `keep` / `go` / `steady` = who holds the speed. `lever` is the blades' pitch, `REST` = it carries itself. Helicopters start low and
   near (`Stage._clear_of`), land without gates anywhere level, and have `gear_out` false for good.
+- Both sticks (`Snd.both()`, option `heli`, pad only): `rotor.gd: _both_sticks` is a flight model of its own, all the way down; the four ways of steering don't count then
+  (`Snd.easy`, `full`, `aims` say no). `Main._both` reads the sticks, `Game.grip()` says "both". Its numbers stand in `planes.gd` (`nose`, `lean`, `tail`, `heave`, `skid`, `lazy`) and were read
+  off Battlefield 6's panel in players' films: `look_both.tscn` measures ours against them. `Aim.behind` = the camera that lets one see the tail swing.
+- HOVER and FLY (`Craft.hop`: 1 to the hover and stay, 2 off again; `Hands._hop_key`, `_hop`): a computer turns the nozzles; full real has the steps instead. `hop_in` = it stands on its engine, and
+  on a pad `Stage.hovers()` gives him the helicopter's sticks (`grip()` = "hover"). What he still holds from before counts for nothing until he lets go once (`Main.calm_l`, `calm_r`). `look_hover.tscn`.
+- The rudder under his own feet (`Craft._by_foot`, assisted and full real) turns the nose and leaves it there; the path comes after it. `look_rudder.tscn`. In AIM the tail brings the
+  nose on to the circle (`near_by`, `yaw_to`): `look_circle.tscn`.
+- `Strike.sent` / `arrived` / `with_dart` = the bomb camera goes with a missile or a rocket, too. Whoever fires something he may want to follow has to call `sent`.
 - OSPREY is KINGFISHER with other engines: `jump` plus `pods`. `nozzle` 0 to .918 turns the pods, near the ground never further forward than the rotors have room.
 - `crew.gd` (`game.crew`) = gunners who shoot by themselves (`crew` in `planes.gd`: how fast, how hard, how far), each in the arc of his seat in `Seats.DOMES`.
   `pods.gd` (`game.pods`) = rockets without guidance: `load.rocket` counts them, `ring` = where one would land and whether something is there by then.

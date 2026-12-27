@@ -61,21 +61,24 @@ The game asks the first time, and you can change it any time under Options → *
 | Trident Heavy: light the engines, drop the side boosters | Space | Right bumper |
 | Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
 | Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
-| Bomb camera after a drop; look at the target | C (hold) | B (hold) |
-| Bomb camera: look round the bomb | Mouse | Left stick (or the right one) |
-| Bomb camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
+| Go with your last bomb, missile or rocket; otherwise: look at the target | C (hold) | B (hold) |
+| That camera: look round it | Mouse | Left stick (or the right one) |
+| That camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns, a helicopter's gunners | N | Press the left stick in |
 | Change the view | V | Y |
-| Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
+| Flaps down / up a step | F / R | D-pad down / up |
+| **Jump jet and Osprey:** HOVER / FLY (Full real: the nozzles a step down / back) | F / R | D-pad down / up |
 | Wheels up / down; rolling after a landing: brake parachute | G | View / Back |
 | Air brake; on the ground: wheel brakes | H | Left bumper |
 | Rudder | Q and E | Right stick, after pressing it in (Assisted, Full real) |
 | Pause | Esc or P | Menu / Start |
 | **Helicopters:** rockets, guided missile | Left mouse button, Space | Right trigger, right bumper |
 | Helicopters: tell the gunners to hold their fire, or to fire at will | T | D-pad right |
-| Helicopters: up, down | Shift, Ctrl | Left stick up, down (Aim); left trigger, left bumper |
-| Helicopters: pedals, to turn on the spot (Assisted, Full real) | Q and E | Right stick |
-| **Osprey:** rotors up a step, rotors forward a step | F / R | D-pad down / up |
+| Helicopters: up, down | Shift, Ctrl | Left stick up, down |
+| Helicopters: the tail, to swing the nose round | Q and E (Assisted, Full real) | Left stick sideways |
+| Helicopters: nose down and forward, back, lean | W S, A D | Right stick |
+| Helicopters: stop, and stand there | H | Left bumper (hold) |
+| Helicopters: take a gun yourself, and back | N | D-pad up, and back: press the left stick in |
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores the mouse and the keyboard for two seconds.
 
@@ -90,6 +93,7 @@ every tree and house much further out. If it's too much for your PC, the game no
 - **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up. Keep pushing
   past 100 % for the afterburner.
 - **Flaps** have three steps: combat (tighter turns at low speed), take-off and landing. Each has a top speed, shown in the hangar.
+- **The rudder** (Assisted, Full real) turns the nose, and where you let go it stays: for the last bit on to a target. The path comes after it a moment later.
 - **Out of a spin** (Full real): let go of the stick and wait. The opposite rudder makes it quicker.
 
 ## Your first flight
@@ -282,6 +286,17 @@ mission from back there.
 The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they stand in the air
 and keep their height. They start lower and closer to the fight than a jet does.
 
+**With a gamepad** a helicopter has sticks of its own, the way Battlefield has them, whatever you chose for the planes. The left stick is up and down, and
+the tail: push it sideways and the nose swings round while the machine flies on as before. The right stick tips the nose (away from you is down, and off you
+go) and leans it. Options → **Helicopter**: *Both sticks, help* levels it and keeps its height when you let go; *Both sticks* leaves all that to you;
+*Like a plane* is the table below. Options → **Helicopter lift** puts up and down on the triggers instead; the rockets and the zoom go to the bumpers then,
+the missile to Y, the view to R3, and holding L3 stops it.
+
+- **To stop fast,** pull the nose up, or swing the tail round until you fly sideways: broadside the air brakes hard. Or hold the left bumper.
+- **To circle a target,** lean to one side and push the tail to the other, so that the nose stays on it.
+
+**With mouse and keyboard,** or with *Like a plane*:
+
 | | |
 |---|---|
 | **Aim** | It turns to the circle. Put the circle below the horizon, and it flies forward, the lower the faster. Circle level: it stops and stands. A D slide it sideways, W S say how fast. Hold the zoom, and it stays where it is, or keeps its speed. |
@@ -300,9 +315,10 @@ and keep their height. They start lower and closer to the fight than a jet does.
 - **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it.
 - High up the air gets too thin to stand in. It still flies there as long as it moves.
 
-The **Osprey** is both. With its rotors up it hovers and lands like a helicopter; with its rotors forward it is a plane, and nearly twice as fast. F turns
-them up a step, R forward a step (with Simple steering it does that by itself). In between it is a bit of each: slow down before you turn them up. Forward they go only
-when it is fast enough, 130 km/h for the second step and 200 for the last (in Full real nobody stops you). Put the wheels down before you land. The trigger tells its
+The **Osprey** is both. With its rotors up it hovers and lands like a helicopter; with its rotors forward it is a plane, and nearly twice as fast. Press F (D-pad
+down) once: **HOVER**. A computer turns the rotors up, brakes, and keeps the height until it stands. Press R (D-pad up) once: **FLY**, and it goes forward again as fast
+as the wing takes over. Standing in the air it moves like the helicopters: on a gamepad with their two sticks, by mouse it turns to the circle, W S are forward and back,
+A D to the side, Shift and Ctrl up and down. In Full real you turn the rotors yourself, a step at a time. Put the wheels down before you land. The trigger tells its
 gunners, under the belly and in the tail, to hold their fire or to fire at will, and it carries bombs.
 
 ## The last battleship
@@ -389,7 +405,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **AC-130** | The gunship: four propellers, three guns on its left side, and a thermal camera. |
 | **Shrike** | An old one: no afterburner, an engine that takes its time, six guns, and the tightest turn of all once it gets slow. It only breaks the sound barrier in a dive. |
 | **Gannet** | Wings that swing: spread for turning and landing, swept back for speed. A computer does it, as in the real ones. |
-| **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |
+| **Kingfisher** | The jump jet. Press F once (D-pad down), and it brakes and stands still in the air; R (D-pad up), and it flies on. In between it moves like a helicopter. In Full real you turn the nozzles yourself. |
 
 ![The Kingfisher coming down on its engine](pictures/hover.jpg)
 
