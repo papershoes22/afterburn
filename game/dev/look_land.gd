@@ -1,6 +1,6 @@
 extends Node
 ## Is any land missing? Draws the same views with the game's shader and with a slow, exact one, as maps of what every
-## pixel hit and how far away it is. tools/land_check.py runs this and compares them.
+## pixel hit and how far away it is. tools/land_check.py runs this and compares them. --low: from the ground, as at a coast gun, every third view through its sight.
 
 const SEE := "ALBEDO = pow(max(col, 0.0), vec3(2.2));"
 const MAP := "ALBEDO = pow(vec3(float(hit) / 3.0, log2(t + 1.0) / 16.0, float(took) / float(STEPS)), vec3(2.2));"
@@ -18,6 +18,8 @@ func _ready() -> void:
 	out = a[a.find("--out") + 1]
 	var many := int(a[a.find("--views") + 1])
 	var fast := FileAccess.get_file_as_string(a[a.find("--shader") + 1])
+	if a.has("--low"):
+		fast = fast.replace("const float WALKS = 0.0;", "const float WALKS = 1.0;")
 	var slow := RegEx.create_from_string("const int STEPS = \\d+;").sub(fast, "const int STEPS = 9000;").replace("const float CARE = 1.0;", "const float CARE = 0.1;")
 	var kinds := {"fast": fast, "slow": slow, "fastmap": _map(fast), "slowmap": _map(slow)}
 	sv = SubViewport.new()
@@ -54,7 +56,19 @@ func _ready() -> void:
 			at.y = rng.randf_range(60, 900) if i % 8 != 1 else rng.randf_range(2000, 16000)
 			c.rotation = Vector3(rng.randf_range(-0.5, 0.3), turn, rng.randf_range(-0.7, 0.7))
 			c.fov = 62.0
-		at.y = maxf(at.y, World.floor_y(at.x, at.z) + 20.0)
+		var least := 20.0
+		if a.has("--low"):
+			var all: Array = World.sites.grounds
+			var k0 := rng.randi() % all.size()
+			var g: Array = World.sites.field if i % 4 == 0 else [all[k0].x, all[k0].z]
+			for k in 40:
+				at = Vector3(g[0] + rng.randf_range(-1300, 1300), 0, g[1] + rng.randf_range(-1300, 1300))
+				if World.land(at.x, at.z) > 4.0 and [Vector2.ZERO, Vector2(30, 0), Vector2(-30, 0), Vector2(0, 30), Vector2(0, -30)].all(func(o: Vector2) -> bool: return World.treetops(at.x + o.x, at.z + o.y) <= 0.0):      # (no gun stands in a wood)
+					break
+			least = rng.randf_range(4.0, 14.0)
+			c.rotation = Vector3(rng.randf_range(-0.03, 0.08), turn, 0)
+			c.fov = 14.0 if i % 3 == 2 else 62.0
+		at.y = maxf(at.y, World.floor_y(at.x, at.z) + least)
 		c.position = at
 		w.set_day(DAYS[i / 2 % DAYS.size()])
 		w.view(c.fov, 400)

@@ -1,9 +1,9 @@
 extends Node
-## Six frozen moments of the game, what each costs and how steady it is in flight: res://dev/look_moments.tscn -- --look 2 --w 1280 --h 720
+## Seven frozen moments of the game, what each costs and how steady it is in flight: res://dev/look_moments.tscn -- --look 2 --w 1280 --h 720
 ## --out DIR [--only city,coast] [--calm]. AB_HZ=1000 and --disable-vsync for honest numbers. (The look of 12-26 was picked from these.)
 
 const DT := 1.0 / 60.0
-const SCENES: Array[String] = ["city", "coast", "blast", "night", "jungle", "cockpit"]
+const SCENES: Array[String] = ["city", "coast", "blast", "night", "jungle", "cockpit", "gun"]
 
 var g: Game
 var sv: SubViewport
@@ -94,7 +94,7 @@ func _stage(s: String) -> void:
 	g.begin(Sorties.FREE if town else -1)
 	pane.add_child(g.war.grade)
 	Look.spill(g.cam.environment, sv.size.y)
-	g.world.set_day({"city": "afternoon", "coast": "afternoon", "blast": "afternoon", "night": "burning", "jungle": "steam", "cockpit": "dawn"}[s])
+	g.world.set_day({"city": "afternoon", "coast": "afternoon", "blast": "afternoon", "night": "burning", "jungle": "steam", "cockpit": "dawn", "gun": "noon"}[s])
 	g.world.raise_clouds(900.0 if s != "coast" else 620.0)
 	g.state = "demo"
 	g.steps = []
@@ -103,7 +103,7 @@ func _stage(s: String) -> void:
 		await _city(s)
 	else:
 		await _alone(s)
-	g.world.view(g.cam.fov, sv.size.y)
+	g.world.view(g.cam.fov, sv.size.y, g.cam.position)
 
 
 # ---------------------------------------------------------------- away from the city
@@ -120,6 +120,21 @@ func _alone(s: String) -> void:
 		"cockpit":
 			at = Cover.middle("field") + Vector3(-1500, 0, 1500)
 			head = 25.0
+		"gun":                                        # where the crews would put their first coast gun, looking out to sea
+			var spot: Vector2 = Cover.slots("airstrip", "coast")[0]
+			var out: Vector2 = Cover.ways("airstrip")[0][0]
+			var c0 := Cover.middle("airstrip")
+			at = Vector3(c0.x + spot.x, 0, c0.z + spot.y)
+			at.y = World.floor_y(at.x, at.z) + 11.0
+			g.player.visible = false
+			g.cam.position = at
+			g.cam.look_at(at + Vector3(out.x, 0.02, out.y) * 100.0)
+			g.cam.fov = 62.0
+			for i in 60:
+				_go()
+				if i % 3 == 0:
+					await get_tree().process_frame
+			return
 	at.y = World.floor_y(at.x, at.z) + float({"coast": 95.0, "jungle": 150.0, "cockpit": 260.0}[s])
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(head))
 	_jet(at, at + ahead * 100.0, deg_to_rad({"coast": 22.0, "jungle": -26.0, "cockpit": -9.0}[s]))
@@ -228,7 +243,7 @@ func _eye(from: Vector3, to: Vector3, fov: float) -> void:
 	g.cam.position = from
 	g.cam.look_at(to)
 	g.cam.fov = fov
-	g.world.view(fov, sv.size.y)
+	g.world.view(fov, sv.size.y, g.cam.position)
 
 
 func _run(secs: float) -> void:
