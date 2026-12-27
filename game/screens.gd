@@ -937,7 +937,7 @@ func _controls(w: float, h: float) -> void:
 		flying[0][1] = "Steer. The jet banks and pulls by itself"
 		flying[1][1] = "Hold: engine. All the way: afterburner"
 		flying[2][1] = "Air brake. On the ground: wheel brakes"
-	var ship := [["steer", "The wheel: left and right. Up and down: faster, slower"], ["seat", "To the big guns, the flak, the bridge. In the jet: land"], ["aim", "Look round, aim"],
+	var ship := [["steer", "The wheel. Up and down: faster, slower"], ["seat", "To the big guns, flak, bridge. In the jet: land"], ["aim", "Look round, aim"],
 		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
 		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
 	var rows: Array = [flying, fighting, guns, ship][sheet]
