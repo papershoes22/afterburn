@@ -116,6 +116,11 @@ func _hop() -> void:
 	if not p.jump:
 		return
 	if p.bare or p.pods and Snd.easy():               # there nobody works the nozzles but he, or simple steering does it all
+		if p.bare and p.hop == 1 and not p.wheels:    # (he has just changed over: the lever where the computer had the engine, or it falls)
+			p.lever = clampf(pow(maxf(Craft.G / maxf(p.dry * p.breath(Craft.air(p.position.y)), 1.0) - 0.05, 0.0) / 0.95, 0.8), 0.0, 1.0) if p.hop_in else p.lever_for(maxf(p.speed, p.cruise))
+			p.rpm = p.lever
+			if p.hop_in:
+				p.nozzle_to = NOZZLES[3]
 		p.hop = 0
 	elif p.hop == 0 and p.nozzle_to > 0.3:            # (he has just changed over from full real, or it stands on the ground with its rotors up)
 		p.to_hover()
@@ -149,6 +154,32 @@ func hop_stick(s: Vector2) -> Vector2:
 	return Vector2(s.x, s.y if Snd.opt.invert else -s.y)
 
 
+## The jump jet standing on its engine: the circle turns it and leans it, the stick shifts it sideways.
+func aim_hover(s: Vector2) -> Vector2:
+	var l := g.player.frame.inverse() * g.aim.dir()
+	return Vector2(clampf(s.x + atan2(l.x, -l.z) * 1.2, -1.0, 1.0), clampf(s.y + (g.aim.pitch + 0.05) * 1.4, -1.0, 1.0) if g.player.hop != 2 else 0.0)
+
+
+## Standing on its engine in the overhead view: the stick says where to and how fast, the throttle up and down; let go, and it stands. It keeps clear of
+## what lies ahead, because from above nobody sees how high that is.
+func from_above(s: Vector2) -> Vector2:
+	var p := g.player
+	var f := Vector2(p.ahead().x, p.ahead().z).normalized()
+	var off := f.angle_to(Vector2(s.x, -s.y)) if s.length() > 0.2 else 0.0
+	if not Snd.easy():                                # (simple steering: there the trigger is how fast)
+		p.push = s.length() * maxf(cos(off), 0.0) if s.length() > 0.2 else 0.0
+	var up := p.hop_up / 11.0
+	var on := Vector2(p.vel.x, p.vel.z).length()
+	if on > 2.0:
+		var least := 0.0
+		for i in range(1, 9):
+			least = maxf(least, g.solid(p.position.x + p.vel.x * i * 0.5, p.position.z + p.vel.z * i * 0.5))
+		least += 30.0 * smoothstep(2.0, 12.0, on)
+		if p.position.y < least:
+			up = maxf(up, clampf((least - p.position.y) * 0.08, 0.0, 1.0))
+	return Vector2(clampf(off * 1.6, -1.0, 1.0), up)
+
+
 ## His hands on the lever while the computer has the engine: up, down, and nothing in between.
 func _hop_power() -> void:
 	var p := g.player
@@ -165,9 +196,12 @@ func _hop_power() -> void:
 	else:
 		p.hop_up = 0.0
 		p.push = 1.0 if p.hop == 2 else 0.0
+		p.hop_free = p.hop_free or absf(pad.steer.y) > 0.15
 	p.brake = pad.brake and p.wheels
 	if p.wheels:
-		p.lever = 1.0 if by > 0.2 or p.push > 0.2 or Snd.easy() and p.want.y > 0.3 else 0.0
+		if Snd.easy() and p.want.y > 0.3:             # (in the hover his stick is up and down: so it is here)
+			p.push = 1.0
+		p.lever = 1.0 if by > 0.2 or p.push > 0.2 else 0.0
 		p.hop_h = p.position.y + 4.0
 
 
@@ -223,7 +257,7 @@ func _collective(dt: float) -> void:
 	var p := g.player
 	var pad := g.pad
 	p.brake = pad.brake
-	if Snd.both() and g.view != "top":                # both sticks: it springs back by itself, he has it in his thumb
+	if Snd.both() and not g.from_above():             # both sticks: it springs back by itself, he has it in his thumb
 		p.by_lever = true
 		p.rotor.power = float(pad.more) - float(pad.less)
 		p.lever = Rotor.REST + p.rotor.power * ((1.0 - Rotor.REST) if p.rotor.power > 0.0 else Rotor.REST)
@@ -281,6 +315,7 @@ func _hop_key(way: int) -> void:
 		say("NOZZLES BACK", Pix.PAPER)
 	elif p.hop == 1:
 		p.to_wing()
+		p.hop_free = g.aim.on() and (-p.att.z).angle_to(g.aim.dir()) > 0.25      # (the circle is somewhere else already: there he wants to go)
 		Snd.play("flaps", -5.0, 1.0)
 		say("OFF AGAIN", Pix.PAPER)
 	else:
@@ -488,7 +523,7 @@ func _down_wash(dt: float) -> void:
 func fly_rotor(s: Vector2) -> void:
 	var p := g.player
 	p.guided = false
-	p.rotor.own = Snd.both() and g.view != "top"
+	p.rotor.own = Snd.both() and not g.from_above()
 	if p.rotor.own:
 		p.auto = false
 		p.stick = s

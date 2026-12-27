@@ -70,10 +70,12 @@ void fragment() {
 	float k = info.x;
 	if (k > 1.0 || max(abs(uvv.x), abs(uvv.y)) > 1.0) discard;
 	float r = length(uvv);
-	if ((info.z < 1.5 || abs(info.z - 4.0) < 0.5))      // no cloud is a ball: smoke, fire and spray get a lumpy edge
+	float n = 0.0;
+	if ((info.z < 1.5 || abs(info.z - 4.0) < 0.5)) {    // no cloud is a ball: smoke, fire and spray get a lumpy edge
 		r = length(uvv * 1.16 + (vec2(n2(uvv * 1.9 + info.y * 53.0 + k * 0.5), n2(uvv * 1.9 + info.y * 31.0 + 9.0 - k * 0.4)) - 0.5) * 0.85);
-	float n = n2(uvv * 2.6 + info.y * 40.0 + k * 1.2);
-	n = n * 0.62 + n2(uvv * 7.1 + info.y * 23.0 - k * 2.0) * 0.25 + n2(uvv * 15.0 + info.y * 71.0) * 0.13;
+		n = n2(uvv * 2.6 + info.y * 40.0 + k * 1.2);
+		n = n * 0.62 + n2(uvv * 7.1 + info.y * 23.0 - k * 2.0) * 0.25 + n2(uvv * 15.0 + info.y * 71.0) * 0.13;
+	} else if (abs(info.z - 2.0) < 0.5 && abs(r - 0.95) > 0.06) discard;      // (a ring is as big as the picture, and nearly all of it is nothing)
 	vec3 c = col.rgb;
 	int kind = int(info.z + 0.5);
 	ivec2 bp = ivec2(FRAGCOORD.xy) & ivec2(3);

@@ -64,7 +64,7 @@ The game asks the first time, and you can change it any time under Options → *
 | Go with your last bomb, missile or rocket; otherwise: look at the target | C (hold) | B (hold) |
 | That camera: look round it | Mouse | Left stick (or the right one) |
 | That camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
-| **Change seats:** pilot, a bomber's gunners, the gunship's guns, a helicopter's gunners | N | Press the left stick in |
+| **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
 | Flaps down / up a step | F / R | D-pad down / up |
 | **Jump jet and Osprey:** HOVER / FLY (Full real: the nozzles a step down / back) | F / R | D-pad down / up |
@@ -76,8 +76,8 @@ The game asks the first time, and you can change it any time under Options → *
 | Helicopters: tell the gunners to hold their fire, or to fire at will | T | D-pad right |
 | Helicopters: up, down | Shift, Ctrl | Left stick up, down |
 | Helicopters: the tail, to swing the nose round | Q and E (Assisted, Full real) | Left stick sideways |
-| Helicopters: nose down and forward, back, lean | W S, A D | Right stick |
-| Helicopters: stop, and stand there | H | Left bumper (hold) |
+| Helicopters: nose down and forward, back, lean | Aim: W S, A D. Assisted, Full real: S W, A D (or the other way round: Options → **Stick up**) | Right stick |
+| Helicopters: stop, and stand there (not in Full real; in Simple, held on, it backs away slowly) | H | Left bumper (hold) |
 | Helicopters: take a gun yourself, and back | N | D-pad up, and back: press the left stick in |
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores the mouse and the keyboard for two seconds.
@@ -283,8 +283,8 @@ mission from back there.
 
 ![Through the sight under the Cobra's nose](pictures/cobra.jpg)
 
-The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they stand in the air
-and keep their height. They start lower and closer to the fight than a jet does.
+The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they keep their height.
+With both sticks, or in Assisted, they stop below about 50 km/h and fly on above it; Simple always stops; in Aim the circle decides. They start lower and closer to the fight than a jet does.
 
 **With a gamepad** a helicopter has sticks of its own, the way Battlefield has them, whatever you chose for the planes. The left stick is up and down, and
 the tail: push it sideways and the nose swings round while the machine flies on as before. The right stick tips the nose (away from you is down, and off you
@@ -306,19 +306,20 @@ the missile to Y, the view to R3, and holding L3 stops it.
 
 - **Rockets** go where the ring on the ground is. The ring turns red when something of theirs will be there. Hold the trigger for a row of them.
 - **The gunners** look for targets by themselves and take the one you picked with X first. They shoot well, but you shoot better.
-- **Sit down at a gun yourself:** press N (or the left stick). In the Cobra you get the turret under the nose, with a sight that zooms and shows the distance, and you can
+- **Sit down at a gun yourself:** press N (on a gamepad: D-pad up, and to go back press the left stick in). In the Cobra you get the turret under the nose, with a sight that zooms and shows the distance, and you can
   fire the guided missiles from there. In the Heron there is a gun in each door. The helicopter goes on hovering, or flies on, as you left it.
 
 ![At the Heron's open door](pictures/heron.jpg)
 
 - **Landing:** no gates, no wheels. Fly to the ring beside the runway, stop, and let it down slowly. They repair it and bring new rockets.
-- **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it.
+- **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it. (With a gamepad's two sticks nobody has to
+  mind that.)
 - High up the air gets too thin to stand in. It still flies there as long as it moves.
 
 The **Osprey** is both. With its rotors up it hovers and lands like a helicopter; with its rotors forward it is a plane, and nearly twice as fast. Press F (D-pad
 down) once: **HOVER**. A computer turns the rotors up, brakes, and keeps the height until it stands. Press R (D-pad up) once: **FLY**, and it goes forward again as fast
 as the wing takes over. Standing in the air it moves like the helicopters: on a gamepad with their two sticks, by mouse it turns to the circle, W S are forward and back,
-A D to the side, Shift and Ctrl up and down. In Full real you turn the rotors yourself, a step at a time. Put the wheels down before you land. The trigger tells its
+A D to the side, Shift and Ctrl up and down (in Assisted S W are forward and back). With Simple steering the Osprey turns its rotors all by itself. In Full real you turn the rotors yourself, a step at a time. Put the wheels down before you land. The trigger tells its
 gunners, under the belly and in the tail, to hold their fire or to fire at will, and it carries bombs.
 
 ## The last battleship

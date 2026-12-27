@@ -28,6 +28,8 @@ func begin(which: int) -> void:
 		steps = []
 		skill = 0.15
 	world.set_day(data.day)
+	for d: String in (data.get("days", []) if which >= 0 else DAYS_ON):      # (those it can become in the middle of a flight)
+		World.shade(d)
 	veil.murk = data.get("murk", 1.0)
 	veil.dark = data.get("night", false)
 	if data.has("clouds"):
@@ -130,10 +132,14 @@ func show_plane(id: String) -> void:
 	if p.id == plane.id and state == "demo" and shown_id == id and not p.has("ship"):
 		return
 	shown_id = id
+	var plane_was := plane
 	plane = p
 	var old := player
+	if plane_was.has("ship"):                         # (she lies in the water, and in her own weather)
+		world.set_day(["dawn", "noon", "afternoon", "sunset"].pick_random())
 	player = _new_jet()
 	player.position = old.position
+	player.position.y = maxf(player.position.y, World.floor_y(player.position.x, player.position.z) + 300.0)
 	player.speed = player.cruise
 	player.face(old.ahead())
 	old.queue_free()
@@ -271,7 +277,7 @@ func _fly(dt: float) -> void:
 	elif view == "sight" and not player.wheels:
 		strike.sight_stick(s, dt)
 	elif view == "top" and not player.wheels:
-		player.want = _top_stick(s)
+		player.want = _top_stick(s) if not player.hop_in else hands.from_above(s)
 	elif Snd.easy():
 		player.want = s.limit_length(1.0)
 	elif player.hop_in and not player.wheels:         # standing on its engine, a computer along
@@ -280,7 +286,7 @@ func _fly(dt: float) -> void:
 	elif Snd.aims():
 		player.auto = false
 		player.guided = not player.wheels and player.hover < 0.4
-		player.stick = aim.on_the_wheels(s) if player.wheels else (s if player.guided else _aim_hover(s))
+		player.stick = aim.on_the_wheels(s) if player.wheels else (s if player.guided else hands.aim_hover(s))
 	else:
 		player.auto = false
 		player.stick = s
@@ -290,7 +296,7 @@ func _fly(dt: float) -> void:
 	flare_t -= dt
 	if pad.roll and plane.has("flares"):
 		_flares()
-	elif pad.roll and player.spin <= 0.0 and not plane.has("rocket"):
+	elif pad.roll and player.spin <= 0.0 and not plane.has("rocket") and not player.wheels:
 		used["roll"] = true
 		var way := signf(s.x) if absf(s.x) > 0.1 else (1.0 if randf() > 0.5 else -1.0)
 		player.roll_over(way)
@@ -333,12 +339,6 @@ func _fly(dt: float) -> void:
 		if smoke_t <= 0.0:
 			smoke_t = 0.045
 			fx.puff(player.position + player.frame.z * 9.0, player.vel * 0.15 + Fx.anywhere() * 2.0, 1.4, 4.2, 1.1, Color(0.20, 0.19, 0.22), 0, 3.0, 1.4)
-
-
-## The jump jet standing on its engine: the circle turns it and leans it, the stick shifts it sideways.
-func _aim_hover(s: Vector2) -> Vector2:
-	var l := player.frame.inverse() * aim.dir()
-	return Vector2(clampf(s.x + atan2(l.x, -l.z) * 1.2, -1.0, 1.0), clampf(s.y + (aim.pitch + 0.05) * 1.4, -1.0, 1.0))
 
 
 func _view_keys() -> void:
@@ -1637,13 +1637,14 @@ func _step(s: Dictionary) -> bool:
 			hint = "gear"
 			hint_t = 12.0
 			service = 0.0
+			choice.release(false)                     # (whatever he hunted, it is over now)
 		if state != "fly":
 			return false
 		var d := Vector2(player.position.x - field.x, player.position.z - field.z).length()
 		if d < 4200.0 and not used.has("land1") and not player.wheels:
 			used["land1"] = true
 			say("land1" if home_at == "field" else "land3")
-		skip_t = skip_t + step_dt if pad.look and not strike.watching and choice.who == null else 0.0
+		skip_t = skip_t + step_dt if pad.look and not strike.watching and not choice.takes_look() else 0.0
 		if landed_ok:
 			say("land2")
 		if landed_ok or skip_t > 1.1:
@@ -1765,7 +1766,7 @@ func _endless() -> void:
 			jets += 1
 			say_feed("SPARE JET", Pix.GREEN)
 	if wave % 3 == 1 and wave > 1:                    # the day moves on
-		var days := ["dawn", "noon", "afternoon", "sunset", "night", "storm"]
+		var days := DAYS_ON.duplicate()
 		days.erase(world.day)
 		world.set_day(days.pick_random())
 		world.flash = 0.5

@@ -59,6 +59,7 @@ var screens: Array = []           # smoke: [place, age]
 var card := {}                    # a choice that is open: {title, a: [name, text], b, left, then}
 var help := ""                    # what he chose at the start
 var last_word := ""               # how it ended for BEHEMOTH: "", "sunk", "away"
+var big := true                   # does BEHEMOTH still sail? (in the island war it can be at the bottom already)
 var told := {}
 var foam := 0.0
 var tanker: Foe
@@ -139,7 +140,7 @@ func begin(which: String, n: int, deck: Array, hard := 0.5) -> void:
 	for w: String in deck:
 		due.append([t, w])
 		t += 50.0 if w != "cruiser" else 66.0
-	var big := true                                   # (in the island war it can be at the bottom already)
+	big = true
 	if g.data.has("isle"):
 		big = bool(g.data.isle.run.get("big", true))
 	due.append([minf(t, 290.0), "behemoth" if big else "cruiser"])
@@ -480,17 +481,17 @@ func _convoy(dt: float, puff: bool) -> void:
 func _room(f: Foe, dt: float) -> Vector3:
 	if not g.ship.afloat():
 		return Vector3.ZERO
-	var big := g.ship.foe
-	var keel := big.att.z * 128.0
+	var auk := g.ship.foe
+	var keel := auk.att.z * 128.0
 	var least := 1e9
 	var away := Vector3.ZERO
 	for k: float in [-40.0, 0.0, 40.0]:
 		var p := f.position + f.frame.z * k
-		var off := p - Geometry3D.get_closest_point_to_segment(p, big.position - keel, big.position + keel)
+		var off := p - Geometry3D.get_closest_point_to_segment(p, auk.position - keel, auk.position + keel)
 		off.y = 0.0
 		if off.length() < least:
 			least = off.length()
-			away = off.normalized() if least > 0.5 else big.att.x
+			away = off.normalized() if least > 0.5 else auk.att.x
 	if least > 170.0:
 		return Vector3.ZERO
 	if least < 30.0:                                  # steel on steel
@@ -498,7 +499,7 @@ func _room(f: Foe, dt: float) -> Vector3:
 		if age > float(told.get("bump", 0.0)):
 			told["bump"] = age + 6.0
 			g.say_feed("COLLISION WITH %s" % named[ships.find(f)], Pix.RED)
-			g.ship.scrape(f.position.lerp(big.position, 0.3), away)
+			g.ship.scrape(f.position.lerp(auk.position, 0.3), away)
 			g.harm(f, 40.0, f.position, false)
 	return away * 2.2 * (1.0 - least / 170.0)
 

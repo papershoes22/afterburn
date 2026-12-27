@@ -44,8 +44,10 @@ func _ship() -> void:
 	await _ship_guns(g)
 	await _ship_flak(g)
 	await _ship_orders(g)
+	await _ship_torpedo(g)
 	await _ship_jet(g)
 	await _ship_ends(g)
+	await _ship_lost(which)
 	await _ship_at_war()
 
 
@@ -187,6 +189,31 @@ func _ship_orders(g: Game) -> void:
 		check("a choice is open: %s takes %s" % [way, "the left one" if way == "swap_back" else "the right one, and nobody flies"], got[0] == way and q.sea.card.is_empty() and not q.away)
 
 
+## A submarine's torpedo is one like all the others: she is warned of it, and it tears a hole in her.
+func _ship_torpedo(g: Game) -> void:
+	var q := g.ship
+	_calm(g)
+	var side := q.foe.att.x.normalized() * 700.0
+	g.convoy.subs.send(q.sea.heart, g.convoy.way, 1.0)
+	var f: Foe = g.convoy.subs.all.back()
+	f.position = q.foe.position + side + q.ahead() * 250.0
+	f.prey = q.foe
+	g.convoy.subs._fire(f)
+	check("a submarine's torpedo: she is warned of it", not q.sea.danger().is_empty() and g.convoy.subs.fish.is_empty())
+	f.fled = true
+	var wet := float(q.water[0]) + float(q.water[1]) + float(q.water[2])
+	var most := wet
+	for i in 300:
+		await wait(0.1)
+		most = maxf(most, float(q.water[0]) + float(q.water[1]) + float(q.water[2]))
+		if q.sea.fish.is_empty():
+			break
+	check("and it lets the water in (%.2f, then %.2f)" % [wet, most], most > wet + 0.05)
+	q.hull = 100.0
+	q.water = [0.0, 0.0, 0.0]
+	q.fire = [0.0, 0.0, 0.0]
+
+
 func _ship_jet(g: Game) -> void:
 	var q := g.ship
 	_calm(g)
@@ -234,14 +261,49 @@ func _ship_jet(g: Game) -> void:
 func _ship_ends(g: Game) -> void:
 	var q := g.ship
 	var s := m.screens
+	q.sea._comes("behemoth")
+	await wait(0.4)
+	check("BEHEMOTH there and not sunk: she got away", q.tally()[5] == "away" and q.sea.last_word == "")
+	var with_her := q.grade()
+	q.sea.big = false
+	check("BEHEMOTH sunk long ago costs nothing", absf(q.grade() - with_her - 9.0) < 0.5)
+	q.sea.big = true
 	q.sea.last_word = "sunk"
 	for i in 5:
 		q.sea.fate[i] = "through" if i < 4 else "lost"
 	await wait(1.0)
 	await shot("ship_through")
-	await wait(24.0)
+	var ends := [0]
+	g.over.connect(func(_r: Dictionary) -> void: ends[0] += 1)
+	for i in 240:
+		await wait(0.1)
+		if g.state == "won" and g.state_t > 1.0:      # nearly gone, and burning: but it is over
+			q.hull = 0.4
+			q.fire[1] = 1.0
+	check("won and still burning: she stays afloat, and it is counted once", q.sinking < 0.0 and ends[0] == 1)
 	check("they are through: won", s.up and s.page == "debrief" and s.res.won and s.res.sortie == g.sortie)
 	await shot("ship_won")
+
+
+## She goes down while he is out in the jump jet: he flies on.
+func _ship_lost(which: int) -> void:
+	m.game.plane = Planes.find("auk")
+	m.fly(which)
+	await wait(2.6)
+	var g := m.game
+	var q := g.ship
+	g.step_i = 8
+	g.step_t = 0.0
+	_calm(g)
+	await tap("swap")
+	for i in 100:
+		await wait(0.1)
+		if q.jet.act == "out" and g.player.position.distance_to(q.foe.position) > 500.0:
+			break
+	q.hull = 0.05
+	q.fire[1] = 1.2
+	await wait(3.0)
+	check("she sinks, and his jet flies on (%.0f m from her)" % g.player.position.distance_to(q.foe.position), q.sinking >= 0.0 and g.state == "lost" and g.player.position.distance_to(q.foe.position) > 400.0)
 
 
 ## ESCORT OUR SUPPLIES asks who goes with them; what became of her counts; and a war from before goes on.

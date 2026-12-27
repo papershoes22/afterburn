@@ -1,4 +1,4 @@
-extends "res://dev/keys_rotors.gd"
+extends "res://dev/keys_over.gd"
 ## The part of the control test (keys.gd) about what the island war got after step 2: practice at the guns, every runway of ours, better guns,
 ## runways and hangars, the pilot's rank and the planes that are earned.
 
@@ -562,6 +562,12 @@ func _submarine() -> void:
 	had = f.hp
 	g.strike.blast(f.position + Vector3(20, 11, 0), 90.0, 60.0, 30.0)
 	check("a bomb close by finds it under water, too", f.hp < had)
+	g.harm(ship, 99999.0, ship.position, false)
+	await wait(9.0)                                   # (gone altogether by now)
+	var were := g.foes.duplicate()
+	g.convoy._comes("jets", 2)
+	var hunters := g.foes.filter(func(h: Variant) -> bool: return is_instance_valid(h) and not h in were and h.tag == "hunter")
+	check("one of ours has gone down: their fighters still go for the others", not is_instance_valid(g.convoy.ships[0]) and not hunters.is_empty() and hunters.all(func(h: Foe) -> bool: return is_instance_valid(h.prey) and h.prey.side == 0))
 	alone = false
 	await _leave()
 
@@ -601,6 +607,31 @@ func _ranks() -> void:
 	m.new_isles(1)
 	s.show_isles()
 	await wait(0.4)
+
+
+## A war from before it was counted how well his guns stand: the same number before and after he has looked at that island, and it takes no time.
+func _old_war() -> void:
+	m.new_isles(1)
+	var w := m.isles
+	var home: Dictionary = w.d.isles[0]
+	var there: Vector2 = Cover.slots(home.site, "coast")[-1]
+	home.posts = [["coast", int(there.x), int(there.y)], ["power", 0, 0]]
+	home.erase("ground")
+	Cover._slots.clear()                              # (as after a start: nothing of it is worked out yet)
+	var from := Time.get_ticks_usec()
+	m.count_ground()
+	var took := (Time.get_ticks_usec() - from) / 1000.0
+	var before := w.alone(0)
+	m.screens.show_isles(0)
+	await wait(0.4)
+	await tap("ok")
+	await _row("build")
+	await tap("ok")
+	await wait(0.6)
+	check("an old war: an island's chance is the same before and after he has looked at it (%.3f, %.3f; %.0f ms)" % [before, w.alone(0), took], m.screens.page == "fort" and absf(before - w.alone(0)) < 0.001 and took < 900.0)
+	await tap("no")
+	await tap("no")
+	await tap("no")
 
 
 func _find_plane(id: String) -> void:

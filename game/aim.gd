@@ -55,9 +55,8 @@ func tick(dt: float) -> void:
 	if g.spy.on:                                      # the stick moves the binoculars: the circle stays, and the jet flies on to it
 		return
 	if not on():
-		if Snd.aims():                                # whoever flies meanwhile: the circle waits on the nose
-			look_at_dir(-p.att.z)
-			eye = eye.slerp(_basis(), 1.0 - exp(-8.0 * dt)).orthonormalized()
+		look_at_dir(-p.att.z)                         # whoever flies meanwhile, and however: the circle waits on the nose
+		eye = eye.slerp(_basis(), 1.0 - exp(-8.0 * dt)).orthonormalized()
 		return
 	var speed: float = 0.35 + 0.13 * float(Snd.opt.aim_speed)
 	var fine := lerpf(1.0, 0.36, zoom) * speed
@@ -74,10 +73,17 @@ func tick(dt: float) -> void:
 		yaw -= s.x * TURN.x * ahead_x * hold * fine * dt / maxf(cos(pitch), 0.35)
 		pitch += s.y * TURN.y * ahead_y * hold * fine * dt
 		var ahead := (-p.att.z).angle_to(dir())
-		if ahead > LEAD and ahead > acos(clampf(-nose.z, -1.0, 1.0)):      # (never a mouse: that hand means what it does)
-			yaw = was.x
-			pitch = was.y
+		var before := acos(clampf(-nose.z, -1.0, 1.0))
+		if ahead > LEAD and ahead > before:           # (never a mouse: that hand means what it does)
+			var part := clampf((maxf(LEAD, before) - before) / (ahead - before), 0.0, 1.0)      # (as much of the step as still fits: all or nothing trembled)
+			yaw = was.x + (yaw - was.x) * part
+			pitch = was.y + (pitch - was.y) * part
 	var m: Vector2 = g.pad.aim_mouse
+	if p.hop == 2 and not p.hop_free:                 # off from the hover, and he leaves it alone: the circle rises with the nose, or it would pull it down again
+		if s != Vector2.ZERO or m != Vector2.ZERO:
+			p.hop_free = true
+		else:
+			pitch = lerpf(pitch, asin(clampf(-p.att.z.y, -1.0, 1.0)), 1.0 - exp(-3.0 * dt))
 	if m != Vector2.ZERO and not g.pad.look:
 		yaw -= m.x * fine / maxf(cos(pitch), 0.35)
 		pitch += m.y * fine

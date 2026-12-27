@@ -200,9 +200,11 @@ vec3 cut_open(vec3 q, vec3 d, ivec3 c, int face, vec3 size, vec3 wall, float bla
 vec3 heaven(vec3 r, float rough) {
 	vec3 c = mix(sky_hor * 1.06, sky_mid, smoothstep(0.0, 0.40, r.y));
 	c = mix(c, sky_top, smoothstep(0.35, 0.95, r.y));
-	vec2 q = r.xz / max(r.y + 0.18, 0.12);
-	float puffy = blotch(vec3(q * 1.7, 3.0)) * 0.62 + blotch(vec3(q * 4.1, 9.0)) * 0.38;
-	c = mix(c, mix(amb_col * 0.9 + sun_col * 0.25, amb_col * 0.7 + sun_col * 0.85, step(0.60, puffy)), step(0.52, puffy) * smoothstep(0.02, 0.16, r.y) * (1.0 - rough) * 0.85);
+	if (rough < 0.79) {                           // (in a wall's plaster nobody could see them)
+		vec2 q = r.xz / max(r.y + 0.18, 0.12);
+		float puffy = blotch(vec3(q * 1.7, 3.0)) * 0.62 + blotch(vec3(q * 4.1, 9.0)) * 0.38;
+		c = mix(c, mix(amb_col * 0.9 + sun_col * 0.25, amb_col * 0.7 + sun_col * 0.85, step(0.60, puffy)), step(0.52, puffy) * smoothstep(0.02, 0.16, r.y) * (1.0 - rough) * 0.85);
+	}
 	vec3 low = mix(amb_col * vec3(0.30, 0.42, 0.55), sky_hor * 0.55, 0.35);
 	c = mix(c, low, step(r.y, 0.015));
 	return c + sun_col * vec3(1.0, 0.86, 0.62) * pow(max(dot(r, sun_dir), 0.0), mix(60.0, 9.0, rough)) * mix(1.1, 0.30, rough);

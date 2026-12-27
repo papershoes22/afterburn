@@ -208,6 +208,8 @@ func _helped(on: float, aside: float, dt: float) -> Vector3:
 	var nose_to := INF                                # or how high the nose should be
 	var bank_to := 0.0
 	var turn := 0.0
+	if c.auto or c.guided:                            # (somebody else, or the circle, has the speed: whoever takes over takes the one it has then)
+		was_free = false
 	if c.auto:
 		speed_to = go if go != INF else (fast * c.push if c.push > 0.0 else 0.0)
 		if c.brake:
@@ -317,6 +319,7 @@ func _both_sticks(dt: float, on: float, aside: float, flat: float, thick: float)
 	# ---- nose and lean
 	var ask := _level_by(s, on, aside) if helps else Vector3(s.y * deg_to_rad(nose), 0.0, -s.x * deg_to_rad(lean))
 	if not helps:                                     # nearly level and nobody at the stick: level
+		was_free = false
 		if s.x == 0.0 and absf(_tilt()) < 0.07 and c.att.y.y > 0.0:
 			ask.z = _tilt() / 1.5
 		if s.y == 0.0 and absf(c.att.z.y) < 0.07 and c.att.y.y > 0.0:
@@ -343,7 +346,7 @@ func _level_by(s: Vector2, on: float, aside: float) -> Vector3:
 		keep = 0.0
 	elif s.y != 0.0 or across or not was_free:
 		keep = on if on > 14.0 else 0.0
-	was_free = s.y == 0.0
+	was_free = s.y == 0.0 and not halt                # (he lets go of the stopping, too: from then on it keeps what is left)
 	var hurry := (keep - on) * (0.55 if not halt else 0.8)
 	var free := -atan((clampf(hurry, -5.0 if not halt else -6.4, 4.2) + _slowed(on)) / Craft.G)
 	# (counted from the angle that holds this speed: a small push is a little faster, never a brake)

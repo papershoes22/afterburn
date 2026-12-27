@@ -156,7 +156,7 @@ func _comes(what: String, n: int) -> void:
 				var f := g.spawn("viper" if g.skill < 0.5 or i > 0 else "hornet", from + way.cross(Vector3.UP) * 90.0 * i, -way)
 				if on == "ours":
 					f.tag = "hunter"
-					f.prey = ships.filter(func(s: Foe) -> bool: return is_instance_valid(s) and s.alive()).pick_random()
+					f.prey = g.beach.any_of_ours(true)
 			if on == "ours":
 				_once("i55")
 		"subs":

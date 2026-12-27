@@ -186,7 +186,7 @@ func _trip(far: float) -> bool:
 	if g.state != "fly" or g.player.wheels:
 		return false
 	var held_t := skip_t
-	skip_t = skip_t + g.step_dt if g.pad.look and not g.strike.watching and g.choice.who == null else 0.0      # (with a target picked the button shows that one)
+	skip_t = skip_t + g.step_dt if g.pad.look and not g.strike.watching and not g.choice.takes_look() else 0.0      # (with a target picked the button shows that one)
 	if held_t > 0.0 and skip_t == 0.0 and not g.strike.watching:
 		hushed = true
 	if skip_t < 0.8:
@@ -598,7 +598,7 @@ func exposed() -> Array[Foe]:
 func afloat() -> Array[Foe]:
 	var out: Array[Foe] = []
 	for i in ships.size():
-		if fate[i] == "" and ships[i].side == 0 and ships[i].alive():
+		if fate[i] == "" and is_instance_valid(ships[i]) and ships[i].side == 0 and ships[i].alive():
 			out.append(ships[i])
 	for f in cargo:
 		if f.alive() and f.mode == "cargo":

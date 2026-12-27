@@ -115,11 +115,15 @@ func _steer(f: Foe, dt: float) -> void:
 func _fire(f: Foe) -> void:
 	var it := f.prey as Foe
 	var off := it.position - f.position
-	var lead := off + it.vel * (off.length() / FAST)
+	var lead := off + it.vel * (off.length() / (FAST if not g.ship.on else SeaFight.FAST))
 	lead.y = 0.0
-	fish.append([Vector3(f.position.x, 0, f.position.z) + lead.normalized() * 45.0, lead.normalized().rotated(Vector3.UP, randf_range(-0.05, 0.05)), 48.0])
+	var way := lead.normalized().rotated(Vector3.UP, randf_range(-0.05, 0.05))
+	if g.ship.on:                                     # the battleship is there: one of those she is warned of, and that tear a hole in her
+		g.ship.sea.send_fish(f.position + way * 25.0, way)
+	else:
+		fish.append([Vector3(f.position.x, 0, f.position.z) + way * 45.0, way, 48.0])
+		_once("i61")
 	Snd.at("splash", f.position, g.cam, 0.0)
-	_once("i61")
 	g.say_feed("TORPEDO", Pix.RED)
 
 

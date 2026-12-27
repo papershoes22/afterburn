@@ -43,6 +43,9 @@ var lift := 0.4
 var focus := Vector3.ZERO
 var left_free := false            # the left stick and the triggers have been let go since: what is still held from flying must not swing the camera
 var near_free := false
+var mouse_free := false           # ... and the mouse: a hand that was aiming a moment ago is still moving
+var still_t := 0.0
+var open_t := 0.0
 # ... or that goes with a missile, or a rocket of a helicopter: the last one he has fired
 var dart: Object                  # that one as long as it flies (Missile or Shot)
 var dart_last := false            # he fired it after his last bomb
@@ -789,6 +792,9 @@ func _watch(dt: float) -> void:
 		by_hand = false
 		left_free = false
 		near_free = false
+		mouse_free = false
+		still_t = 0.0
+		open_t = 0.0
 		g.used["bombcam" if not with_dart else "dartcam"] = true
 		high = g.player.position.y
 		Snd.play("click", -8.0)
@@ -855,7 +861,10 @@ func _move_by_hand(dt: float) -> bool:
 	var falls: bool = eye != null and is_instance_valid(eye) and drops.has(eye) or with_dart and dart != null
 	if not falls:
 		eye = null
-	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
+	still_t = still_t + dt if g.pad.aim_mouse == Vector2.ZERO else 0.0
+	open_t += dt
+	mouse_free = mouse_free or still_t > 0.15 or open_t > 0.6
+	var s: Vector2 = g.pad.aim * dt * 2.2 + (g.pad.aim_mouse * 1.3 if mouse_free else Vector2.ZERO)
 	var near := 0.0                                   # (nothing he still holds from flying counts, neither stick nor key, until he has let go of it once)
 	if Main.by_pad:
 		var l: Vector2 = g.pad.left

@@ -185,7 +185,7 @@ func step(s: Dictionary) -> bool:
 				return false
 			return true
 		"last":                                       # what is said at the end
-			g.say("a34" if sea.last_word == "sunk" else "a33")
+			g.say("a34" if sea.last_word == "sunk" else ("a33" if sea.big else "i53"))
 			if aboard():                              # outside, with the transports behind her
 				sit(2)
 				orbit = Vector2(0.75, 0.10)
@@ -1028,7 +1028,7 @@ func _repairs(dt: float) -> void:
 	out_radar = maxf(out_radar - dt * quick * (1.8 if first == "guns" else 1.0), 0.0)
 	for i in 3:
 		if float(fire[i]) > 0.0:
-			if sea.clear_t < 0.0 or hull > 5.0:       # (with nobody left to fight they save her)
+			if (sea.clear_t < 0.0 or hull > 5.0) and not g.state in ["won", "lost"]:      # (with nobody left to fight, or when it is over, they save her)
 				hull -= float(fire[i]) * 0.26 * dt
 				g.hurt_by["fire"] = float(g.hurt_by.get("fire", 0.0)) + float(fire[i]) * 0.26 * dt
 			fire[i] = clampf(float(fire[i]) + (0.012 if fire[i] > 0.6 else 0.0) * dt - hose * dt, 0.0, 1.6)
@@ -1039,7 +1039,7 @@ func _repairs(dt: float) -> void:
 		water[i] = maxf(float(water[i]) - pump * dt, 0.0)
 	if wet < 0.05:
 		lean = move_toward(lean, 0.0, dt * 0.03)
-	if hull <= 0.0:
+	if hull <= 0.0 and not g.state in ["won", "lost"]:
 		_lost()
 
 
@@ -1066,7 +1066,8 @@ func _go_under(dt: float) -> void:
 		g.fx.boom(p, randf_range(10, 26))
 		if randf() < 0.4:
 			g.bang(p, 1.0)
-	g.player.position = foe.position + Vector3.UP * 30.0
+	if aboard():                                      # (out in the jump jet he flies on)
+		g.player.position = foe.position + Vector3.UP * 30.0
 
 
 ## The transports say thank you: horns, and flares over all of them.
@@ -1087,12 +1088,13 @@ func _salute() -> void:
 
 ## For the page with the results.
 func tally() -> Array:
-	return [sea.many("through"), sea.ships.size(), maxf(hull, 0.0), hits, shells, sea.last_word]
+	var word := sea.last_word if sea.last_word != "" else ("away" if sea.rivals.any(func(r: Rival) -> bool: return r.kind == "behemoth") else "")
+	return [sea.many("through"), sea.ships.size(), maxf(hull, 0.0), hits, shells, word]
 
 
 ## The grade: how she looks, how many came through, and whether the big one is at the bottom.
 func grade() -> float:
-	return 100.0 - 34.0 * (1.0 - hull / 100.0) - 13.0 * sea.many("lost") + (7.0 if sea.last_word == "sunk" else -9.0)
+	return 100.0 - 34.0 * (1.0 - hull / 100.0) - 13.0 * sea.many("lost") + (7.0 if sea.last_word == "sunk" else (-9.0 if sea.big else 0.0))
 
 
 # ---------------------------------------------------------------- the first time he does something

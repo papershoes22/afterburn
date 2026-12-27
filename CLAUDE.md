@@ -248,7 +248,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   twenty buildings lost its own cloud that way.
 - The bomb sight and the bomb camera are views like the others: whatever is drawn or steered must ask `scoped()` / `strike.watching`.
 - A new control needs a key and a button, a line in `Screens._controls`, README.md and HOW TO PLAY.txt, and a check in `dev/keys.gd` (its hands
-  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, helicopters in `keys_rotors.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
+  are `keys_hands.gd`; map, binoculars and targets are in `keys_eyes.gd`, helicopters in `keys_rotors.gd`, changing over from one way, view, seat or page to another in `keys_over.gd`, practice, upgrades, runways and ranks in `keys_war.gd`).
 - `Foe` extends `Craft`: a new variable in one must not have the name of one in the other (`full` was taken).
 - An autopilot that aims at a height needs a limit on its slope. The overhead view had none and dived nearly straight down from high up.
 - A player's save must survive an update. `_load` in main.gd shows how old saves are carried over.
@@ -291,6 +291,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   front of the sky it will stand before: orange splashes in an evening haze were invisible.
 - A wide slab with few corners gets its shading from those corners alone and comes out dark: see `baked` in `models.py`.
 
+- Whoever takes over the sticks, the camera or the speed has to forget what the last one left: a key still held flew the jet into the ground, a speed remembered from
+  before sent a hovering helicopter off. `Main._changes` (pad), `Main._stale_keys` (keys), `Rotor.was_free`, `mouse_free` in the cameras; `Stage.from_above`, `has_both`, `stands_by_pad` say whose
+  buttons they are. Every such fault gets a check in `keys_over.gd`.
+- Off from the hover (`Craft.hop` 2) the wing leads and the engine gives what is left (`_leads`, `wing_now`). The other way round each waited for the other, and it sank.
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
 - A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.

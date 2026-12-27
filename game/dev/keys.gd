@@ -562,6 +562,7 @@ func run() -> void:
 	await _hover()
 	await _rotors()
 	await _circle()
+	await _over()
 	await _drogue()
 	alone = false
 	await _domes()
@@ -841,6 +842,7 @@ func _isles_built() -> void:
 	await _air_raid()
 	await _submarine()
 	await _ranks()
+	await _old_war()
 
 
 ## The commander's table: tilting, turning, going closer, what the card says, and their landing played through on it.

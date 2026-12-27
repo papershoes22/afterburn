@@ -54,6 +54,11 @@ func shown() -> bool:
 	return Snd.aims() and is_instance_valid(who) and g.pad.look and g.looks_free < 0.12 and g.state == "fly" and not g.player.wheels and not g.strike.watching and g.seats.at == "pilot" and not g.spy.on
 
 
+## AIM with a target picked: the look button is for looking at it then, so it can't skip anything as well.
+func takes_look() -> bool:
+	return Snd.aims() and is_instance_valid(who) and not g.player.wheels and g.seats.at == "pilot"
+
+
 ## Both of us in the picture.
 func rig() -> Array:
 	var p := g.player.position

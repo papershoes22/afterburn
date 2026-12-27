@@ -200,6 +200,20 @@ static func _load() -> void:
 			sites[q.name] = [q.x, q.z, q.height]
 
 
+## A day's mountain shadows, ready to be used. It takes a moment: better before a flight than in it. (Some days share theirs.)
+static func shade(which: String) -> void:
+	if shades.has(which):
+		return
+	var file: String = DAYS[which].get("shade", which)
+	if not shades.has(file):
+		var im := Image.new()
+		im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/shade_%s.pix" % file))
+		shades[file] = ImageTexture.create_from_image(im)
+		shade_img[file] = im
+	shades[which] = shades[file]
+	shade_img[which] = shade_img[file]
+
+
 func set_day(which: String) -> void:
 	day = which
 	var d: Dictionary = DAYS[which]
@@ -216,11 +230,7 @@ func set_day(which: String) -> void:
 	mat.set_shader_parameter("cloud_y", cloud_y)
 	mat.set_shader_parameter("cloud_tall", cloud_tall)
 	mat.set_shader_parameter("swell", d.swell)
-	if not shades.has(which):
-		var im := Image.new()
-		im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/shade_%s.pix" % d.get("shade", which)))
-		shades[which] = ImageTexture.create_from_image(im)
-		shade_img[which] = im
+	shade(which)
 	mat.set_shader_parameter("shade_map", shades[which])
 
 

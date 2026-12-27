@@ -12,8 +12,8 @@ const WAYS := [
 const ORDER: Array[int] = [3, 1, 2, 0]                     # how the four are listed; the first is what we suggest
 
 const HELI := [                   # a helicopter on the pad (Snd.opt.heli)
-	["BOTH STICKS", "As in Battlefield, nobody helps. Left stick: lift, and the tail. Right stick: nose and lean. It stays the way you leave it."],
-	["BOTH STICKS, HELP", "The same sticks as in Battlefield, and a computer along: let go, and it levels itself and keeps its height."],
+	["BOTH STICKS", "By gamepad, as in Battlefield. Nobody helps. Left stick: lift, and the tail. Right stick: nose and lean. It stays the way you leave it."],
+	["BOTH STICKS, HELP", "By gamepad: the same sticks, and a computer along. Let go, and it levels itself and keeps its height."],
 	["LIKE A PLANE", "It listens to STEERING, like everything else. By keyboard and mouse it always does."],
 ]
 
@@ -159,6 +159,7 @@ func show_isles(at := -1) -> void:
 	if m.isles.over():
 		_open("isle_end", ["NEW WAR", "TITLE"])
 		return
+	m.count_ground()
 	chart.open(m.isles, m.news)
 	chart.sel = at if at >= 0 else chart.likely()
 	_open("isles", [])
@@ -256,7 +257,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 		var by := m._right()
 		if by == Vector2.ZERO:
 			by = Vector2(Press.axis("head_left", "head_right"), Press.axis("head_down", "head_up"))
-		fort.look(dt, by, Press.strength("fire") - Press.strength("left_trigger") if Main.by_pad else Press.axis("less", "boost") + m.wheel * 14.0)
+		fort.look(dt, by, Press.strength("fire") - Press.strength("left_trigger") if Main.by_pad else Press.axis("less", "boost") + m.wheel * 0.2 / maxf(dt, 0.001))      # (a notch is a notch, at any number of pictures a second)
 		m.wheel = 0.0
 		if not fort.steer(dt, step, m.held(), ok and t > 0.25, no and t > 0.15):
 			m.store()
@@ -787,7 +788,7 @@ func _options(w: float, h: float) -> void:
 	elif items[sel] == "HELICOPTER":
 		tip = HELI[int(Snd.opt.heli)][1]
 	elif items[sel] == "HELICOPTER LIFT":
-		tip = "For BOTH STICKS. " + ("R2 up, L2 down. R1 rockets, L1 zoom, Y missile, R3 view. L3 held: it stops." if Snd.opt.pull else "Left stick up, down. R2 rockets, L2 zoom, R1 missile. L1 held: it stops.")
+		tip = "By gamepad, for BOTH STICKS. " + ("R2 up, L2 down. R1 rockets, L1 zoom, Y missile, R3 view. L3 held: it stops." if Snd.opt.pull else "Left stick up, down. R2 rockets, L2 zoom, R1 missile. L1 held: it stops.")
 	elif items[sel] == "GRAPHICS":
 		tip = "NORMAL is for a Steam Deck and older PCs, MEDIUM for newer ones. HEAVY needs a big graphics card."
 	elif items[sel] == "RIGHT STICK":
@@ -938,17 +939,20 @@ func _way_through(w: float, h: float, p: Dictionary, mid: float) -> void:
 			draw_rect(Rect2(ax - s * i * 1.0, h * 0.44 - i, 1, i * 2 + 1), Color(1, 1, 1, 0.8))
 
 
-func _controls(w: float, h: float) -> void:
-	var was := Snd.bladed
+## Everything this page says: [what the button is called, what it does].
+func sheet_rows() -> Array:
+	var was := [Snd.bladed, Main.hovering, Main.above]
 	Snd.bladed = sheet == 3                           # (only that page is about helicopters, wherever he is sitting now)
-	_control_sheet(w, h)
-	Snd.bladed = was
+	Main.hovering = false
+	Main.above = false
+	var out := _sheet().map(func(r: Array) -> Array: return [Main.key(r[0]), r[1]])
+	Snd.bladed = was[0]
+	Main.hovering = was[1]
+	Main.above = was[2]
+	return out
 
 
-func _control_sheet(w: float, h: float) -> void:
-	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))
-	var mid := roundf(w * 0.5)
-	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
+func _sheet() -> Array:
 	var flying := [["aim", "The circle: the jet flies to it"], ["bank", "Roll by hand"], ["boost", "More engine. It stays there. Hold it up: afterburner"], ["less", "Less engine"], ["brake", "Air brake. On the ground: wheel brakes"],
 		["flap_down", "Flaps down a step: combat, take-off, landing"], ["flap_up", "Flaps up a step. Jump jet: these are HOVER and FLY"], ["gear", "Wheels. Rolling after a landing: brake parachute"], ["zoom", "Zoom in, for a careful shot"],
 		["head", "Look around. After a drop: bomb camera"], ["view", "The next view. Hold it: binoculars, to look far away"], ["map", "The big map: where the airfields are"], ["seat", "Change seats: a bomber's gunners, the gunship's"], ["pause", "Pause"]] if Snd.aims() else [["steer", "Roll left and right. Roll, then pull, to turn"], ["boost", "More engine. It stays there. Past 100%: afterburner"],
@@ -965,7 +969,7 @@ func _control_sheet(w: float, h: float) -> void:
 	var guns := [["aim", "Aim: tail, top and belly guns, the gunship's sight"], ["fire", "Fire"], ["zoom", "Zoom in"], ["guns", "Gunship: 25, 40 or 105 millimeters"], ["view", "Gunship: thermal picture or plain"], ["steer", "The plane flies itself. This nudges it"], ["roll", "Flares"],
 		["seat", "Back to the pilot's seat"], ["look", "Hold: go with a bomb, a shell, a missile, a rocket"], ["steer" if Main.by_pad else "aim", "Then: look round it"], ["zoom", "Then: nearer. %s: further" % Main.key("fire")] if Main.by_pad else ["steer", "Then: nearer and further"], ["flaps", "Zoomed in at a gun, or binoculars: closer, further"]]
 	var fighting := [["fire", "Gun. Let it cool or it jams"], ["rocket", "Missile, or drop a bomb"], ["swap", "Next weapon: missiles, then each kind of bomb"], ["swap_back", "The one before"], ["next", "Pick what you point at. Again: the next. Hold: none"],
-		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold: go with the bomb, missile or rocket. Or see the target"],
+		["roll", "Barrel roll, or flares. Throws off missiles"], ["look", "Hold: go with the last shot. Or look at the target"],
 		["rocket", "X-1B: let go of the bomber. Then light a chamber"], ["boost", "X-1B: one more chamber"], ["less", "X-1B: one chamber less"],
 		["rocket", "Trident: light it, drop boosters. Hold: landing engine"]]
 	if Snd.easy():
@@ -975,11 +979,18 @@ func _control_sheet(w: float, h: float) -> void:
 	var ship := [["steer", "The wheel. Up and down: faster, slower"], ["seat", "To the big guns, flak, bridge. In the jet: land"], ["aim", "Look round, aim"],
 		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
 		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
-	var rows: Array = [flying, fighting, guns, _hovering(), ship][sheet]
+	return [flying, fighting, guns, _hovering(), ship][sheet]
+
+
+func _controls(w: float, h: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))
+	var mid := roundf(w * 0.5)
+	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
+	var rows := sheet_rows()
 	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY", "THE BATTLESHIP"][sheet], Pix.FIRE, 1, 1)
 	for i in rows.size():
 		var y := 43.0 + i * (16.0 if rows.size() < 13 else (15.0 if rows.size() < 14 else 14.0))
-		var label: String = Main.key(rows[i][0])
+		var label: String = rows[i][0]
 		var wide := maxf(Pix.wide(label) + 10.0, 24.0)
 		Pix.panel(self, Rect2(mid - 120 - wide, y - 4, wide, 14), Color(0.16, 0.18, 0.26))
 		Pix.text(self, Vector2(mid - 120 - wide * 0.5, y), label, Pix.GOLD, 1, 1)
@@ -1005,7 +1016,7 @@ func _hovering() -> Array:
 		out = [["dive", "Nose down: forward"], ["climb", "Nose up: slower, then backwards"], ["bank", "Lean sideways"], ["boost", "Up: more lift from the blades"], ["less", "Down. Let go: it keeps its height" if not Snd.full() else "Down: less lift. The lever stays"],
 			["rudder" if not Main.by_pad else "aim", "The pedals: turn the nose"]]
 	if Snd.easy() or Snd.aims() or not Snd.full() and not Main.by_pad:      # (on a pad, and in full real, it stops by pulling its nose up)
-		out.append(["brake", "Stop"])
+		out.append(["brake", "Stop" if not Snd.easy() else "Stop. Held on: slowly back"])
 	out.append_array([["fire", "Rockets, where the ring is. Hold it: more"], ["rocket", "Guided missile"], ["next", "Pick a target. The gunners take it first"],
 		["swap", "Tell the gunners: hold fire, fire at will"], ["seat", "Take a gun yourself: under the nose, at a door"], ["flap_down", "OSPREY, jump jet: HOVER. Full real: a step down"],
 		["flap_up", "OSPREY, jump jet: FLY. Full real: a step back"]])

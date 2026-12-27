@@ -45,6 +45,9 @@ var far := 130.0
 var by_hand := false
 var left_free := false            # what is still held from before must not swing the camera
 var near_free := false
+var mouse_free := false           # ... and the mouse: a hand that was aiming a moment ago is still moving
+var still_t := 0.0
+var open_t := 0.0
 var focus := Vector3.ZERO
 var zoom_was := 0.0
 
@@ -237,6 +240,9 @@ func _open() -> void:
 	by_hand = false
 	left_free = false
 	near_free = false
+	mouse_free = false
+	still_t = 0.0
+	open_t = 0.0
 	lift = 0.3
 	zoom_was = g.aim.zoom
 	g.used["shellcam"] = true
@@ -300,7 +306,10 @@ func _round(at: Vector3) -> Vector3:
 
 ## True: he has taken the camera into his own hands. (The same moves as Strike._move_by_hand.)
 func _move(dt: float, goal: Vector3, up: bool) -> bool:
-	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
+	still_t = still_t + dt if g.pad.aim_mouse == Vector2.ZERO else 0.0
+	open_t += dt
+	mouse_free = mouse_free or still_t > 0.15 or open_t > 0.6
+	var s: Vector2 = g.pad.aim * dt * 2.2 + (g.pad.aim_mouse * 1.3 if mouse_free else Vector2.ZERO)
 	var near: float = float(g.pad.more) - float(g.pad.less) if Main.by_pad else 0.0
 	if Main.by_pad:
 		var l: Vector2 = g.pad.left

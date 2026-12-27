@@ -133,6 +133,7 @@ func make_room() -> void:
 func _add_multi(mm: MultiMesh, m: Material) -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mm.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)      # (or it is measured anew, all of them, whenever one appears)
 	mi.material_override = m
 	mi.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

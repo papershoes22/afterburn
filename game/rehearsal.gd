@@ -26,7 +26,7 @@ var over := 0.0
 
 func _init(map: FortMap) -> void:
 	f = map
-	many = maxi(int(f.w.d.force), 3)
+	many = int(f.w.d.force) if int(f.w.d.force) > 0 else 3
 	var n := 0
 	var on := Supply.lit(f.w, f.isle)
 	for p: Array in f.posts:

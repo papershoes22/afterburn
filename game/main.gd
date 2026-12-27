@@ -81,23 +81,30 @@ var mouse_t := 0.0
 var mouse_now := Vector2.ZERO      # how far it has moved since the last frame
 var wheel := 0.0                   # ... and its wheel
 static var hovering := false      # both sticks are a hovering jump jet's (key)
+static var above := false         # ... or it is flown in the overhead view: then the left stick points where to go
 var how_was := ""                 # what the sticks meant a moment ago (Game.grip),
 var calm_l := true                # and whether he has let go of them since
 var calm_r := true
+var calm_t := true                # (the triggers, where they are the lever: HELICOPTER LIFT)
+var stale := {}                   # keys he still holds from the hover, or from another seat (_stale_keys)
+var stood := ""                   # which of those it was a moment ago
+var chose := false                # the button that has closed a page is still down: it must not fire or roll as well
 var foot := 0.0                   # the rudder pedals: keys are all or nothing, feet are not
 var here := true                  # our window is the one he is looking at
 var held_for := {}                # buttons with two jobs (_tap_or_hold): how long they have been down
 
 
 static func key(what: String) -> String:
-	if Snd.both() or hovering:                        # a helicopter with both sticks, or something that stands on its engine
-		var its := {"head": "DPAD DOWN, R STICK", "boost": "L STICK UP", "less": "L STICK DOWN", "power": "L STICK UP DOWN", "rudder": "L STICK < >", "bank": "R STICK < >",
+	if Snd.both() or hovering and by_pad:             # a helicopter with both sticks, or something that stands on its engine
+		var its := {"head": "DPAD DOWN + R", "boost": "L STICK UP", "less": "L STICK DOWN", "power": "L STICK UP/DN", "rudder": "L STICK < >", "bank": "R STICK < >",
 			"climb": "R STICK BACK", "dive": "R STICK AWAY", "steer": "RIGHT STICK", "seat": "DPAD UP", "brake": "L1"}
 		if Snd.opt.pull:
 			its.merge({"boost": "R2", "less": "L2", "power": "R2  L2", "fire": "R1", "zoom": "L1", "rocket": "Y", "view": "R3", "brake": "L3"}, true)
 		if hovering:
 			its.seat = "L3"
 			its.head = "B + R STICK"
+		elif above:
+			its.steer = "LEFT STICK"
 		if its.has(what):
 			return its[what]
 	if what == "head":
@@ -114,7 +121,7 @@ static func key(what: String) -> String:
 	if what == "steer":
 		return "LEFT STICK" if by_pad else "ARROWS"
 	if what == "flaps":
-		return "DPAD UP DOWN" if by_pad else "F  R"
+		return "DPAD UP DOWN" if by_pad else "R  F"      # (closer, further)
 	if what == "rudder":
 		return "R3, R STICK" if by_pad else "Q  E"
 	if what == "power":
@@ -247,7 +254,9 @@ func _keep_up(dt: float) -> void:
 	if coarse >= int(Look.of(Look.COARSER)) or sv.size.y < 300:
 		return
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(sv.get_viewport_rid())
-	slow_t = maxf(slow_t + (dt * (clampf(ms / 11.5, 1.0, 3.0) if Look.level == 2 else 1.0) if ms > 11.5 else -dt * 1.5), 0.0)
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var most := maxf(11.5, 850.0 / (hz if hz > 0.0 else 60.0))      # (a screen with 60 pictures a second leaves it more time than a Deck's with 90)
+	slow_t = maxf(slow_t + (dt * (clampf(ms / most, 1.0, 3.0) if Look.level == 2 else 1.0) if ms > most else -dt * 1.5), 0.0)
 	if slow_t > 4.0:
 		coarse += 1
 		slow_t = 0.0
@@ -327,6 +336,10 @@ func fly(which: int) -> void:
 	go(func() -> void:
 		use_given = not (bot != null and args.has("--bot"))
 		fresh()
+		if coarse > 0:                                # (one hard moment is not the whole evening: each flight starts a step finer)
+			coarse -= 1
+			slow_t = 0.0
+			_fit()
 		game.begin(which)
 		screens.off()
 		paused = false
@@ -403,9 +416,15 @@ func next_day(order: Dictionary, how: Dictionary) -> Array:
 		Cover.settle(isles, hit)
 	var told := isles.after(order, how)
 	for i in Isles.MANY:                              # (guns may be gone, islands may have changed hands)
-		if isles.d.isles[i].has("ground"):
-			isles.d.isles[i].ground = Cover.worth(isles, i) if isles.ours(i) else 0.0
+		isles.d.isles[i]["ground"] = Cover.worth(isles, i) if isles.ours(i) else 0.0
 	return told
+
+
+## A war from before that was counted: how well his guns stand is worked out when the map is opened, not only when he looks at that island.
+func count_ground() -> void:
+	for i in Isles.MANY:
+		if not isles.d.isles[i].has("ground"):
+			isles.d.isles[i]["ground"] = Cover.worth(isles, i) if isles.ours(i) else 0.0
 
 
 ## Another island war, on other islands.
@@ -527,8 +546,24 @@ func held() -> Vector2:
 
 
 func _keys() -> Vector2:
-	var d := Vector2(Press.axis("left", "right"), Press.axis("down", "up")) if screens.up else Vector2(Press.axis("fly_left", "fly_right"), Press.axis("fly_down", "fly_up"))
-	return d.limit_length(1.0)
+	if screens.up:
+		return Vector2(Press.axis("left", "right"), Press.axis("down", "up")).limit_length(1.0)
+	var on := func(a: String) -> float: return Press.strength(a) if not stale.has(a) else 0.0
+	return Vector2(on.call("fly_right") - on.call("fly_left"), on.call("fly_up") - on.call("fly_down")).limit_length(1.0)
+
+
+## By keyboard, too, a key means something else as soon as it stands on its engine or he sits at a gun: what is down at that moment counts for nothing
+## until it has been let go of once. (Off to the wing SHIFT stays: more engine is what he wants there.)
+func _stale_keys() -> void:
+	var now := "%s %s" % [game.seats.at, game.player.hop_in] if game.state == "fly" else ""
+	if now != stood and now != "" and stood != "" and not by_pad:
+		for a: String in ["fly_up", "fly_down", "fly_left", "fly_right"] + (["boost", "less"] if game.player.hop_in and game.seats.at == "pilot" else []):
+			if Press.on(a):
+				stale[a] = true
+	stood = now
+	for a: String in stale.keys():
+		if not Press.on(a):
+			stale.erase(a)
 
 
 func _right() -> Vector2:
@@ -574,10 +609,32 @@ func _pulled(axis: JoyAxis, a: String) -> float:
 	return pow(v, 1.3)
 
 
-## Back from the hover to the wing: what he still holds counts for nothing until he has let go of it once.
-func _let_go(p: Dictionary) -> void:
+## The sticks have just changed their meaning: into a helicopter's sticks from anything else (the weapon camera, a gunner's seat, the overhead view, the
+## circle), and back from the hover to the wing. Not from them to a gun: there the left stick means the same.
+func _changes(how: String) -> void:
+	var its := ["both", "hover"]
+	if game.state != "fly":
+		how = ""
+	elif how_was != "" and how != how_was:
+		if how in its or how_was == "hover":
+			calm_l = false
+			calm_r = false
+		if Snd.opt.pull and (how in its or how_was in its):      # (the lever, the zoom, the trigger, further away: all on the same two)
+			calm_t = false
+	how_was = how
 	calm_l = calm_l or _raw(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y).length() < 0.2
 	calm_r = calm_r or _raw(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y).length() < 0.2
+	calm_t = calm_t or maxf(_pulled(JOY_AXIS_TRIGGER_RIGHT, "fire"), _pulled(JOY_AXIS_TRIGGER_LEFT, "left_trigger")) < 0.1
+
+
+## What he still holds from before counts for nothing until he has let go of it once.
+func _let_go(p: Dictionary, how: String) -> void:
+	if not calm_t:
+		p.fire = false
+		p.zoom = false
+		if how == "stick":
+			p.more = 0.0
+			p.less = 0.0
 	if not calm_l:
 		p.steer = Vector2.ZERO
 		p.more = 0.0
@@ -595,9 +652,7 @@ func _let_go(p: Dictionary) -> void:
 func _both(p: Dictionary, jet: bool) -> void:
 	var stick := _raw(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 	var other := _raw(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
-	calm_l = calm_l or stick.length() < 0.2           # (what he still holds from flying means something else here: let go once)
-	calm_r = calm_r or other.length() < 0.2
-	if not calm_l:
+	if not calm_l:                                    # (what he still holds from flying means something else here: let go once)
 		stick = Vector2.ZERO
 	if not calm_r:
 		other = Vector2.ZERO
@@ -608,18 +663,23 @@ func _both(p: Dictionary, jet: bool) -> void:
 	p.more = maxf(l.y, 0.0)
 	p.less = maxf(-l.y, 0.0)
 	if Snd.opt.pull:
-		p.more = _pulled(JOY_AXIS_TRIGGER_RIGHT, "fire")
-		p.less = _pulled(JOY_AXIS_TRIGGER_LEFT, "left_trigger")
-		p.fire = Press.on("rocket")
-		p.zoom = Press.on("left_bumper")
-		p.brake = Press.on("seat") and not jet
-		p.rocket = Press.hit("view")
-		p.release = jet and Press.on("view")
+		p.more = _pulled(JOY_AXIS_TRIGGER_RIGHT, "fire") if calm_t else 0.0
+		p.less = _pulled(JOY_AXIS_TRIGGER_LEFT, "left_trigger") if calm_t else 0.0
 	p.rudder = l.x
 	foot = l.x
 	var looks := (Press.on("flap_down") if not jet else Press.on("look")) and not game.spy.on      # the right stick turns his head instead
 	p.head = _right() if looks else Vector2.ZERO
 	p.steer = Vector2(r.x, -r.y) if not looks and not game.spy.on else Vector2.ZERO
+
+
+## ... and the buttons that go with them.
+func _buttons(p: Dictionary, jet: bool) -> void:
+	if Snd.opt.pull:
+		p.fire = Press.on("rocket")
+		p.zoom = Press.on("left_bumper")
+		p.brake = Press.on("seat") and not jet
+		p.rocket = Press.hit("view")
+		p.release = jet and Press.on("view")
 	if game.spy.on or jet:
 		return
 	p.flaps = 0
@@ -666,6 +726,7 @@ func _process(dt: float) -> void:
 	var hand := _left()
 	Press.pad_t = 0.0 if hand.length() > 0.02 or _right().length() > 0.02 else Press.pad_t + dt
 	_pointer()
+	_stale_keys()
 	var keys := _keys()
 	var s := hand if hand.length() > keys.length() else keys
 	stick_rep -= dt
@@ -675,6 +736,7 @@ func _process(dt: float) -> void:
 			step = Vector2i(0, -int(signf(s.y))) if absf(s.y) > absf(s.x) else Vector2i(int(signf(s.x)), 0)
 			stick_rep = 0.34 if stick_was.length() <= 0.55 else 0.13
 	stick_was = s
+	chose = screens.up or chose and Press.on("ok")
 	if screens.up:
 		var shut: bool = screens.page == "map" and (Press.hit("map") or Press.hit("gear_or_map"))
 		screens.tick(dt, step, Press.hit("ok"), shut or Press.hit("no") or (paused and Press.hit("pause")))
@@ -682,7 +744,7 @@ func _process(dt: float) -> void:
 	elif Press.hit("pause") and game.state != "demo" and fade < 0.5 and not (game.sortie == Sorties.ISLE and game.state in ["won", "lost"]):      # (what has happened in the war has happened: no LEAVE now)
 		pause(true)
 	var back := _tap_or_hold("gear_or_map", dt)
-	var eyes := _tap_or_hold("view" if not Snd.opt.pull or not game.grip() in ["both", "hover"] else "stick", dt)
+	var eyes := _tap_or_hold("stick" if Snd.opt.pull and (game.has_both() or game.hovers()) else "view", dt)
 	if (back == 2 or Press.hit("map")) and not screens.up and not paused and game.state == "fly" and fade < 0.5:
 		look_at_map()
 	if not paused:
@@ -690,8 +752,8 @@ func _process(dt: float) -> void:
 		var live := not screens.up
 		for a: String in ["fire", "brake", "look", "zoom"]:
 			p[a] = live and Press.on(a)
-		p.more = Press.strength("boost") if live else 0.0
-		p.less = Press.strength("less") if live else 0.0
+		p.more = Press.strength("boost") if live and not stale.has("boost") else 0.0
+		p.less = Press.strength("less") if live and not stale.has("less") else 0.0
 		var trigger := Press.strength("left_trigger") if live else 0.0
 		var bumper := live and Press.on("left_bumper")
 		var how := game.grip()
@@ -714,7 +776,7 @@ func _process(dt: float) -> void:
 				hand.x = signf(hand.x) * clampf((absf(hand.x) - slack) / (1.0 - slack), 0.0, 1.0)
 				hand.y = 0.0
 				s = hand if hand.length() > keys.length() else keys
-		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and game.view != "top" and not game.trident.has() else s
+		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and (how == "gun" or not game.from_above()) and not game.trident.has() else s      # (whoever sits at a gun turns it back)
 		p.aim = _right() if live else Vector2.ZERO
 		p.aim = (p.aim as Vector2).normalized() * pow((p.aim as Vector2).length(), 1.7)
 		p.aim_mouse = mouse_now if live else Vector2.ZERO
@@ -733,19 +795,27 @@ func _process(dt: float) -> void:
 			game.spy.toggle()
 		p.flaps = (int(Press.hit("flap_down")) - int(Press.hit("flap_up"))) if live else 0
 		p.release = live and Press.on("rocket")
+		if chose:                                     # (A is RESUME and the barrel roll, SPACE is RESUME and a bomb)
+			p.rocket = false
+			p.roll = false
+			p.release = false
 		p.head = _head(dt) if live else Vector2.ZERO
 		p.rudder = foot if live else 0.0
-		if (how == "hover") != (how_was == "hover"):   # the sticks have just changed their meaning
-			calm_l = false
-			calm_r = false
-		how_was = how
+		_changes(how)
 		hovering = how == "hover"
+		above = game.from_above()
 		if live and how in ["both", "hover"]:
 			_both(p, how == "hover")
-		elif not (calm_l and calm_r):
-			_let_go(p)
-		if live and Press.hit("stick") and game.state == "fly" and not how in ["both", "hover"]:
-			if how == "point":
+			_buttons(p, how == "hover")
+		else:
+			if not (calm_l and calm_r and calm_t):
+				_let_go(p, how)
+			if live and game.has_both():
+				_buttons(p, false)
+		if live and Press.hit("stick") and game.state == "fly" and not how in ["both", "hover"] and not game.has_both():
+			if Snd.opt.pull and game.stands_by_pad():      # (that button has brought him into this view: it takes him on)
+				p.view = true
+			elif how == "point":
 				game.aim.look_at_dir(-game.player.att.z)      # the circle back on the nose
 				Snd.play("tick", -6.0)
 			elif how == "gun":

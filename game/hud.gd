@@ -389,7 +389,7 @@ func _front() -> void:
 		elif g.skip_t > 0.05:
 			Pix.bar(c, Vector2(w * 0.5 - 50, h * 0.36 + 13), 20, g.skip_t / 1.1, Pix.GOLD)
 			Pix.text(c, Vector2(w * 0.5, h * 0.36), "SKIPPING THE LANDING", Pix.GOLD, 1, 1)
-		elif k < 0.5 or g.player.wheels:
+		elif (k < 0.5 or g.player.wheels) and not g.choice.takes_look():
 			Pix.text(c, Vector2(w * 0.5, h - 14), "HOLD %s TO SKIP THE LANDING" % Main.key("look"), Color(Pix.DIM, 0.9), 1, 1)
 	elif g.service > 0.0:
 		Pix.text(c, Vector2(w * 0.5, h * 0.36), "REPAIRING AND RELOADING", Pix.GREEN, 1, 1)
@@ -457,7 +457,7 @@ func _corner(c: Control, w: float) -> void:
 					n += 1
 		if n > 0:
 			Pix.text(c, Vector2(right, 25), "%d %s" % [n, "LEFT" if g.goal_spare == 0 else ("MORE HITS" if n > 1 else "MORE HIT")], Pix.DIM, 1, 2)
-		elif g.goal_of == "trip" and g.state == "fly" and not g.beach.hushed:      # small and out of the way: it stays for the whole flight
+		elif g.goal_of == "trip" and g.state == "fly" and not g.beach.hushed and not g.choice.takes_look():      # small and out of the way: it stays for the whole flight
 			Pix.text(c, Vector2(right, 25), "HOLD %s: SKIP" % Main.key("look"), Pix.DIM, 1, 2)
 	if g.strike.clock_left >= 0.0:
 		var secs := int(ceilf(g.strike.clock_left))
@@ -876,15 +876,16 @@ func _throttle(c: Control, at: Vector2) -> void:
 	c.draw_rect(Rect2(at, Vector2(roundf(20.0 * minf(p.rpm, 1.0)), 5)), Color(col, 0.55))
 	if p.boost:
 		c.draw_rect(Rect2(at + Vector2(20, 0), Vector2(2, 5)), Pix.FIRE)
-	c.draw_rect(Rect2(at + Vector2(roundf(20.0 * p.lever), -1), Vector2(1, 7)), Color.WHITE)
-	Pix.text(c, at + Vector2(45, -1), _power_word(), col if p.lever > 0.0 else Pix.DIM, 1, 2)
+	var lever := p.lever if p.hop != 1 or p.wheels else p.rpm      # (in the hover a computer has it)
+	c.draw_rect(Rect2(at + Vector2(roundf(20.0 * lever), -1), Vector2(1, 7)), Color.WHITE)
+	Pix.text(c, at + Vector2(45, -1), _power_word(), col if lever > 0.0 else Pix.DIM, 1, 2)
 
 
 func _power_word() -> String:
 	var p := g.player
 	if p.lever > 1.0:
 		return "AB"
-	return "%d%%" % int(roundf(p.lever * 100.0))
+	return "%d%%" % int(roundf((p.lever if p.hop != 1 or p.wheels else p.rpm) * 100.0))
 
 
 ## What is out, down or set by hand: [text, colour]. Nothing at all when everything is put away.
@@ -907,7 +908,7 @@ func levers() -> Array:
 			out.append(["BLADES %d%%" % int(p.spun * 100.0), Pix.GOLD])
 		if p.rotor.steady and p.guided:
 			out.append(["HOLDS STILL" if p.rotor.keep == 0.0 else "HOLDS %d KM/H" % int(p.rotor.keep * 3.6), Pix.GREEN])
-		if p.brake:
+		if p.brake and (not p.bare or p.wheels):      # (full real: nothing up there stops it but he)
 			out.append(["STOPS", Pix.FIRE])
 		return out
 	elif g.hands.flaps_gone:
@@ -1670,7 +1671,7 @@ func _glide(c: Control, h: float) -> void:
 			col = Pix.RED
 		var least := p.stall_speed()
 		if g.hands.wheels_gone:
-			say = "NO WHEELS LEFT.  HOLD %s TO SKIP" % Main.key("look")
+			say = "NO WHEELS LEFT." + ("  HOLD %s TO SKIP" % Main.key("look") if not g.choice.takes_look() else "")
 			col = Pix.RED
 		elif not p.gear_out and glides and out > 2200.0:
 			pass
@@ -1793,7 +1794,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"gunship": "%s: AIM  %s: FIRE  %s: OTHER GUN" % [Main.key("aim"), Main.key("fire"), Main.key("guns")],
 		"tail": "%s: AIM  %s: FIRE.  LEAD THEM: THE GOLD RING" % [Main.key("aim"), Main.key("fire")],
 		"lift": ("HOLD %s: UP" % Main.key("boost")) if not Snd.easy() else "HOLD %s: OFF THE GROUND AND FORWARD" % Main.key("boost"),
-		"blades": ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")]) if Snd.easy() else ("%s: UP  %s: DOWN.  LET GO: IT KEEPS ITS HEIGHT" % [Main.key("boost"), Main.key("less")] if not g.player.bare else "%s %s: THE BLADES.  RIGHT STICK: PEDALS" % [Main.key("boost"), Main.key("less")]),
+		"blades": ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")]) if Snd.easy() else ("%s: UP  %s: DOWN.  LET GO: IT KEEPS ITS HEIGHT" % [Main.key("boost"), Main.key("less")] if not g.player.bare else "%s %s: THE BLADES.  %s: PEDALS" % [Main.key("boost"), Main.key("less"), "RIGHT STICK" if Main.by_pad else Main.key("rudder")]),
 		"bothup": "%s: UP, DOWN.  RIGHT STICK AWAY: FORWARD" % ("LEFT STICK" if not Snd.opt.pull else "R2  L2"),
 		"bothtail": "LEFT STICK < >: THE TAIL.  RIGHT STICK < >: LEAN",
 		"bothstop": "HOLD %s: IT STOPS AND STANDS" % Main.key("brake") + (".  MORE HELP: PAUSE, OPTIONS" if int(Snd.opt.heli) == 0 else ".  NO HELP: PAUSE, OPTIONS"),
@@ -1813,7 +1814,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"smalljets": "NO AIR LEFT.  %s: THE SMALL JETS TURN YOU" % (Main.key("aim") if Snd.aims() else Main.key("steer")),
 		"rudder": "PRESS THE RIGHT STICK IN: IT WORKS THE RUDDER",
 		"hop": "%s: HOVER.  %s: FLY ON" % [Main.key("flap_down"), Main.key("flap_up")],
-		"hopin": (("L STICK: UP, DOWN, TURN.  R STICK: MOVE" if not Snd.opt.pull else "R2 L2: UP, DOWN.  L STICK: TURN.  R: MOVE")) if g.hovers() else "%s: UP  %s: DOWN.  LET GO: IT STANDS" % [Main.key("boost"), Main.key("less")],
+		"hopin": (("L STICK: UP, DOWN, TURN.  R STICK: MOVE" if not Snd.opt.pull else "R2 L2: UP, DOWN.  L STICK: TURN.  R: MOVE")) if g.hovers() else ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")] if Snd.easy() else "%s: UP  %s: DOWN.  LET GO: IT STANDS" % [Main.key("boost"), Main.key("less")]),
 		"jump": ("%s: NOZZLES DOWN.  HALF THROTTLE: IT HOVERS" if not g.player.pods else "%s: ROTORS UP.  HALF THROTTLE: IT HOVERS") % Main.key("flap_down"),
 		"pull": "%s: PULL UP AND FLY" % Main.key("climb") if not Snd.aims() else "%s: RAISE THE CIRCLE" % Main.key("aim"),
 		"steer": ("%s: POINT.  THE JET FLIES TO THE CIRCLE" % Main.key("aim")) if Snd.aims() else ("%s: STEER" % Main.key("steer")) if Snd.easy() else ("%s: LEFT AND RIGHT ROLL.  THEN PULL: %s" % [Main.key("steer"), Main.key("climb")]),

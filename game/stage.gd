@@ -8,6 +8,7 @@ signal siege_asks(what: Dictionary)      # a wave is beaten: go on? (siege.gd)
 
 const GUN_FAST := 920.0
 const SHEDS := [[134, 90, 26, 28, 20], [134, 20, 26, 28, 20], [134, -50, 26, 28, 20], [128, -150, 13, 20, 12], [128, -186, 7, 7, 39], [136, 170, 8, 28, 15]]      # beside our runway: [east, south, half its size, its height]
+const DAYS_ON: Array[String] = ["dawn", "noon", "afternoon", "sunset", "night", "storm"]      # Endless goes through them
 const VIEWS: Array[String] = ["chase", "cockpit", "top"]
 const BIG_VIEWS: Array[String] = ["chase", "sight", "cockpit", "top"]
 
@@ -625,7 +626,7 @@ func grip() -> String:
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"
-	if Snd.both() and view != "top":
+	if Snd.both() and not from_above():
 		return "both"
 	if hovers():
 		return "hover"
@@ -634,7 +635,22 @@ func grip() -> String:
 
 ## Standing on its engine, and both sticks are a helicopter's.
 func hovers() -> bool:
-	return player.hop_in and Main.by_pad and int(Snd.opt.heli) < 2 and not Snd.easy() and view != "top" and seats.at == "pilot" and not strike.watching and state == "fly"
+	return stands_by_pad() and not from_above()
+
+
+## The same, whatever the view: from above the left stick points where to go, but the buttons stay where they are.
+func stands_by_pad() -> bool:
+	return player.hop_in and Main.by_pad and int(Snd.opt.heli) < 2 and not Snd.easy() and seats.at == "pilot" and not strike.watching and state == "fly"
+
+
+## A helicopter's pilot with both sticks: these are his buttons (Main._buttons), also in the overhead view.
+func has_both() -> bool:
+	return state == "fly" and Snd.both() and not trident.has() and not strike.watching and not seats.gunning()
+
+
+## Is it flown from above now? On its wheels that view is the one from behind (Game._camera), so the sticks are, too.
+func from_above() -> bool:
+	return view == "top" and not player.wheels
 
 
 ## The two that are made for bombing.
