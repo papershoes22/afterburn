@@ -563,7 +563,7 @@ func _way(i: int) -> void:
 		col = Color.WHITE
 	var head := dot(Cover.on_way(way, 10.0))
 	var back := (Vector2(dot(Cover.on_way(way, 420.0))) - head).normalized()
-	for o: Vector2 in [Vector2.ONE, Vector2.ZERO]:
+	for o: Vector2 in [Vector2.ONE, Vector2.ZERO] if _inside(head, 9.0) else []:      # (tilted or from close up the beach may lie beyond the map's edge)
 		var c := Color(0.03, 0.04, 0.07, 0.8) if o == Vector2.ONE else col
 		for s: float in [-0.65, 0.65]:
 			Pix.line(self, head + o, head + o + back.rotated(s) * 8.0, c, 2.0)
