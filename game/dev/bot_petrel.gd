@@ -20,6 +20,9 @@ var hopped := false
 var hop_t := 0.0
 var log_t := 0.0
 var empty := false
+var run_for: Foe
+var run_from := Vector3.ZERO
+var runs := false
 var narrow := false               # land all round: slower, or he can't get round the corners
 
 
@@ -219,27 +222,59 @@ func _hunt(dt: float) -> void:
 	var to: Vector3 = prey.position - k.at
 	to.y = 0.0
 	var far := to.length()
+	if g.lock >= 1.0 and g.mark == prey and far > 500.0 and k.next_t <= 0.0 and (k.away_ones.is_empty() or prey.type in ["hq", "works", "pens", "cruiser", "turbines"]):
+		p.rocket = true
+	elif far < 2300.0 and g.mark != prey and g.player.ahead().angle_to(to) < 0.7 and fmod(g.clock, 0.6) < dt:
+		p.next = true
 	if aside > 0.0:
 		_turn_away()
 		_speed(105.0 if k.wall == INF else 82.0)
 		return
-	var clear_way: float = k._open(k.at, to.normalized(), far)
+	if prey.kind != "sea":                            # something on land: straight in from far out, where the water reaches nearest to it, one shot, and away again
+		if run_for != prey:
+			run_for = prey
+			run_from = _way_in(prey.position)
+			runs = false
+		var start := Vector2(run_from.x - k.at.x, run_from.z - k.at.z).length()
+		runs = runs or start < 500.0 or far > 2500.0 and far < 4500.0 and k._open(k.at, to.normalized(), 1300.0) >= 1300.0 and to.normalized().dot((prey.position - run_from).normalized()) > 0.95
+		if runs and (k.wall < k.v * 9.0 or not k.away_ones.is_empty()):
+			runs = false
+			aside = 9.0
+		elif runs:
+			_steer(to)
+			_speed(90.0)
+		else:
+			_go_to(run_from)
+			_speed(120.0)
+		return
 	if far < 900.0 or k.wall < k.v * 10.5:            # too near to turn on, or the shore: out, and round again
 		aside = 11.0
 		return
-	if far < 4200.0 and clear_way > minf(far - 1200.0, 1500.0) and clear_way > 1000.0:
+	var clear_way: float = k._open(k.at, to.normalized(), far)
+	if far < 4200.0 and clear_way > 1000.0 and clear_way > minf(far - 1200.0, 1500.0):
 		_steer(to)
 		_speed(100.0)
-		var off := g.player.ahead().angle_to(to)
-		if off < 0.22 and far < 1850.0 and g.lock >= 1.0 and g.mark == prey and k.next_t <= 0.0 and (k.away_ones.is_empty() or prey.type in ["hq", "works", "pens", "cruiser", "turbines"]):
-			p.rocket = true
-		elif off < 0.2 and far < 1850.0 and g.mark != prey and fmod(g.clock, 0.6) < dt:
-			p.next = true
 		if far < 1100.0:
 			aside = 9.0
 		return
 	_go_to(prey.position)
 	_speed(120.0)
+
+
+## Where a run at something on land begins: 3.4 km out, in the direction from which the water comes nearest to it.
+func _way_in(at: Vector3) -> Vector3:
+	var best := Vector3.FORWARD
+	var least := INF
+	for i in 32:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 32.0)
+		var from := at + d * 3400.0
+		if not k._wet(from.x, from.z):
+			continue
+		var shore: float = 3400.0 - k._open(from, -d, 3400.0) + k.at.distance_to(from) * 0.05
+		if shore < least:
+			least = shore
+			best = d
+	return at + best * 3400.0
 
 
 func _turn_away() -> void:

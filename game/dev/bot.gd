@@ -97,7 +97,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept", "sat", "lift"]
+	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept", "sat", "lift", "bring"]
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
 	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
 		q["posts"] = []
@@ -112,6 +112,10 @@ func _one_isle(a: PackedStringArray) -> void:
 				q.posts.append([k, 0, 0])
 		q.guns = Supply.strength(war, at)
 		q.fuel = 9
+	if a[1] == "bring":                               # nobody of ours beside it, and eight crates at Haven
+		war.d.links = war.d.links.filter(func(l: Array) -> bool: return not (0 in l and at in l))
+		q.crates = 0
+		war.d.isles[0].crates = 8
 	if o.has("gives"):
 		q["gives"] = o.gives
 	if a[1] in ["escort", "hunt"]:                    # to or from an island beside it that is on the same side

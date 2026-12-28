@@ -385,6 +385,18 @@ func _missiles() -> void:
 	for i in 60 * 14:
 		g.tick(DT)
 	_is("without a lock it takes the first ship it meets", f.hp <= 0.0)
+	for q: Array in [[40.0, 2200.0, "viper", false], [40.0, 2200.0, "gunboat", true], [55.0, 1200.0, "gunboat", false]]:      # its sights: wide, and only for what its missiles are made for
+		_put(125.0)
+		var w := g.spawn(q[2], sea, Vector3.RIGHT)
+		g.lock = 0.0
+		g.mark = null
+		for i in 90:
+			w.position = k.at + Vector3(0, 0, -float(q[1])).rotated(Vector3.UP, deg_to_rad(q[0]))
+			w.kind = Foe.TYPES[q[2]].kind
+			_put_back(125.0)
+			g.choice.locks(DT)
+		_is("%s %d degrees to the side, %d m away: %s" % [q[2], int(q[0]), int(q[1]), "locked" if q[3] else "no lock"], (g.lock >= 1.0) == bool(q[3]))
+		g.drop(w)
 	# who sees it
 	_put(125.0)
 	for q: Array in [["viper", 900.0, false], ["viper", 380.0, true], ["flak", 900.0, false], ["destroyer", 900.0, false], ["destroyer", 500.0, true]]:

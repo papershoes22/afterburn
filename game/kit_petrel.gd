@@ -63,6 +63,12 @@ var auto_n := 0
 var tight := false                # little water round it: slower then, it needs less of it to turn
 
 
+func _init(game: Game) -> void:
+	super(game)
+	wide = 0.70                                       # (it turns like a ferry: its missiles do that for it, 45 degrees to either side)
+	reach = 1.25
+
+
 # ---------------------------------------------------------------- where it can go
 
 static func no_use(about: Dictionary) -> String:
@@ -270,13 +276,16 @@ func _dry_after(x: float) -> float:
 	var way := path
 	var now := spin
 	var most := deg_to_rad(7.5)
+	var sand := 0.0
 	for i in 38:
 		now = lerpf(now, x * most, 0.5)
 		way -= now * 0.8
 		var d := Vector3.FORWARD.rotated(Vector3.UP, way)
 		q += d * v * 0.8
 		var far := minf(18.0 + i * 5.0, 70.0)         # (close to the shore already it still has to find the way that leads off it)
-		if World.land(q.x, q.z) > 0.0 or World.land(q.x + d.z * far, q.z - d.x * far) > 0.0 or World.land(q.x - d.z * far, q.z + d.x * far) > 0.0:
+		var y := World.solid_y(q.x, q.z)
+		sand = sand + 0.8 if y > 0.05 else 0.0
+		if sand > 1.7 or maxf(y, maxf(World.solid_y(q.x + d.z * far, q.z - d.x * far), World.solid_y(q.x - d.z * far, q.z + d.x * far))) > maxf(clear - 1.0, 0.2):      # (a little low sand it rides over)
 			return i * 0.8
 	return 30.0
 

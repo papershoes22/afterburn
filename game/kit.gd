@@ -5,6 +5,8 @@ extends Node3D
 ## THE TRICK is one button for all of them: the one for the seats (L3, N), because none of these planes has a second seat. Tapped and held are two different orders.
 
 var g: Game
+var wide := 1.0                   # its sights lock on to what lies this far off the nose (the cosine of it), if that is more than others can
+var reach := 1.0                  # ... and so many times as far (choice.gd: locks)
 
 
 func _init(game: Game) -> void:
