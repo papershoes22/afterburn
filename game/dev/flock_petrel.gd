@@ -303,7 +303,12 @@ func _from_home() -> void:
 		k.check("and the story goes on (%s)" % g.goal_text, g.goal_text != "TAKE OFF")
 	g.rack = 1.0
 	g.hull = 400.0
-	_put(30.0, it.berth(), false)
+	_put(30.0, it.berth() + it._berth_at(g.field)[1] * 90.0, false)      # (coming in from the sea, its nose to the shore)
+	var sea_way: Vector3 = it._berth_at(g.field)[1]
+	it.yaw = wrapf(atan2(-sea_way.x, -sea_way.z) + PI * 0.95, -PI, PI)
+	it.path = it.yaw
+	it._show(0.0, Vector2.ZERO)
+	g.aim.reset()
 	p.lever = 0.0
 	g.pad.more = 0.0
 	for i in 160:
@@ -316,6 +321,24 @@ func _from_home() -> void:
 	k.put("brake", false)
 	k.check("lying still in its ring it is mended and gets six missiles (%.0f, hull %d, %.1f m/s)" % [g.rack, int(g.hull), it.v], g.rack > 5.5 and g.hull > 899.0)
 	await k.shot("petrel_home")
+	var off := func() -> float: return absf(wrapf(atan2(-sea_way.x, -sea_way.z) - it.yaw, -PI, PI))
+	for i in 160:
+		await k.wait(0.1)
+		if off.call() < 0.08:
+			break
+	k.check("a tug turns it to the open sea (%.0f deg off)" % rad_to_deg(off.call()), off.call() < 0.08 and it._home())
+	await k.shot("petrel_tug")
+	if k.pad:
+		k.lean("up", true)
+	else:
+		k.put("boost", true)
+	var t := 0.0
+	while not it.up and g.state == "fly" and t < 60.0:
+		await k.wait(0.25)
+		t += 0.25
+	k.check("... and from there it starts again (%.0f s, %s)" % [t, g.state], it.up and g.state == "fly")
+	k.lean("up", false)
+	k.put("boost", false)
 
 
 func _wins() -> void:

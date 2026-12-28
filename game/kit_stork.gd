@@ -570,7 +570,7 @@ func draw(c: Control, w: float, h: float) -> void:
 		if q.z > 0.0 and q.y < h * (0.76 if hud.k > 0.5 else 0.97):
 			c.draw_rect(Rect2(Vector2(q.x, q.y).round(), Vector2.ONE * (2.0 if good else 1.0)), col)
 	var m := hud._see(at)
-	var low := h * (0.74 if hud.k > 0.5 else 0.95)
+	var low := h * (0.74 if hud.k > 0.5 else 0.95) - (20.0 if hud.k <= 0.5 and g.hint_t > 0.0 and g.hint != "" else 0.0)      # (a tip needs the lowest line, and he both of them)
 	var say := "%.0f S" % float(spot[1]) if good else ("WATER" if spot[2] and why == "" else why)
 	if m.z > 0.0 and m.y < low and m.x > 20.0 and m.x < w - 40.0:
 		Pix.text(c, Vector2(m.x, m.y + 8.0).round(), say, col if why == "" else Pix.GOLD, 1, 1)

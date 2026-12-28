@@ -931,7 +931,7 @@ func _land(g: Game, dt: float) -> void:
 	if d < 700.0:                                     # over the last trees: by how fast we sink
 		var high := me.position.y - me.leg - g.field.y - 0.8
 		var path := maxf(d + 60.0, 0.0) * 0.0612
-		var sink := clampf(5.0 + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
+		var sink := clampf(minf(5.0, me.speed * 0.0612) + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
 		dir = Vector3(goal.x - me.position.x, 0, goal.z - me.position.z).normalized() + Vector3.UP * (me.aoa * 0.97 - sink / maxf(me.speed, 50.0))
 	_to(g, dir, 4.0)
 	if d < -700.0 or (d < 900.0 and absf(x) > 90.0):            # missed it: round again

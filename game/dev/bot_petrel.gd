@@ -12,6 +12,7 @@ var p: Dictionary
 var k: Kit
 var grid: AStarGrid2D
 var corner := Vector2.ZERO
+var joined := {}
 var way: PackedVector2Array = []
 var way_t := 0.0
 var prey: Foe
@@ -25,6 +26,8 @@ var run_from := Vector3.ZERO
 var runs := false
 var heed_t := 0.0
 var stops := false
+var turned := 0.0                 # how far round he has gone lately
+var straight := 0.0
 var follows := false              # it can fly the way he has looked for
 var follow_t := 0.0
 var heed_x := INF                 # what he has to do instead of what he wants (INF: nothing)
@@ -48,9 +51,15 @@ func play(game: Game, dt: float) -> bool:
 	if b.o.has("log") and log_t <= 0.0:
 		log_t = 4.0
 		print("AB  t%4d %3d km/h %4.1f m %s | missiles %d hull %d seen by %d | %s | wall %s | %s" % [int(b.clock), int(k.v * 3.6), k.clear, "up" if k.up else "in the water", int(g.rack), int(g.hull), g.veil.watched,
-			"%s %d m" % [prey.type, int(prey.position.distance_to(k.at))] if is_instance_valid(prey) else "nobody", "%d" % int(k.wall) if k.wall < INF else "none", g.goal_text])
+			"%s %d m" % [prey.type, int(prey.position.distance_to(k.at))] if is_instance_valid(prey) else "nobody", "%d" % int(k.wall) if k.wall < INF else "none", g.goal_text],
+			"| at %d %d, %s" % [int(k.at.x - g.field.x), int(k.at.z - g.field.z), "on the way" if follows else ("as he wants" if heed_x == INF else "has to turn %.1f" % heed_x)])
 	way_t -= dt
 	aside -= dt
+	straight -= dt
+	turned = turned * exp(-dt / 150.0) + float(k.spin) * dt if k.up else 0.0
+	if absf(turned) > PI * 1.7:                       # (what he goes for lies inside the circle he turns in: round and round it for ever. A bit straight on, then he can reach it)
+		turned = 0.0
+		straight = 10.0
 	if g.rack < 1.0 and not empty:
 		empty = true
 		print("AB %6.1f no missiles left, going home" % g.clock)
@@ -99,6 +108,33 @@ func _map() -> void:
 				var q := c + Vector2i(x, y)
 				if grid.is_in_boundsv(q) and not dry.has(q):
 					grid.set_point_weight_scale(q, maxf(grid.get_point_weight_scale(q), 9.0 - maxi(absi(x), absi(y)) * 2.0))
+	joined.clear()                                    # the water he is on, and no pond beside it (one lay next to his place at home, and there was no way into it)
+	var here := _index(k.at)
+	var ponds := {}
+	for r in 16:
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var c := here + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) != r or not grid.is_in_boundsv(c) or grid.is_point_solid(c) or ponds.has(c):
+					continue
+				joined = _all_joined(c)
+				if joined.size() > 2000:
+					return
+				ponds.merge(joined)
+	joined.clear()
+
+
+func _all_joined(from: Vector2i) -> Dictionary:
+	var all := {from: true}
+	var next: Array[Vector2i] = [from]
+	while not next.is_empty():
+		var c: Vector2i = next.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var q := c + d
+			if grid.is_in_boundsv(q) and not all.has(q) and not grid.is_point_solid(q):
+				all[q] = true
+				next.append(q)
+	return all
 
 
 ## A water cell as near as it gets to there, on our side of it.
@@ -109,7 +145,7 @@ func _beside(to: Vector3) -> Vector2i:
 	for x in range(-12, 13):
 		for y in range(-12, 13):
 			var q := c + Vector2i(x, y)
-			if grid.is_in_boundsv(q) and not grid.is_point_solid(q):
+			if grid.is_in_boundsv(q) and not grid.is_point_solid(q) and (joined.is_empty() or joined.has(q)):
 				var at := grid.get_point_position(q)
 				var d := at.distance_to(Vector2(to.x, to.z)) + at.distance_to(Vector2(k.at.x, k.at.z)) * 0.05
 				if d < least:
@@ -135,6 +171,10 @@ func _go_to(to: Vector3) -> float:
 	else:
 		follows = false
 	var f := Vector3.FORWARD.rotated(Vector3.UP, k.path)
+	if straight > 0.0:
+		follows = false
+		_steer(f)
+		return far
 	narrow = [-0.7, 0.0, 0.7].any(func(a: float) -> bool: return k._open(k.at, f.rotated(Vector3.UP, a), 1300.0) < 1250.0)
 	_steer(aim - k.at, 0.0, follows)
 	return far
@@ -176,8 +216,21 @@ func _can_follow() -> bool:
 	return true
 
 
-## What he may turn: as near as it gets to what he wants and still leaves him a way out for the next half minute. (Looking only at what lies ahead he got into bays he
-## could not turn round in.)
+## How long he stays on the water if he turns like this for four seconds. A whole circle after it, to one side or the other, is as good as for ever: a channel that ends
+## half a minute further on is not, and he flew into one.
+func _room_after(x: float) -> float:
+	var bump := _rams(x)
+	if bump < INF:
+		return bump
+	var a: Array = k._run_on(k.at, k.path, k.spin, x, 4.0, 0.0)
+	if float(a[0]) >= 4.0:
+		for round_to: float in [1.0, -1.0]:
+			if float(k._run_on(a[1], a[2], a[3], round_to, 48.0, 4.0)[0]) >= 48.0:
+				return 100.0
+	return k._way_out(x)
+
+
+## What he may turn: as near as it gets to what he wants and still leaves him a way out. (Looking only at what lies ahead he got into bays he could not turn round in.)
 func _heed(want: float) -> float:
 	heed_t -= 1.0
 	if heed_t > 0.0:
@@ -188,11 +241,11 @@ func _heed(want: float) -> float:
 	var best := want
 	var most := -1.0
 	for x: float in ways:
-		var secs: float = k._way_out(x)
+		var secs: float = _room_after(x) + (2.0 if x == heed_x else 0.0)      # (rather what he is doing already: left, right and left again is straight on)
 		if secs > most + 0.5:
 			most = secs
 			best = x
-		if most > 26.0:                               # (less is not enough for half a circle)
+		if most >= 100.0:
 			break
 	heed_x = INF if best == want else best
 	return best
@@ -201,10 +254,12 @@ func _heed(want: float) -> float:
 ## Which way, with whatever he steers by. y: up.
 func _steer(to: Vector3, y := 0.0, sure := false) -> void:
 	var dir := Vector3(to.x, 0, to.z).normalized()
-	if sure:                                          # (he has looked where it leads)
+	var want := 0.0
+	if k.up:
+		want = clampf(wrapf(k.yaw - atan2(-dir.x, -dir.z), -PI, PI) * 2.6 - k.spin * 1.6, -1.0, 1.0)
+	if not k.up or (sure or stops) and _rams(want) == INF:      # (he has looked where it leads)
 		heed_x = INF
-	elif k.up and not stops:
-		var want := clampf(wrapf(k.yaw - atan2(-dir.x, -dir.z), -PI, PI) * 2.6 - k.spin * 1.6, -1.0, 1.0)
+	else:
 		var may := _heed(want)
 		if may != want:
 			dir = Vector3.FORWARD.rotated(Vector3.UP, k.yaw - may * 1.2)      # (well to the side: by the circle he only gets a turn as sharp as the circle is far off)
@@ -224,7 +279,7 @@ func _speed(want: float) -> void:
 		want = 66.0
 	if Snd.easy():
 		p.more = 1.0 if k.v < want - 2.0 else 0.0
-		p.brake = k.v > want + 6.0
+		p.brake = k.v > want + (6.0 if want > 20.0 else 1.5)
 		return
 	var to := clampf(pow(want / 153.0, 2.0) + (want - k.v) * 0.06, 0.0, 1.0) if want > 60.0 else (0.0 if want < 1.0 or k.v > want else 0.45)
 	p.more = clampf((to - g.player.lever) * 9.0, 0.0, 1.0)
@@ -234,15 +289,23 @@ func _speed(want: float) -> void:
 
 # ---------------------------------------------------------------- what he does
 
+## Home like to a runway: first to the outer end of the open water before his place, then straight in. Anywhere in its ring is good enough.
 func _home() -> void:
 	var to: Vector3 = k.berth()
+	var out: Vector3 = to + k._berth_at(g.field)[1] * 1800.0
 	var off: Vector3 = (to - k.at) * Vector3(1, 0, 1)
-	stops = off.length() < 2600.0 and k._open(k.at, off.normalized(), off.length()) >= off.length() - 60.0      # (straight to the place where he stops: no way out needed)
-	var far := _go_to(to)
-	if far < 150.0 and k.v < 14.0 or k._home() and k.v < 3.0:
-		_speed(0.0)
-		return
-	_speed(clampf(sqrt(maxf(far - 90.0, 0.0) * 5.0), 9.0, 125.0) if k.up or far < 1500.0 else 125.0)
+	var far := off.length()
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, k.path)
+	stops = far < 380.0 or far < 2700.0 and ahead.angle_to(off) < 0.6 and k._open(k.at, off.normalized(), far) >= far - 60.0
+	if stops:                                         # (straight to the place where he stops: no way out needed)
+		_steer(off if far > 150.0 else ahead)
+		_speed(0.0 if far < 380.0 else clampf(sqrt((far - 300.0) * 4.4), 7.0, 120.0))
+	elif Vector2(out.x - k.at.x, out.z - k.at.z).length() < 700.0:
+		_steer(off)
+		_speed(66.0)
+	else:
+		_go_to(out)
+		_speed(105.0)
 
 
 func _pick() -> Foe:
@@ -268,14 +331,10 @@ func _hunt(dt: float) -> void:
 	narrow = false
 	stops = false
 	if not k.up:                                      # the way with the most water before him, and everything the engines have
-		var out := Vector3.FORWARD.rotated(Vector3.UP, k.yaw)
-		if k._home():
-			out = (k.berth() + k._berth_at(g.field)[1] * 4000.0 - k.at).normalized()
-		_steer(out)
-		if absf(wrapf(k.yaw - atan2(-out.x, -out.z), -PI, PI)) > 0.35:      # (he lies with his nose to the shore: round first, slowly)
-			_speed(6.0)
-			p.brake = k.v > 9.0
+		if k._home() and k.v < 1.5 and k.tow_to != INF and absf(wrapf(k.tow_to - k.yaw, -PI, PI)) > 0.06:      # (the tug is still at it)
+			_speed(0.0)
 			return
+		_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
 		p.more = 1.0
 		p.less = 0.0
 		return
@@ -288,9 +347,6 @@ func _hunt(dt: float) -> void:
 		_speed(150.0)
 		return
 	prey = _pick()
-	if _round_ships():
-		_speed(105.0)
-		return
 	if g.goal_of == "trip" or prey == null:
 		var to := g.middle if g.beach.on == "" else g.beach.off(900.0)
 		if g.goal_of != "trip" and Vector2(to.x - k.at.x, to.z - k.at.z).length() < 1900.0:
@@ -362,14 +418,20 @@ func _turn_away() -> void:
 	_steer(k.at - prey.position if is_instance_valid(prey) else Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
 
 
-## Somebody's ship right in the way: past it.
-func _round_ships() -> bool:
-	for f in g.foes:
-		if f.kind == "sea" and f.alive() and not f.shut:
-			var to: Vector3 = f.position - k.at
-			to.y = 0.0
-			var off := g.player.ahead().signed_angle_to(to, Vector3.UP)
-			if to.length() < 750.0 and absf(off) < 0.30:
-				_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw - (1.0 if off > 0.0 else -1.0) * 0.8))
-				return true
-	return false
+## So many seconds until it runs into somebody's ship if he turns like this (INF: not in the next five; further ahead he need not care, and beside a convoy he would never get to shoot).
+func _rams(x: float) -> float:
+	var ships := g.foes.filter(func(f: Foe) -> bool: return f.kind == "sea" and f.alive() and not f.shut and f.position.distance_squared_to(k.at) < 6.4e5)
+	if ships.is_empty():
+		return INF
+	var q := k.at as Vector3
+	var path: float = k.path
+	var turn: float = k.spin
+	for n in range(1, 11):
+		turn = lerpf(turn, x * deg_to_rad(8.0), 0.35)
+		path -= turn * 0.5
+		q += Vector3.FORWARD.rotated(Vector3.UP, path) * float(k.v) * 0.5
+		for f: Foe in ships:
+			var there := f.position + f.vel * n * 0.5
+			if Vector2(there.x - q.x, there.z - q.z).length() < 80.0:
+				return n * 0.5
+	return INF

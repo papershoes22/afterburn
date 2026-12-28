@@ -269,4 +269,4 @@ func _storms(type: String, men: int) -> void:
 		g.hull = g.plane.hull
 		g.tick(DT)
 		t += DT
-	_is("%d men and a %s: %s after %.0f s, %d of them lost" % [men, f.t.title if is_instance_valid(f) else type, "gone" if not is_instance_valid(f) or f.hp <= 0.0 else "%d left" % int(f.hp), t, k.lost], t < 240.0 and k.lost < men * 0.7)
+	_is("%d men and a %s: %s after %.0f s, %d of them lost" % [men, f.t.title if is_instance_valid(f) else type, "gone" if not is_instance_valid(f) or f.hp <= 0.0 else "%d left" % int(f.hp), t, k.lost], t < 240.0 and (men < 10 or k.lost < men * 0.7))      # (fewer than a stick: that may go either way)

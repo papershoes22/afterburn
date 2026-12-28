@@ -66,6 +66,8 @@ var auto_best := 0.0              # ... the best of the turns it has looked at s
 var auto_most := 0.0
 var runs_out := INF               # for how many seconds the autopilot still has water, if it knows no way out (INF: it does)
 var yours := false                # it has given him back the wheel, and he still holds the button for the camera
+var tows := 0.0                   # how fast the tug turns it (radians a second), and where to (INF: no tug)
+var tow_to := INF
 var tight := false                # little water round it: slower then, it needs less of it to turn
 
 
@@ -199,6 +201,7 @@ func flies(dt: float) -> bool:
 	at = p.position                                   # (a storm may have pushed it)
 	var hand := _hand()
 	_ride(dt, hand, _power(), p.brake)
+	_tug(dt)
 	_show(dt, hand)
 	if up:
 		p.air_t += dt
@@ -206,6 +209,30 @@ func flies(dt: float) -> bool:
 		p.air_t = 0.0
 	p.wheels = not up and absf(v) < 4.0 and _home()
 	return true
+
+
+## Lying still at home it has its nose to the shore, and there is no room to turn a ship. A tug brings it round to the open water, and lets go as soon as he wants his engines.
+func _tug(dt: float) -> void:
+	var p := g.player
+	var asks: bool = p.lever > 0.12 if p.by_lever else p.push > 0.0
+	if up or absf(v) > 1.5 or asks or not _home():
+		tows = 0.0
+		tow_to = INF
+		return
+	if tow_to == INF:
+		var way: Vector3 = _berth_at(g.field)[1]
+		var room := room_near(at, way)
+		if (room[0] as Vector3).distance_to(Vector3(at.x, 0.0, at.z)) < 60.0:
+			way = room[1]
+		tow_to = atan2(-way.x, -way.z)
+		if absf(wrapf(tow_to - yaw, -PI, PI)) > 0.2:
+			g.say_feed("A TUG TURNS YOU TO THE OPEN SEA", Pix.DIM)
+	var off := wrapf(tow_to - yaw, -PI, PI)
+	tows = move_toward(tows, clampf(off * 1.2, -0.35, 0.35), dt * 0.25)
+	yaw = wrapf(yaw + tows * dt, -PI, PI)
+	path = yaw
+	if Snd.aims():                                    # (his circle goes round with it, or it would steer back to the shore)
+		g.aim.yaw = wrapf(g.aim.yaw + tows * dt, -PI, PI)
 
 
 ## Somebody has put it somewhere: on our runway, or in the air. It belongs on the water.
