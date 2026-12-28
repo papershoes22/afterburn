@@ -84,6 +84,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   places (`flies`, `tick`, `always`, `trigger`, `release`, `touch`, `rig`, `draw`, `tips`, `seen` ...) and knows no plane by name. The trick = the seat button (L3, N), tapped or held; `card` in
   `planes.gd` = its one line in the hangar. Their checks: `dev/flock_NAME.gd`, run by `--part flock` (`--only NAME`). Their models: `tools/flock.py`, alone with `-- flock`, in `data/flock.bin.gz` with
   `flock_moves.json` and `flock_cabins.json`.
+  - `kit_x37b.gd` = the small shuttle: its mission's steps (`{"k": ...}`), orbit, braking, the way down; the launch is TRIDENT's (`Trident.rides`), the glide `craft.gd`'s. In the island war: the order
+    `shuttle`, rules in `supply.gd`. `Stage.by_itself()` = nobody's sticks but the kit's. `look_shuttle.tscn` flies the way home in all four ways of steering.
+  - `kit_magpie.gd` = jammer and turned missiles (`Kit.blur`, `seen`). `kit_kite.gd` = dive, siren (`Foe.ducks`), pull-out; `kit_swallow.gd` = the flip: `Kit.nose()` is where the guns point, `player.ahead()` stays
+    where it flies. `look_kite.tscn`, `look_swallow.tscn`, `look_tricks.tscn`.
+  - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
+  - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, `kit_cormorant.gd`, `kit_puffin.gd`;
+    `look_seabirds.tscn`.
+  - Slow planes need numbers of their own in `planes.gd`: `firm_at` (how much air the tail needs: without it nothing flies level below about 250 km/h), `sag`, `off_at`, `lands`.
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
   `data/moves.json` with their hinges. `Craft.dress_plane` puts them together, `_show_surfaces` turns them.
@@ -212,7 +220,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
-  a sortie's id; 13 to 32 = the war, 33 = free fire, 34 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  a sortie's id; 13 to 33 = the war, 34 = free fire, 35 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` (or `ship`) after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's

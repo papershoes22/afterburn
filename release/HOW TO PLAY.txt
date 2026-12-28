@@ -56,6 +56,8 @@ Go with your last bomb,   C (hold)             B (hold)
   nearer / further        Wheel                Left / right trigger
 Look at the target        C (hold)             B (hold)
 Change seats              N                    Press the left stick in
+The trick of a plane that N                    Press the left stick in
+  has one (tap, or hold): see WHAT ONLY ONE PLANE CAN DO
 Change the view           V                    Y
 Flaps down / up a step    F / R                D-pad down / up
 Jump jet, OSPREY:         F / R                D-pad down / up
@@ -379,6 +381,26 @@ rocket.
    the air brake (H, left bumper), wheels down late.
 
 
+ONCE ROUND THE EARTH
+--------------------
+A mission of THE WAR for the X-37B, the smallest space shuttle. Nobody is
+aboard: you sit at a desk on the ground.
+
+1. It stands on top of TRIDENT. Space (right bumper): light the engines,
+   keep the dot in the ring, Space: drop the side boosters.
+2. In orbit: Space lets go of the rocket. N (left stick in) opens the bay,
+   Space lets the satellite go.
+3. Z (A): time runs faster. When their satellite comes in sight, fly up to
+   it slowly, to 36 meters: three pictures.
+4. Close the bay (N) before you come home, or the heat gets in.
+5. When the red mark lies on the H, hold Space for eight seconds.
+6. Keep the dot in the ring. Too high: it skips. Too low: it burns. For a
+   while there is no radio.
+7. Follow the gates, wheels down late. No engine, no second try.
+
+You have three shuttles, and only the part that went wrong is flown again.
+
+
 TRIDENT HEAVY
 -------------
 A mission of THE WAR: a big rocket on a platform in the sea.
@@ -482,6 +504,41 @@ the belly and in the tail, to hold their fire or to fire at will. It carries
 bombs, too.
 
 
+WHAT ONLY ONE PLANE CAN DO
+--------------------------
+One button does it for all of them: N, or the left stick pressed in.
+
+SWALLOW     Tap: the nose goes round, looks back, and round again. Hold: it
+            looks back for up to a second and a half. Guns and missiles go
+            that way, too. Costs more than half its speed, and doesn't work
+            below about 400 km/h.
+MAGPIE      Tap: the jammer, on and off. Launchers near you go blind, and
+            every fighter knows where you are. Hold: the nearest missile
+            that comes for you turns round. Its own four find any radar
+            that is on: don't jam the one you want to hit.
+GOSHAWK     Tap: the drones attack the one you point at or have picked (X).
+            Again: they come back and guard you. Hold: they draw the
+            missiles away. Lost ones are back after a landing.
+OWL         Tap: a fighter goes for the one you point at or have picked;
+            again: one more. Hold: all four protect you. They bomb what
+            stands on the ground. Flown in the island war, OWL finds out
+            where they attack next.
+PUFFIN      On the ground or afloat: torpedoes, or depth charges.
+
+KITE        Get 1,000 m above the target, nose down, and hold the air brake
+            (H, left bumper). The bomb falls where the nose points, and the
+            siren sends their gun crews into cover. Drop above 500 m, then
+            let go of the button: it pulls out by itself. N: the gunner.
+TORPEDOES   (CORMORANT, PUFFIN) Space takes it in hand. Fly under 60 m and
+            400 km/h. The line is the way it will run, the gold ring is
+            where the ship will be. Line on the ring, red: Space again.
+            Hold C (B) to go with it.
+ON WATER    (PUFFIN) Wheels up, flaps down, under 260 km/h, and sink slowly.
+            Stand still, and it is repaired and reloaded. Then full
+            throttle, and pull. Not in a storm. Orange smoke on the sea is
+            one of our pilots: stand beside him, and he climbs in.
+
+
 BOMBING
 -------
 1. Press T until you have the bomb you want.
@@ -555,7 +612,7 @@ NIGHTJAR    Stealth attack: no gun, two very heavy guided bombs.
 RAVEN       Stealth bomber: a flying wing, 21 bombs, no gun.
 X-1B        The rocket plane. Only for EDGE OF SPACE.
 SHRIKE      An old one: no afterburner, an engine that takes its time,
-            six guns, and the tightest turn of all once it gets slow.
+            six guns, and a tighter turn than any other jet when slow.
 GANNET      Wings that swing: spread for turning and landing, swept back
             for speed. A computer does it.
 KINGFISHER  The jump jet. F once (D-pad down): it brakes and stands still
@@ -567,6 +624,21 @@ HERON       The big helicopter: a gunner in each door, 14 rockets, four
             guided missiles, and it takes a lot of hits.
 OSPREY      Turns its two rotors up to land and forward to fly. 560 km/h,
             six bombs, gunners under the belly and in the tail.
+
+What only one of them can do (see above); all are there from the start:
+CORMORANT   Propeller fighter: slow, turns inside every jet, six guns, one
+            torpedo. Its engine pulls to the left. 70 m of runway will do.
+KITE        Dive bomber: one big bomb, four small ones, a siren, a gunner
+            behind you. 430 km/h.
+SWALLOW     The acrobat: shoots at whoever is behind it.
+PUFFIN      Flying boat: lands on calm water and is at home there. Two
+            torpedoes or eight depth charges.
+MAGPIE      The radar thief: blinds launchers, sends missiles back.
+GOSHAWK     Two drones ride on its wings and do as they are told.
+OWL         The flying radar: no gun, sees everybody, and four fighters do
+            what you say.
+X-37B       The small shuttle. Only for ONCE ROUND THE EARTH and the island
+            war's rocket.
 
 Taken from the enemy, and earned:
 VIPER       As a CAPTAIN. Wings swept forward: it rolls like nothing else.

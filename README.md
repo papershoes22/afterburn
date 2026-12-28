@@ -61,10 +61,14 @@ The game asks the first time, and you can change it any time under Options → *
 | Trident Heavy: light the engines, drop the side boosters | Space | Right bumper |
 | Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
 | Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
+| X-37B: light the rocket, drop the boosters, let go, let the satellite go; hold: brake | Space | Right bumper |
+| X-37B: open and close the bay | N | Press the left stick in |
+| X-37B, in orbit: time runs faster, and back | Z | A |
 | Go with your last bomb, missile or rocket; otherwise: look at the target | C (hold) | B (hold) |
 | That camera: look round it | Mouse | Left stick (or the right one) |
 | That camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
+| **The trick** of a plane that has one ([what only one plane can do](#what-only-one-plane-can-do)): tap, or hold | N | Press the left stick in |
 | Change the view | V | Y |
 | Flaps down / up a step | F / R | D-pad down / up |
 | **Jump jet and Osprey:** HOVER / FLY (Full real: the nozzles a step down / back) | F / R | D-pad down / up |
@@ -405,7 +409,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Condor** | Heavy and armored, with a big cannon, 10 bombs and a bomb sight. |
 | **Albatross** | The bomber: 22 bombs, a bomb sight, a tail gunner's seat, and flares against missiles. Too heavy to pass the speed of sound in level flight. |
 | **AC-130** | The gunship: four propellers, three guns on its left side, and a thermal camera. |
-| **Shrike** | An old one: no afterburner, an engine that takes its time, six guns, and the tightest turn of all once it gets slow. It only breaks the sound barrier in a dive. |
+| **Shrike** | An old one: no afterburner, an engine that takes its time, six guns, and a tighter turn than any other jet once it gets slow. It only breaks the sound barrier in a dive. |
 | **Gannet** | Wings that swing: spread for turning and landing, swept back for speed. A computer does it, as in the real ones. |
 | **Kingfisher** | The jump jet. Press F once (D-pad down), and it brakes and stands still in the air; R (D-pad up), and it flies on. In between it moves like a helicopter. In Full real you turn the nozzles yourself. |
 
@@ -418,6 +422,18 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Cobra** | The gunship: narrow, two seats, 38 rockets, eight guided missiles, and a turret under the nose. 320 km/h. |
 | **Heron** | The big one: a gunner in each door, 14 rockets, four guided missiles, and it takes a lot of hits. |
 | **Osprey** | Turns its two rotors up to land and forward to fly. 560 km/h, six bombs, gunners under the belly and in the tail. |
+
+**What only one plane can do.** All of these are there from the start; how each of them works stands [further down](#what-only-one-plane-can-do).
+
+| Plane | |
+|---|---|
+| **Cormorant** | The propeller fighter: six guns and a torpedo. Half as fast as a jet, and it turns inside every one of them. |
+| **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 430 km/h: take somebody along. |
+| **Swallow** | The acrobat: throws its nose round and shoots at whoever is behind it. |
+| **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges. In a storm it needs a runway. |
+| **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
+| **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
+| **Owl** | The flying radar: no gun, no bombs. It sees everybody through fog and night, and four fighters do what you say. They hunt it. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 
@@ -450,6 +466,31 @@ A stealth plane is not invisible. Fighters, missile launchers and flak notice it
 **SEEN** at the top left shows how much of it they see, and how many of them know where you are. Open bomb doors, firing, the
 afterburner, wheels and the air brake give you away, and so does coming too close. Stay quiet for a few seconds, and they lose you again.
 
+## What only one plane can do
+
+One button does it for all of them: **N**, or the left stick pressed in. Tapping it and holding it are two different things.
+
+- **Swallow, the flip.** Tap: the nose goes round, looks back for a moment, and round again. Hold: it looks back for up to a second and a half. Guns and missiles go that way, too. Every flip
+  costs more than half its speed, and below about 400 km/h it won't do it.
+- **Magpie, the jammer.** Tap: on, and off again. Launchers near you go blind, guns aim badly, and every fighter knows where you are. Hold: the nearest missile that is coming for you turns round and
+  flies to whoever fired it. The bar shows how long you can go on. Its own four missiles find any radar that is switched on, so don't jam the one you want to hit.
+- **Goshawk, the drones.** Tap: they attack the one you point at or have picked (X). Tap again: they come back and guard you. Hold: they fly out to the sides and draw the missiles away. Lost ones
+  are back after a landing.
+- **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
+  ground. Flown in the island war, Owl finds out where they attack next.
+- **Puffin, the load.** On the ground or afloat: torpedoes, or depth charges for submarines.
+
+**Diving with the Kite.** Get 1,000 meters above the target, put the nose down and hold the air brake (H, left bumper). The bomb falls where the nose points. The siren sends the crews at their guns into
+cover for a few seconds. Let the bomb go above 500 meters; when you let go of the button, the Kite pulls out by itself. Its wheels always stay out.
+
+**Torpedoes (Cormorant, Puffin).** Press the bomb button to take it in hand. Fly lower than 60 meters and slower than 400 km/h. The line on the water is the way it will run, the gold ring is where the ship
+will be. Bring the line on to the ring, and when it turns red, press again. Hold the look button to go with it.
+
+**Landing on water (Puffin).** Wheels up, flaps down, slower than 260 km/h, and let it sink slowly. Stand still, and it is repaired and reloaded. To start: full throttle, and pull. When one of ours is shot
+down over the sea, there is orange smoke: stand beside it for a moment, and he climbs in.
+
+The **Cormorant** pulls to the left when you open the throttle at low speed (not with Simple steering). It needs only 70 meters to start, so a runway of ours that they have bombed is still good enough.
+
 ## To space
 
 ![The Earth from the X-1B](pictures/space.jpg)
@@ -465,6 +506,21 @@ reached space. This one has a stronger rocket.
 4. On the way down put the nose on the horizon and keep it there. The plane has to fall belly first, high up, so that it slows down before
    the air gets thick. Watch **SKIN**: above 640 degrees it comes apart.
 5. There is no engine for the landing. Come in steep through the green gates, use the air brake (H), and put the wheels down late.
+
+## Once Round the Earth
+
+A mission of its own (The War, near the end of the list), and only the **X-37B** flies it, the smallest of all space shuttles. Nobody is aboard: you sit at a desk on the ground.
+
+1. It stands on top of Trident. Press Space to light the engines, keep the dot in the ring, and drop the side boosters.
+2. In orbit let go of the rocket, open the bay (N), and let the satellite go.
+3. Let the time run (Z). When their satellite comes in sight, fly up to it slowly, to 36 meters: three pictures.
+4. Close the bay before you come home, or the heat gets in.
+5. When the red mark lies on the H, hold Space for eight seconds: that is the brake.
+6. Keep the dot in the ring. Too high, and it skips; too low, and it burns. For a while there is no radio.
+7. Follow the gates, and put the wheels down late. There is no engine and no second try.
+
+You have three shuttles, and only the part that went wrong is flown again. In the island war the shuttle is the third thing the big rocket can take up: it takes their satellite out of the sky, or makes
+ours last longer, and if you land it whole, the next flight costs less.
 
 ## Trident Heavy
 

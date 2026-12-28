@@ -98,8 +98,11 @@ func run() -> void:
 	check("and once more: helicopters", s.sheet == 3)
 	await shot("controls_4")
 	await tap("right")
-	check("and the last: the battleship", s.sheet == 4)
+	check("and the battleship", s.sheet == 4)
 	await shot("controls_ship")
+	await tap("right")
+	check("and the last: what only one plane can do", s.sheet == 5)
+	await shot("controls_tricks")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)

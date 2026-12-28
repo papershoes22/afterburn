@@ -67,7 +67,7 @@ const LIST := [
 	},
 	{
 		"id": "shrike", "name": "SHRIKE", "role": "GUNFIGHTER", "size": 1.6, "hull": 96.0, "rack": 2, "reload": 9.0,
-		"text": "The old one. No afterburner, a lazy engine, six guns, and the tightest turn of all when slow.",
+		"text": "The old one. No afterburner, a lazy engine, six guns, and turns tighter than any jet when slow.",
 		"gmax": 10.5, "corner": 122.0, "mil": 7.4, "burn": 7.4, "top": 304.0, "ram": 0.12, "pk": 2.9, "roll": 3.1, "cruise": 170.0,
 		"gun": {"gap": 0.036, "dmg": 3.6, "heat": 0.0088}, "flames": [Vector3(0, 0.02, 7.05)], "wide": 0.52,
 		"tips": Vector3(6.4, -0.1, 3.1), "eye": Vector3(0, 1.12, -2.35), "nose": 6.3, "tail": 6.9, "leg": 2.7, "legs": [Vector3(0, -0.7, -4.2), Vector3(1.7, -0.5, 0.9)], "load": {"iron": 2, "fire": 1}, "blast": 200.0,

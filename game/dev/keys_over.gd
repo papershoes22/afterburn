@@ -44,7 +44,7 @@ func _pages_fit() -> void:
 		Snd.opt.steer = how
 		for pull: bool in [false, true]:
 			Snd.opt.pull = pull
-			for n in 5:
+			for n in s.SHEETS.size():
 				s.sheet = n
 				for r: Array in s.sheet_rows():
 					if mid - 112.0 + Pix.wide(r[1]) > 427.0 or mid - 130.0 - Pix.wide(r[0]) < 0.0:

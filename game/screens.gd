@@ -18,6 +18,7 @@ const HELI := [                   # a helicopter on the pad (Snd.opt.heli)
 ]
 
 const GIVE_UP := "START A NEW WAR"
+const SHEETS: Array[String] = ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY", "THE BATTLESHIP", "WHAT ONLY ONE PLANE CAN DO"]      # the pages of CONTROLS
 const WAR_PAGES: Array[String] = ["isles", "orders", "sure", "with", "route", "how", "load", "beside"]      # those that lie on the war's map
 
 var m: Main
@@ -36,7 +37,7 @@ var asked := {}                   # the order he is putting together: Orders.ord
 var pick := 0
 var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
 var rung := false                        # the bell for a new rank has been rung
-var sheet := 0                    # which page of the controls
+var sheet := 0                    # which page of the controls (SHEETS)
 var first := 0                    # which sortie the list on the screen starts with
 var warned := -1                  # the day of the war the radio has last warned about their ships
 
@@ -290,7 +291,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	if step.x != 0 and page == "options":
 		_turn(step.x)
 	if step.x != 0 and page == "controls":
-		sheet = posmod(sheet + step.x, 5)
+		sheet = posmod(sheet + step.x, SHEETS.size())
 		Snd.play("move", -10.0)
 	if ok and t > 0.25:
 		_ok()
@@ -620,7 +621,7 @@ func _draw() -> void:
 	elif page == "map":
 		Pix.text(self, Vector2(mid, h - 11), "WHITE FRAME: LAND THERE    GOLD: WHERE YOU ARE SENT", Pix.DIM, 1, 1)
 	elif page == "controls":
-		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [["FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS", "THE BATTLESHIP", "FLYING"][sheet], Main.key("no")], Pix.DIM, 1, 1)
+		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [SHEETS[posmod(sheet + 1, SHEETS.size())], Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "wave":
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
 	elif page != "title":
@@ -985,7 +986,11 @@ func _sheet() -> Array:
 	var ship := [["steer", "The wheel. Up and down: faster, slower"], ["seat", "To the big guns, flak, bridge. In the jet: land"], ["aim", "Look round, aim"],
 		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
 		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
-	return [flying, fighting, guns, _hovering(), ship][sheet]
+	var tricks := [["seat", "SWALLOW: the flip. Hold: look back longer"], ["seat", "MAGPIE: jam, and stop. Hold: turn a missile round"], ["seat", "GOSHAWK: drones, attack. Again: back. Hold: draw fire"],
+		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN, on the ground or afloat: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
+		["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
+		["roll", "X-37B, in orbit: time runs faster, and back"]]
+	return [flying, fighting, guns, _hovering(), ship, tricks][sheet]
 
 
 func _controls(w: float, h: float) -> void:
@@ -993,7 +998,7 @@ func _controls(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	Pix.text(self, Vector2(mid, 8), "CONTROLS", Pix.PAPER, 2, 1)
 	var rows := sheet_rows()
-	Pix.text(self, Vector2(mid, 28), ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY", "THE BATTLESHIP"][sheet], Pix.FIRE, 1, 1)
+	Pix.text(self, Vector2(mid, 28), SHEETS[sheet], Pix.FIRE, 1, 1)
 	for i in rows.size():
 		var y := 43.0 + i * (16.0 if rows.size() < 13 else (15.0 if rows.size() < 14 else 14.0))
 		var label: String = rows[i][0]
