@@ -125,7 +125,9 @@ quicker.
 YOUR FIRST FLIGHT
 -----------------
 1. Choose AIR CAMPAIGN, then FIRST LIGHT, then a plane. MERLIN is the
-   easiest one to learn.
+   easiest one to learn. A green corner: best for this mission. Dark: no
+   use there. Mouse or right stick: turn the camera round the plane.
+   X: details, how to use it, how fast is too fast for flaps and wheels.
 2. Taking off: hold Shift until the game tells you to raise the circle,
    then move the mouse up a little. Press G to put the wheels away and R
    twice for the flaps.
@@ -329,7 +331,7 @@ CHOICES           D-pad left or right. Say nothing, and the mate decides.
 FREE FIRE
 ---------
 A whole town, bombs that never run out, and somebody who holds it. Choose
-the town in the hangar with the up and down keys (or the D-pad): PORT
+the town in the hangar with Q and E (or L1 and R1): PORT
 VESPER, SAFRAN in the desert, KOLDVIK in the ice, MOKARA in the jungle.
 
 They come in waves: robots and tanks in the streets, guns and launchers on
@@ -542,9 +544,12 @@ MAGPIE      Tap: the jammer, on and off. Launchers near you go blind, and
             every fighter knows where you are. Hold: the nearest missile
             that comes for you turns round. Its own four find any radar
             that is on: don't jam the one you want to hit.
-GOSHAWK     Tap: the drones attack the one you point at or have picked (X).
-            Again: they come back and guard you. Hold: they draw the
-            missiles away. Lost ones are back after a landing.
+GOSHAWK     Point at an enemy or pick one (X): it wears the button.
+            Tap: both drones attack it, with guns and two small missiles
+            each. Again: they come back, load new ones and guard you.
+            Hold: they draw missiles away for 14 seconds. The panel at
+            the top right says what they do and what the button would
+            do now. Lost ones are back after a landing.
 OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out

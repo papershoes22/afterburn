@@ -13,19 +13,20 @@ var lost := false
 var puff_t := 0.0
 var by := ""
 var credit := true                # what it hits counts for the player
+var small := 1.0                  # a small one: so much of an ordinary one's strength, and of its size
 var punch := 0.0                  # more than an ordinary one does to what stands on the ground (Planes: punch)
 
 
 func _ready() -> void:
-	var m := Models.make("missile", 2.0)
+	var m := Models.make("missile", 2.0 * lerpf(0.4, 1.0, small))
 	add_child(m)
 	var f := MeshInstance3D.new()
 	f.mesh = Fx.flame_mesh()
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://flame.gdshader")
 	f.material_override = fm
-	f.scale = Vector3(0.8, 0.8, 0.7)
-	f.position.z = 3.4
+	f.scale = Vector3(0.8, 0.8, 0.7) * lerpf(0.4, 1.0, small)
+	f.position.z = 3.4 * lerpf(0.4, 1.0, small)
 	add_child(f)
 
 
@@ -49,5 +50,5 @@ func step(dt: float, fx: Fx) -> bool:
 	puff_t -= dt
 	if puff_t <= 0.0:
 		puff_t = 0.018
-		fx.puff(position - dir * 5.0, vel * 0.06 + Fx.anywhere() * 1.5, 1.3, 3.4, randf_range(0.8, 1.3), Color(0.93, 0.93, 0.96), 0, 0.6, 2.0)
+		fx.puff(position - dir * 5.0, vel * 0.06 + Fx.anywhere() * 1.5, 1.3 * lerpf(0.4, 1.0, small), 3.4 * lerpf(0.4, 1.0, small), randf_range(0.8, 1.3), Color(0.93, 0.93, 0.96), 0, 0.6, 2.0)
 	return life <= 0.0

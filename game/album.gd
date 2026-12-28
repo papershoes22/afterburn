@@ -1,69 +1,92 @@
 class_name Album
 extends SubViewport
-## A small picture of every plane, taken from the plane itself: one at each picture of the game, the first time somebody wants them. (picker.gd shows them.) As coarse as the lettering, so that both are
-## of one kind.
+## A small picture of every plane, for the page where one is picked (picker.gd): taken from the planes themselves, all of them at once, while the game starts and the screen is still black. Always at noon
+## and always with their dark edges, whatever the time of day and the graphics are. That takes half a second, so the sheet is kept (user://planes_....png) until a model changes. As coarse as the lettering, so that both are of one kind.
 
-static var pics := {}             # id and size -> its picture; they stay for the whole evening
+const W := 40                     # one picture
+const H := 28
+const ROW := 8                    # so many side by side
+const GAP := 10                   # ... and so far apart: long wings must not reach into the next picture
+const FOV := 4.0                  # from far away: all of them seen from the same side
+const POINT := 0.08               # ... as models no longer than a car, or the haze would lie over them: so many metres for one point of the picture
 
-var todo := []
-var cam: Camera3D
-var craft: Craft
-var key := ""
-var shown := 0
+static var sheet: Texture2D
+static var place := {}            # id -> where on the sheet
+static var took := 0              # so many milliseconds longer it was black for this
 
 
-func _init() -> void:
+## Runs once. main: its day is put back afterwards.
+static func take(main: Main) -> void:
+	if sheet != null:
+		return
+	var all := Planes.LIST.filter(func(p: Dictionary) -> bool: return not p.has("ship"))
+	for i in all.size():
+		place[all[i].id] = Rect2(Vector2(i % ROW * (W + GAP), i / ROW * (H + GAP)) + Vector2(GAP, GAP) * 0.5, Vector2(W, H))
+	var kept := "planes_%s.png" % _mark(all)
+	if FileAccess.file_exists("user://" + kept):
+		var img := Image.load_from_file("user://" + kept)
+		if img and img.get_width() == ROW * (W + GAP):
+			sheet = ImageTexture.create_from_image(img)
+			return
+	var a := Album.new()
+	main.add_child(a)
+	await a._shoot(main, all)
+	a.queue_free()
+	if DisplayServer.get_name() == "headless":
+		return
+	for f in DirAccess.get_files_at("user://"):       # (those of an older version)
+		if f.begins_with("planes_") and f.ends_with(".png"):
+			DirAccess.remove_absolute("user://" + f)
+	sheet.get_image().save_png("user://" + kept)
+
+
+## Changes with the planes and their models.
+static func _mark(all: Array) -> String:
+	var what := [W, H, GAP, all.map(func(p: Dictionary) -> Array: return [p.id, p.size, p.tips])]
+	for f in ["models", "rotors", "flock", "trident"]:
+		var file := FileAccess.open("res://data/%s.bin.gz" % f, FileAccess.READ)
+		what.append(file.get_length() if file else 0)
+	return "%x" % hash(what)
+
+
+func _shoot(main: Main, all: Array) -> void:
+	var since := Time.get_ticks_msec()
+	var cell := Vector2(W + GAP, H + GAP)
+	size = Vector2i(ROW * int(cell.x), ceili(all.size() / float(ROW)) * int(cell.y))
 	own_world_3d = true
 	transparent_bg = true
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	cam = Camera3D.new()
-	cam.fov = 20.0
-	cam.far = 4000.0
+	var day := main.game.world.day
+	main.game.world.set_day("noon")
+	RenderingServer.global_shader_parameter_set("lavish", 0.0)
+	var cam := Camera3D.new()
+	cam.fov = FOV
+	cam.far = 8000.0
 	add_child(cam)
-
-
-static func of(id: String, wide: int, high: int) -> Texture2D:
-	return pics.get("%s %d %d" % [id, wide, high])
-
-
-func want(planes: Array, wide: int, high: int) -> void:
-	for p: Dictionary in planes:
-		var k := "%s %d %d" % [p.id, wide, high]
-		if not pics.has(k) and not todo.any(func(q: Array) -> bool: return q[0] == k):
-			todo.append([k, p, wide, high])
-
-
-func tick() -> void:
-	if craft:
-		shown += 1
-		if shown < 3:
-			return
-		var img := get_texture().get_image()
-		pics[key] = ImageTexture.create_from_image(img)
-		craft.queue_free()
-		craft = null
-	if todo.is_empty():
-		return
-	var q: Array = todo.pop_front()
-	key = q[0]
-	var p: Dictionary = q[1]
-	size = Vector2i(q[2], q[3])
-	craft = Craft.new()
-	add_child(craft)
-	craft.set_wings(p)
-	craft.dress_plane(p)
-	craft.spun = 0.0
-	for m in craft.mats:                              # (so small, spots are only noise)
-		m.set_shader_parameter("camo", 0.3)
-	craft.position = Vector3(0, 900, 0)
-	for i in 3:
-		craft.show_body(0.05, i * 0.05)
-	for t: Array in craft.trail_a:
-		t.clear()
-	var long: float = float(p.nose) + float(p.tail)
-	var span: float = (p.tips as Vector3).x * 2.0
-	var dir := Vector3(-0.62, 0.62, -0.70).normalized()
-	var far: float = (long * 0.62 + span * 0.62) * float(p.size) * 0.5 / tan(deg_to_rad(cam.fov * 0.5)) / (float(q[2]) / q[3]) * 1.02
-	cam.position = craft.position + dir * far
-	cam.look_at(craft.position + Vector3(0, 0, (float(p.tail) - float(p.nose)) * 0.5 * float(p.size)))
-	shown = 0
+	var far := size.y * 0.5 / tan(deg_to_rad(FOV * 0.5)) * POINT
+	cam.position = Vector3(0, 2000, 0) + Vector3(-0.62, 0.62, -0.70).normalized() * far
+	cam.look_at(Vector3(0, 2000, 0))
+	for i in all.size():
+		var p: Dictionary = all[i]
+		var c := Craft.new()
+		add_child(c)
+		c.set_wings(p)
+		c.dress_plane(p)
+		c.spun = 0.0
+		c.show_body(0.05, 0.0)
+		for m in c.mats:                              # (so small, spots are only noise)
+			m.set_shader_parameter("camo", 0.3)
+			if m.next_pass:                           # (its dark edge, also from so far away)
+				(m.next_pass as ShaderMaterial).set_shader_parameter("reach", 1000.0)
+		for t: Array in c.trail_a:
+			t.clear()
+		var big := float(W) / (((float(p.nose) + float(p.tail)) * 0.62 + (p.tips as Vector3).x * 1.24) * float(p.size) * 1.10) * POINT
+		var at := Vector2(i % ROW, i / ROW)
+		c.scale = Vector3.ONE * big
+		c.position = Vector3(0, 2000, 0) + cam.basis.x * ((at.x + 0.5) * cell.x - size.x * 0.5) * POINT - cam.basis.y * ((at.y + 0.5) * cell.y - size.y * 0.5) * POINT - Vector3(0, 0, (float(p.tail) - float(p.nose)) * 0.5 * float(p.size) * big)
+	for i in 4:
+		await main.get_tree().process_frame
+	sheet = ImageTexture.create_from_image(get_texture().get_image())
+	main.game.world.set_day(day)
+	took = Time.get_ticks_msec() - since
+	RenderingServer.global_shader_parameter_set("lavish", 1.0 if Look.heavy() else 0.0)

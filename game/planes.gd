@@ -316,6 +316,7 @@ const LIST := [
 		"gun": {"gap": 0.065, "dmg": 4.0, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.8)], "wide": 0.62,
 		"tips": Vector3(9.2, 0.20, 3.8), "eye": Vector3(0, 1.26, -5.1), "nose": 9.6, "tail": 9.0, "leg": 2.9, "legs": [Vector3(0, -0.7, -5.4), Vector3(1.6, -0.6, 1.8)], "load": {"smart": 2}, "blast": 240.0,
 		"flaps": [900, 600, 460], "wheels": 540, "vne": 1500, "lag": 1.5, "para": true, "card": "2 DRONES TAKE YOUR ORDERS",
+		"how": [["{seat}:", "both drones attack the enemy you point at."], ["{seat} AGAIN:", "they come back to you."], ["HOLD {seat}:", "they fly out and draw missiles away."], ["", "Each has a gun and 2 small missiles. Beside you they reload and guard you. A lost one is back when you land."]],
 	},
 	{
 		"id": "owl", "name": "OWL", "role": "FLYING RADAR", "size": 1.6, "hull": 300.0, "rack": 0, "reload": 9.0,

@@ -15,6 +15,7 @@ func run(test: RefCounted) -> void:
 	await _on_the_wings()
 	for way in 4:
 		await _orders(way)
+	await _missiles()
 	await _draws()
 	await _hurt()
 	await _views()
@@ -112,6 +113,50 @@ func _orders(way: int) -> void:
 		g.choice.take(wall)
 		await k.tap("seat")
 		k.check("a hangar is too much for them, and he is told", not kit.after_him and kit.team[0].job == "place")
+
+
+## The small missiles, and what the panel says: whom the button would send them to, how many they have left, new ones beside him.
+func _missiles() -> void:
+	await _take("goshawk", 3)
+	var kit := g.kit
+	await k.wait(0.3)
+	k.check("nobody about: the panel asks him to point at an enemy", kit._would()[0] == "POINT AT AN ENEMY" and kit.aimed == null)
+	var who: Foe = g.spawn("hornet", g.player.position + g.player.ahead() * 1800.0, g.player.ahead())
+	who.position = g.player.position + g.player.ahead() * 1800.0
+	who.hp = 9000.0
+	who.full = 9000.0
+	await k.wait(0.4)
+	k.check("somebody before his nose: it says what the button would do (%s)" % kit._would()[0], kit.aimed == who and kit._would()[0] == "%s: ATTACK HORNET" % Main.key("seat"))
+	await k.shot("goshawk_points")
+	await k.tap("seat")
+	await k.wait(0.3)
+	k.check("they are off, and it says how to call them back", kit.after_him and kit._would()[0] == "%s: BACK TO ME" % Main.key("seat"))
+	var fired := 0
+	var seen := 0
+	for i in 160:
+		await k.wait(0.1)
+		for r: Missile in g.rockets:
+			if r.by == "chick":
+				if seen == 0:
+					await k.shot("goshawk_missile")
+				seen += 1
+		fired = 0
+		for w: Wingman in kit.team:
+			fired += 2 - w.darts if w else 0
+		if fired >= 2 or not is_instance_valid(who):
+			break
+	k.check("they fire small missiles (%d gone)" % fired, fired >= 2 and seen > 0)
+	if is_instance_valid(who):
+		g.drop(who)
+	await k.wait(0.6)
+	var left := 0
+	for w: Wingman in kit.team:
+		left += w.darts if w else 0
+	await k.wait(14.0)
+	var now := 0
+	for w: Wingman in kit.team:
+		now += w.darts if w else 0
+	k.check("beside him they get new ones (%d, then %d)" % [left, now], now > left)
 
 
 func _hold() -> void:

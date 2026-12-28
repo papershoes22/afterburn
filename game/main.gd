@@ -211,6 +211,7 @@ func _ready() -> void:
 	screens = Screens.new(self)
 	fresh()
 	game.demo()
+	Album.take(self)                                  # (its few pictures come and go before anybody sees one)
 	if int(save.opt.get("asked", 0)) >= 2 or args.has("--bot"):
 		screens.show_title()
 	else:                                             # the first time (and the first time since there is AIM)
@@ -723,6 +724,8 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	if bot:
 		dt = bot.pace(dt)
+	if Album.sheet == null:                           # (the small pictures of the planes are being taken: still black)
+		fade = 1.0
 	fade = move_toward(fade, fade_to, dt * 2.6)
 	if fade >= 1.0 and fade_then.is_valid():
 		var f := fade_then

@@ -11,12 +11,16 @@ const FAR := 6500.0
 const NEAR := 1100.0              # beside him they go for whoever comes nearer than this
 const DRAW_S := 14.0              # so long they draw missiles away, and so long they need until they can do it again
 const DRAW_AGAIN := 12.0
-const WORDS := {"wing": "ON THE WINGS", "place": "WITH YOU", "strike": "ATTACK", "draw": "DRAW FIRE", "lost": "LOST"}
+const WIDE := 152.0               # their panel
+const COLOURS := {"wing": Pix.PAPER, "place": Pix.BLUE, "strike": Pix.GOLD, "draw": Pix.FIRE, "lost": Pix.DIM}
+const WORDS := {"wing": "ON WINGS", "place": "WITH YOU", "strike": "ATTACKING", "draw": "DECOYS", "lost": "LOST"}
 
 var wing: Array[bool] = [true, true]      # still on it: right, left
 var gone: Array[bool] = [false, false]
 var target: Foe                   # whom they were sent after ...
 var after_him := false                # ... and that they were (he may be gone by now)
+var aimed: Foe                    # ... and whom he points at now: the button would send them there
+var aim_t := 0.0
 var draw_t := 0.0
 var again_t := 0.0
 var clean := 0.0                  # its drag with nothing on its wings
@@ -157,6 +161,10 @@ func tick(dt: float) -> void:
 	p.cd0 = clean * (1.0 + HEAVY * wing.count(true))
 	p.roll_rate = quick * (1.0 - LAZY * wing.count(true))
 	again_t = maxf(again_t - dt, 0.0)
+	aim_t -= dt
+	if aim_t <= 0.0:
+		aim_t = 0.1
+		aimed = meant(POINTS, FAR, target if is_instance_valid(target) else null) if not p.wheels else null
 	if after_him and (not is_instance_valid(target) or not can(target)):
 		target = null
 		after_him = false
@@ -209,7 +217,8 @@ func _noisiest(f: Foe) -> Craft:
 
 
 func tips() -> Array:
-	return [["kit_goshawk_go", 4.0, "%s: DRONES, GET THE ONE I POINT AT" % Main.key("seat")], ["kit_goshawk_back", 16.0, "%s AGAIN: BACK.  HELD: DRAW MISSILES AWAY" % Main.key("seat")]]
+	return [["kit_goshawk_one", 3.0, "POINT AT AN ENEMY.  %s: BOTH DRONES ATTACK IT" % Main.key("seat")], ["kit_goshawk_two", 15.0, "%s AGAIN: THEY COME BACK TO YOU" % Main.key("seat")],
+		["kit_goshawk_three", 27.0, "HOLD %s: THEY DRAW MISSILES AWAY FROM YOU" % Main.key("seat")]]
 
 
 # ---------------------------------------------------------------- what he sees of them
@@ -221,17 +230,62 @@ func _state(i: int) -> String:
 	return "lost" if w == null else ("strike" if w.job == "bomb" else w.job)
 
 
-## One small line: a mark for each (left, right), and what they are doing.
-func draw(c: Control, w: float, h: float) -> void:
-	var at := Vector2(w - 9.0, h - 84.0) if g.seated() < 0.35 else Vector2(w - 9.0, 40.0)
+## The drones' own panel, always there: who still flies, how many small missiles each has, what they are doing, and what the button would do now. And on the enemy he points at: the button itself.
+func draw(c: Control, w: float, _h: float) -> void:
+	_on_them(c)
+	var at := Vector2(w - WIDE - 4.0, 34.0)           # (high up: further down one of them flies behind it)
+	Pix.panel(c, Rect2(at, Vector2(WIDE, 35)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.text(c, at + Vector2(5, 5), "DRONES", Pix.DIM)
 	var word := ""
-	for i: int in [0, 1]:
+	for i: int in [1, 0]:                             # the left one on the left
 		var s := _state(i)
-		var col: Color = {"wing": Pix.PAPER, "place": Pix.BLUE, "strike": Pix.GOLD, "draw": Pix.FIRE, "lost": Pix.DIM}[s]
-		_mark(c, at + Vector2(-5.0 - 10.0 * i, 0.0), s, col)
+		var x := at.x + 46.0 + 22.0 * (1 - i)
+		_mark(c, Vector2(x, at.y + 4.0), s, COLOURS[s])
+		var left := int(Foe.TYPES.chick.darts) if team[i] == null else team[i].darts
+		for n in int(Foe.TYPES.chick.darts) if s != "lost" else 0:
+			c.draw_rect(Rect2(x + 10.0 + n * 4.0, at.y + 4.0, 2, 7), Pix.PAPER if n < left else Color(0.25, 0.27, 0.34))
 		if s != "lost" or word == "":
 			word = s
-	Pix.text(c, at + Vector2(-20.0, -1.0), WORDS[word] if draw_t <= 0.0 or fmod(draw_t, 0.5) < 0.35 else "", {"wing": Pix.DIM, "place": Pix.BLUE, "strike": Pix.GOLD, "draw": Pix.FIRE, "lost": Pix.RED}[word], 1, 2)
+	Pix.text(c, at + Vector2(WIDE - 4.0, 5.0), WORDS[word] if draw_t <= 0.0 or fmod(draw_t, 0.5) < 0.35 else "", COLOURS[word] if word != "lost" else Pix.RED, 1, 2)
+	var tap := _would()
+	Pix.text(c, at + Vector2(5, 15), tap[0], tap[1])
+	var key := Main.key("seat")
+	var hold := ["HOLD %s: DRAW MISSILES" % key, Pix.PAPER]
+	if gone[0] and gone[1]:
+		hold = ["", Pix.DIM]
+	elif draw_t > 0.0:
+		hold = ["DRAWING THEM AWAY: %d S" % ceili(draw_t), Pix.FIRE]
+	elif again_t > 0.0:
+		hold = ["NEW FLARES IN %d S" % ceili(again_t), Pix.DIM]
+	Pix.text(c, at + Vector2(5, 25), hold[0], hold[1])
+
+
+## What a tap on the button would do now.
+func _would() -> Array:
+	var key := Main.key("seat")
+	if gone[0] and gone[1]:
+		return ["LAND FOR NEW ONES", Pix.RED]
+	if g.player.wheels:
+		return ["THEY START WITH YOU", Pix.DIM]
+	if is_instance_valid(aimed) and can(aimed):
+		return ["%s: ATTACK %s" % [key, str(aimed.t.title).left(12)], Pix.GOLD] if hurtable(aimed) else ["%s: TOO THICK" % str(aimed.t.title).left(12), Pix.DIM]
+	if after_him or draw_t > 0.0:
+		return ["%s: BACK TO ME" % key, Pix.BLUE]
+	return ["POINT AT AN ENEMY", Pix.DIM]
+
+
+## In the picture: the button on the one he points at, and a word on the one they are after.
+func _on_them(c: Control) -> void:
+	if after_him and is_instance_valid(target):
+		var q := see(c, Choice.middle(target))
+		if q.z > 0.0:
+			Pix.text(c, Vector2(q.x, q.y - 22.0), "DRONES", Pix.GOLD, 1, 1)
+	if is_instance_valid(aimed) and can(aimed) and hurtable(aimed) and not g.player.wheels and not (gone[0] and gone[1]):
+		var q := see(c, Choice.middle(aimed))
+		if q.z > 0.0:
+			var word := "%s: DRONES" % Main.key("seat")
+			Pix.panel(c, Rect2(roundf(q.x - Pix.wide(word) * 0.5) - 3.0, roundf(q.y) + 13.0, Pix.wide(word) + 6.0, 11.0), Color(0.04, 0.05, 0.10, 0.70), Color(Pix.GOLD, 0.7))
+			Pix.text(c, Vector2(q.x, q.y + 15.0), word, Pix.GOLD, 1, 1)
 
 
 ## A small jet seen from above; a lost one is only its outline, crossed out.

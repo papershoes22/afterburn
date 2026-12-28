@@ -1084,7 +1084,7 @@ func _rockets(dt: float) -> void:
 						if not f.shut and f.kind != "boss" and m.punch > 0.0 and f.kind in Foe.GROUND:      # made against tanks: thick walls count for little
 							strike.blast(at, m.punch, m.punch * 1.9, 15.0, false, 0.4)
 						elif not f.shut and f.kind != "boss":
-							harm(f, (62.0 if m.punch <= 0.0 else 40.0) * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
+							harm(f, (62.0 if m.punch <= 0.0 else 40.0) * m.small * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
 						break
 		elif is_instance_valid(m.target) and not m.lost and at.distance_to(m.target.position) < (13.0 if m.target == player else 26.0):
 			done = true
@@ -1098,13 +1098,13 @@ func _rockets(dt: float) -> void:
 			if not wall.is_empty():
 				at = wall[1]
 			if m.mine:
-				strike.blast(at, maxf(70.0, m.punch), maxf(20.0, m.punch * 1.9), 16.0, false, 0.4)
+				strike.blast(at, maxf(70.0, m.punch) * m.small, maxf(20.0, m.punch * 1.9) * m.small, 16.0 * m.small, false, 0.4 * m.small)
 			else:
 				town.blast(at, 60.0, 14.0, 0.2, false)
 			done = true
 		if done:
-			fx.boom(at, 7.0, m.vel * 0.1)
-			bang(at, 0.6)
+			fx.boom(at, 7.0 * lerpf(0.3, 1.0, m.small), m.vel * 0.1)
+			bang(at, 0.6 * lerpf(0.3, 1.0, m.small))
 			strike.arrived(m, at, who)
 			rockets.erase(m)
 			m.queue_free()

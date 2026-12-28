@@ -103,6 +103,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   Where to cut comes from the moving parts (`moves.json`): a new plane needs nothing, but look at it: `look_wounds.tscn -- --list` = what each can lose, `--fly` = does each still fly in every way of
   steering, `--out DIR --three` = pictures. Checks: `--part wounds` (`dev/keys_wounds.gd`); `--step hitch` = does the picture stand still when the first piece comes off (55 ms on a Deck, until
   `Wounds.warm_up` drew that shader once at the start of a flight: whatever has a shader of its own and turns up in the middle of a fight needs that).
+- `picker.gd` = THE BOARD, the page where a plane is picked: shelves (`KINDS` in `planes.gd`: a new plane has to stand on one of them), details on X (`how` in `planes.gd` = how to use it, line by line, `{seat}` = the button).
+  `album.gd` = its small pictures, taken from the models while the game starts and the screen is still black: nothing to paint. `turntable.gd` = the camera round the plane there. Checks: `--part board`.
+- GOSHAWK's drones have small missiles (`darts`, `mini` in `Foe.TYPES`, `Missile.small`) that load again beside him; their panel says what the button would do now (`kit_goshawk.gd: _would`). After a change: `look_wing.tscn -- --only goshawk --fights`.
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
   `STRIKES` on they are THE WAR (all open from the start), the last one (`FREE`) is free fire. `only` = the planes a sortie can be flown with.

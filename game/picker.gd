@@ -1,164 +1,87 @@
 class_name Picker
 extends RefCounted
-## The page where a plane is picked for a mission (Screens "hangar"), in four designs to choose from: --hangar board, shelves, line or list. Without it: the page as it was. The plane itself flies behind
-## the lettering (Game.rig "hangar"); right stick, mouse or I J K L turn the camera round it. The small pictures: album.gd.
+## THE BOARD: the page where a plane is picked for a mission (Screens "hangar"). Every plane as a small picture (album.gd), a shelf for each kind (Planes.KINDS), and the one he is looking at in the air
+## beside them: right stick, mouse or I J K L turn the camera round it (turntable.gd). X turns its numbers over: how to use it (`how` in planes.gd), if there is something to know, its limits and seats.
 
 const DARK := Color(0.03, 0.04, 0.09, 0.74)
-const TW := 40                    # one small picture
-const TH := 28
-const SW := 33                    # ... and on a shelf, where twelve have to stand side by side
+const LEFT := 252.0               # so wide is the board
+const SIX := 6                    # pictures side by side
 
 var s: Screens
-var look := ""
-var album: Album
-var rows := []                    # the shelves: [title, [numbers in the fleet]]
-var col := 0                      # the column he came from, going up and down
-var beside := []                  # "line": his neighbours in the formation, [Craft, number]
-var slide := 0.0                  # ... and how far they still have to move
+var rows := []                    # the shelves: [title, [numbers in the fleet]], a long one goes on below
+var how := false                  # the other side: how to use it, and what it stands
 
 
 func _init(screens: Screens) -> void:
 	s = screens
-	if Main.args.has("--hangar"):
-		look = Main.args[Main.args.find("--hangar") + 1]
 
 
-func opens() -> void:
-	rows = []
-	for k: Array in Planes.KINDS:
-		var here := []
-		for i in s.fleet.size():
-			if s.fleet[i].id in k[1]:
-				here.append(i)
-		if not here.is_empty():
-			rows.append([k[0], here])
-	var given := range(s.fleet.size()).filter(func(i: int) -> bool: return not rows.any(func(r: Array) -> bool: return i in r[1]))
-	if not given.is_empty():                          # (a mission of its own: the shuttle, the big rocket)
-		rows.append(["FOR THIS MISSION", given])
-	if look == "":
-		return
-	if album == null:
-		album = Album.new()
-		s.m.add_child(album)
-	album.want(s.fleet, TW if look != "shelves" else SW, TH)
-	_stand()
-
-
-## In the order of the shelves, so that whoever stands beside another one here does so on the page as well.
-func sorted(fleet: Array) -> Array:
-	if look == "":
-		return fleet
+## In the order of the shelves.
+static func sorted(fleet: Array) -> Array:
 	var out := []
 	for k: Array in Planes.KINDS:
 		for id: String in k[1]:
 			out.append_array(fleet.filter(func(p: Dictionary) -> bool: return p.id == id))
-	out.append_array(fleet.filter(func(p: Dictionary) -> bool: return not p in out))
+	out.append_array(fleet.filter(func(p: Dictionary) -> bool: return not p in out))      # (a mission of its own: the shuttle, the big rocket)
 	return out
 
 
-## Which shelf, and where on it.
-func at() -> Vector2i:
+func opens() -> void:
+	how = false
+	rows = []
+	var here := range(s.fleet.size())
+	for k: Array in Planes.KINDS + [["FOR THIS MISSION", []]]:
+		var on := here.filter(func(i: int) -> bool: return s.fleet[i].id in k[1] or k[1].is_empty())
+		here = here.filter(func(i: int) -> bool: return not i in on)
+		for i in range(0, on.size(), SIX):
+			rows.append([k[0] if i == 0 else "", on.slice(i, i + SIX)])
+	_stand()
+
+
+## The next one: sideways all the way through, up and down from shelf to shelf.
+func after(step: Vector2i) -> int:
+	if step.x != 0:
+		return posmod(s.sel + step.x, s.fleet.size())
 	for r in rows.size():
 		var c: int = (rows[r][1] as Array).find(s.sel)
 		if c >= 0:
-			return Vector2i(c, r)
-	return Vector2i.ZERO
+			var to: Array = rows[posmod(r + step.y, rows.size())][1]
+			return to[mini(c, to.size() - 1)]
+	return s.sel
 
 
-func after(step: Vector2i) -> int:
-	if look == "" or look == "line" and step.x != 0:
-		return posmod(s.sel + (step.x if step.x != 0 else step.y), s.items.size())
-	var q := at()
-	var here: Array = rows[q.y][1]
-	if look == "list":                                # down the list, and on in the next shelf
-		if step.x != 0:
-			return (rows[posmod(q.y + step.x, rows.size())][1] as Array)[0]
-		var all := []
-		for r: Array in rows:
-			all.append_array(r[1])
-		return all[posmod(all.find(s.sel) + step.y, all.size())]
-	if step.x != 0:
-		col = posmod(q.x + step.x, here.size())
-		return here[col]
-	if look == "board":                               # shelves of more than six have two rows
-		var flat := _board_rows()
-		var r := 0
-		for i in flat.size():
-			if s.sel in flat[i]:
-				r = i
-		var c: int = (flat[r] as Array).find(s.sel)
-		var to: Array = flat[posmod(r + step.y, flat.size())]
-		return to[mini(c, to.size() - 1)]
-	var to: Array = rows[posmod(q.y + step.y, rows.size())][1]
-	return to[0] if look != "shelves" else to[mini(q.x, to.size() - 1)]
-
-
-func _board_rows() -> Array:
-	var out := []
-	for r: Array in rows:
-		for i in range(0, (r[1] as Array).size(), 6):
-			out.append((r[1] as Array).slice(i, i + 6))
-	return out
+## Free fire: another town. (L1 and R1, or Q and E: the stick is for the planes.)
+func town() -> int:
+	if s.pick != Sorties.FREE:
+		return 0
+	return int(Press.hit("rocket") if Main.by_pad else Press.hit("rud_right")) - int(Press.hit("left_bumper") if Main.by_pad else Press.hit("rud_left"))
 
 
 func tick(dt: float) -> void:
-	var g := s.m.game
 	var by := s.m._right()
 	if by == Vector2.ZERO:
 		by = Vector2(Press.axis("head_left", "head_right"), Press.axis("head_down", "head_up"))
-	g.table_cam.turn(by, s.m.mouse_now, dt)
+	s.m.game.table_cam.turn(by, s.m.mouse_now, dt)
 	s.m.mouse_now = Vector2.ZERO
-	if album:
-		album.tick()
-	if look != "":
-		_stand()
-	if look == "line":
-		_fly_beside(dt)
+	if Press.hit("next") and not s._sails():
+		how = not how
+		Snd.play("move", -8.0, 1.15)
+	_stand()
 
 
 ## Where the plane stands in the picture, so that nothing is written over it.
 func _stand() -> void:
-	var g := s.m.game.table_cam
+	var c := s.m.game.table_cam
 	var w := maxf(s.size.x, 1.0)
-	match look:
-		"board": g.stands = Vector2((248.0 + w) / w - 1.0, 0.44)
-		"shelves": g.stands = Vector2((190.0 + w) / w - 1.0, 0.16)
-		"line": g.stands = Vector2(0.0, 0.26)
-		"list": g.stands = Vector2((214.0 + w) / w - 1.0, 0.36)
-		"bare": g.stands = Vector2.ZERO
-	g.apart = {"board": 1.30, "shelves": 1.02, "line": 1.75, "list": 1.15}.get(look, 1.0)
+	if s._sails() or s.fleet.size() < 2:
+		c.stands = Vector2(0.0, 0.41)
+		c.apart = 1.0
+	else:
+		c.stands = Vector2((LEFT - 4.0 + w) / w - 1.0, 0.44)
+		c.apart = 1.30
 
 
-func draws(w: float, h: float) -> bool:
-	match look:
-		"board": _board(w, h)
-		"shelves": _shelves(w, h)
-		"line": _line(w, h)
-		"list": _list(w, h)
-		"bare": pass                                 # (pictures of the plane alone)
-		_: return false
-	return true
-
-
-# ---------------------------------------------------------------- pieces all four share
-
-func _head(w: float) -> void:
-	s.draw_rect(Rect2(0, 0, w, 17), DARK)
-	var what: String = s._about().get("name", "ENDLESS")
-	if s.pick == Sorties.FREE:
-		what = "FREE FIRE: " + str(Sorties.PLACES[Sorties.place].town_name)
-	elif s.pick == Sorties.ISLE:
-		what += ": " + str(Isles.PLANS[Orders.order.plan].name)
-	Pix.text(s, Vector2(8, 5), "CHOOSE YOUR PLANE" if s.fleet.size() > 1 else "YOUR PLANE FOR THIS ONE", Pix.PAPER)
-	Pix.text(s, Vector2(w - 8, 5), what, Pix.FIRE, 1, 2)
-
-
-func _foot(w: float, h: float, how: String) -> void:
-	s.draw_rect(Rect2(0, h - 14, w, 14), DARK)
-	Pix.text(s, Vector2(roundf(w * 0.5), h - 10), "%s   %s: TURN   %s: FLY   %s: BACK" % [how, "R STICK" if Main.by_pad else "MOUSE", Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
-
-
-## "" = nothing to say, else [one word, colour, the whole sentence]
+## What stands in the way, or for it: "" = nothing to say, else [one word, colour, the whole sentence]
 func _state(p: Dictionary) -> Array:
 	var about := s._about()
 	if Ranks.locked(p, int(s.m.save.pilot)):
@@ -166,33 +89,85 @@ func _state(p: Dictionary) -> Array:
 	var no := Planes.why_not(p, about)
 	if no != "":
 		return ["NO", Pix.GOLD, no]
-	if about.get("best", "") == p.id:
-		return ["BEST", Pix.GREEN, "BEST FOR THIS MISSION"]
+	var best: String = about.get("best", "")
+	if best == p.id:
+		return ["BEST", Pix.GREEN, "BEST FOR THIS MISSION" if s.pick != Sorties.ISLE else "COMMAND SUGGESTS THIS ONE"]
+	if best != "" and Planes.bombs(p) < 6 and not (p.has("gunship") or p.has("rotors") or p.has("commands") or p.has("sea")) and s.pick != Sorties.FREE:
+		return ["FEW", Pix.GOLD, "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))]]
+	if best == "" and s.pick >= 0 and s.pick != Sorties.FREE and p.gun.has("none") and not (p.has("crew") or p.has("commands") or p.has("rocket") or p.has("trident") or p.has("shuttle") or p.has("sea")):
+		return ["FEW", Pix.GOLD, "NO GUN, AND THIS ONE IS A DOGFIGHT"]
 	return []
 
 
-## One small picture. A green corner: best for this. Dark: not for this one, or not yet his.
-func _card(i: int, x: float, y: float, on: bool, wide := TW) -> void:
+func draw(w: float, h: float) -> void:
+	var p: Dictionary = s.fleet[s.sel]
+	var one := s.fleet.size() < 2
+	var top := h - (142.0 if not how or not p.has("how") else 168.0)
+	if one:                                           # nothing to choose: the plane has the picture for itself
+		s.draw_rect(Rect2(0, top, w, h - 14.0 - top), DARK)
+		_info(p, roundf(maxf(w * 0.5 - 205.0, 8.0)), top + 3.0, minf(w - 16.0, 410.0))
+	else:
+		s.draw_rect(Rect2(0, 17, LEFT, h - 31), DARK)
+		var y := 20.0
+		for r: Array in rows:
+			if r[0] != "":
+				Pix.text(s, Vector2(5, y), r[0], Pix.FIRE if _kind(s.sel) == r[0] else Pix.DIM)
+				y += 10.0
+			for i in (r[1] as Array).size():
+				_card(r[1][i], 4.0 + i * (Album.W + 1.0), y)
+			y += Album.H + 1.0
+			if rows.find(r) + 1 < rows.size() and rows[rows.find(r) + 1][0] != "":
+				y += 1.0
+		s.draw_rect(Rect2(LEFT, top, w - LEFT, h - 14.0 - top), DARK)
+		_info(p, LEFT + 8.0, top + 3.0, w - LEFT - 12.0)
+	s.draw_rect(Rect2(0, 0, w, 17), DARK)
+	Pix.text(s, Vector2(8, 5), "CHOOSE YOUR PLANE" if not one else "YOUR PLANE FOR THIS ONE", Pix.PAPER)
+	var what: String = s._about().get("name", "ENDLESS")
+	if s.pick == Sorties.FREE:
+		what = "FREE FIRE: < %s >" % Sorties.PLACES[Sorties.place].town_name
+	elif s.pick == Sorties.ISLE:
+		what += ": " + str(Isles.PLANS[Orders.order.plan].name)
+	Pix.text(s, Vector2(w - 8, 5), what, Pix.FIRE, 1, 2)
+	s.draw_rect(Rect2(0, h - 14, w, 14), DARK)
+	var foot := "%s: TURN   %s: FLY   %s: BACK" % ["R STICK" if Main.by_pad else "MOUSE", Main.key("ok"), Main.key("no")]
+	if s.pick == Sorties.FREE:
+		foot = "%s: TOWN   " % ("L1 R1" if Main.by_pad else "Q E") + foot
+	foot = "%s: %s   " % [Main.key("next"), ("HOW TO" if p.has("how") else "DETAILS") if not how else "NUMBERS"] + foot
+	Pix.text(s, Vector2(roundf(w * 0.5), h - 10), foot, Pix.DIM, 1, 1)
+
+
+func _kind(i: int) -> String:
+	var title := ""
+	for r: Array in rows:
+		title = r[0] if r[0] != "" else title
+		if i in r[1]:
+			return title
+	return ""
+
+
+## One small picture. A green corner: best for this one. Dark: no use there, or not his yet.
+func _card(i: int, x: float, y: float) -> void:
 	var p: Dictionary = s.fleet[i]
+	var on := i == s.sel
 	var st := _state(p)
-	var shut: bool = not st.is_empty() and st[0] in ["LOCKED", "NO"]
-	var r := Rect2(x, y, wide, TH)
-	s.draw_rect(r, Color(0.10, 0.12, 0.19, 0.85) if not on else Color(0.30, 0.20, 0.13, 0.95))
-	var pic := Album.of(p.id, wide, TH)
-	if pic:
-		s.draw_texture(pic, r.position, Color.WHITE if not shut else Color(0.34, 0.36, 0.46))
-	if not st.is_empty() and st[0] == "BEST":
-		for k in 6:
-			s.draw_rect(Rect2(x, y + k, 6 - k, 1), Pix.GREEN)
-	elif not st.is_empty() and st[0] == "LOCKED":     # a small lock
-		s.draw_rect(Rect2(x + wide - 9, y + TH - 7, 6, 5), Pix.GOLD)
-		s.draw_rect(Rect2(x + wide - 8, y + TH - 10, 4, 3), Pix.GOLD, false)
+	var word: String = st[0] if not st.is_empty() else ""
+	s.draw_rect(Rect2(x, y, Album.W, Album.H), Color(0.10, 0.12, 0.19, 0.85) if not on else Color(0.30, 0.20, 0.13, 0.95))
+	if Album.sheet and Album.place.has(p.id):
+		s.draw_texture_rect_region(Album.sheet, Rect2(x, y, Album.W, Album.H), Album.place[p.id], Color.WHITE if not word in ["LOCKED", "NO"] else Color(0.34, 0.36, 0.46))
+	if word == "BEST":
+		for k in 7:
+			s.draw_rect(Rect2(x, y + k, 7 - k, 1), Pix.GREEN)
+	elif word == "LOCKED":                            # a small lock
+		s.draw_rect(Rect2(x + Album.W - 9, y + Album.H - 7, 6, 5), Pix.GOLD)
+		s.draw_rect(Rect2(x + Album.W - 8, y + Album.H - 10, 4, 1), Pix.GOLD)
+		s.draw_rect(Rect2(x + Album.W - 8, y + Album.H - 9, 1, 2), Pix.GOLD)
+		s.draw_rect(Rect2(x + Album.W - 5, y + Album.H - 9, 1, 2), Pix.GOLD)
 	if on:
-		s.draw_rect(Rect2(x - 1, y - 1, wide + 2, TH + 2), Pix.FIRE if fmod(s.t, 0.7) < 0.5 else Pix.GOLD, false)
+		s.draw_rect(Rect2(x - 1, y - 1, Album.W + 2, Album.H + 2), Pix.FIRE if fmod(s.t, 0.7) < 0.5 else Pix.GOLD, false)
 
 
-## Everything there is to know about it, in a column. mine: a second mark on each bar for the plane he flies now.
-func _info(p: Dictionary, x: float, y: float, wide: float, mine: Dictionary = {}) -> float:
+## Everything there is to know about it, in a column.
+func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 	Pix.text(s, Vector2(x, y), p.name, Pix.PAPER, 2)
 	if Pix.wide(p.name, 2) + 8 + Pix.wide(p.role) <= wide:
 		Pix.text(s, Vector2(x + Pix.wide(p.name, 2) + 8, y + 8), p.role, Pix.FIRE)
@@ -200,211 +175,109 @@ func _info(p: Dictionary, x: float, y: float, wide: float, mine: Dictionary = {}
 	else:
 		Pix.text(s, Vector2(x, y + 18), p.role, Pix.FIRE)
 		y += 30.0
+	var chars := int(wide / 6.0)
+	if how:
+		_how(p, x, y, wide)
+		return
 	var st := _state(p)
+	var lines := Pix.wrap(p.text, chars)
 	if not st.is_empty():
-		for l in Pix.wrap(st[2], int(wide / 6.0)):
+		for l in Pix.wrap(st[2], chars):
 			Pix.text(s, Vector2(x, y), l, st[1])
 			y += 10.0
-		y += 2.0
-	for l in Pix.wrap(p.text, int(wide / 6.0)):
-		Pix.text(s, Vector2(x, y), l, Color(0.82, 0.85, 0.92))
+	var rest := 4 if not p.has("trident") and not p.has("shuttle") else 0      # (below the words: numbers, what hangs under it, and what only this one can do)
+	var most := int((s.size.y - 17.0 - y - rest * 9.0 - 33.0) / 10.0)
+	for i in mini(lines.size(), maxi(most, 1)):
+		Pix.text(s, Vector2(x, y), lines[i], Color(0.82, 0.85, 0.92))
 		y += 10.0
-	y += 3.0
-	var bars := Planes.bars(p) if not p.has("trident") and not p.has("shuttle") else []
-	var his := Planes.bars(mine) if not mine.is_empty() else []
+	y += 2.0
+	if rest == 0:
+		var steps := ["1. LAUNCH, KEEP THE NOSE STEADY", "2. DROP THE SIDE BOOSTERS", "3. LAND THE RIGHT ONE"] if p.has("trident") else ["1. UP ON TOP OF TRIDENT", "2. LEAVE A SATELLITE UP THERE", "3. BRAKE AT THE RIGHT MOMENT", "4. LAND WITHOUT AN ENGINE"]
+		for i in steps.size():
+			Pix.text(s, Vector2(x, y + i * 11.0), steps[i], Pix.GOLD)
+		return
+	var bars := Planes.bars(p)
 	var half := floorf(wide * 0.5)
-	var cells := int((half - 56.0) / 5.0)
+	var cells := mini(int((half - 56.0) / 5.0), 20)
 	for i in bars.size():
-		var bx := x + (i % 2) * half
-		var by := y + (i / 2) * 9.0
+		var at := Vector2(x + (i % 2) * half, y + (i / 2) * 9.0)
 		var full := clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") else 0.0
-		Pix.text(s, Vector2(bx, by), bars[i][0], Pix.DIM)
-		Pix.bar(s, Vector2(bx + 51, by + 1), cells, full * clampf(s.t * 3.0, 0.0, 1.0), Pix.GOLD)
-		if not his.is_empty():
-			s.draw_rect(Rect2(bx + 51 + clampf(his[i][1], 0.03, 1.0) * cells * 5.0 - 1.0, by - 1, 1, 9), Pix.BLUE)
-	y += ceilf(bars.size() / 2.0) * 9.0 + 3.0
-	var lx := x
+		Pix.text(s, at, bars[i][0], Pix.DIM)
+		Pix.bar(s, at + Vector2(51, 1), cells, full * clampf(s.t * 3.0, 0.0, 1.0), Pix.GOLD)
+	y += ceilf(bars.size() / 2.0) * 9.0 + 2.0
+	var under := []                                   # what hangs under it
 	for k: String in p.load:
-		var what := "%d %s" % [int(p.load[k]), Bomb.KINDS[k].one]
-		if lx > x and lx + Pix.wide(what) > x + wide:
+		under.append(["%d %s" % [int(p.load[k]), Bomb.KINDS[k].one], Bomb.KINDS[k].col])
+	if p.has("gunship"):
+		under = [["25 MM   40 MM   105 MM", Pix.GOLD]]
+	elif p.has("rocket"):
+		under = [["4 CHAMBERS, %d S OF FUEL" % int(p.burn_s), Pix.GOLD]]
+	var lx := x
+	for u: Array in under:
+		if lx > x and lx + Pix.wide(u[0]) > x + wide:
 			lx = x
-			y += 10.0
-		Pix.text(s, Vector2(lx, y), what, Bomb.KINDS[k].col)
-		lx += Pix.wide(what) + 12.0
-	if not (p.load as Dictionary).is_empty():
-		y += 10.0
-	if p.has("card"):
+			y += 9.0
+		Pix.text(s, Vector2(lx, y), u[0], u[1])
+		lx += Pix.wide(u[0]) + 12.0
+	y += 10.0 if not under.is_empty() else 0.0
+	if y > s.size.y - 23.0:
+		return
+	if p.has("card"):                                 # (what only this one can do, in one line: planes.gd)
 		Pix.text(s, Vector2(x, y), p.card, Pix.GREEN)
-		y += 10.0
-	return y
+	elif p.has("stealth"):
+		Pix.text(s, Vector2(x, y), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
+	elif p.has("rotors"):
+		Pix.text(s, Vector2(x, y), "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100), Pix.DIM)
+	else:
+		Pix.text(s, Vector2(x, y), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 
 
-# ---------------------------------------------------------------- 1: the board. Everything at a glance
-
-func _board(w: float, h: float) -> void:
-	s.draw_rect(Rect2(0, 17, 252, h - 31), DARK)
-	var y := 20.0
-	for r: Array in rows:
-		Pix.text(s, Vector2(5, y), r[0], Pix.DIM if not s.sel in r[1] else Pix.FIRE)
-		y += 9.0
-		var here: Array = r[1]
-		for i in here.size():
-			if i > 0 and i % 6 == 0:
-				y += TH + 1.0
-			_card(here[i], 4.0 + (i % 6) * (TW + 1.0), y, here[i] == s.sel)
-		y += TH + 2.0
-	var x := 260.0
-	var p: Dictionary = s.fleet[s.sel]
-	s.draw_rect(Rect2(252, h - 142, w - 252, 128), DARK)
-	_info(p, x, h - 139, w - x - 4.0)
-	_head(w)
-	_foot(w, h, "< > UP DOWN: CHOOSE" if not Main.by_pad else "L STICK: CHOOSE")
-
-
-# ---------------------------------------------------------------- 2: shelves. One kind at a time, the plane as big as it gets
-
-func _shelves(w: float, h: float) -> void:
-	var q := at()
-	var x := 6.0
-	s.draw_rect(Rect2(0, 17, w, 15), Color(0.03, 0.04, 0.09, 0.55))
-	for i in rows.size():
-		var title := "%s %d" % [rows[i][0], (rows[i][1] as Array).size()]
-		if i == q.y:
-			s.draw_rect(Rect2(x - 4, 18, Pix.wide(title) + 8, 13), Pix.FIRE)
-		Pix.text(s, Vector2(x, 21), title, Pix.PAPER if i == q.y else Pix.DIM)
-		x += Pix.wide(title) + 13.0
-	s.draw_rect(Rect2(0, 38, 190, h - 38 - 54), DARK)
-	_info(s.fleet[s.sel], 8, 43, 176)
-	s.draw_rect(Rect2(0, h - 50, w, 36), DARK)
-	var here: Array = rows[q.y][1]
-	var gap := minf(SW + 6.0, (w - 8.0 - SW) / maxf(here.size() - 1.0, 1.0))
-	var from := roundf((w - gap * (here.size() - 1) - SW) * 0.5)
-	for i in here.size():
-		if i != q.x:
-			_card(here[i], roundf(from + i * gap), h - 46, false, SW)
-	_card(here[q.x], roundf(from + q.x * gap), h - 47, true, SW)
-	_head(w)
-	_foot(w, h, "< >: PLANE   UP DOWN: KIND")
+## What it stands: how fast is too fast for what, who sits in it.
+func _limits(p: Dictionary) -> Array:
+	var out := []
+	var steps := (p.flaps as Array).filter(func(v: int) -> bool: return v > 0).map(func(v: int) -> String: return str(v))
+	if p.has("trident"):
+		return [["", "76 M TALL, 27 ENGINES"]]
+	if p.has("shuttle"):
+		out.append(["", "WHEELS UNDER %d KM/H" % int(p.wheels)])
+	elif p.has("sea"):
+		out.append(["", "IT LIVES ON THE WATER"])
+	elif p.has("pods"):
+		out.append(["ROTORS:", "0, 30, 60 or 90 degrees"])
+		out.append(["WHEELS:", "not over %d km/h" % int(p.wheels)])
+	elif p.has("rotors"):
+		out.append(["", "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100)])
+	else:
+		var flaps := "/".join(steps) if not p.get("jump", false) else "HOVER"
+		var wheels := str(int(p.wheels)) if not p.get("stays", false) else "OUT"
+		if p.has("how"):                              # (little room left)
+			return [["", "FLAPS %s, %.0fG" % [flaps, p.gmax]], ["", "WHEELS %s, MAX %d KM/H" % [wheels, int(p.vne)]]]
+		var words := ["combat", "take-off", "landing"].slice(3 - steps.size())
+		if flaps == "HOVER":
+			out.append(["HOVER:", "%s. %s: off again" % [Main.key("flap_down"), Main.key("flap_up")]])
+		elif not steps.is_empty():
+			out.append(["FLAPS:", "not over %s km/h (%s)" % [", ".join(steps), ", ".join(words)]])
+		out.append(["WHEELS:", "not over %s km/h" % wheels if wheels != "OUT" else "they stay out"])
+	out.append(["SPEED:", "not over %d km/h, and %.0fG at most" % [int(p.vne), p.gmax]])
+	if p.has("crew") and not p.has("sea") and {"cobra": 1, "heron": 1, "osprey": 1}.has(p.id):
+		out.append(["SEATS:", {"cobra": "pilot, gunner", "heron": "pilot, both doors", "osprey": "pilot, belly, tail"}[p.id]])
+	elif p.has("seats"):
+		out.append(["SEATS:", ", ".join(["pilot"] + (p.seats as Array).map(func(q: String) -> String: return {"rear": "gunner behind you", "guns": "the big guns"}.get(q, q)))])
+	return out
 
 
-# ---------------------------------------------------------------- 3: the line. They fly side by side, and he walks along them
-
-func _fly_beside(dt: float) -> void:
-	var g := s.m.game
-	slide = lerpf(slide, 0.0, 1.0 - exp(-7.0 * dt))
-	var want := []
-	for d: int in [-2, -1, 1, 2]:
-		want.append(posmod(s.sel + d, s.fleet.size()))
-	if s.fleet.size() < 5:
-		want = []
-	for b: Array in beside.duplicate():
-		if not b[1] in want or not is_instance_valid(b[0]):
-			if is_instance_valid(b[0]):
-				(b[0] as Craft).queue_free()
-			beside.erase(b)
-	for n: int in want:
-		if not beside.any(func(b: Array) -> bool: return b[1] == n):
-			var c := Craft.new()
-			g.add_child(c)
-			c.set_wings(s.fleet[n])
-			c.dress_plane(s.fleet[n])
-			c.spun = 1.0
-			beside.append([c, n])
-	var side := g.player.att.x
-	for b: Array in beside:
-		var d := posmod(int(b[1]) - s.sel + 2, s.fleet.size()) - 2
-		var c: Craft = b[0]
-		var off := 0.0
-		for i in range(0, d, signi(d)):               # wing tip to wing tip, with room between them
-			off += (_half(s.sel + i) + _half(s.sel + i + signi(d))) * 1.02 + 3.0
-		c.position = g.player.position + side * off * signf(d) + g.player.att.z * 7.0 * absi(d)
-		c.att = g.player.att
-		c.frame = g.player.frame
-		c.vel = g.player.vel
-		c.thrust = 0.4
-		c.show_body(dt, g.fx.now)
-
-
-func _half(n: int) -> float:
-	var p: Dictionary = s.fleet[posmod(n, s.fleet.size())]
-	return (p.tips as Vector3).x * float(p.size)
-
-
-func leaves() -> void:
-	for b: Array in beside:
-		if is_instance_valid(b[0]):
-			(b[0] as Craft).queue_free()
-	beside = []
-
-
-func _line(w: float, h: float) -> void:
-	var q := at()
-	var mid := roundf(w * 0.5)
-	var g := s.m.game
-	for b: Array in beside:                           # their names, under each of them
-		if is_instance_valid(b[0]) and not g.cam.is_position_behind((b[0] as Craft).position):
-			var on := g.cam.unproject_position((b[0] as Craft).position) / Vector2(g.get_viewport().get_visible_rect().size) * Vector2(w, h)
-			if on.x > 30 and on.x < w - 30 and on.y > 30 and on.y < h - 140:
-				Pix.text(s, on + Vector2(0, 16), s.fleet[b[1]].name, Color(Pix.PAPER, 0.75), 1, 1)
-	s.draw_rect(Rect2(0, 17, w, 15), Color(0.03, 0.04, 0.09, 0.55))
-	var all := s.fleet.size()
-	var step := floorf((w - 16.0) / all)
-	var x := roundf((w - step * all) * 0.5)
-	var from := 0.0                                   # the name of his kind; the others only where they don't touch it
-	for i in q.y:
-		from += (rows[i][1] as Array).size() * step
-	var title := Rect2(clampf(x + from + (rows[q.y][1] as Array).size() * step * 0.5, Pix.wide(rows[q.y][0]) * 0.5 + 4.0, w - Pix.wide(rows[q.y][0]) * 0.5 - 4.0) - Pix.wide(rows[q.y][0]) * 0.5 - 6.0, 24, Pix.wide(rows[q.y][0]) + 12.0, 7)
-	for i in rows.size():                             # where he is on the whole line
-		var n: int = (rows[i][1] as Array).size()
-		for k in n:
-			s.draw_rect(Rect2(x + k * step + 1, 19, step - 2, 3), Pix.FIRE if rows[i][1][k] == s.sel else (Color(0.75, 0.80, 0.88, 0.65) if i == q.y else Color(0.75, 0.80, 0.88, 0.25)))
-		var there := clampf(x + n * step * 0.5, Pix.wide(rows[i][0]) * 0.5 + 4.0, w - Pix.wide(rows[i][0]) * 0.5 - 4.0)
-		if i == q.y or n * step > Pix.wide(rows[i][0]) - 14.0 and not title.intersects(Rect2(there - Pix.wide(rows[i][0]) * 0.5, 24, Pix.wide(rows[i][0]), 7)):
-			Pix.text(s, Vector2(there, 24), rows[i][0], Pix.FIRE if i == q.y else Pix.DIM, 1, 1)
-		x += n * step
-	s.draw_rect(Rect2(0, h - 118, w, 104), DARK)
-	s.draw_rect(Rect2(0, h - 118, w, 1), Color(Pix.FIRE, 0.9))
-	_info(s.fleet[s.sel], maxf(mid - 205.0, 8.0), h - 115, minf(w - 16.0, 410.0))
-	_head(w)
-	_foot(w, h, "< >: PLANE   UP DOWN: KIND")
-
-
-# ---------------------------------------------------------------- 4: the list. Names to read, and a comparison with the plane he flies now
-
-func _list(w: float, h: float) -> void:
-	s.draw_rect(Rect2(0, 17, 214, h - 31), DARK)
-	var x := 6.0
-	var y := 21.0
-	var order := range(rows.size())                   # (the helicopters stand under the fighters: so all of them fit)
-	if rows.size() == 5:
-		order = [0, 3, 1, 2, 4]
-	for i: int in order:
-		var here: Array = rows[i][1]
-		if i == 1 and x < 100.0:                      # on in the second column
-			x = 112.0
-			y = 21.0
-		Pix.text(s, Vector2(x, y), rows[i][0], Pix.FIRE)
-		y += 11.0
-		for n: int in here:
-			var p: Dictionary = s.fleet[n]
-			var st := _state(p)
-			var on := n == s.sel
-			if on:
-				s.draw_rect(Rect2(x - 3, y - 2, 101, 11), Pix.FIRE)
-			var c := Pix.PAPER if on else Color(0.80, 0.84, 0.92)
-			if not on and not st.is_empty():
-				c = Pix.GREEN if st[0] == "BEST" else Color(0.45, 0.48, 0.56)
-			Pix.text(s, Vector2(x + 2, y), p.name, c)
-			if p.id == s.m.save.plane:
-				s.draw_rect(Rect2(x + 90, y + 1, 5, 5), Pix.BLUE)
-			y += 11.0
-		y += 3.0
-	var px := 222.0
-	s.draw_rect(Rect2(214, h - 142, w - 214, 128), DARK)
-	var mine := Planes.find(s.m.save.plane)
-	var p: Dictionary = s.fleet[s.sel]
-	_info(p, px, h - 139, w - px - 4.0, mine if mine.id != p.id else {})
-	if mine.id != p.id:
-		Pix.text(s, Vector2(w - 8, 22), "BLUE: %s, YOUR LAST PLANE" % mine.name, Pix.BLUE, 1, 2)
-	_head(w)
-	_foot(w, h, "UP DOWN: PLANE   < >: KIND")
+## How to use it, line by line: [the button or "", the words]. The button is written as {seat} or {next} (Main.KEYS), the words go on right behind it.
+func _how(p: Dictionary, x: float, y: float, wide: float) -> void:
+	for l: Array in p.get("how", []) + _limits(p):
+		var b := str(l[0])
+		for a: String in ["seat", "next"]:
+			b = b.replace("{%s}" % a, Main.key(a))
+		Pix.text(s, Vector2(x, y), b, Pix.GOLD)
+		var tx := x + (Pix.wide(b) + 6.0 if b != "" else 0.0)
+		for q in str(l[1]).split(" "):
+			if tx > x and tx + Pix.wide(q) > x + wide:
+				tx = x
+				y += 9.0
+			Pix.text(s, Vector2(tx, y), q, Color(0.82, 0.85, 0.92))
+			tx += Pix.wide(q) + 6.0
+		y += 11.0 if b != "" or l[1].length() > 40 else 10.0

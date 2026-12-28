@@ -12,6 +12,9 @@ const FACES := 900.0              # whoever is after him turns on one of us that
 const BOMB := 170.0               # what the bomb under its belly does (Planes: blast)
 const HITS := 0.45                # so many of its missiles get there
 const AIM_S := 5.0                # so long it takes until a missile has found its target
+const MINI_S := 3.0               # small ones find theirs sooner ...
+const MINI_HITS := 0.50           # ... and more of them get there
+const AGAIN_S := 11.0             # so long beside him until one more is ready
 const DROP_H := 430.0             # ... let go from this high above the target
 const OUT := Vector3(340, 45, -430)      # drawing their missiles away: so far out to the side and ahead, where he can see them do it
 
@@ -26,7 +29,8 @@ var top := -999.0                 # the highest ground on the next stretch
 var eye_t := randf() * EYE_S      # (not all of them in the same picture)
 var flare_t := 0.0
 var flares := 0
-var darts := 0
+var darts := 0                    # missiles left (GOSHAWK's drones: two small ones each)
+var again_t := 0.0
 var bomb := false
 var dropped := false              # it has just let go of it
 var tries := 0                    # so often it has flown up to something on the ground for nothing: hills in the way
@@ -67,7 +71,7 @@ func strike(f: Foe, by_itself := false, only_drive_off := false) -> void:
 	line_in = Vector3.ZERO
 	out = false
 	job = "bomb" if bomb and f.kind in GROUND else "strike"
-	rocket_t = maxf(rocket_t, AIM_S)
+	rocket_t = maxf(rocket_t, AIM_S if not t.has("mini") else 2.2)
 
 
 ## Back to its place.
@@ -84,6 +88,11 @@ func think(g: Game, dt: float) -> void:
 	rocket_t -= dt
 	flare_t -= dt
 	eye_t -= dt
+	if t.has("mini") and darts < int(t.darts):       # (while it fights nothing gets loaded)
+		again_t += dt if job == "place" else 0.0
+		if again_t >= AGAIN_S:
+			again_t = 0.0
+			darts += 1
 	var looks := eye_t <= 0.0
 	if looks:
 		eye_t = EYE_S
@@ -242,9 +251,9 @@ func _attack(g: Game, dt: float) -> void:
 		burst = int(t.rounds) * (1 if not low_one else 3)      # (over the ground there is only this one moment)
 		gap = 0.0
 		rest = float(t.rest) * randf_range(0.8, 1.3)
-	if darts > 0 and not gently and rocket_t <= 0.0 and not low_one and nose > 0.93 and dist > 420.0 and dist < 1500.0:
+	if darts > 0 and not gently and rocket_t <= 0.0 and (not low_one or t.has("mini")) and nose > (0.93 if not low_one else 0.96) and dist > (420.0 if not t.has("mini") else 260.0) and dist < 1500.0:
 		darts -= 1
-		rocket_t = randf_range(6.0, 9.0)
+		rocket_t = randf_range(6.0, 9.0) if not t.has("mini") else randf_range(MINI_S, MINI_S * 1.6)
 		_dart(g, f)
 
 
@@ -269,7 +278,10 @@ func _dart(g: Game, f: Foe) -> void:
 	m.vel = vel
 	m.speed = speed + 40.0
 	m.turn = 1.8
-	if randf() > HITS:                                # (he shakes it off: it burns out just short of him)
+	m.small = t.get("mini", 1.0)
+	if f.kind in GROUND:                              # (that one can't shake it off)
+		m.turn = 2.6
+	elif randf() > (HITS if not t.has("mini") else MINI_HITS):                                # (he shakes it off: it burns out just short of him)
 		m.life = 0.8 * f.position.distance_to(position) / 400.0
 	g.add_child(m)
 	g.rockets.append(m)

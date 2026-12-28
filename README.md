@@ -104,7 +104,8 @@ every tree and house much further out. If it's too much for your PC, the game no
 
 ![On the runway](pictures/runway.jpg)
 
-1. Choose **Air Campaign**, then **First Light**, then a plane. **Merlin** is the easiest one to learn.
+1. Choose **Air Campaign**, then **First Light**, then a plane. **Merlin** is the easiest one to learn. All of them stand on one board, a shelf for each kind. A green corner is the best one for the
+   mission, dark ones are no use there. The mouse (or the right stick) turns the camera round the plane, and X shows its details: how to use it, and how fast is too fast for flaps and wheels.
 2. **Taking off:** hold Shift until the game tells you to raise the circle, then move the mouse up a little. Press G to put the
    wheels away and R twice for the flaps.
 3. **Turning:** put the circle where you want to go. The plane rolls and pulls by itself.
@@ -228,7 +229,7 @@ Each of them has a runway of ours. When you need bombs there, that's where you l
 
 ### Free Fire
 
-A whole town, bombs that never run out, and somebody who holds it. Choose the town in the hangar with the up and down keys: the city of
+A whole town, bombs that never run out, and somebody who holds it. Choose the town in the hangar with Q and E (L1 and R1 on a gamepad): the city of
 Port Vesper, Safran in the desert, Koldvik in the ice, or Mokara in the jungle.
 They come in waves: robots and tanks in the streets, guns and launchers on the roofs, helicopters, fighters, hives, striders, sooner or
 later a Colossus. Every wave is drawn anew, so no two are alike, and each is bigger than the one before. The list at the top right says
@@ -497,8 +498,9 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   costs more than half its speed, and below about 400 km/h it won't do it.
 - **Magpie, the jammer.** Tap: on, and off again. Launchers near you go blind, guns aim badly, and every fighter knows where you are. Hold: the nearest missile that is coming for you turns round and
   flies to whoever fired it. The bar shows how long you can go on. Its own four missiles find any radar that is switched on, so don't jam the one you want to hit.
-- **Goshawk, the drones.** Tap: they attack the one you point at or have picked (X). Tap again: they come back and guard you. Hold: they fly out to the sides and draw the missiles away. Lost ones
-  are back after a landing.
+- **Goshawk, the drones.** Point at an enemy, or pick one (X). Whoever the drones would go for wears the button. Tap: both attack it, with guns and two small missiles each. Tap again: they come back,
+  load new missiles and guard you. Hold: they fly out to the sides and draw missiles away for 14 seconds. The panel at the top right says what they are doing, how many missiles they have, and what the
+  button would do now. They can't hurt thick concrete and heavy tanks. Lost ones are back after a landing.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.
 - **Puffin, the load and the gunners.** On the ground or afloat: torpedoes, or depth charges for submarines. In the air (or held down afloat): sit down at one of its guns, in the nose, on top, on the

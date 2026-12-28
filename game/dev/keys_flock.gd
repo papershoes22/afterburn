@@ -102,44 +102,91 @@ func _rocket() -> void:
 	await shot("space_results")
 
 
-## Pictures of the page where a plane is picked, in the design --hangar says: --part picks.
-func _picks() -> void:
+## The page where a plane is picked (picker.gd): --part board.
+func _board() -> void:
 	var s := m.screens
-	for q: Array in [[0, "swallow"], [0, "cormorant"], ["streets", "cobra"], ["harbor", "raven"], ["harbor", "sable8"], [Sorties.FREE, "puffin"]]:
-		var which := -1
-		if q[0] is String:
-			while Sorties.LIST[which].id != q[0]:
-				which += 1
-		else:
-			which = q[0]
-		Album.pics.clear()
-		s.show_hangar(which)
-		m.game.world.set_day("noon")
-		await wait(2.4)
-		for i in s.fleet.size():
-			if s.fleet[i].id == q[1]:
-				s.sel = i
-		m.game.show_plane(q[1])
-		m.game.world.set_day({"swallow": "noon", "cormorant": "afternoon", "cobra": "noon", "raven": "sunset", "sable8": "noon", "puffin": "afternoon"}[q[1]])
-		m.game.table_cam.round_t = {"swallow": 2.6, "cormorant": 1.2, "cobra": 2.2, "raven": 3.4, "sable8": 13.0, "puffin": 1.6}[q[1]]
-		await wait(1.2)
-		await shot("%s_%s" % [q[0], q[1]])
-	if Main.args.has("--round"):                      # what the right stick does: sixteen pictures round one plane
-		s.show_hangar(0)
-		await wait(1.0)
-		for i in s.fleet.size():
-			if s.fleet[i].id == "swallow":
-				s.sel = i
-		m.game.show_plane("swallow")
-		m.game.world.set_day("noon")
-		await wait(1.0)
-		for i in 16:
-			m.game.table_cam.round_t = 2.6
-			m.game.table_cam.stay_t = 9.0
-			m.game.table_cam.turned = Vector2(i * TAU / 16.0, 0.35 * sin(i * TAU / 16.0))
-			await wait(0.15)
-			m.game.table_cam.round_t = 2.6
-			await shot("round_%02d" % i)
+	s.show_hangar(0)
+	await wait(1.0)
+	var here := s.fleet.map(func(p: Dictionary) -> String: return p.id)
+	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 32 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
+	var img := Album.sheet.get_image() if Album.sheet else null
+	var empty := []
+	for id: String in here:
+		var seen := 0
+		var at: Rect2 = Album.place.get(id, Rect2())
+		for y in Album.H if img and at.has_area() else 0:
+			for x in Album.W:
+				seen += int(img.get_pixel(int(at.position.x) + x, int(at.position.y) + y).a > 0.5)
+		if seen < 60:
+			empty.append("%s %d" % [id, seen])
+	check("a small picture of every one of them, in %d ms (%s)" % [Album.took, ", ".join(empty)], Album.took < 1500 and (empty.is_empty() or DisplayServer.get_name() == "headless"))
+	await shot("board")
+	var met := {}
+	for i in here.size():
+		met[m.game.plane.id] = true
+		await tap("right")
+	check("right goes through all of them, and round", met.size() == here.size())
+	s.sel = 0
+	m.game.show_plane(here[0])
+	await wait(0.2)
+	var col := []
+	for i in s.picker.rows.size():
+		col.append(s.sel)
+		await tap("down")
+	check("down goes from shelf to shelf, and round", s.sel == 0 and col == s.picker.rows.map(func(r: Array) -> int: return r[1][0]))
+	await tap("up")
+	check("up the other way", s.sel == col.back())
+	for i in here.size():
+		if m.game.plane.id == "goshawk":
+			break
+		await tap("right")
+	await wait(0.6)
+	await tap("next")
+	check("how to use GOSHAWK, on a button", s.picker.how and m.game.plane.id == "goshawk" and s.page == "hangar")
+	await wait(0.4)
+	await shot("board_how")
+	await tap("next")
+	check("and back to its numbers", not s.picker.how)
+	s.sel = 0
+	m.game.show_plane(here[0])
+	await tap("next")
+	check("MERLIN: what its flaps and wheels stand", s.picker.how and "950, 600, 465" in s.picker._limits(s.fleet[0])[0][1] and "550" in s.picker._limits(s.fleet[0])[1][1])
+	await wait(0.5)
+	await shot("board_details")
+	var bad_ones := []                                # (nothing may run out of its page: at most nine short lines)
+	for q: Dictionary in s.fleet:
+		for l: Array in s.picker._limits(q):
+			if "  " in l[1] or l[1].strip_edges() == "" or "%" in l[1]:
+				bad_ones.append(q.id)
+	check("every plane has its details in words (%s)" % ", ".join(bad_ones), bad_ones.is_empty())
+	await tap("next")
+	for i in here.size():
+		if m.game.plane.id == "goshawk":
+			break
+		await tap("right")
+	await wait(0.4)
+	await shot("board_goshawk")
+	var war := 0
+	while Sorties.LIST[war].id != "harbor":
+		war += 1
+	s.show_hangar(war)
+	await wait(0.6)
+	var best: String = Sorties.LIST[war].best
+	check("the best one for a mission is chosen, and marked", m.game.plane.id == best and s.picker._state(s.fleet[s.sel])[0] == "BEST")
+	await wait(0.4)
+	await shot("board_best")
+	s.show_hangar(Sorties.FREE)
+	await wait(0.6)
+	var plane: String = m.game.plane.id
+	var place := Sorties.place
+	await tap("rocket" if pad else "rud_right")
+	check("Free Fire: %s takes the next town and keeps the plane" % ("R1" if pad else "E"), Sorties.place == posmod(place + 1, Sorties.PLACES.size()) and m.game.plane.id == plane and s.page == "hangar")
+	await shot("board_town")
+	await tap("less" if pad else "rud_left")
+	check("and %s the one before" % ("L1" if pad else "Q"), Sorties.place == place and s.page == "hangar")
+	s.show_title()
+	await wait(0.3)
+	await _turning()
 
 
 ## The camera round the plane while he picks one: --part turning.
@@ -192,3 +239,18 @@ func _turning() -> void:
 	s.show_title()
 	await wait(0.3)
 	check("back to the title: that camera is as ever", m.screens.page == "title")
+
+
+## A look at the details of some of them: --part details (pictures).
+func _details() -> void:
+	var s := m.screens
+	s.show_hangar(-1)
+	await wait(0.6)
+	for id: String in ["kingfisher", "cobra", "osprey", "vulture8", "petrel", "puffin", "ac130", "goshawk"]:
+		for i in s.fleet.size():
+			if s.fleet[i].id == id:
+				s.sel = i
+		m.game.show_plane(id)
+		s.picker.how = true
+		await wait(0.7)
+		await shot("details_%s" % id)
