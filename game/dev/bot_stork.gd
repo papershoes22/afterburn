@@ -165,7 +165,7 @@ func _level(to: Vector3, fast: float) -> void:
 	b._to(g, to + Vector3.UP * clampf((high - me.position.y) / 260.0, -0.22, 0.30), 2.4)
 	b._raw(g)
 	b.want_speed = fast
-	b.want_brake = me.speed > fast + 25.0
+	b.want_brake = me.speed > fast + 25.0 or Snd.easy() and fast < float(me.cruise) - 10.0      # (simple steering: slow only as long as he holds it)
 
 
 func _round(at: Vector3, _dt: float) -> void:

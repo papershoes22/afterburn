@@ -169,7 +169,7 @@ func why_not_now() -> String:
 	if _height_now() < LEAST:
 		return "TOO LOW. %d M AT LEAST" % int(LEAST)
 	if p.speed > FAST:
-		return "TOO FAST. %d KM/H AT MOST" % roundi(FAST * 3.6)
+		return "TOO FAST. %d KM/H AT MOST" % roundi(FAST * 3.6) if not Snd.easy() else "TOO FAST. HOLD %s" % Main.key("less")
 	return "LEVEL THE WINGS" if p.att.y.y < 0.70 else ""
 
 
@@ -537,10 +537,13 @@ func hunts(_f: Foe) -> bool:
 
 
 func tips() -> Array:
-	return [["kit_stork_jump", 6.0, "BELOW %d KM/H, THEN %s: TEN JUMP" % [roundi(FAST * 3.6), Main.key("rocket")]],
+	var jump := "BELOW %d KM/H, THEN %s: TEN JUMP" % [roundi(FAST * 3.6), Main.key("rocket")]
+	if Snd.easy():                                    # (let go of, it goes back to its cruising speed)
+		jump = "HOLD %s: SLOWER.  THEN %s: TEN JUMP" % [Main.key("less"), Main.key("rocket")]
+	return [["kit_stork_jump", 6.0, jump],
 		["kit_stork_box", 18.0, "%s: MEN OR CRATES" % Main.key("swap")],
 		["kit_stork_storm", 30.0, "FLAK SHOOTS AT THEM: DROP LOW"],
-		["bomb", 1e9, "BELOW %d KM/H, THEN %s: TEN JUMP" % [roundi(FAST * 3.6), Main.key("rocket")]],
+		["bomb", 1e9, jump],
 		["gun", 1e9, "NO GUN. %s: FLARES" % Main.key("roll")], ["missile", 1e9, "NO MISSILES. %s: FLARES" % Main.key("roll")]]
 
 
