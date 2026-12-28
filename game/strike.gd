@@ -477,6 +477,8 @@ func _darts() -> void:
 
 func _beside_it() -> Vector3:
 	var way := speed.normalized()
+	if dart is TinFish:                               # (further off: one wants to see its wake, and where it is going)
+		return head - way * 30.0 + Vector3.UP * 12.0 + way.cross(Vector3.UP).normalized() * 7.0
 	return head - way * 15.0 + Vector3.UP * 4.2 + way.cross(Vector3.UP).normalized() * 4.0
 
 

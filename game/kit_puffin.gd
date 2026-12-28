@@ -1,0 +1,144 @@
+extends FishKit
+## PUFFIN: a flying boat. It lands on calm water and starts again from there (hull.gd), and standing still on it is at home: repaired and reloaded, only slower than on a
+## runway. Two torpedoes (fish_kit.gd) or eight depth charges: a mission with submarines begins with those, and on the ground or afloat the trick button changes over.
+## It also fetches our pilots out of the sea (rafts.gd).
+
+const LOADS := {"fish": 2, "depth": 8}
+const MENDS := 0.4                # so fast its own crew works, with a wrench in one hand (1 = a runway's)
+
+var hull: Hull
+var rafts: Rafts
+var warned := false
+
+
+func _init(game: Game) -> void:
+	super(game)
+	hull = Hull.new(game)
+	rafts = Rafts.new(game)
+	add_child(rafts)
+	if not g.plane.load.has("fish"):                  # (this one was last against submarines)
+		carry("fish")
+
+
+## Is somebody going to be under water? Then depth charges.
+func given(data: Dictionary) -> Dictionary:
+	var isle: Dictionary = data.get("isle", {})
+	carry("depth" if isle.get("plan", "") == "escort" and not isle.run.air else "fish")
+	return data
+
+
+## Hangs this under its wings, all of it.
+func carry(what: String) -> void:
+	g.plane = g.plane.duplicate()
+	g.plane["load"] = {what: LOADS[what]}
+	g.load_now = (g.plane.load as Dictionary).duplicate()
+	g.arm = "bomb"
+	g.kind = what
+
+
+func tricky() -> bool:
+	return true
+
+
+func trick(_held: bool) -> void:
+	var is_now: String = g.plane.load.keys()[0]
+	if not g.player.wheels:
+		g.say_feed("%s: CHANGE THEM ON THE GROUND, OR AFLOAT" % Bomb.KINDS[is_now].name, Pix.DIM)
+		Snd.play("empty", -10.0)
+		return
+	if g.player.speed > 4.0:
+		g.say_feed("STAND STILL FIRST", Pix.DIM)
+		return
+	var other := "depth" if is_now == "fish" else "fish"
+	var share := float(g.bombs) / float(LOADS[is_now])      # (what he has used up stays used up, until somebody has reloaded it)
+	carry(other)
+	g.load_now[other] = int(share * float(LOADS[other]) + 0.01)
+	g.service = maxf(g.service, 0.0)
+	g.say_feed("%s  %d" % [Bomb.KINDS[other].name, int(g.load_now[other])], Bomb.KINDS[other].col)
+	Snd.play("clunk", -3.0, 0.85)
+
+
+func afloat() -> bool:
+	return hull.on
+
+
+func mends() -> float:
+	return MENDS if hull.on and not hull.rough() and g.player.speed < 1.8 else 0.0
+
+
+## On its way down to the water, wheels up? Then nobody has to shout.
+func soft(at: Vector3) -> bool:
+	return not hull.rough() and g.player.gear < 0.3 and at.y < 70.0 and World.wet(at.x, at.z) and -g.player.vel.y < Hull.HARD + 1.5 and g.player.speed < Hull.FAST + 8.0
+
+
+func stick(s: Vector2) -> Vector2:
+	if hull.on and g.pad.gear:                        # (its wheels stay where they are)
+		g.pad.gear = false
+		g.hands.say("AFLOAT: ITS WHEELS STAY UP", Pix.DIM)
+	return s
+
+
+func flies(dt: float) -> bool:
+	if hull.on:
+		hull.floats(dt)
+		return true
+	hull.cushion(dt)
+	if Snd.easy() and slow_over_water():              # simple steering sets the flaps, and here nobody has put the wheels out
+		g.player.notch = 3
+	return false
+
+
+func touch() -> bool:
+	return hull.on or not g.player.wheels and hull.comes_down(g.step_dt)
+
+
+## Low over the water and slow, or lower and still sinking: he wants to land there.
+func slow_over_water() -> bool:
+	var p := g.player
+	var to := p.position + p.vel * 2.0
+	return not p.wheels and hull.height() < 60.0 and (p.speed < Hull.FAST or hull.height() < 26.0 and p.vel.y < -1.5) and p.vel.y < 3.0 and p.air_t > 6.0 and World.wet(p.position.x, p.position.z) and World.wet(to.x, to.z)
+
+
+func always(dt: float) -> void:
+	super.always(dt)
+	for m: Dictionary in g.player.moving:
+		if m.kind == "drum":
+			(m.node as Node3D).visible = int(m.way) <= int(g.load_now.get("depth", 0))
+	if hull.on and g.state in ["eject", "chute", "pickup", "crash"]:      # it has been shot from under him
+		hull.on = false
+		g.player.wheels = false
+	rafts.tick(dt, hull)
+
+
+func tick(dt: float) -> void:
+	super.tick(dt)
+	if hull.rough() and not warned and g.player.air_t > 3.0 and not g.player.wheels:
+		warned = true
+		g.say_feed("STORM: THE SEA IS TOO ROUGH TO LAND ON", Pix.GOLD)
+	if g.landing and g.goal_of == "home" and not hull.rough() and not g.goal_text.ends_with("WATER"):      # (the water counts, too)
+		g.goal_text += ", OR ON THE WATER"
+	if g.player.wheels and g.player.speed < 1.0:
+		_tip("kit_puffin_swap" if not hull.on else "kit_puffin_off")
+
+
+func tips() -> Array:
+	return [["kit_puffin_water", 7.0, "CALM WATER IS A RUNWAY.  WHEELS UP, SLOW, AND SOFTLY"],
+		["kit_puffin_drop", 20.0, "%s: LOW AND SLOW FOR TORPEDOES" % Main.key("rocket") if g.plane.load.has("fish") else "%s: DEPTH CHARGES, ON THE STREAK OF A PERISCOPE" % Main.key("rocket")],
+		["kit_puffin_swap", 1e9, "%s: TORPEDOES OR DEPTH CHARGES" % Main.key("seat")],
+		["kit_puffin_off", 1e9, "STANDING STILL IT IS MENDED.  THEN FULL THROTTLE, AND PULL"]]
+
+
+func sounds(_dt: float) -> void:
+	var v := g.player.speed
+	Snd.loop("wash", -24.0 + 15.0 * clampf(v / 34.0, 0.0, 1.0) if hull.on and v > 0.8 and g.state == "fly" else -60.0, 0.65 + v * 0.013)
+
+
+func draw(c: Control, w: float, h: float) -> void:
+	super.draw(c, w, h)
+	rafts.draw(c, w, h, c.get_parent() as Hud)
+	if hull.on and g.player.notch < 2 and g.player.speed > 10.0 and g.player.thrust > 0.5:
+		Pix.text(c, Vector2(w * 0.5, h * 0.34), "FLAPS TO TAKE-OFF  %s.  IT NEEDS HALF THE WAY" % Main.key("flap_down"), Pix.GOLD, 1, 1)
+	if not slow_over_water() or in_hand() and who != "":
+		return
+	var no := hull.words()
+	Pix.text(c, Vector2(w * 0.5, h * 0.34), no if no != "" else "LET IT DOWN.  SINK %.0f" % maxf(-g.player.vel.y, 0.0), Pix.GREEN if no == "" else (Pix.RED if hull.rough() else Pix.GOLD), 1, 1)

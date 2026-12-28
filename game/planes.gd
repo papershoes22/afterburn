@@ -250,7 +250,7 @@ const LIST := [
 		"id": "cormorant", "name": "CORMORANT", "role": "PROPELLER FIGHTER", "size": 1.6, "hull": 120.0, "rack": 0, "reload": 9.0,
 		"text": "A round engine as wide as a door, bent wings, six guns, and a torpedo for ships.",
 		"gmax": 9.5, "corner": 92.0, "mil": 9.5, "burn": 9.5, "top": 192.0, "ram": -0.55, "pk": 3.0, "roll": 2.7, "cruise": 140.0,
-		"gun": {"gap": 0.036, "dmg": 4.6, "heat": 0.0088}, "flames": [], "wide": 0.3, "sag": 9.0, "off_at": 22.0, "firm_at": 1150.0, "fish": Vector3(0, -1.42, -1.2), "card": "TORPEDO: LOW AND SLOW",
+		"gun": {"gap": 0.036, "dmg": 4.6, "heat": 0.0088}, "flames": [], "wide": 0.3, "sag": 9.0, "off_at": 22.0, "firm_at": 1150.0, "turns": 14.8, "fish": Vector3(0, -1.42, -1.2), "card": "TORPEDO: LOW AND SLOW",
 		"tips": Vector3(7.4, 0.30, -0.65), "eye": Vector3(0, 1.36, -0.55), "nose": 6.3, "tail": 7.0, "leg": 2.9, "legs": [Vector3(0, -0.5, 5.4), Vector3(2.7, -1.2, -1.6)], "load": {"fish": 1, "iron": 2, "fire": 1}, "blast": 220.0,
 		"flaps": [420, 340, 280], "slow": 60.0, "lands": Vector2(54.0, 44.0), "wheels": 330, "vne": 860, "lag": 1.3, "para": false, "burner": false, "props": true,
 	},
@@ -370,7 +370,7 @@ static func _crew_fire(p: Dictionary) -> float:
 	return most
 
 
-## 0..1 for the bars in the hangar. (looks: a plane whose engines only wake up high and fast says here how it compares.)
+## 0..1 for the bars in the hangar. (turns: a slow one turns tighter than its G say. looks: a plane whose engines only wake up high and fast says here how it compares.)
 static func bars(p: Dictionary) -> Array:
-	return [["SPEED", inverse_lerp(285.0, 445.0, p.get("looks", [p.top])[0])], ["CLIMB", inverse_lerp(5.5, 19.0, p.get("looks", [0.0, p.burn])[1])], ["TURN", inverse_lerp(3.5, 14.8, p.gmax)], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
+	return [["SPEED", inverse_lerp(285.0, 445.0, p.get("looks", [p.top])[0])], ["CLIMB", inverse_lerp(5.5, 19.0, p.get("looks", [0.0, p.burn])[1])], ["TURN", inverse_lerp(3.5, 14.8, p.get("turns", p.gmax))], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
 		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") and not p.has("crew") else (1.0 if p.has("gunship") else inverse_lerp(30.0, 102.0, _crew_fire(p)))], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]

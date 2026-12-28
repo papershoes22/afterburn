@@ -63,7 +63,7 @@ func release() -> bool:
 	g.strike.sent(f, null, Vector3.INF)
 	Snd.play("release", -1.0, 0.72)
 	Snd.play("clunk", -6.0, 0.8)
-	if int(g.load_now["fish"]) <= 0:                  # back to the guns: that is what he needs on the way out
+	if int(g.load_now["fish"]) <= 0:                  # the guns again: that is what he needs on the way out
 		g.arm = "missile"
 	return true
 
@@ -80,6 +80,8 @@ func always(dt: float) -> void:
 
 func tick(dt: float) -> void:
 	look_t -= dt
+	if g.arm == "bomb" and g.bombs == 0:              # nothing left: the guns again
+		g.arm = "missile"
 	if not in_hand():
 		run = {}
 		return
@@ -152,7 +154,7 @@ func draw(c: Control, w: float, h: float) -> void:
 
 ## What the line under the sight says.
 func words() -> String:
-	match String(run.no):
+	match String(run.get("no", "")):
 		"": return "HEIGHT AND SPEED ARE RIGHT" if who == "" else "LET GO: %s, %d S" % [who, int(hits_in + TinFish.UP_S + float(run.secs))]
 		"TOO FAST": return "TOO FAST FOR A TORPEDO.  UNDER %d KM/H" % int(TinFish.TOO_FAST * 3.6)
 		"TOO HIGH": return "TOO HIGH FOR A TORPEDO.  UNDER 60 M"

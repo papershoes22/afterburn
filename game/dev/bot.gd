@@ -9,6 +9,7 @@ extends RefCounted
 
 var m: Main
 var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
+var boats: RefCounted = preload("res://dev/bot_boats.gd").new(self)        # ... with torpedoes, and in a flying boat
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -180,6 +181,8 @@ func left_stick() -> Vector2:
 
 ## Everything he steers by goes through here: with the circle that is where it has to lie, otherwise it becomes the stick (_raw).
 func _to(g: Game, dir: Vector3, sharp := 2.4) -> void:
+	if g.plane.has("boat"):
+		dir = boats.gentle(g, dir)
 	heading = dir.normalized()
 	g.player.aim_at(dir, sharp)
 
@@ -303,6 +306,8 @@ func _play(g: Game, dt: float) -> void:
 
 func _fly_it(g: Game, dt: float) -> void:
 	var p := g.pad
+	if g.plane.has("fish") and boats.flies(g, dt * fast):
+		return
 	if g.player.wheels and not g.landing and not home:
 		want_push = 1.0 if g.state_t > 1.0 else 0.0
 		p.steer = Vector2(0, 0.6 if g.player.speed > 64.0 else 0.0)
@@ -390,12 +395,13 @@ func _fly_it(g: Game, dt: float) -> void:
 	if who and who.type == "mast":
 		bombs_for = g.data.has("isle") and g.bombs > 0
 	if bombs_for and not o.has("nobombs") and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
-		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
+		var drops := g.bombs - int(g.load_now.get("fish", 0))      # (a torpedo is no bomb: bot_boats.gd)
+		if drops <= 0 and who.t.has("armor") and not g.plenty:
 			if not empty:                             # (said once, not in every picture: a plane without bombs of its own never gets there)
 				print("AB %6.1f out of bombs, going home" % g.clock)
 			empty = true
 			home = true
-		elif g.bombs > 0:
+		elif drops > 0:
 			if g.siege.on and not g.big_plane():
 				_dive(g, who, dt * fast)
 			else:

@@ -53,7 +53,7 @@ static func airfields(g: Game) -> Array:
 		for q: Array in g.beach.our_runways():
 			ours[q[0]] = true
 		var seen := {}
-		for q: Array in [[g.data.home, Isles.OURS, not isle.nowhere]] + isle.others + [[g.data.near, Isles.OURS if ours.has(g.data.near) or g.beach.taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"] else Isles.THEIRS, not g.beach.runway_gone()]]:
+		for q: Array in [[g.data.home, Isles.OURS, not isle.nowhere and g.data.home != g.data.get("ruined", "")]] + isle.others + [[g.data.near, Isles.OURS if ours.has(g.data.near) or g.beach.taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"] else Isles.THEIRS, not g.beach.runway_gone()]]:
 			if not seen.has(q[0]):
 				seen[q[0]] = true
 				out.append({"name": Isles.NAMES[q[0]][0], "at": World.near(Stage.site_at(q[0]), me), "ours": int(q[1]) == Isles.OURS, "home": ours.has(q[0]), "whole": bool(q[2])})

@@ -8,7 +8,7 @@ const FAST := 36.0                # as fast as theirs (Subs.FAST)
 const RUNS_S := 50.0              # so long its engine turns
 const UP_S := 2.6                 # so long it is on its way back up: it goes under whatever is there
 const DEEP := 9.0                 # ... from down here
-const DEPTH := 1.8                # and that is where it runs
+const DEPTH := 0.30               # and that is where it runs: its back is just awash, so that one can see it
 const SLOWS := 0.5                # how soon the water has taken away what it had more than that
 const TOO_FAST := 111.2           # what it stands when it goes in, m/s: over the water (400 km/h) ...
 const TOO_HARD := 36.0            # ... and downwards (what 65 m of falling make of it)
@@ -96,9 +96,9 @@ func step(dt: float) -> bool:
 	basis = Basis.looking_at(plan.way as Vector3, Vector3.UP)
 	puff_t -= dt
 	if puff_t <= 0.0 and t > UP_S * 0.5:              # its wake: a white street that stays behind it
-		puff_t = 0.11
+		puff_t = 0.045
 		var aside := (plan.way as Vector3).cross(Vector3.UP)
-		g.fx.puff(Vector3(position.x, 0.5, position.z) + aside * randf_range(-0.8, 0.8), aside * randf_range(-0.5, 0.5), 1.5, randf_range(3.8, 5.6), 8.5, Color(0.94, 0.99, 1.0), 4, 0.0, 0.3)
+		g.fx.puff(Vector3(position.x, 0.4, position.z) - vel * 0.12 + aside * randf_range(-0.6, 0.6), aside * randf_range(-0.35, 0.35), 0.9, randf_range(4.2, 6.4), 12.0, Color(0.94, 0.99, 1.0), 4, 0.0, 0.3)
 	if t < UP_S:
 		return false
 	for f in g.foes.duplicate():

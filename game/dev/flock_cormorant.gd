@@ -49,7 +49,19 @@ func _sight() -> void:
 	_put(0, 40, 95)
 	await k.wait(0.25)
 	k.check("a landing ship ahead: the sight says so (%s)" % g.kit.words(), g.kit.who == f.t.title and g.kit.ring.distance_to(f.position) < 5.0)
+	g.banner_t = 0.0
+	await k.wait(0.1)
 	await k.shot("fish_sight")
+	g.set_view("cockpit")
+	await k.wait(1.1)
+	_put(0, 40, 95)
+	await k.wait(0.3)
+	await k.shot("fish_sight_cockpit")
+	g.set_view("chase")
+	await k.wait(1.1)
+	_put(0, 95, 95)
+	await k.wait(0.3)
+	await k.shot("fish_too_high")
 	f.position += way.cross(Vector3.UP) * 260.0
 	f.vel = way.cross(Vector3.UP) * -12.0
 	await k.tap("swap")
@@ -141,9 +153,20 @@ func _breaks() -> void:
 	g.kind = "fish"
 	g.kit.release()
 	var t: TinFish = g.kit.fish[0]
-	_put(0, 500, 120)
-	await _until(func() -> bool: return g.kit.fish.is_empty(), 60.0)
-	k.check("aimed at the shore: that is where it ends", not is_instance_valid(t))
+	var last := Vector3.ZERO
+	_put(-500, 250, 95)
+	for i in 1300:
+		if g.kit.fish.is_empty():
+			break
+		last = t.position
+		if i == 150:                                  # what one sees of it from up there
+			g.player.position = last - shore * 420.0 + Vector3.UP * 190.0
+			g.player.face(shore + Vector3.DOWN * 0.25)
+			await k.wait(1.2)
+			await k.shot("fish_wake")
+			_put(-900, 500, 95)
+		await k.wait(0.05)
+	k.check("aimed at the shore: that is where it ends (%.0f m of water)" % -World.land(last.x, last.z), g.kit.fish.is_empty() and World.land(last.x, last.z) > -3.5)
 
 
 func _follows() -> void:
@@ -280,6 +303,7 @@ func _half_a_strip() -> void:
 	w.d.isles[i].strip = 0.0
 	w.d.links.append([0, i])
 	w.d.raid = i
+	w.d.force = 3
 	Orders.give(w, {"at": i, "plan": "beach"})
 	k.check("the order knows of it", Orders.data.get("ruined", "") == w.d.isles[i].site and Orders.data.start == "air")
 	for id: String in ["merlin", "cormorant"]:
@@ -316,6 +340,9 @@ func _half_a_strip() -> void:
 		k.check("standing there again: repaired and reloaded", int(g.load_now.fish) == 1)
 		g.safe = 0.0
 		var hole: Vector3 = g.kit.holes[2]
+		p.position = Vector3(g.field.x, p.position.y, g.field.z + 190.0)
+		await k.wait(1.4)
+		await k.shot("holes")
 		p.position = Vector3(hole.x, p.position.y, hole.z + 30.0)
 		p.speed = 25.0
 		p.face(Vector3.FORWARD)

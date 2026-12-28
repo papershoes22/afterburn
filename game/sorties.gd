@@ -308,6 +308,8 @@ const LINES := {
 	"lp5": ["HAVEN", "All three are rolling. That's everybody, Kestrel. Nobody is left behind on that strip."],
 	"own2": ["HAMMER", "Check your fire! Those are our planes!"],
 	"lostp": ["HAVEN", "We lost the transports. All of them. Pull back, there's nobody left to cover."],
+	"pf1": ["HAVEN", "One of ours is down in the water, Kestrel. Orange smoke. Set that boat of yours down beside him."],
+	"pf2": ["HAVEN", "You've got him! There's a bed and a hot soup waiting for that man. Well done, Kestrel."],
 }
 
 ## Our airfields: what data/sites.json calls them, and what we do.

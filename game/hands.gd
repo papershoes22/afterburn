@@ -609,7 +609,7 @@ func sounds(dt: float) -> void:
 	# spray when we skim the sea
 	g.spray_t -= dt
 	var p := g.player.position
-	if g.player.visible and p.y < 34.0 and g.spray_t <= 0.0 and World.land(p.x, p.z) < 0.0:
+	if g.player.visible and p.y < 34.0 and g.spray_t <= 0.0 and World.land(p.x, p.z) < 0.0 and not g.kit.afloat():
 		g.spray_t = 0.03
 		for side: float in [-1.0, 1.0]:
 			g.fx.puff(Vector3(p.x, 0.5, p.z) + g.player.frame.x * side * 5.0 + g.player.frame.z * 12.0, g.player.frame.x * side * 9.0 + Vector3.UP * randf_range(5, 12), 1.4, 6.0, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -6.0, 1.2)
