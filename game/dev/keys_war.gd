@@ -657,27 +657,39 @@ func _shells_and_planes(g: Game, q: Post, jet: Foe) -> void:
 		if jet.alive():
 			g.drop(jet)
 	var hits := 0
+	var how := []                                     # how each went, for whoever has to read a bad one
 	for far: float in [700.0, 1100.0, 1600.0]:
 		for way: float in [-1.0, 1.0]:
 			for f in g.foes.duplicate():
 				if f.kind == "air" and f.side == 1:
 					g.drop(f)
 			var out := Vector3(q.dir().x, 0, q.dir().z).normalized()
-			jet = g.spawn("viper", g.player.position + out * far + Vector3(0, 0.18 * far, 0) - out.cross(Vector3.UP) * way * 170.0, out.cross(Vector3.UP) * way)
+			var where := g.player.position + out * far + Vector3(0, 0.18 * far, 0) - out.cross(Vector3.UP) * way * 170.0
+			for n in 20:                              # (not behind a hill: two shells of six went into one, on the keyboard, because he looked that way)
+				if range(1, 40).all(func(i: int) -> bool:
+						var q_at := g.player.position.lerp(where + out.cross(Vector3.UP) * way * 170.0, i / 40.0)
+						return q_at.y > World.floor_y(q_at.x, q_at.z) + 0.5 * i):
+					break
+				where.y += 40.0
+			jet = g.spawn("viper", where, out.cross(Vector3.UP) * way)
 			jet.mode = "led"
 			jet.vel = out.cross(Vector3.UP) * way * 170.0
 			q.wait = 0.0
 			put("fire", true)
 			var t := 0.0
+			var off_t := -1.0
+			var near := 1e9
 			var shots := g.fired
 			while t < 4.0:
 				if g.fired == shots:                  # (he follows it until the shot is off: a key needs a moment)
 					var to := Post.lead(g.player.position, jet) - g.player.position
 					q.yaw = atan2(-to.x, -to.z)
 					q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
-				jet.position += jet.vel * m.get_process_delta_time()
+				elif off_t < 0.0:
+					off_t = t
+				jet.position += jet.vel * minf(m.get_process_delta_time(), 0.05)      # (the game takes no longer steps than that: Main._process)
 				await m.get_tree().process_frame
-				t += m.get_process_delta_time()
+				t += minf(m.get_process_delta_time(), 0.05)
 				if t > 0.1:
 					put("fire", false)
 				if not is_instance_valid(jet) or not jet.alive():      # (what is down is cleared away soon: nobody may ask it anything after this)
@@ -685,6 +697,11 @@ func _shells_and_planes(g: Game, q: Post, jet: Foe) -> void:
 					if hits == 1:
 						await wait(0.06)
 						await shot("gun_burst")
+					near = 0.0
 					break
+				for one: Array in q.shells:
+					near = minf(near, jet.position.distance_to(one[0]))
 			put("fire", false)
-	check("real shots at planes that fly straight on, aimed at the ring: %d of 6 down" % hits, hits >= 5)
+			how.append("%d m: %s" % [int(far), "down" if near == 0.0 else ("missed by %d m, off after %.2f s" % [int(near), off_t] if off_t >= 0.0 else "never fired")])
+	q.wait = 0.0                                      # (loaded again, for whoever checks something after this)
+	check("real shots at planes that fly straight on, aimed at the ring: %d of 6 down (%s)" % [hits, ", ".join(how)], hits >= 5)
