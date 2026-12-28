@@ -131,7 +131,8 @@ func _mend() -> bool:
 			d[k] = 0
 	if not _number(d.get("pad")):
 		d["pad"] = int(d.day)
-	d["shuttle"] = clampi(int(d.shuttle), 0, 1) if _number(d.get("shuttle")) else 0      # (a war from before there was one)
+	if not _number(d.get("shuttle")):                 # (a war from before there was one)
+		d["shuttle"] = 0
 	if not _number(d.get("auk")):                     # (before 1.8 there was no battleship)
 		d["auk"] = 1.0
 	d.auk = clampf(float(d.auk), 0.0, 1.0)

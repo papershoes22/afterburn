@@ -26,8 +26,9 @@ var aim_t := 0.0
 var next: Foe                     # the radar its next missile would fly to
 var asked: Foe                    # ... and to which one has just been let go
 var out: Array[Missile] = []      # those that are on their way
-var turned: Missile               # the last one he has turned round, as long as it is still turning,
-var home := Vector3.ZERO          # and where to
+var turned: Missile               # the last one he has turned round,
+var home := Vector3.ZERO          # where to (ZERO: it has come round),
+var turned_t := 0.0               # and how long ago
 var hum := 0.0
 
 
@@ -130,6 +131,7 @@ func _turn_one() -> void:
 	m.target = who
 	m.life = 10.0
 	turned = m
+	turned_t = 0.0
 	home = who.position - m.position if who else -m.vel
 	m.turn = 0.0
 	if who and who.kind in ["site", "bot"]:           # it comes back with everything it had for us
@@ -141,15 +143,14 @@ func _turn_one() -> void:
 	Snd.rumble(0.5, 0.2, 0.15)
 
 
-## Round in a flat bend first: straight over, a low one would dive into the ground, and close to its target, pointing away from it, it would give up.
+## Round in a flat bend first: straight over, a low one would dive into the ground.
 func _bring_round(m: Missile, dt: float) -> void:
-	m.lost = false
 	var flat := Vector3(m.vel.x, 0, m.vel.z).normalized()
 	var off := flat.signed_angle_to(Vector3(home.x, 0, home.z), Vector3.UP)
 	m.vel = (flat.rotated(Vector3.UP, clampf(off, -4.2 * dt, 4.2 * dt)) + Vector3.UP * 0.15).normalized() * m.vel.length()
 	if absf(off) < 0.4:
 		m.turn = 4.5
-		turned = null
+		home = Vector3.ZERO
 
 
 ## Who has fired it: noted when it is new (always). Gone meanwhile? Then the next of the same kind.
@@ -222,8 +223,11 @@ func always(dt: float) -> void:
 			var who := _next_to(m.by, m.position)
 			m.set_meta("from", who.get_instance_id() if who else 0)
 	asked = null
-	if is_instance_valid(turned):
-		_bring_round(turned, dt)
+	turned_t += dt
+	if is_instance_valid(turned) and turned_t < 5.0:
+		turned.lost = false                           # (close to its target, and pointing away from it, any other one gives up)
+		if home != Vector3.ZERO:
+			_bring_round(turned, dt)
 	for i in range(out.size() - 1, -1, -1):
 		if not is_instance_valid(out[i]) or not out[i] in g.rockets:
 			out.remove_at(i)

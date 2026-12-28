@@ -129,6 +129,8 @@ func _shuttle() -> void:
 	_is("home again, the next one costs only fuel", Supply.price(w, "shuttle") == [4, 0] and Supply.why_no_launch(w, "shuttle") == "")
 	w = Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))
 	_is("the save keeps it", w != null and Supply.has_shuttle(w))
+	var told: Dictionary = JSON.parse_string(JSON.stringify(w.d))
+	_is("and everything else as it was", JSON.stringify(Isles.from_save(told).d, "", true) == JSON.stringify(told, "", true))
 	w.d.sky_theirs = 2
 	w.after({"at": 0, "plan": "shuttle"}, {"won": false, "up": true, "did": true})
 	_is("theirs falls, ours stays as it was, and a lost shuttle has to be built again", int(w.d.sky_theirs) == 0 and int(w.d.sky_ours) == 2 and not Supply.has_shuttle(w) and int(w.d.pad) == 4 and Supply.price(w, "shuttle") == [4, 4])
