@@ -11,6 +11,7 @@ var m: Main
 var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
 var thief: RefCounted = preload("res://dev/bot_magpie.gd").new(self)      # ... in MAGPIE
 var shuttle: RefCounted = preload("res://dev/bot_shuttle.gd").new(self)    # ... in the small shuttle
+var trick: RefCounted = preload("res://dev/bot_dives.gd").new(self)      # ... in KITE and SWALLOW
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -236,7 +237,7 @@ func _give(g: Game, dt: float) -> void:
 	if step != me.notch:
 		p.flaps = signi(step - me.notch)
 		flap_t = 0.5
-	if me.gear_out and not me.wheels and me.air_t > 2.5 and not g.landing and not home:       # in full real nobody else pulls them up
+	if me.gear_out and not me.stays and not me.wheels and me.air_t > 2.5 and not g.landing and not home:       # in full real nobody else pulls them up
 		p.gear = true
 		flap_t = 0.5
 
@@ -396,6 +397,8 @@ func _fly_it(g: Game, dt: float) -> void:
 		p.look = g.strike.drops.size() > 0 or g.strike.hit_age < 5.0
 		if not p.look:
 			watch = 0.0
+		return
+	if trick.flips_now(g, dt * fast) or not o.has("nobombs") and trick.dives(g, who, dt * fast):
 		return
 	var bombs_for: bool = who != null and (who.kind == "site" or who.type in ["dock", "lander_x", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "gunboat" and g.plane.gun.has("none")) or (who.type == "marcher" and g.siege.on))
 	if who and who.type == "mast":
@@ -904,7 +907,7 @@ func _land(g: Game, dt: float) -> void:
 	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
 		print("AB  land final %s lane %d d %6d x %5d h %4d  %3d m/s sink %.1f aoa %2d gear %.1f bank %3d" % [final, int(lane), int(d), int(x), int(me.position.y - g.field.y), int(me.speed), -me.vel.y, int(rad_to_deg(me.aoa)), me.gear, int(rad_to_deg(me.bank))])
 	if not final:
-		if me.gear_out and me.ias * 3.6 > float(g.plane.wheels) * 0.85:       # going round again: put them away
+		if me.gear_out and not me.stays and me.ias * 3.6 > float(g.plane.wheels) * 0.85:       # going round again: put them away
 			p.gear = true
 		var start := g.field + Vector3(0, 330, lane * (470.0 + 4300.0))
 		var to := start - me.position

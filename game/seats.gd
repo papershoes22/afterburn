@@ -25,6 +25,8 @@ const DOMES := {
 	"chin": {"name": "GUNNER", "side": 1.92, "low": -0.87, "high": 0.37, "ahead": true, "mid": 0.0, "wide": 44.0, "close": 9.5},
 	"left": {"name": "LEFT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": PI * 0.5},
 	"right": {"name": "RIGHT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": -PI * 0.5},
+	# ---- KITE: back to back with the pilot, behind glass on top of the body. Whoever comes from below he can't reach
+	"rear": {"name": "REAR GUNNER", "side": 1.45, "low": -0.16, "high": 1.30, "ahead": false},
 }
 const BOUNCES := 70               # so many rounds that glance off fly about at the same time
 
@@ -95,7 +97,7 @@ func sit(where: String) -> void:
 	let_go()
 	if dome():
 		yaw = atan2(-g.player.att.z.x, -g.player.att.z.z) + (PI if DOMES[at].ahead else 0.0)
-		pitch = {"tail": 0.0, "top": 0.25, "belly": -0.35}.get(at, -0.12)
+		pitch = {"tail": 0.0, "top": 0.25, "belly": -0.35, "rear": 0.06}.get(at, -0.12)
 		if DOMES[at].has("mid"):
 			yaw = _middle(DOMES[at])
 			if g.mark and is_instance_valid(g.mark) and Crew.in_arc(at, Crew.angles(g.player, g.mark.position - g.player.position)):      # he looks where the pilot looked
@@ -685,7 +687,7 @@ func rig() -> Array:
 
 ## Nothing of our own plane before the gunner's eyes.
 func hides_plane() -> bool:
-	return at != "pilot" and since > 0.2 and g.state == "fly" and not g.strike.watching and (at != "top" or pitch > 0.6)
+	return at != "pilot" and at != "rear" and since > 0.2 and g.state == "fly" and not g.strike.watching and (at != "top" or pitch > 0.6)
 
 
 func _exit_tree() -> void:

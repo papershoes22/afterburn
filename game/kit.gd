@@ -150,6 +150,21 @@ func blur(_f: Foe) -> float:
 	return 1.0
 
 
+## Where a bomb let go now would land ([place, seconds]), as strike.gd has worked it out. The ring, the sights and the bomb itself (dropped) follow what comes back.
+func falls(at: Array) -> Array:
+	return at
+
+
+## Where the nose points: the guns, the lock, the cross. (Not always where it flies: that is player.ahead().)
+func nose() -> Vector3:
+	return g.player.ahead()
+
+
+## The gunner behind the pilot, shooting by himself: can he point his guns there?
+func covers(_to: Vector3) -> bool:
+	return true
+
+
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass

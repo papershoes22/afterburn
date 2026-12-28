@@ -255,8 +255,9 @@ const LIST := [
 		"text": "Dives straight down with a siren on each leg. A gunner sits with his back to you.",
 		"gmax": 7.0, "corner": 78.0, "mil": 6.6, "burn": 6.6, "top": 119.0, "ram": -0.60, "pk": 3.0, "roll": 1.9, "cruise": 92.0,
 		"gun": {"gap": 0.070, "dmg": 3.8, "heat": 0.0120}, "flames": [], "wide": 0.3,
-		"tips": Vector3(7.75, 0.28, -0.6), "eye": Vector3(0, 1.34, -1.05), "nose": 6.8, "tail": 7.6, "leg": 3.1, "legs": [], "load": {"iron": 4, "deep": 1}, "blast": 300.0,
-		"flaps": [330, 280, 230], "wheels": 0, "vne": 660, "lag": 1.4, "para": false, "burner": false, "props": true, "seats": ["tail"], "tail_gun": true, "tail_seat": Vector3(0, 1.35, 2.5),
+		"tips": Vector3(7.75, 0.28, -0.6), "eye": Vector3(0, 1.34, -1.05), "nose": 6.8, "tail": 7.6, "leg": 3.1, "legs": [], "load": {"iron": 4, "deep": 1}, "blast": 220.0,
+		"flaps": [330, 280, 230], "wheels": 0, "vne": 660, "lag": 1.4, "para": false, "burner": false, "props": true, "seats": ["rear"], "tail_gun": true, "rear_seat": Vector3(0, 1.42, 2.1),
+		"fixed": true, "firm": 1100.0, "card": "STEEP DIVES SILENCE GUNS",
 	},
 	{
 		"id": "swallow", "name": "SWALLOW", "role": "ACROBAT", "size": 1.6, "hull": 92.0, "rack": 4, "reload": 6.5,
@@ -264,7 +265,7 @@ const LIST := [
 		"gmax": 14.8, "corner": 150.0, "mil": 9.2, "burn": 15.2, "top": 417.0, "ram": 0.40, "pk": 1.20, "roll": 4.9, "cruise": 198.0,
 		"gun": {"gap": 0.055, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(-0.92, -0.06, 8.7), Vector3(0.92, -0.06, 8.7)], "wide": 0.46,
 		"tips": Vector3(6.9, 0.02, 6.6), "eye": Vector3(0, 1.06, -5.75), "nose": 10.4, "tail": 9.4, "leg": 3.0, "legs": [Vector3(0, -0.7, -6.0), Vector3(1.5, -0.6, 2.0)], "load": {"iron": 2, "smart": 1}, "blast": 230.0,
-		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true,
+		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true, "agile": true, "firm": 1500.0, "card": "FLIPS AND SHOOTS BACKWARDS",
 	},
 	{
 		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 14.0,
