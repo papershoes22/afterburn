@@ -28,12 +28,15 @@ var rears := 0.85
 var aimed := Vector3.BACK         # where the nose wants to be, looking back,
 var nudge := Vector2.ZERO         # ... and how far he has moved it from straight behind
 var calm := false                 # he has let go of the stick since
-var who: Foe
+var who: Foe                      # whoever it is after, looking back (only while it does: he may be gone a moment later),
+var who_id := 0
+var who_t := 0.0                  # ... and for how long already
 var fast := 0.0                   # its speed before
 var eye := Vector2.ZERO           # the camera: yaw (counted on, never wrapped) and pitch
 var eye_lean := Quaternion.IDENTITY
 var eye_from := Vector3.ZERO
-var say_t := 0.0
+var say_t := 0.0                  # (one line for every press is too much)
+var said := ""
 
 
 func tricky() -> bool:
@@ -87,7 +90,8 @@ func _ask() -> void:
 			no = "TOO SLOW TO FLIP: %d KM/H" % (ceili(least * 0.36) * 10) if least < p.cruise * 0.9 else "THE AIR IS TOO THIN TO FLIP"
 	if no == "":
 		_begin()
-	elif say_t <= 0.0:
+	elif say_t <= 0.0 or no != said:
+		said = no
 		say_t = 1.0
 		g.hands.say(no, Pix.GOLD)
 		Snd.play("empty", -8.0)
@@ -132,8 +136,8 @@ static func _lies(y: float, up: float, lean: float) -> Basis:
 
 func _where_it_goes() -> void:
 	var d := g.player.vel.normalized()
-	if absf(d.y) < 0.97 or act == "round" and all_t == 0.0:
-		yaw = atan2(-d.x, -d.z) if absf(d.y) < 0.9999 else atan2(g.player.att.y.x, g.player.att.y.z)
+	if absf(d.y) < 0.97 or act == "round" and all_t == 0.0:      # (counted on, never wrapped: the camera follows it)
+		yaw += wrapf((atan2(-d.x, -d.z) if absf(d.y) < 0.9999 else atan2(g.player.att.y.x, g.player.att.y.z)) - yaw, -PI, PI)
 	pitch = asin(clampf(d.y, -1.0, 1.0))
 
 
@@ -242,6 +246,7 @@ func _catch() -> void:
 ## Looking back: straight behind, unless somebody is there. Then the nose goes to him by itself, a little ahead of him; the stick, or the circle, moves it on.
 func _look_for(dt: float) -> void:
 	var p := g.player
+	who = null
 	if act == "home":
 		return
 	var s := Vector2.ZERO
@@ -258,7 +263,6 @@ func _look_for(dt: float) -> void:
 	var from := -_lies(atan2(-back.x, -back.z) + nudge.x, asin(clampf(back.y, -1.0, 1.0)) + nudge.y, 0.0).z if absf(back.y) < 0.97 else back
 	var to := from
 	var least := lerpf(HELPS, HELPS_LESS, clampf(nudge.length() * 5.0, 0.0, 1.0))
-	who = null
 	for f in g.foes:
 		if f.side == 1 and f.alive() and not f.shut and f.kind in ["air", "path", "drone", "part"]:
 			var lead := g.lead_to(f)
@@ -267,6 +271,9 @@ func _look_for(dt: float) -> void:
 				least = a
 				who = f
 				to = lead.normalized()
+	var id := who.get_instance_id() if who else 0
+	who_t = who_t + dt if id != 0 and id == who_id and act == "back" else 0.0
+	who_id = id
 	aimed = aimed.slerp(to, 1.0 - exp(-14.0 * dt)).normalized() if aimed.dot(to) > -0.9 else to
 
 
@@ -286,6 +293,8 @@ func release() -> bool:
 	m.turn = 2.7
 	if g.lock >= 1.0 and is_instance_valid(g.mark):
 		m.target = g.mark
+	elif who and who_t > 0.7:                         # (he has picked somebody else, somewhere ahead: back there it is this one)
+		m.target = who
 	g.add_child(m)
 	g.rockets.append(m)
 	g.strike.sent(m, m.target as Foe, Vector3.INF)

@@ -1,6 +1,6 @@
 extends Node
 ## SWALLOW without a picture: what a flip takes and gives in all four ways of steering, whether it hits a chaser, whether the horizon stays in the picture, and how it
-## flies where others have long stalled: tools/run.sh 180 640 400 --headless res://dev/look_swallow.tscn [-- --only flips,ways,chaser,view,slow]
+## flies where others have long stalled: tools/run.sh 180 640 400 --headless res://dev/look_swallow.tscn [-- --only flips,ways,chaser,view,steep,slow]
 
 const DT := 1.0 / 60.0
 const WAYS: Array[String] = ["simple", "assisted", "full real", "circle"]
@@ -11,7 +11,7 @@ var p: Craft
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
-	var only: PackedStringArray = a[a.find("--only") + 1].split(",") if a.has("--only") else PackedStringArray(["flips", "ways", "chaser", "view", "slow"])
+	var only: PackedStringArray = a[a.find("--only") + 1].split(",") if a.has("--only") else PackedStringArray(["flips", "ways", "chaser", "view", "steep", "slow"])
 	Snd.deaf = true
 	add_child(Snd.new())
 	seed(5)
@@ -209,6 +209,43 @@ func _view() -> void:
 					was = b
 					n += 1
 				print("AB %-9s %-7s %-9s: horizon out of the picture in %d of %d pictures, tilts %.0f deg at most, the picture turns %.0f deg/s at most, camera moves %.1f m a picture at most" % [WAYS[steer], v, how, gone, n, tilt, quick, step])
+
+
+## Out of a steep climb or dive, also flying exactly south (where a compass jumps from one side to the other): does the camera go round once, and gently?
+func _steep() -> void:
+	for steer: int in [1, 3]:
+		Snd.opt.steer = steer
+		_game()
+		for south: bool in [false, true]:
+			for up: float in [0.0, 45.0, 80.0, -45.0, -80.0]:
+				_put(Vector3(5920, 3000, 6992), 220.0)
+				var a := deg_to_rad(up)
+				p.vel = Vector3(0, sin(a), cos(a) * (1.0 if south else -1.0)) * 220.0
+				p.att = Basis(Vector3.UP, PI if south else 0.0) * Basis(Vector3.RIGHT, a)
+				p.frame = p.att
+				g.a_lag = p.att
+				g.b_lag = p.att
+				g.aim.look_at_dir(-p.att.z)
+				g.aim.eye = p.att
+				var all := 0.0
+				var quick := 0.0
+				var looks := 0.0
+				var was := g.cam.global_basis
+				var t := 0.0
+				for i in 60 * 4:
+					g.pad.trick_on = i * DT < 1.3
+					g.tick(DT)
+					var turn := rad_to_deg(was.orthonormalized().get_rotation_quaternion().angle_to(g.cam.global_basis.orthonormalized().get_rotation_quaternion()))
+					was = g.cam.global_basis
+					if i > 3:
+						all += turn
+						quick = maxf(quick, turn / DT)
+					if g.kit.act == "back" and g.kit.t > 0.3:
+						looks = maxf(looks, _back())
+					t = i * DT
+					if i > 20 and g.kit.act == "":
+						break
+				print("AB %-9s %s, %3.0f deg up: over after %.2f s, looks back within %.1f deg, the picture turns by %.0f deg in all, %.0f deg/s at most, %.0f km/h left" % [WAYS[steer], "south" if south else "north", up, t, looks, all, quick, p.speed * 3.6])
 
 
 ## Full real, the stick all the way back, slower and slower: SWALLOW beside two others.

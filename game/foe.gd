@@ -324,6 +324,7 @@ func gap_to(at: Vector3) -> float:
 
 func think(g: Game, dt: float) -> void:
 	knows = maxf(knows - dt, 0.0)
+	ducks = maxf(ducks - dt, 0.0)
 	if mode == "led":                                 # somebody else moves it (sea_fight.gd, rival.gd, flagship.gd)
 		if side == 1 and g.flying() and not g.ship.aboard():      # (their light guns, when the jump jet comes near)
 			if type == "behemoth":
@@ -625,7 +626,6 @@ func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause:
 
 ## Nobody stands at these guns for a moment: the barrels sink, and when the crew is back it has to find its target again.
 func _in_cover(dt: float) -> void:
-	ducks -= dt
 	burst = 0
 	rest = maxf(rest, 0.5)
 	for n in guns:

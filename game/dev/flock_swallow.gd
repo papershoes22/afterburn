@@ -142,14 +142,18 @@ func _views() -> void:
 					sees = minf(sees, (-b.z).angle_to(-p.vel))
 				if g.kit.act == "back" and g.kit.t > 1.0:
 					k.put("seat", false)
-			var end := g.cam.global_basis
-			await k.wait(0.12)
-			var on := rad_to_deg((-end.z).angle_to(-g.cam.global_basis.z))
+			var jump := 0.0                           # (the biggest step from one picture to the next, while the usual camera takes over)
+			var at := g.clock
+			while g.clock < at + 0.35:
+				var before := g.clock
+				was = g.cam.global_basis.orthonormalized()
+				await k.m.get_tree().process_frame
+				jump = maxf(jump, rad_to_deg((-was.z).angle_to(-g.cam.global_basis.z)) / maxf((g.clock - before) * 90.0, 1.0))
 			if v == "top":
 				k.check("%s, from above: the picture stays as it is (%.1f deg)" % [WAYS[steer], step], step < 3.0)
 			else:
 				k.check("%s, %s: the camera looks back along the way it came (%.0f deg off), tilts by %.0f deg at most, never more than %.0f deg up or down" % [WAYS[steer], v, rad_to_deg(sees), tilt, up], sees < 0.25 and tilt < (6.0 if v == "chase" else 36.0) and up < 28.0)
-				k.check("%s, %s: and hands over without a jump (%.1f deg in a tenth of a second)" % [WAYS[steer], v, on], on < 12.0)
+				k.check("%s, %s: and hands over without a jump (%.1f deg from one picture to the next at most)" % [WAYS[steer], v, jump], jump < 3.0)
 			k.put("seat", false)
 
 

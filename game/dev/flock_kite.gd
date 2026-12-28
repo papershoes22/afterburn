@@ -113,6 +113,7 @@ func _dives(steer: int) -> void:
 			break
 	k.check("%s: the bomb fell where the ring was (%.1f m off)" % [how, Vector2(end.x - ring.x, end.z - ring.z).length()], Vector2(end.x - ring.x, end.z - ring.z).length() < 9.0)
 	k.check("%s: out of it with %.1f G, %d m above the ground, level, and the stick is his again" % [how, most, int(low)], not g.kit.pulls and most < 6.6 and low > 80.0 and p.vel.y > -4.0 and g.state == "fly")
+	k.check("%s: the small ones are in his hand next" % how, g.kind == "iron" and g.arm == "bomb")
 	k.check("%s: the brake counts for nothing until it is let go once" % how, not p.brake and (Snd.easy() or p.lever > 0.95))
 	k.put("brake", false)
 	await k.wait(1.5)

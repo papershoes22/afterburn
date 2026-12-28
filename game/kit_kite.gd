@@ -9,8 +9,9 @@ const STEADY := 124.0             # m/s: so fast it dives with its brakes out
 const HEAVY := 2.4                # the big bomb is so much stronger than the four small ones: a destroyer, a bridge or a bunker needs one, no more
 const EARS := 0.62                # the crews hear it within this cone below it (its half, in radians),
 const FAR := 1500.0               # ... and so far away
-const COVER := 5.5                # seconds they stay down,
+const COVER := 6.5                # seconds they stay down,
 const BRAVE := 20.0               # ... and so long after that nothing frightens them
+const HOWLS := Vector2(42.0, 105.0) # m/s: from here on one hears it, and here it is as loud as it gets
 const BEARS := 5.4                # the pull that brings it out, in G
 const CLIMBS := 0.16              # ... until it goes up a little
 const CREWS: Array[String] = ["flak", "roof_gun", "gun_truck", "coast", "gunboat", "destroyer", "cruiser", "dock", "lander_x", "freighter_x", "behemoth", "stinger"]      # (robots, launchers and bombers have nobody who could be afraid)
@@ -24,12 +25,13 @@ var pull_t := 0.0
 var way := Vector3.FORWARD        # over that ground
 var look_t := 0.0
 var hard := BEARS
-var held := Vector2.ZERO          # what his hand was doing when it began
+var held := Vector2.ZERO          # what his hands were doing when it began: the stick,
+var held_aim := Vector2.ZERO      # ... and the circle's
 var grip_t := 0.0
 var mouse_s := 0.0
 var brake_held := false           # the button is still down from the dive
 var drop_t := 99.0
-var ready_to := false             # nose on the ground, steep enough: the ring is where the nose points
+var by_nose := false              # it is so steep that the ring lies where the nose points
 
 
 func _ready() -> void:
@@ -73,11 +75,11 @@ func flies(dt: float) -> bool:
 	return false
 
 
-## Its wheels are always down, so nobody can see by them that he wants to land: near the runway, low and towards it, he does.
+## Its wheels are always down, so nobody can see by them that he wants to land: near the runway, low, towards it and without asking for more engine, he does.
 func _comes_home() -> bool:
 	var p := g.player.position
 	var side := signf(p.z - g.field.z)
-	return g.landing or absf(p.z - g.field.z) < 4500.0 and absf(p.x - g.field.x) < 900.0 and p.y < g.field.y + 500.0 and g.player.ahead().z * side < -0.5 and g.player.vel.y < 4.0
+	return g.landing or absf(p.z - g.field.z) < 4500.0 and absf(p.x - g.field.x) < 700.0 and p.y < g.field.y + 340.0 and g.player.ahead().z * side < -0.7 and absf(g.player.vel.y + 8.0) < 12.0 and g.pad.more <= 0.0
 
 
 ## The brakes open just as far as it takes to hold that speed: steady, whatever the engine does. In level flight they are brakes like all others.
@@ -132,6 +134,7 @@ func _begin() -> void:
 	pull_t = 0.0
 	look_t = 0.0
 	held = g.pad.steer
+	held_aim = g.pad.aim
 	grip_t = 0.0
 	mouse_s = 0.0
 	brake_held = true
@@ -151,6 +154,8 @@ func _yours(what: String) -> void:
 	g.strike.high = maxf(g.strike.high, g.player.position.y)
 	Snd.play("tick", -7.0, 1.1)
 	g.hands.say(what, Pix.GREEN)
+	if int(g.load_now.get(g.kind, 0)) <= 0 and g.bombs > 0:      # the big one is gone: the small ones are next, and no dive is wasted on finding that out
+		g.next_arm(1)
 
 
 ## Has he taken the stick again? What he was holding when he let go of the bomb is not it.
@@ -163,8 +168,10 @@ func _takes_hold(dt: float) -> bool:
 	var firm := s.length() > 0.6 and s.distance_to(held) > 0.6
 	if g.aim.on():
 		var a: Vector2 = g.pad.aim
-		firm = firm or a.length() > 0.55
-		mouse_s = mouse_s * exp(-3.0 * dt) + (g.pad.aim_mouse as Vector2).length()
+		if a.length() < 0.2:
+			held_aim = Vector2.ZERO
+		firm = firm or a.length() > 0.55 and a.distance_to(held_aim) > 0.5
+		mouse_s = mouse_s * exp(-3.0 * dt) + (g.pad.aim_mouse as Vector2).length() if pull_t > 0.25 else 0.0      # (a hand that was aiming a moment ago is still moving)
 		firm = firm or mouse_s > 0.22
 	grip_t = grip_t + dt if firm else 0.0
 	return grip_t > 0.12 and pull_t > 0.25
@@ -229,7 +236,7 @@ func _find_a_way() -> void:
 func falls(at: Array) -> Array:
 	var p := g.player
 	var k := smoothstep(NOSE.x, NOSE.y, _down())
-	ready_to = k > 0.5 and not p.wheels
+	by_nose = k > 0.5 and not p.wheels
 	if k <= 0.0 or p.wheels or float(at[1]) > 60.0:
 		return at
 	var from := p.position
@@ -260,7 +267,7 @@ func dropped(b: Bomb) -> void:
 		return
 	drop_t = 0.0
 	g.used["kit_kite_drop"] = true
-	if ready_to and not g.drop_at.is_empty():
+	if by_nose and not g.drop_at.is_empty():
 		for i in 3:
 			var end := Bomb.aim(b.position, b.vel)
 			var off: Vector3 = (g.drop_at[0] as Vector3) - (end[0] as Vector3)
@@ -274,7 +281,7 @@ func tick(dt: float) -> void:
 	var p := g.player
 	var to := 0.0
 	if not p.wheels and not pulls:
-		to = smoothstep(0.62, 0.86, _down()) * smoothstep(62.0, STEADY, p.speed)
+		to = smoothstep(0.62, 0.86, _down()) * smoothstep(HOWLS.x, HOWLS.y, p.speed)
 	howl = move_toward(howl, to, dt * (1.3 if to > howl else 2.2))
 	if p.brake and dives():
 		g.used["kit_kite_dive"] = true
@@ -294,7 +301,7 @@ func _frighten() -> void:
 	for f in g.foes:
 		if f.ducks > 0.0:
 			hidden += 1
-		if howl < 0.55 or f.side == 0 or not f.alive() or f.shut or f.ducks > 0.0 or not f.type in CREWS:
+		if howl < 0.4 or f.side == 0 or not f.alive() or f.shut or f.ducks > 0.0 or not f.type in CREWS:
 			continue
 		var to := f.position - p.position
 		var id := f.get_instance_id()
@@ -307,7 +314,7 @@ func _frighten() -> void:
 
 func sounds(_dt: float) -> void:
 	var near: bool = g.player.visible and g.state == "fly"
-	Snd.loop("siren", -4.0 + 4.0 * howl if near and howl > 0.02 else -60.0, 0.52 + 0.62 * howl)
+	Snd.loop("siren", -4.0 + 4.0 * howl if near and howl > 0.02 else -60.0, 0.52 + 0.45 * howl + 0.20 * clampf(g.player.speed / STEADY, 0.0, 1.2) * howl)
 
 
 ## Whoever comes from below, or from the front, his gunner can't reach.

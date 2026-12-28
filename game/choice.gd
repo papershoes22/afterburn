@@ -43,7 +43,7 @@ func way() -> Vector3:
 		return -g.cam.global_basis.z
 	if g.aim.on():
 		return g.aim.dir()
-	return (g.player.position + g.player.ahead() * 900.0 - g.cam.position).normalized()
+	return (g.player.position + g.kit.nose() * 900.0 - g.cam.position).normalized()
 
 
 func can(f: Foe) -> bool:
