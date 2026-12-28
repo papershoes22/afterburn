@@ -356,4 +356,6 @@ The helicopters and OSPREY, same chip, flat out, the same mission over the city 
 every pixel; now it does that at its corners and costs nothing that can be measured. Not measured on a Deck.
 The battleship's fight, same chip, flat out: 0.18 to 0.20 ms at 1280 x 800, at 3440 x 1440 0.58 on MEDIUM and 2.8 to 3.1 on HEAVY (an old mission beside them: 0.19, 0.67, 3.3).
 Not measured on a Deck.
+The ten new planes on a Steam Deck, twelve flights of 50 s at 1280 x 800, NORMAL: 88 to 90 frames a second in every single second, graphics 2.8 to 4.3 ms a frame (MERLIN beside them 3.6). MEDIUM, four
+of them: 89 to 90, graphics 9.6 to 9.7 ms (MERLIN 9.4); GOSHAWK over an air base got one step coarser by itself.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
