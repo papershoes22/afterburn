@@ -668,7 +668,7 @@ func from_above() -> bool:
 
 ## The two that are made for bombing.
 func big_plane() -> bool:
-	return Planes.bombs(plane) > 6 and not plane.has("rotors") and not plane.has("boat")
+	return Planes.bombs(plane) > 6 and not plane.has("rotors") and not plane.has("boat") and not plane.has("drops")
 
 
 ## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.

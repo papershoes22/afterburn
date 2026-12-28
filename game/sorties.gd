@@ -334,6 +334,14 @@ const LINES := {
 	"lostp": ["HAVEN", "We lost the transports. All of them. Pull back, there's nobody left to cover."],
 	"pf1": ["HAVEN", "One of ours is down in the water, Kestrel. Orange smoke. Set that boat of yours down beside him."],
 	"pf2": ["HAVEN", "You've got him! There's a bed and a hot soup waiting for that man. Well done, Kestrel."],
+	# ---- STORK (kit_stork.gd)
+	"st1": ["HAVEN", "The guns first, one stick beside each. Go in low: the less time they hang there, the more of them get down."],
+	"st2": ["HAVEN", "That's their headquarters. Put two sticks down beside it, and let them knock."],
+	"st3": ["HAVEN", "The guns are silent. Now everybody out over the runway. When enough of them stand there, the island is ours. No ship needed."],
+	"st4": ["BISHOP", "That was the last one out of the door, and there aren't enough of them down there. Go home, kid. Sixty more are waiting."],
+	"st5": ["HAVEN", "They opened the last tin down there yesterday, and no ship gets through. Eight crates in the back, Kestrel. Slow down over the runway, and mind the wind."],
+	"st6": ["HAVEN", "They're prying the first one open already. That island holds for another week. Come home."],
+	"st7": ["HAVEN", "Every last crate in the sea. The fish say thank you. Come home, we try again tomorrow."],
 }
 
 ## Our airfields: what data/sites.json calls them, and what we do.

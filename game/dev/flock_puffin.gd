@@ -234,7 +234,7 @@ func _loads() -> void:
 	await k.tap("seat")
 	k.check("and back: two torpedoes", g.kind == "fish" and int(g.load_now.get("fish", 0)) == 2)
 	for q: Array in [["escort", "depth"], ["sea", "fish"]]:      # what a mission gives it
-		var d: Dictionary = g.kit.given({"isle": {"plan": q[0], "run": {"air": false}}})
+		var d: Dictionary = g.kit.mission({"isle": {"plan": q[0], "run": {"air": false}}})
 		k.check("a mission \"%s\" begins with %s" % q, d.size() == 1 and g.kind == q[1])
 
 

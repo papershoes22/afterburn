@@ -21,7 +21,7 @@ func _init(game: Game) -> void:
 
 
 ## Is somebody going to be under water? Then depth charges.
-func given(data: Dictionary) -> Dictionary:
+func mission(data: Dictionary) -> Dictionary:
 	var isle: Dictionary = data.get("isle", {})
 	carry("depth" if isle.get("plan", "") == "escort" and not isle.run.air else "fish")
 	return data

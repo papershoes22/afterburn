@@ -216,7 +216,7 @@ func _melee(id: String) -> void:
 				if left.is_empty():
 					break
 				if id == "goshawk":
-					if not k.hunts and k.here() > 0:
+					if not k.after_him and k.here() > 0:
 						g.choice.who = left[0]
 						k.trick(false)
 				elif i % 4 == 0:

@@ -972,6 +972,7 @@ func _show_surfaces(dt: float) -> void:
 				to = m.now
 			"bay": to = -m.side * 1.9 * (1.0 - doors)      # (drawn open)
 			"sail": to = 0.0
+			"ramp": to = -0.54 * (1.0 - doors)            # (under a transport's tail; drawn open)
 			"hub", "rotor", "disc":
 				_show_rotor(m, dt)
 				continue
@@ -983,7 +984,7 @@ func _show_surfaces(dt: float) -> void:
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved

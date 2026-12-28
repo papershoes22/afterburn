@@ -53,7 +53,7 @@ func _leads(g: Game, k: Flight) -> void:
 		return
 	if g.rockets_at_me() > 0 and k.draw_t <= 0.0 and k.again_t <= 0.0:
 		_order(g, 2, "draw", 6.0)
-	elif not k.hunts and k.draw_t <= 0.0:
+	elif not k.after_him and k.draw_t <= 0.0:
 		var f := k.meant(10.0, 4000.0)
 		if f and Flight.hurtable(f):
 			_order(g, 1, "attack", 7.0)

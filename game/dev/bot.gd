@@ -14,6 +14,7 @@ var shuttle: RefCounted = preload("res://dev/bot_shuttle.gd").new(self)    # ...
 var trick: RefCounted = preload("res://dev/bot_dives.gd").new(self)      # ... in KITE and SWALLOW
 var wing: RefCounted = preload("res://dev/bot_wing.gd").new(self)          # ... and leading others: GOSHAWK, OWL
 var boats: RefCounted = preload("res://dev/bot_boats.gd").new(self)        # ... with torpedoes, and in a flying boat
+var own: RefCounted               # ... and in a plane that is flown in a way of its own, or used for something else: bot_NAME.gd, if there is one
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -74,6 +75,8 @@ func _init(main: Main) -> void:
 	for i in Sorties.LIST.size():
 		if o.get("sortie", "") == Sorties.LIST[i].id:
 			o.sortie = str(i)
+	if ResourceLoader.exists("res://dev/bot_%s.gd" % m.save.plane):
+		own = (load("res://dev/bot_%s.gd" % m.save.plane) as GDScript).new(self)
 	var given: Array = Sorties.LIST[int(o.sortie)].get("only", []) if o.has("sortie") and int(o.sortie) >= 0 else []
 	if not given.is_empty() and not m.save.plane in given:      # (what only one plane is made for can't be flown with another: the rocket's sortie even crashes)
 		m.save.plane = given[0]
@@ -99,7 +102,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept"] + Supply.CARRIES
+	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept"] + Supply.CARRIES + ["bring"]
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
 	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
 		q["posts"] = []
@@ -114,6 +117,10 @@ func _one_isle(a: PackedStringArray) -> void:
 				q.posts.append([k, 0, 0])
 		q.guns = Supply.strength(war, at)
 		q.fuel = 9
+	if a[1] == "bring":                               # nobody of ours beside it, and eight crates at Haven
+		war.d.links = war.d.links.filter(func(l: Array) -> bool: return not (0 in l and at in l))
+		q.crates = 0
+		war.d.isles[0].crates = 8
 	if o.has("gives"):
 		q["gives"] = o.gives
 	if a[1] in ["escort", "hunt"]:                    # to or from an island beside it that is on the same side
@@ -204,7 +211,7 @@ func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts:
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts and not (own and own.throttles):
 		_give(g, dt * fast)
 
 
@@ -304,6 +311,8 @@ func _play(g: Game, dt: float) -> void:
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
 		rotors.play(g, dt * fast)
+	elif g.state == "fly" and own and own.play(g, dt * fast):
+		pass
 	elif g.state == "fly" and not wing.play(g, dt * fast) and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
 		if g.plane.id == "magpie":
@@ -943,7 +952,7 @@ func _land(g: Game, dt: float) -> void:
 	if d < 700.0:                                     # over the last trees: by how fast we sink
 		var high := me.position.y - me.leg - g.field.y - 0.8
 		var path := maxf(d + 60.0, 0.0) * 0.0612
-		var sink := clampf(5.0 + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
+		var sink := clampf(minf(5.0, me.speed * 0.0612) + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
 		dir = Vector3(goal.x - me.position.x, 0, goal.z - me.position.z).normalized() + Vector3.UP * (me.aoa * 0.97 - sink / maxf(me.speed, 50.0))
 	_to(g, dir, 4.0)
 	if d < -700.0 or (d < 900.0 and absf(x) > 90.0):            # missed it: round again

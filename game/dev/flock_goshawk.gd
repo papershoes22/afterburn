@@ -95,9 +95,9 @@ func _orders(way: int) -> void:
 	await k.wait(3.5)
 	k.check("%s: and are ahead of him soon (%.0f m)" % [WAYS[way], g.player.position.distance_to(who.position) - kit.team[0].position.distance_to(who.position)], g.player.position.distance_to(who.position) - kit.team[0].position.distance_to(who.position) > off + 60.0)
 	await k.tap("seat")
-	k.check("%s: tapped again with nobody new: back to him" % WAYS[way], not kit.hunts and kit.team[0].job == "place" and kit.team[0].prey == null)
+	k.check("%s: tapped again with nobody new: back to him" % WAYS[way], not kit.after_him and kit.team[0].job == "place" and kit.team[0].prey == null)
 	await k.tap("seat")
-	k.check("%s: and once more: off again" % WAYS[way], kit.hunts and kit.team[0].job == "strike")
+	k.check("%s: and once more: off again" % WAYS[way], kit.after_him and kit.team[0].job == "strike")
 	var secs := 0.0
 	while is_instance_valid(who) and who.alive() and secs < 45.0:
 		await k.wait(0.25)
@@ -111,7 +111,7 @@ func _orders(way: int) -> void:
 		wall.position = g.player.position + g.player.ahead() * 1500.0
 		g.choice.take(wall)
 		await k.tap("seat")
-		k.check("a hangar is too much for them, and he is told", not kit.hunts and kit.team[0].job == "place")
+		k.check("a hangar is too much for them, and he is told", not kit.after_him and kit.team[0].job == "place")
 
 
 func _hold() -> void:
@@ -170,7 +170,7 @@ func _hurt() -> void:
 	g.harm(kit.team[1], 200.0, kit.team[1].position)
 	await k.wait(0.3)
 	await k.tap("seat")
-	k.check("with none left the button only says so", kit.here() == 0 and kit.gone == [true, true] and not kit.hunts)
+	k.check("with none left the button only says so", kit.here() == 0 and kit.gone == [true, true] and not kit.after_him)
 	k.check("and it flies on as an ordinary jet", g.state == "fly" and g.player.cd0 <= kit.clean * 1.001)
 
 
@@ -185,11 +185,11 @@ func _views() -> void:
 		who.position = g.player.position + g.player.ahead() * 1500.0
 		await k.wait(0.1)
 		await k.tap("seat")
-		k.check("from %s: off they go" % v, kit.hunts and is_instance_valid(kit.target) and kit.target == who)
+		k.check("from %s: off they go" % v, kit.after_him and is_instance_valid(kit.target) and kit.target == who)
 		await k.shot("goshawk_%s" % v)
 		g.drop(who)
 		await k.wait(0.3)
-		k.check("he is gone: they come back", not kit.hunts and kit.team[0] != null and kit.team[0].job == "place")
+		k.check("he is gone: they come back", not kit.after_him and kit.team[0] != null and kit.team[0].job == "place")
 	g.set_view("chase")
 	var far: Foe = g.spawn("viper", g.player.position + g.player.ahead() * 4000.0, g.player.ahead())
 	g.choice.take(far)
@@ -201,7 +201,7 @@ func _views() -> void:
 	k.check("paused, they wait, too", kit.team[0].position.distance_to(at) < 0.01)
 	k.m.pause(false)
 	await k.wait(0.6)
-	k.check("and go on with what they were told", kit.hunts and kit.team[0].job == "strike" and kit.team[0].position.distance_to(at) > 20.0)
+	k.check("and go on with what they were told", kit.after_him and kit.team[0].job == "strike" and kit.team[0].position.distance_to(at) > 20.0)
 	g.drop(far)
 
 
@@ -225,7 +225,7 @@ func _home_again() -> void:
 	await k.wait(1.0)
 	k.check("on the ground the other one circles over him (%.0f m up)" % (kit.team[0].position.y - p.position.y), kit.here() == 1 and kit.team[0].position.y > p.position.y + 60.0)
 	await k.tap("seat")
-	k.check("orders only in the air", not kit.hunts)
+	k.check("orders only in the air", not kit.after_him)
 	await k.wait(4.5)
 	k.check("repaired and reloaded: both are on the wings again", kit.wing == [true, true] and kit.gone == [false, false] and _parts() == 2 and kit.here() == 0 and not kit.needs())
 	p.wheels = false

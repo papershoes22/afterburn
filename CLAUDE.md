@@ -91,6 +91,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
+  - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `kit_stork.gd` = paratroopers and crates; an
+    island from the air goes through the same orders (`Kit.mission` changes the steps, `report` says what came of it), the order `bring` is new. `look_petrel.tscn`, `look_stork.tscn`, `bot_petrel.gd`, `bot_stork.gd`.
   - Slow planes need numbers of their own in `planes.gd`: `firm_at` (how much air the tail needs: without it nothing flies level below about 250 km/h), `sag`, `off_at`, `lands`.
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
@@ -217,8 +219,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
   `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON and OSPREY, alone with `-- rotors`, `dread.py` = the battleships, their planes and boats, alone with `-- dread`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
-- `gaps.py` = does a piece of a plane hang in the air? (Reads the finished models; run it after changing or adding a plane. What hangs under a wing needs a `pylon`.) After joining branches load every
-  script once (`godot --check-only --script`): two branches that use one name for two things pass the linter.
+- `gaps.py` = does a piece of a plane hang in the air? (Reads the finished models; run it after changing or adding a plane. What hangs under a wing needs a `pylon`.) `names.py` (part of `lint.sh`) = does one name stand
+  for two things? Two branches that do that merge without a word, and then a whole file doesn't load: it happened five times when the ten planes were joined.
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is

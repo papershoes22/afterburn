@@ -9,6 +9,7 @@ done
 bad=0
 gdlint game/*.gd game/dev/*.gd || bad=1
 ruff check -q --no-cache --select E,F,W --ignore E501,E731,E741,E402,E701,E702 tools/*.py || bad=1
+python3 tools/names.py || bad=1                        # one name for two things: a file that won't load
 shopt -s extglob
 shellcheck -S warning tools/!(local).sh || bad=1
 [ $bad = 0 ] && echo "all clean"

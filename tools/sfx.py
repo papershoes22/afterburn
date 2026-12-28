@@ -393,4 +393,7 @@ for a in np.arange(.15, s - .3, .47):
     i, m = int((a + rng.uniform(-.08, .08)) * R), int(.22 * R)
     x[i:i + m] += low(noise(.22), 700)[:m] * env(m, .004, .05) * rng.uniform(1.2, 2.4)
 save('wash', ring(x), .7)
+s = 3.2                                                   # a hull through the water: a low roar, and the bow wave falling back again and again
+x = band(noise(s), 160, 700, 1) * (1 + .35 * np.sin(2 * np.pi * .625 * t(s))) + band(noise(s), 900, 3200, 1) * .45 * (1 + .6 * np.sin(2 * np.pi * 1.25 * t(s) + 1))
+save('hullwash', ring(x), .7)
 print()

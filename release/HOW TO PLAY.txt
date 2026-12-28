@@ -539,6 +539,15 @@ TORPEDOES   (CORMORANT, PUFFIN) Space takes it in hand. Fly under 60 m and
             400 km/h. The line is the way it will run, the gold ring is
             where the ship will be. Line on the ring, red: Space again.
             Hold C (B) to go with it.
+PETREL      Lies in the water at first: all engines, and after half a minute
+            it comes up. Pull: a hop over a sandbank. Hills are walls. Its
+            sights lock on far to the side. Home: lie still in the ring near
+            our runway. Repairs and new missiles are only there.
+STORK       Below 320 km/h (SIMPLE: hold the brake) and above 110 m the bomb
+            button lets ten men jump, or one crate (T changes). An island
+            from the air: order an attack, fly it with STORK, first a group
+            beside each gun, then the rest over the runway. BRING THEM
+            CRATES: for an island of ours that no ship reaches.
 ON WATER    (PUFFIN) Wheels up, flaps down, under 260 km/h, and sink slowly.
             Stand still, and it is repaired and reloaded. Then full
             throttle, and pull. Not in a storm. Orange smoke on the sea is
@@ -637,6 +646,10 @@ CORMORANT   Propeller fighter: slow, turns inside every jet, six guns, one
 KITE        Dive bomber: one big bomb, four small ones, a siren, a gunner
             behind you. 430 km/h.
 SWALLOW     The acrobat: shoots at whoever is behind it.
+PETREL      A ship that flies, a few meters above the water and below every
+            radar. Six missiles, each sinks a destroyer.
+STORK       The transport: 60 paratroopers or eight crates, stops on any
+            short runway. No gun.
 PUFFIN      Flying boat: lands on calm water and is at home there. Two
             torpedoes or eight depth charges, five gunners.
 MAGPIE      The radar thief: blinds launchers, sends missiles back.

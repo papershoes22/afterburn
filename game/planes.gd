@@ -12,6 +12,7 @@ class_name Planes
 ## slow: what simple steering slows down to with the brake held, lands: ... and with the wheels out, without the brake and with it (m/s).
 ## fish: where its torpedo hangs (fish_kit.gd). boat: its hull floats (kit_puffin.gd).
 ## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
+## drops: its load comes down on parachutes (kit_stork.gd). sea: it lives on the water (kit_petrel.gd).
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
 const LIST := [
@@ -273,19 +274,19 @@ const LIST := [
 		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true, "agile": true, "firm_at": 1500.0, "card": "FLIPS AND SHOOTS BACKWARDS",
 	},
 	{
-		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 14.0,
+		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 1e9, "card": "BELOW THEIR RADAR, AT SEA",
 		"text": "Rides on the air above the water, below every radar. Six missiles for ships.",
 		"gmax": 1.8, "corner": 95.0, "mil": 6.0, "burn": 6.0, "top": 153.0, "ram": 0.0, "pk": 3.0, "roll": 0.8, "cruise": 125.0,
-		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 900.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 450.0,
 		"tips": Vector3(11.1, 1.0, 0.0), "eye": Vector3(0, 2.24, -14.3), "nose": 19.0, "tail": 20.4, "leg": 2.4, "legs": [], "load": {}, "blast": 260.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 640, "lag": 2.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "sea": true,
 	},
 	{
-		"id": "stork", "name": "STORK", "role": "TRANSPORT", "size": 1.6, "hull": 380.0, "rack": 0, "reload": 9.0,
+		"id": "stork", "name": "STORK", "role": "TRANSPORT", "size": 1.6, "hull": 380.0, "rack": 0, "reload": 9.0, "card": "SLOW, AND STOPS ANYWHERE",
 		"text": "Opens its ramp, and the sky fills with parachutes. Stops on any short runway.",
-		"gmax": 3.2, "corner": 82.0, "mil": 6.4, "burn": 6.4, "top": 217.0, "ram": 0.05, "pk": 2.6, "roll": 1.1, "cruise": 140.0,
+		"gmax": 3.2, "corner": 62.0, "mil": 6.4, "burn": 6.4, "top": 217.0, "ram": 0.05, "pk": 2.6, "roll": 1.1, "cruise": 140.0, "slow": 74.0, "off_at": 26.0, "lands": Vector2(54.0, 38.0), "firm_at": 1050.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.6,
-		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {}, "blast": 100.0,
+		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {"men": 60, "crate": 8}, "blast": 1.0, "drops": true, "sight": true,
 		"flaps": [0, 430, 330], "wheels": 420, "vne": 860, "lag": 1.8, "para": false, "burner": false, "flares": true, "cut": Vector3(1.4, 2.6, 1.8),
 	},
 	{
@@ -363,7 +364,8 @@ static func fleet(only: Array) -> Array:
 	return out
 
 
-## Why a helicopter ("no_rotors" of a sortie or an order), or OWL, is no use there, or "". Better to read it in the hangar than to find out up there.
+## Why a helicopter ("no_rotors" of a sortie or an order), OWL, or a plane with a file of its own (kit.gd: no_use) is no use there, or "". Better to read it in the hangar than to
+## find out up there.
 static func why_not(p: Dictionary, about: Dictionary) -> String:
 	if p.has("commands"):                             # OWL: its fighters have one bomb each. That is enough for a gun or a runway, not for a town, a convoy at sea, or these two
 		for s: Dictionary in about.get("steps", []):
@@ -371,7 +373,7 @@ static func why_not(p: Dictionary, about: Dictionary) -> String:
 				return "FOUR SMALL BOMBS WON'T STOP A CONVOY"
 			if s.has("raze") or s.has("boss") or s.get("bots") is Dictionary and (s.bots as Dictionary).has("colossus"):
 				return "FOUR SMALL BOMBS ARE NOT ENOUGH FOR THAT"
-	return String(about.get("no_rotors", "")) if p.has("rotors") else ""
+	return String(about.get("no_rotors", "")) if p.has("rotors") else Kit.why_not(p.id, about)
 
 
 ## What its gunners fire off in a second, the best of them.

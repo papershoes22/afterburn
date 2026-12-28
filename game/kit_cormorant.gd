@@ -19,7 +19,7 @@ var bump_t := 0.0
 
 
 ## The nearest runway is in pieces? Then it starts from that one, not from the air.
-func given(data: Dictionary) -> Dictionary:
+func mission(data: Dictionary) -> Dictionary:
 	if not data.has("ruined"):
 		return data
 	var out := data.duplicate()

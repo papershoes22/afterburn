@@ -5,6 +5,8 @@ extends Node3D
 ## THE TRICK is one button for all of them: the one for the seats (L3, N), because none of these planes has a second seat. Tapped and held are two different orders.
 
 var g: Game
+var lock_wide := 1.0              # its sights lock on to what lies this far off the nose (the cosine of it), if that is more than others can
+var lock_far := 1.0               # ... and so many times as far (choice.gd: locks)
 
 
 func _init(game: Game) -> void:
@@ -14,6 +16,46 @@ func _init(game: Game) -> void:
 static func of(game: Game, id: String) -> Kit:
 	var path := "res://kit_%s.gd" % id
 	return (load(path) as GDScript).new(game) if ResourceLoader.exists(path) else Kit.new(game)
+
+
+## Why this plane is no use in a sortie or an order (about: its entry in sorties.gd, or Orders.data), or "". The hangar asks (planes.gd: why_not), before he flies.
+static func no_use(_about: Dictionary) -> String:
+	return ""
+
+
+## The same for a plane by its name.
+static func why_not(id: String, about: Dictionary) -> String:
+	var path := "res://kit_%s.gd" % id
+	return (load(path) as GDScript).no_use(about) if ResourceLoader.exists(path) else ""
+
+
+## The sortie he has picked, the way this plane flies it (Game.begin). Whoever changes something has to change a copy.
+func mission(data: Dictionary) -> Dictionary:
+	return data
+
+
+## A step of the story that `mission` has put there ({"k": ...}). True = go on to the next.
+func step(_s: Dictionary) -> bool:
+	return true
+
+
+## The island war: has it done what it was sent for, whatever happens to the plane now? And what beach.gd's report has to say besides.
+func reached() -> bool:
+	return false
+
+
+func report() -> Dictionary:
+	return {}
+
+
+## Where it comes home, if that is not a runway. Vector3.INF = like everybody else.
+func berth() -> Vector3:
+	return Vector3.INF
+
+
+## Are its missiles made for this one? (choice.gd: whom the sights lock on to.)
+func hunts(_f: Foe) -> bool:
+	return true
 
 
 ## Has it something for the trick button?
@@ -111,11 +153,6 @@ func panel() -> bool:
 	return false
 
 
-## The steps of its own sortie: {"k": ...}. True = go on.
-func step(_s: Dictionary) -> bool:
-	return true
-
-
 ## After a crash there is a new one: where it goes on.
 func again() -> void:
 	pass
@@ -195,11 +232,6 @@ func chart(_c: Control, _at: Vector2, _w: float, _low: float) -> void:
 	pass
 
 
-## What the island war has to know about this flight, on top of everything else (isles.gd: after).
-func report() -> Dictionary:
-	return {}
-
-
 ## Somebody sits at one of its guns, and it flies by itself: how low it may go, and how far above whatever lies ahead it stays.
 func keeps() -> Vector2:
 	return Vector2(150, 190)
@@ -208,11 +240,6 @@ func keeps() -> Vector2:
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass
-
-
-## A mission is about to begin with this plane: what of it is different for this one (where it starts, what hangs under it).
-func given(data: Dictionary) -> Dictionary:
-	return data
 
 
 ## What the release button works when no bomb is in hand. A plane without missiles says GUNS: then nothing but these in hand is a choice of its own.

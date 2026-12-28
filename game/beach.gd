@@ -786,7 +786,7 @@ func reached() -> bool:
 		return g.raiders.won()
 	if on != "" and fate.count("") == 0 and (fate.count("ashore") < lose_at() if on == "invasion" else fate.count("ashore") > 0):
 		return true
-	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0
+	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0 or g.kit.reached()
 
 
 ## Only practice?
@@ -846,6 +846,7 @@ func report(won: bool) -> Dictionary:
 			if not is_instance_valid(posts[i]) or not posts[i].alive():
 				gone.append(i)
 		out["posts"] = gone
+		out.merge(g.kit.report(), true)
 		return out
 	if ships.size() > 0:
 		out.ships = fate.count("ashore")
@@ -858,4 +859,5 @@ func report(won: bool) -> Dictionary:
 	out.works = bool(isle.works) and g.count("works") == 0
 	out.cut = bool(isle.strip) and g.count("runway") <= 2
 	out["site"] = isle.gives != "" and g.count(Cover.GEAR[isle.gives][0][0]) == 0
+	out.merge(g.kit.report(), true)
 	return out

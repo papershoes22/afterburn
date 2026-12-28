@@ -16,7 +16,7 @@ const WORDS := {"wing": "ON THE WINGS", "place": "WITH YOU", "strike": "ATTACK",
 var wing: Array[bool] = [true, true]      # still on it: right, left
 var gone: Array[bool] = [false, false]
 var target: Foe                   # whom they were sent after ...
-var hunts := false                # ... and that they were (he may be gone by now)
+var after_him := false                # ... and that they were (he may be gone by now)
 var draw_t := 0.0
 var again_t := 0.0
 var clean := 0.0                  # its drag with nothing on its wings
@@ -75,7 +75,7 @@ func trick(held: bool) -> void:
 		return
 	var fell := _let_go()
 	target = f
-	hunts = true
+	after_him = true
 	draw_t = 0.0
 	for w in team:
 		if w:
@@ -85,7 +85,7 @@ func trick(held: bool) -> void:
 
 func _forget_him() -> void:
 	target = null
-	hunts = false
+	after_him = false
 
 
 func _back() -> void:
@@ -157,17 +157,17 @@ func tick(dt: float) -> void:
 	p.cd0 = clean * (1.0 + HEAVY * wing.count(true))
 	p.roll_rate = quick * (1.0 - LAZY * wing.count(true))
 	again_t = maxf(again_t - dt, 0.0)
-	if hunts and (not is_instance_valid(target) or not can(target)):
+	if after_him and (not is_instance_valid(target) or not can(target)):
 		target = null
-		hunts = false
+		after_him = false
 		if draw_t <= 0.0:
 			say("DRONES: DONE, COMING BACK", Pix.BLUE)
-	elif hunts and here() > 0 and team.all(func(w: Wingman) -> bool: return w == null or w.job == "place"):      # (hills all round it: they have tried)
+	elif after_him and here() > 0 and team.all(func(w: Wingman) -> bool: return w == null or w.job == "place"):      # (hills all round it: they have tried)
 		_forget_him()
 		say("DRONES: CAN'T GET AT IT, COMING BACK", Pix.DIM)
 	if draw_t > 0.0:
 		_draws(dt)
-	elif not p.wheels and not hunts:
+	elif not p.wheels and not after_him:
 		_guard(dt, NEAR, 2)
 
 

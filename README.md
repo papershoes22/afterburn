@@ -432,6 +432,8 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Cormorant** | The propeller fighter: six guns and a torpedo. Half as fast as a jet, and it turns inside every one of them. |
 | **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 430 km/h: take somebody along. |
 | **Swallow** | The acrobat: throws its nose round and shoots at whoever is behind it. |
+| **Petrel** | A ship that flies: it rides on the air a few meters above the water, below every radar. Six missiles, and each sinks a destroyer. It turns like a ferry, and land is a wall. |
+| **Stork** | The transport: 60 paratroopers or eight crates, and it stops on any short runway. It takes an island without a ship, once the flak is silent. No gun. |
 | **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges, and five gunners. In a storm it needs a runway. |
 | **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
 | **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
@@ -488,6 +490,14 @@ cover for a few seconds. Let the bomb go above 500 meters; when you let go of th
 
 **Torpedoes (Cormorant, Puffin).** Press the bomb button to take it in hand. Fly lower than 60 meters and slower than 400 km/h. The line on the water is the way it will run, the gold ring is where the ship
 will be. Bring the line on to the ring, and when it turns red, press again. Hold the look button to go with it.
+
+**The ship that flies (Petrel).** It starts lying in the water: all engines, and after half a minute it comes up. The faster, the higher, up to 12 meters; pull, and it hops over a sandbank. Hills are walls, and
+the word LAND AHEAD comes in time to turn. Its sights lock on to ships far to the side. To come home, lie still in the ring near our runway: there it is repaired and reloaded, and a tug turns it round. New
+missiles are only there. The hangar says where it can't be flown.
+
+**Paratroopers and crates (Stork).** Fly slower than 320 km/h (Simple: hold the brake) and higher than 110 meters, and press the bomb button: ten men jump, or one crate. T changes between the two. The ring shows
+where they come down; the lower you drop them, the more get past the guns. **An island from the air:** order an attack and fly it with Stork. First a group beside each gun, then the rest over the runway.
+When enough of them stand there the island is ours, without a ship. And an island of ours that no ship reaches can be given crates: **Bring them crates**.
 
 **Landing on water (Puffin).** Wheels up, flaps down, slower than 260 km/h, and let it sink slowly. Stand still, and it is repaired and reloaded. To start: full throttle, and pull. When one of ours is shot
 down over the sea, there is orange smoke: stand beside it for a moment, and he climbs in.
