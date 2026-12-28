@@ -10,6 +10,7 @@ const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and
 var g: Game
 var click_t := 0.0                # the throttle rests at 100% before the afterburner
 var less_t := 0.0
+var strain_t := 0.0
 var over_t := 0.0
 var wheel_t := 0.0
 var creak_t := 0.0
@@ -82,6 +83,7 @@ func _whole(p: Craft) -> void:
 
 ## Repaired: what was torn off is back on.
 func mended() -> void:
+	g.wounds.heal()
 	flaps_gone = false
 	wheels_gone = false
 	g.player.stress = 0.0
@@ -492,6 +494,10 @@ func _strain(dt: float) -> void:
 			Snd.play("creak", -9.0 + 7.0 * p.stress, randf_range(0.85, 1.15))
 	else:
 		p.stress = maxf(p.stress - dt * 0.5, 0.0)
+	if p.stress >= 0.6 and strain_t <= 0.0 and g.wounds.strained():      # first what sticks out into the wind
+		strain_t = 1.6
+		p.stress = 0.45
+	strain_t -= dt
 	if p.stress >= 1.0:
 		g.say_feed("WINGS TORN OFF" if p.rotor == null else "BLADES TORN OFF", Pix.RED)
 		Snd.play("rip", 2.0, 0.8)

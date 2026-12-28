@@ -421,6 +421,8 @@ func _front() -> void:
 
 
 func _corner(c: Control, w: float) -> void:
+	if g.state == "fly" and not g.beach.post.gun and not g.ship.aboard():
+		g.wounds.draw(c, Vector2(100, 4) if k < 0.5 else Vector2(4, 4))
 	if g.trident.has():
 		Pix.panel(c, Rect2(4, 4, 72, 14), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 		Pix.text(c, Vector2(8, 7), "TRIES", Pix.DIM)

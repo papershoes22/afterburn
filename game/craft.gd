@@ -103,6 +103,16 @@ var nozzle := 0.0                 # the nozzles: 0 back .. 1 down (and a little 
 var hover := 0.0                  # how much the jet stands on its engine instead of its wing
 var para := false                 # the brake parachute
 var stress := 0.0                 # how close the wings are to coming off: 1 = gone (full real only)
+# ---- what is missing (wounds.gd, only the player's plane)
+var torn := false
+var torn_t := 0.0
+var area := Vector2.ONE           # how much each wing still carries: left, right
+var ail_k := 1.0                  # how much of its ailerons, tail, fins and engines is left
+var tail_k := 1.0
+var fin_k := 1.0
+var eng_k := 1.0
+var eng_side := 0.0               # -1: the left engine is dead, 1: the right one
+var rough := 0.0                  # ... and what the torn edges cost
 var lopsided := 0.0               # a shot-up wing pulls to one side (full real only)
 var foot_off := 0.0               # his feet have put the nose so far off the path (like slip: minus = to the right),
 var foot_was := 0.0               # and so fast it was turning a moment ago
@@ -291,6 +301,8 @@ func _air_step(dt: float) -> void:
 				x_want = clampf((aoa + atan2(l.y, maxf(-l.z, 0.05))) / STALL, -0.62, up_there)
 			elif auto and want.y > 0.05:
 				x_want = maxf(x_want, up_there * minf(want.y * 1.6, 1.0))
+	if torn:
+		x_want = _with_what_is_left(x_want)
 	hold_now = hold / G
 	# the nose follows the path; the tail holds the angle the hands ask for
 	var turn_x := (lift + held_up + down.y * G) / v
@@ -312,6 +324,8 @@ func _air_step(dt: float) -> void:
 	if guided and not auto and not rocket and near_by > 0.0:
 		var far := lerpf(0.21, 0.06, smoothstep(2000.0, 30000.0, q))      # (so far off its path the tail can hold it)
 		ask.y = lerpf(ask.y, clampf((turn_y - yaw_to - (slip - clampf(slip, -far, far)) * 6.0) * firm, -0.9, 0.9), near_by)
+	if torn:
+		ask = _torn(ask, by_foot, dt)
 	if bare and not auto:                             # what a computer would hide from us
 		ask.z += slip * 0.4 * firm                    # the wing that is ahead lifts more
 		ask.y += cmd.x * clampf(x, 0.0, 1.0) * 0.30 * firm      # the wing that goes up drags
@@ -335,7 +349,7 @@ func _air_step(dt: float) -> void:
 	# ---- the engine
 	var drag := q * cd0 * _draggy() * wave(mach, pk + (1.6 * (1.0 - swing) if swings else 0.0)) + sag * lift * lift / maxf(q, 900.0) + q * grip * 0.55 * maxf(absf(x) - 1.0, 0.0)
 	drag += q * cd0 * absf(slip) * 7.0 + thrust * burn * speed * nozzle * 0.0042
-	var most := burn * breath(thick)
+	var most := burn * breath(thick) * eng_k
 	_engine(dt, thick, drag, way, lift)
 	# ---- add it all up
 	var rise := (att.y - way * att.y.dot(way)).normalized()
@@ -518,12 +532,38 @@ func _surfaces(dt: float) -> void:
 
 ## Flaps and spread wings: more lift at the same speed.
 func more_lift() -> float:
-	return (1.0 + 0.16 * minf(flap / 0.25, 1.0) + 0.30 * maxf(flap - 0.25, 0.0) / 0.75) * (lerpf(1.18, 0.86, swing) if swings else 1.0)
+	return (1.0 + 0.16 * minf(flap / 0.25, 1.0) + 0.30 * maxf(flap - 0.25, 0.0) / 0.75) * (lerpf(1.18, 0.86, swing) if swings else 1.0) * (area.x + area.y) * 0.5
+
+
+## The tail holds the wing's angle. With half of it he gets half of what he asks for; with none the plane goes back to the one angle that carries it at an easy speed: faster and it climbs, slower and it
+## sinks, and so he flies it with the throttle. A computer makes do with flaps and ailerons as well: it keeps a little more.
+func _with_what_is_left(x: float) -> float:
+	var k := maxf(tail_k, 0.10 if bare and not auto else 0.34)
+	if k >= 1.0:
+		return x
+	var easy := cruise * 0.80
+	return lerpf(clampf(G / maxf(0.6125 * grip * more_lift() * easy * easy, 1.0), 0.05, 0.62), x, k)
+
+
+## What the missing pieces do to the way it turns: less roll, a pull towards the shorter wing, a nose that comes slowly, a tail that swings without its fin, a dead engine on one side.
+func _torn(ask: Vector3, by_foot: float, dt: float) -> Vector3:
+	var helped := auto or not bare                    # (somebody holds against it for him, most of the way)
+	torn_t += dt
+	var pull := (area.y - area.x) * clampf(gee, -1.5, 6.0) * (1.05 if not helped else 0.40)
+	ask.z = ask.z * maxf(ail_k, 0.05 if not helped else 0.26) + pull * firm
+	ask.z -= by_foot * 0.75 * (1.0 - ail_k) * firm    # no ailerons: the rudder rolls it, slowly
+	ask.x *= lerpf(0.45, 1.0, tail_k)
+	if fin_k < 1.0:
+		var loose := (1.0 - fin_k) * (1.0 if not helped else 0.5) * firm
+		ask.y = lerpf(ask.y, ask.y * 0.25, 1.0 - fin_k) + sin(torn_t * 2.1) * 0.10 * loose
+		ask.z += sin(torn_t * 2.1 + 1.2) * 0.16 * loose
+	ask.y -= eng_side * thrust * (0.10 if not helped else 0.04) * firm
+	return ask
 
 
 ## ... and more drag: how many times that of the clean plane.
 func _draggy() -> float:
-	return (brakes if brake else 1.0) + (2.4 * gear if not stays else 0.0) + 1.1 * minf(flap / 0.25, 1.0) + 3.4 * maxf(flap - 0.25, 0.0) / 0.75 + (0.30 * (1.0 - swing) if swings else 0.0)
+	return (brakes if brake else 1.0) + rough + (2.4 * gear if not stays else 0.0) + 1.1 * minf(flap / 0.25, 1.0) + 3.4 * maxf(flap - 0.25, 0.0) / 0.75 + (0.30 * (1.0 - swing) if swings else 0.0)
 
 
 ## What the engine gives now. thrust = its share of everything it has here.
@@ -629,7 +669,7 @@ func _roll(dt: float, _q: float, hold: float) -> void:
 	ias = speed * sqrt(air(position.y))
 	stalled = false
 	slip = 0.0
-	var b := 1.0 + ram * mach
+	var b := (1.0 + ram * mach) * eng_k
 	var idle := lever < 0.05 if by_lever else push <= 0.0
 	if by_lever:
 		_engine_on_the_ground(dt, b)

@@ -23,6 +23,7 @@ var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
 var kit: Kit                      # what only this plane can do (kit.gd)
+var wounds: Wounds                # what has been shot off it (wounds.gd)
 var ship: Flagship                # the last battleship and the fight round her
 var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
@@ -274,6 +275,7 @@ func _new_jet() -> Craft:
 		kit.queue_free()
 	kit = Kit.of(self as Game, plane.id)
 	add_child(kit)
+	wounds = Wounds.new(self as Game, c)
 	_wheels_on(c)
 	vapor = MeshInstance3D.new()
 	vapor.mesh = Fx.cone_mesh()
@@ -535,8 +537,9 @@ func mark_for(friend: Foe) -> Craft:
 func _corners() -> Array[Vector3]:
 	var b := player.pose() * float(plane.size)
 	var w: Vector3 = plane.tips
+	var r := Vector2(wounds.reach(1), wounds.reach(-1)) if wounds.on else Vector2.ONE      # (a wing that has lost its tip doesn't touch with it any more)
 	var out: Array[Vector3] = []
-	for c: Vector3 in [Vector3(0, -0.2, -float(plane.nose)), Vector3(0, -0.8, 0), Vector3(0, 0, float(plane.tail)), w * 0.94, Vector3(-w.x, w.y, w.z) * 0.94]:
+	for c: Vector3 in [Vector3(0, -0.2, -float(plane.nose)), Vector3(0, -0.8, 0), Vector3(0, 0, float(plane.tail)), w * 0.94 * r.x, Vector3(-w.x, w.y, w.z) * 0.94 * r.y]:
 		out.append(player.position + b * c)
 	return out
 
@@ -604,6 +607,7 @@ func _like_new() -> void:
 	rack = plane.rack
 	load_now = (plane.load as Dictionary).duplicate()
 	kit.fresh()
+	wounds.heal()
 
 
 ## Whoever is not the pilot shoots along his own line of sight.

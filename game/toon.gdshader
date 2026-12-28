@@ -11,6 +11,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://air.gdshaderinc"
 #include "res://war.gdshaderinc"
 #include "res://walk.gdshaderinc"
+#include "res://wound.gdshaderinc"
 
 uniform float hurt = 0.0;          // white blink when hit
 uniform float burn = 0.0;          // soot, 0 to 1
@@ -298,6 +299,11 @@ void fragment() {
 		}
 	}
 #endif
+	float torn = -9.0;
+	if (lost_w.w > 0.5) {                                     // a piece of this plane is missing
+		torn = gone(at);
+		if (torn > 0.0) discard;
+	}
 	if (CAMERA_VISIBLE_LAYERS == 524288u) {                   // the sun's camera
 		float it = dot(wp, sun_w.xyz) + sun_w.w;
 		if (a > 0.42 && a < 0.48) discard;
@@ -377,6 +383,7 @@ void fragment() {
 			float s = blotch(at * vec3(0.42, 0.10, 0.42) + 9.0) * 0.72 + blotch(at * vec3(1.3, 0.35, 1.3)) * 0.28;
 			c = mix(c, vec3(0.05, 0.045, 0.05), smoothstep(sooty * 0.75 + 0.20, sooty * 0.75 - 0.12, s) * 0.82);
 		}
+		if (torn > -0.75) c = torn > -0.09 ? vec3(0.66, 0.64, 0.60) : mix(c, vec3(0.055, 0.050, 0.055), smoothstep(-0.75, -0.25, torn) * 0.88);      // bare metal at the edge, soot round it
 		float nl = dot(n, sun_dir);
 		float dark = nl > -0.05 ? cast_sun(wp + n * 0.9, dith) : 1.0;
 		float k = smoothstep(-0.10, 0.95, nl) * dark;

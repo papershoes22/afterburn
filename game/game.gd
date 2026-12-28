@@ -315,6 +315,7 @@ func _fly(dt: float) -> void:
 	elif not kit.flies(dt):
 		player.fly(dt)
 	kit.tick(dt)
+	wounds.tick(dt)
 	if data.has("gusts") and not player.wheels:
 		_gusts(dt)
 	xplane.tick(dt)
@@ -477,9 +478,14 @@ func _touch(dt: float) -> void:
 		return
 	if p.y < 720.0 and not (player.gear > 0.2 and player.air_t < 2.5):        # (just off the runway the tail hangs low)
 		var back := player.vel * dt * 0.5
-		for c in _corners():
+		var all := _corners()
+		for i in all.size():
 			for k in 2:                               # and where it was half a moment ago: a thin ridge at Mach 1
-				var q := c - back * k
+				var q := all[i] - back * k
+				if i > 2 and (q.y < World.roof_y(q.x, q.z) or _in_a_building(q) or town.inside(q) != null) and wounds.clips(1 if i == 3 else -1, q):      # only a wing tip
+					if state != "fly":
+						return
+					break
 				if _in_a_building(q):
 					_smash(q, false)
 					return
@@ -1123,6 +1129,8 @@ func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 	f.hp -= dmg
 	f.blink = 1.0
 	f.soot(clampf(1.0 - f.hp / f.full, 0.0, 1.0) * 0.8)
+	if f.kind in ["air", "path"] and f.hp < f.full * 0.45 and (f.hp <= 0.0 or f.hp + dmg >= f.full * 0.45) and randf() < (0.8 if f.hp <= 0.0 else 0.4):
+		Wounds.rip(self, f, f.hp > 0.0)
 	Snd.at("hit", at, cam, -7.0)
 	if f.type == "vulture":
 		f.hp = maxf(f.hp, f.full * 0.10 if data.get("id", "") == "sable" else 0.0)
@@ -1267,6 +1275,10 @@ func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
 	Snd.play("hurt" if not crash else "crash", -2.0, randf_range(0.9, 1.1))
 	Snd.rumble(0.5, 1.0, 0.18 + dmg * 0.006)
 	fx.sparks(player.position, 5, 50.0, player.vel)
+	if not crash and hull > 0.0 and not beach.post.on():
+		wounds.hit(dmg, from)
+		if state != "fly":
+			return
 	if hull <= 0.0 and beach.post.on():
 		beach.post.gone()
 	elif hull <= 0.0:
@@ -1302,6 +1314,8 @@ func _go_down() -> void:
 	old.set_up("bishop", 0.0)
 	old.redress(plane)
 	old.soot(1.0)
+	if wounds.on and player.torn:
+		Wounds.dress(old.mats, wounds._cuts())
 	old.side = 0
 	old.position = player.position
 	old.frame = player.frame
