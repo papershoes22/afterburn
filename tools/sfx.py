@@ -379,4 +379,11 @@ save('whistle_dive', x * np.minimum(q / .5, 1) * np.clip((s - q) / .25, 0, 1), .
 q = t(1.1)                                                # everybody to his station
 x = low(sg.square(2 * np.pi * (330 + 120 * np.minimum((q % .55) / .30, 1)) * q), 2600) * ((q % .55) < .46)
 save('klaxon', x, .5)
+q = t(2.0)                                                # KITE's sirens, one on each leg, a little out of tune with each other (the game turns the pitch up with the speed)
+x = np.zeros(len(q))
+for f, a in ((548, .55), (557, .50)):
+    for m, g in ((1, 1.0), (2, .55), (3, .40), (4, .20), (5, .14), (7, .06)):
+        x += np.sin(2 * np.pi * f * m * q + .5 * np.sin(2 * np.pi * 3 * q + m)) * a * g
+x = np.tanh(x * 1.2) * (.90 + .10 * np.sin(2 * np.pi * 9 * q)) + ring(band(noise(2.25), 600, 3200)) * .30
+save('siren', x, .8)
 print()
