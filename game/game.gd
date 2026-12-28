@@ -731,7 +731,7 @@ func _smash(at: Vector3, wet: bool, into := "ground") -> void:
 	fx.crash(wreck, player.vel, wet)
 	_scatter(at, player.vel, 13)
 	if jets > 0:
-		say(["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn"))
+		say(kit.loss(false) if kit.loss(false) != "" else (["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn")))
 
 
 ## Pieces of a jet, tumbling and smoking.
@@ -745,7 +745,7 @@ func _crashed(dt: float) -> void:
 	var quick: bool = pad.fire or pad.rocket or pad.roll
 	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away:      # (the ship fishes him out: deck_jet.gd)
 		if jets <= 0:
-			lose("lost" if not trident.has() else "tm")
+			lose(kit.loss(true) if kit.loss(true) != "" else ("lost" if not trident.has() else "tm"))
 		else:
 			_fresh_jet()
 
@@ -786,6 +786,7 @@ func _fresh_jet() -> void:
 	say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
 	xplane.again()
 	trident.again()
+	kit.again()
 
 
 func _guns(dt: float) -> void:
@@ -939,7 +940,7 @@ func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false
 	s.mine = f.side == 0
 	s.credit = false
 	s.by = f.type
-	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() if f.side == 1 else 0.02
+	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() * kit.blur(f) if f.side == 1 else 0.02
 	s.vel = (dir + Fx.anywhere() * loose).normalized() * fast
 	s.life = 1.9 if heavy else 1.4
 	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else (2.0 if f.kind != "site" else 5.0)      # (ours: Bishop, and the flak on our islands)
@@ -1507,7 +1508,7 @@ func lose(why: String) -> void:
 	radio.clear()
 	say(why)
 	banner = "SORTIE FAILED" if sortie >= 0 else "SHOT DOWN"
-	if data.has("isle") and (beach.reached() or beach.rocket() and trident.dropped):      # the last jet, but the day is won all the same
+	if data.has("isle") and (beach.reached() or beach.rocket() and beach.up_there()):      # the last jet, but the day is won all the same
 		banner = beach.outcome()
 	banner_t = 6.0
 	Snd.sting("lose")
@@ -1519,8 +1520,7 @@ func result(won: bool) -> Dictionary:
 	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
 	if landed_ok:
 		g += 5.0
-	if trident.has():
-		g -= trident.faults()
+	g -= trident.faults() if trident.has() else kit.faults()
 	if ship.on:
 		g = ship.grade()
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
@@ -1531,6 +1531,7 @@ func result(won: bool) -> Dictionary:
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
 	out.ship = ship.tally() if ship.on else []
 	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []
+	kit.tally(out)
 	return out
 
 
@@ -1624,8 +1625,8 @@ func _step(s: Dictionary) -> bool:
 		raise_boss()
 	elif s.has("targets"):
 		strike.build(s)
-	elif s.has("x"):
-		return xplane.step(s)
+	elif s.has("x") or s.has("k"):
+		return xplane.step(s) if s.has("x") else kit.step(s)
 	elif s.has("t") or s.has("s"):
 		return trident.step(s) if s.has("t") else ship.step(s)
 	elif s.keys()[0] in WAR_STEPS:

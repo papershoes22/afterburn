@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-32 the war (30 = the X-1B, 31 = the big rocket, 32 = the battleship), 33 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --sortie N (0-12 air campaign, 13-33 the war (30 = the X-1B, 31 = the big rocket, 32 = the battleship, 33 = the small shuttle), 34 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
 ##   --sky storm | fog | clear, --with night, --dark (they come at night), --watch (to defend: no planes, and he only looks on, on the runway (beach) or at a flak gun (guns): what the coast guns' crews do alone)
@@ -9,6 +9,8 @@ extends RefCounted
 
 var m: Main
 var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
+var thief: RefCounted = preload("res://dev/bot_magpie.gd").new(self)      # ... in MAGPIE
+var shuttle: RefCounted = preload("res://dev/bot_shuttle.gd").new(self)    # ... in the small shuttle
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -94,7 +96,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept", "sat", "lift"]
+	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept"] + Supply.CARRIES
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
 	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
 		q["posts"] = []
@@ -297,6 +299,8 @@ func _play(g: Game, dt: float) -> void:
 		rotors.play(g, dt * fast)
 	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
+		if g.plane.id == "magpie":
+			thief.play(g, dt * fast)
 		if g.player.pods and not g.seats.gunning():       # (its trigger is a word to the gunners)
 			p.fire = false
 
@@ -311,8 +315,13 @@ func _fly_it(g: Game, dt: float) -> void:
 		home = true
 	if home and not o.has("land") and not g.player.wheels and g.bombs >= Planes.bombs(g.plane):      # a new jet came with new bombs
 		home = false
+	if o.has("at") and not shuttle.jumped and g.plane.has("shuttle"):
+		shuttle._jump(g)
 	if g.state == "fly" and g.trident.has():
 		_trident(g, dt * fast)
+		return
+	if g.state == "fly" and g.plane.has("shuttle"):
+		shuttle.play(g, dt * fast)
 		return
 	if g.state == "fly" and g.player.rocket:
 		_space(g, dt * fast)

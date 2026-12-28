@@ -165,7 +165,7 @@ func set_wings(d: Dictionary) -> void:
 	burner = d.get("burner", true)
 	swings = d.get("swings", false)
 	jump = d.get("jump", false)
-	rocket = d.get("rocket", false)
+	rocket = d.has("rocket") or d.has("shuttle")
 	pods = d.get("pods", false)
 	rotor = Rotor.new(self, d.rotors) if d.has("rotors") else null
 	var m: float = float(d.top) / 340.0

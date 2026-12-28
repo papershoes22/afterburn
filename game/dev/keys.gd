@@ -204,7 +204,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	check("the hangar has every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
+	check("the hangar has every plane but the two rockets, the shuttle and the battleship", s.fleet.size() == Planes.LIST.size() - 4)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
 		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
@@ -622,7 +622,7 @@ func _isles() -> void:
 	await tap("ok")
 	await wait(0.5)
 	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
-	check("with every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
+	check("with every plane but the two rockets, the shuttle and the battleship", s.fleet.size() == Planes.LIST.size() - 4)
 	await shot("isle_hangar")
 	var mine: String = m.game.plane.id
 	await tap("right")
@@ -797,7 +797,13 @@ func _isles_built() -> void:
 	await tap("ok")
 	await _row("rocket")
 	await tap("ok")
-	check("the rocket: a satellite or supplies", s.page == "load" and s.items == ["sat", "lift"])
+	check("the rocket: a satellite, supplies or the shuttle", s.page == "load" and s.items == ["sat", "lift", "shuttle"])
+	await tap("up")
+	home.crates = 0
+	await tap("ok")
+	check("no crates to build a shuttle: it stays where it is", s.page == "load" and s.sel == 2)
+	await shot("shuttle_order")
+	await tap("down")
 	await tap("down")
 	await tap("ok")
 	check("he flies it, or command does", s.page == "how" and s.items == ["fly", "leave"] and s.asked.plan == "lift")

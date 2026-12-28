@@ -174,10 +174,8 @@ func show_orders(at: Variant = 0) -> void:
 	var w := m.isles
 	var i := chart.sel
 	var list: Array = w.plans(i)
-	if list.has("sat"):
-		list.erase("sat")
-		list.erase("lift")
-		list.append("rocket")
+	if list.any(func(what: String) -> bool: return what in Supply.CARRIES):
+		list = list.filter(func(what: String) -> bool: return not what in Supply.CARRIES) + ["rocket"]
 	if w.ours(i):
 		if Supply.may_run(w) and int(w.d.bombers) == i:
 			list.push_front("intercept")
@@ -443,7 +441,7 @@ func _order(what: String) -> void:
 		sel = maxi(items.find(now), 0)
 		chart.plan = sel
 	elif what == "rocket":
-		_open("load", ["sat", "lift"])
+		_open("load", Supply.CARRIES.duplicate())
 	elif what == "rebuild":
 		Supply.rebuild(m.isles, chart.sel)
 		m.store()
@@ -451,7 +449,9 @@ func _order(what: String) -> void:
 		show_orders()
 	else:
 		asked = {"at": chart.sel, "plan": what, "with": []}
-		if what in ["sat", "lift"]:
+		if what in Supply.CARRIES and Supply.why_no_launch(m.isles, what) != "":
+			Snd.play("empty", -6.0)
+		elif what in Supply.CARRIES:
 			_open("how", ["fly", "leave"])
 		elif what == "escort" and Supply.auk_here(m.isles):
 			_open("beside", ["plane", "auk"])
@@ -519,7 +519,7 @@ func _no() -> void:
 		"orders": show_isles(chart.sel)
 		"sure": show_orders()
 		"with", "beside": show_orders(asked.plan)
-		"how": _open("load", ["sat", "lift"], int(asked.plan == "lift"))
+		"how": _open("load", Supply.CARRIES.duplicate(), Supply.CARRIES.find(asked.plan))
 		"load": show_orders("rocket")
 		"route": show_orders("send")
 		"isle_debrief": m.title(show_isles)
@@ -530,7 +530,7 @@ func _no() -> void:
 				if _show_with():                      # (with the boxes as he has ticked them)
 					Snd.play("move", -10.0, 0.8)
 					return
-				show_orders(Orders.order.plan if not Orders.order.plan in ["sat", "lift"] else "rocket")
+				show_orders(Orders.order.plan if not Orders.order.plan in Supply.CARRIES else "rocket")
 			elif pick >= 0 and pick != Sorties.FREE:
 				show_sorties(pick)
 			else:
@@ -847,7 +847,7 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(x, y + low + 22), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))], Pix.GOLD)
 	elif best != "" and pick == Sorties.ISLE:
 		Pix.text(self, Vector2(x, y + low + 22), "COMMAND SUGGESTS %s" % Planes.find(best).name, Pix.DIM)
-	elif pick >= 0 and p.gun.has("none") and not p.has("crew") and not p.has("rocket") and not p.has("trident") and best == "" and pick != Sorties.FREE:
+	elif pick >= 0 and p.gun.has("none") and not p.has("crew") and not p.has("rocket") and not p.has("trident") and not p.has("shuttle") and best == "" and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + low + 22), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
@@ -856,7 +856,8 @@ func _hangar(w: float, h: float) -> void:
 	for i in 3:
 		if int(limits[i]) > 0 and not p.get("jump", false):
 			steps.append("%d" % int(limits[i]))
-	Pix.text(self, Vector2(x, y + low), "76 M TALL, 27 ENGINES" if p.has("trident") else "ROTORS 0/30/60/90   WHEELS %d" % int(p.wheels) if p.has("pods") else "HOVERS UP TO %d M" % (int(_ceiling(p) / 100.0) * 100) if p.has("rotors") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	var own := "76 M TALL, 27 ENGINES" if p.has("trident") else ("WHEELS %d" % int(p.wheels) if p.has("shuttle") else "")
+	Pix.text(self, Vector2(x, y + low), own if own != "" else "ROTORS 0/30/60/90   WHEELS %d" % int(p.wheels) if p.has("pods") else "HOVERS UP TO %d M" % (int(_ceiling(p) / 100.0) * 100) if p.has("rotors") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
 	Pix.text(self, Vector2(x, y + low + 10), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []
@@ -870,6 +871,9 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(bx0, y), "1. LAUNCH, KEEP THE NOSE STEADY", Pix.GOLD)
 		Pix.text(self, Vector2(bx0, y + 12.0), "2. DROP THE SIDE BOOSTERS", Pix.GOLD)
 		Pix.text(self, Vector2(bx0, y + 24.0), "3. LAND THE RIGHT ONE", Pix.GOLD)
+	elif p.has("shuttle"):
+		for i in 4:
+			Pix.text(self, Vector2(bx0, y + i * 12.0), ["1. UP ON TOP OF TRIDENT", "2. LEAVE A SATELLITE UP THERE", "3. BRAKE AT THE RIGHT MOMENT", "4. LAND WITHOUT AN ENGINE"][i], Pix.GOLD)
 	elif p.has("card"):                              # (what only this one can do, in one line: planes.gd)
 		Pix.text(self, Vector2(bx0, y + 94.0), p.card, Pix.GREEN)
 	elif p.has("stealth"):
@@ -882,7 +886,7 @@ func _hangar(w: float, h: float) -> void:
 		var col: Color = Bomb.KINDS[parts[i][0]].col
 		var at := Vector2(bx0 + (i % 3) * 62.0, y + 74.0 + (i / 3) * 10.0)
 		Pix.text(self, at, "%d %s" % [parts[i][1], Bomb.KINDS[parts[i][0]].one], col)
-	var bars := Planes.bars(p) if not p.has("trident") else []
+	var bars := Planes.bars(p) if not p.has("trident") and not p.has("shuttle") else []
 	var bx := bx0
 	for i in bars.size():
 		var by := y - 3.0 + i * 9.0
@@ -1047,6 +1051,9 @@ func _debrief(w: float, h: float) -> void:
 	if not (res.get("booster", []) as Array).is_empty():
 		var x: Array = res.booster
 		rows = [["HIGHEST POINT", "%.0f KM" % (x[0] / 1000.0)], ["TOUCHDOWN", "%.1f M/S" % x[1]], ["FROM THE MIDDLE", "%.1f M" % x[2]], ["TIME", long], ["SCORE", str(int(res.score))]]
+	if not (res.get("shuttle", []) as Array).is_empty():
+		var x: Array = res.shuttle
+		rows = [["ROUND THE EARTH", "ONCE" if x[0] < 2 else "%d TIMES" % x[0]], ["HOTTEST SKIN", "%d C" % int(x[1])], ["TOUCHDOWN", "%.1f M/S" % x[2] if won else "-"], ["TIME", long], ["SCORE", str(int(res.score))]]
 	if not (res.get("ship", []) as Array).is_empty():
 		var x: Array = res.ship
 		rows = [["TRANSPORTS", "%d OF %d" % [x[0], x[1]]], ["GREAT AUK", "HULL %d%%" % roundi(x[2]) if x[2] > 0.0 else "SUNK"], ["BEHEMOTH", {"sunk": "SUNK", "away": "GOT AWAY"}.get(x[5], "NOT SEEN")], ["BIG GUNS", "%d HITS OF %d" % [x[3], x[4]]], ["SCORE", str(int(res.score))]]

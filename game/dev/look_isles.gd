@@ -1,5 +1,6 @@
 extends Node
 ## Plays the island war's rules without flying: res://dev/look_isles.tscn -- [--wars 1000] [--skill 0.8] [--lay 6] [--who command]
+## --shuttle 0.4: how often he sends the small shuttle when he could (0 = never).
 ## Every order is won with that chance. who: "command" = it builds everything and never launches a rocket, "player" = he builds, asks for support and
 ## launches, "nothing" = nobody ever builds, "old" = a war from version 1.4 goes on. Prints how long the wars are, how they end, and some layouts. (It needs no picture: --headless.)
 
@@ -15,6 +16,7 @@ func _ready() -> void:
 	seed(int(_arg("--seed", "5")))
 	hunts = float(_arg("--hunts", "0.22"))
 	escorts = float(_arg("--escorts", "0.15"))
+	shuttles = float(_arg("--shuttle", "0.4"))
 	_proofs()
 	for n in int(_arg("--lay", "3")):
 		var w := Isles.fresh(1, 1000 + n)
@@ -31,6 +33,7 @@ func _ready() -> void:
 const GUNS_COUNT := 0.4           # an attack on an island without guns is that much likelier to go well than one on a fortress (a guess)
 static var hunts := 0.22          # how often he flies a supply run instead of an attack (--hunts, --escorts)
 static var escorts := 0.15
+static var shuttles := 0.4        # ... and the small shuttle instead of a satellite or supplies (always, if theirs is up there)
 var wrong := 0
 
 
@@ -98,7 +101,43 @@ func _proofs() -> void:
 	says = w.after({"at": 7, "plan": "blind"}, {"won": true, "ships": 3})
 	_is("nobody gathers when the war is won", w.d.over == "won" and not says.any(func(l: Array) -> bool: return (l[0] as String).contains("GATHERING")))
 	_runs()
+	_shuttle()
 	print("ISLES proofs: %s" % ("all right" if wrong == 0 else "%d WRONG" % wrong))
+
+
+## The small shuttle: what it costs the first time and once it has come home, what it does with their satellite and with ours, and a war from before it.
+func _shuttle() -> void:
+	var w := Isles.fresh(1, 5)
+	for q: Dictionary in w.d.isles:
+		q.gives = ""
+	var at: Dictionary = w.d.isles[0]
+	at.merge({"gives": "launch", "fit": 1.0, "strip": 1.0, "fuel": 5, "crates": 3}, true)
+	w.d.pad = 1
+	_is("five fuel are not enough for a satellite, but for the shuttle", Supply.why_no_launch(w) != "" and Supply.why_no_launch(w, "shuttle").begins_with("A NEW SHUTTLE TAKES 4 CRATES"))
+	at.crates = 5
+	_is("with crates to build it, it can go", Supply.why_no_launch(w, "shuttle") == "" and w.plans(0).has("shuttle") and not w.plans(0).has("sat"))
+	at.strip = 0.0
+	_is("not without a runway to come back to", Supply.why_no_launch(w, "shuttle") != "")
+	at.strip = 1.0
+	w.d.sky_ours = 0
+	w.d.sky_theirs = 0
+	w.after({"at": 0, "plan": "shuttle"}, {"won": true, "up": true, "did": true})
+	_is("it leaves a satellite for two days, and costs 4 fuel and 4 crates", int(w.d.sky_ours) == 2 and int(at.fuel) == 1 and int(at.crates) == 1 and Supply.has_shuttle(w) and int(w.d.pad) == 3 and int(w.d.day) == 1)
+	at.fuel = 9
+	at.crates = 0
+	w.d.pad = 1
+	_is("home again, the next one costs only fuel", Supply.price(w, "shuttle") == [4, 0] and Supply.why_no_launch(w, "shuttle") == "")
+	w = Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))
+	_is("the save keeps it", w != null and Supply.has_shuttle(w))
+	w.d.sky_theirs = 2
+	w.after({"at": 0, "plan": "shuttle"}, {"won": false, "up": true, "did": true})
+	_is("theirs falls, ours stays as it was, and a lost shuttle has to be built again", int(w.d.sky_theirs) == 0 and int(w.d.sky_ours) == 2 and not Supply.has_shuttle(w) and int(w.d.pad) == 4 and Supply.price(w, "shuttle") == [4, 4])
+	w.d.isles[0].fuel = 9
+	w.d.isles[0].crates = 6
+	w.after({"at": 0, "plan": "shuttle"}, {"won": false, "up": false})
+	_is("a rocket that bursts takes it along", int(w.d.isles[0].fuel) == 5 and int(w.d.isles[0].crates) == 2 and int(w.d.sky_ours) == 2 and not Supply.has_shuttle(w))
+	w = Isles.from_save(_as_before(w))
+	_is("a war from before it goes on without one", w != null and int(w.d.shuttle) == 0)
 
 
 ## GREAT AUK: what she costs, what she brings, what stays broken, and that a war from before her goes on.
@@ -297,7 +336,7 @@ func _many(skill: float, wars: int, who: String) -> void:
 	var defended := 0
 	var alone := 0
 	var bad := 0
-	var stats := {"built": 0, "better": 0, "runs": 0, "raids": 0, "sat": 0, "lift": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "auk": 0, "auk_lost": 0, "first": 0, "firsts": 0}
+	var stats := {"built": 0, "better": 0, "runs": 0, "raids": 0, "sat": 0, "lift": 0, "shuttle": 0, "down": 0, "landed": 0, "support": 0, "sunk": 0, "theirs": 0, "crates": 0, "fuel": 0, "strong": 0.0, "nights": 0, "dark": 0, "auk": 0, "auk_lost": 0, "first": 0, "firsts": 0}
 	for n in wars:
 		var w := Isles.fresh(1 + n % 4, n * 7 + 3)
 		if who == "old":
@@ -313,8 +352,9 @@ func _many(skill: float, wars: int, who: String) -> void:
 			var o := choose(w) if who != "player" else choose_all(w)
 			var way: String = o.plan
 			var won := randf() < skill + (GUNS_COUNT * (0.5 - float(w.d.isles[o.at].guns)) if way in ["blind", "cut", "low"] else 0.0)
-			if way in ["sat", "lift"]:
+			if way in Supply.CARRIES:
 				stats[way] += 1
+				stats.down += int(way == "shuttle" and int(w.d.sky_theirs) > 0)
 				stats.landed += int(won)
 				if not launched:
 					stats.first += int(w.d.day)
@@ -333,7 +373,7 @@ func _many(skill: float, wars: int, who: String) -> void:
 			var mine_before := w.count(Isles.OURS)
 			if way in ["sea", "beach", "guns"]:
 				defended += 1
-			elif w.hit() >= 0 and not way in ["hunt", "escort", "intercept", "sat", "lift"]:
+			elif w.hit() >= 0 and not way in ["hunt", "escort", "intercept"] + Supply.CARRIES:
 				alone += 1
 			var gone := []
 			if way in ["sea", "beach", "guns"]:
@@ -367,15 +407,15 @@ func _many(skill: float, wars: int, who: String) -> void:
 	print("ISLES skill %.2f  %s  days %d / %d / %d  flown %d / %d / %d (tenth, middle, ninetieth)  defended %d  left to command %d  broken %d" % [skill, ends, at.call(days, 0.1), at.call(days, 0.5), at.call(days, 0.9),
 		at.call(flown, 0.1), at.call(flown, 0.5), at.call(flown, 0.9), defended, alone, bad])
 	var per := 1.0 / wars
-	print("      each war: front islands %.2f strong, %.1f crates lying there, %.0f%% dark; built by hand %.1f, made better %.1f; supply runs %.1f, air raids met %.1f; support %.1f; satellites %.1f, lifts %.1f, boosters home %.1f, first launch on day %.1f; convoys sunk %.1f; their rockets %.1f; fuel at the site %.1f; battleship out %.1f, lost %.2f" % [
-		stats.strong / maxf(stats.nights, 1.0), stats.crates / maxf(stats.nights, 1.0), 100.0 * stats.dark / maxf(stats.nights, 1.0), stats.built * per, stats.better * per, (stats.runs - stats.raids) * per, stats.raids * per, stats.support * per, stats.sat * per, stats.lift * per, stats.landed * per,
+	print("      each war: front islands %.2f strong, %.1f crates lying there, %.0f%% dark; built by hand %.1f, made better %.1f; supply runs %.1f, air raids met %.1f; support %.1f; satellites %.1f, lifts %.1f, the shuttle %.1f (%.2f of them against theirs), home again %.1f, first launch on day %.1f; convoys sunk %.1f; their rockets %.1f; fuel at the site %.1f; battleship out %.1f, lost %.2f" % [
+		stats.strong / maxf(stats.nights, 1.0), stats.crates / maxf(stats.nights, 1.0), 100.0 * stats.dark / maxf(stats.nights, 1.0), stats.built * per, stats.better * per, (stats.runs - stats.raids) * per, stats.raids * per, stats.support * per, stats.sat * per, stats.lift * per, stats.shuttle * per, stats.down * per, stats.landed * per,
 		stats.first / maxf(stats.firsts, 1.0), stats.sunk * per, stats.theirs * per, stats.fuel / maxf(days.reduce(func(x: int, y: int) -> int: return x + y, 0), 1.0), stats.auk * per, stats.auk_lost * per])
 
 
 ## A war the way version 1.4 saved it.
 static func _as_before(w: Isles) -> Dictionary:
 	var war: Dictionary = JSON.parse_string(JSON.stringify(w.d))
-	for k: String in ["raid_in", "sky_ours", "sky_theirs", "pad", "auto", "auto_routes"]:
+	for k: String in ["raid_in", "sky_ours", "sky_theirs", "pad", "auto", "auto_routes", "shuttle"]:
 		war.erase(k)
 	for q: Dictionary in war.isles:
 		for k: String in ["gives", "fit", "crates", "oil", "fuel", "route", "posts", "tarmac", "hangar"]:
@@ -402,6 +442,8 @@ static func _sound(w: Isles) -> bool:
 
 ## ... and who uses everything there is: the rocket, support for his attacks, a gun of his own.
 static func choose_all(w: Isles) -> Dictionary:
+	if shuttles > 0.0 and Supply.why_no_launch(w, "shuttle") == "" and (int(w.d.sky_theirs) > 0 or randf() < shuttles):
+		return {"at": Supply.pad(w), "plan": "shuttle"}
 	if Supply.why_no_launch(w) == "" and randf() < 0.8:
 		return {"at": Supply.pad(w), "plan": "lift" if randf() < 0.3 else "sat"}
 	var o := choose(w)

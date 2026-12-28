@@ -772,7 +772,7 @@ func _crates(dt: float) -> void:
 ## Has the day been won, whatever happens to the player afterwards?
 func reached() -> bool:
 	if rocket():
-		return g.trident.land_v > 0.0
+		return g.trident.land_v > 0.0 if g.data.isle.plan != "shuttle" else g.kit.home
 	if g.ship.on:
 		return g.ship.sea.over() and g.ship.sea.won()
 	if g.data.isle.has("run"):
@@ -791,7 +791,12 @@ func drill() -> bool:
 
 ## Is this day about the big rocket?
 func rocket() -> bool:
-	return g.data.isle.plan in ["sat", "lift"]
+	return g.data.isle.plan in Supply.CARRIES
+
+
+## Is what the rocket was for done, whatever comes home?
+func up_there() -> bool:
+	return g.trident.dropped if g.data.isle.plan != "shuttle" else g.kit.sent
 
 
 func _in_ruins(type: String) -> bool:
@@ -799,6 +804,8 @@ func _in_ruins(type: String) -> bool:
 
 
 func outcome() -> String:
+	if g.data.isle.plan == "shuttle":
+		return ("THEIR SATELLITE IS GONE" if g.data.isle.theirs else "OUR SATELLITE LASTS LONGER") + (", THE SHUTTLE IS LOST" if not g.kit.home else "") if g.kit.sent else "THE SHUTTLE IS HOME"
 	if rocket():
 		return ("THE SATELLITE IS UP" if g.data.isle.plan == "sat" else "THE CRATES ARE ON THEIR WAY") + (", THE BOOSTER IS LOST" if g.trident.land_v <= 0.0 else "")
 	if g.data.isle.has("run"):
@@ -815,6 +822,7 @@ func report(won: bool) -> Dictionary:
 	var out := {"won": won, "ships": 0, "of": 0, "planes": came, "guns": 0.0, "works": false, "cut": false}
 	if rocket():
 		out["up"] = g.trident.dropped
+		out["did"] = up_there()
 		return out
 	if g.ship.on:
 		return g.ship.sea.report(won)

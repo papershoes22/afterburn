@@ -102,6 +102,8 @@ func work(dt: float) -> void:
 	p.bare = Snd.full()
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
+	if g.kit.holds():                                 # (out in space none of this does anything)
+		return
 	_hop()
 	_power(dt)
 	_flap_keys(dt)
@@ -329,7 +331,7 @@ func _flap_keys(dt: float) -> void:
 	var p := g.player
 	var way: int = g.pad.flaps
 	g.pad.flaps = 0
-	if p.rotor:
+	if p.rotor or g.plane.has("shuttle"):
 		if way != 0:
 			say("IT HAS NO FLAPS", Pix.DIM)
 		return

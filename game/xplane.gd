@@ -234,7 +234,9 @@ func apex() -> float:
 # ---------------------------------------------------------------- every moment
 
 func tick(dt: float) -> void:
-	if not on() or g.state != "fly":
+	if not on():                                      # (then the fire is somebody else's: kit_x37b.gd)
+		return
+	if g.state != "fly":
 		if glow:
 			glow.visible = false
 		return
@@ -284,14 +286,23 @@ func _heat(dt: float) -> void:
 	var to := out + 0.9 * p.speed * p.speed / 2010.0
 	skin = lerpf(skin, to, 1.0 - exp((-0.55 if p.vel.y < 0.0 else -0.20) * touch * dt))      # (on the way up the cold tanks help)
 	skin = lerpf(skin, -90.0, 1.0 - exp(-0.010 * (1.0 - touch) * dt))      # it glows its heat away into space
-	if glow == null:
+	show_fire(smoothstep(240.0, 680.0, to) * sqrt(touch) * (1.25 if p.vel.y < 0.0 else 0.35))
+	hot_t -= dt
+	if skin > HOT and hot_t <= 0.0:
+		hot_t = 0.6
+		g.hit_me(float(g.plane.hull) * clampf((skin - HOT) / 900.0, 0.03, 0.12), p.position + p.ahead() * 20.0, true, "heat")
+		g.hands.say("TOO HOT. NOSE UP, SLOW DOWN" if p.lit == 0 else "TOO HOT. CLIMB STEEPER, OR LESS ENGINE", Pix.RED)
+
+
+## The air burns in front of it: so much (0: not at all).
+func show_fire(k: float) -> void:
+	if not is_instance_valid(glow):
 		glow = MeshInstance3D.new()
 		glow.mesh = Fx.cone_mesh()
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://reentry.gdshader")
 		glow.material_override = m
-		p.body.add_child(glow)
-	var k := smoothstep(240.0, 680.0, to) * sqrt(touch) * (1.25 if p.vel.y < 0.0 else 0.35)
+		g.player.body.add_child(glow)
 	fire = k
 	glow.visible = k > 0.03 and g.seated() < 0.3
 	(glow.material_override as ShaderMaterial).set_shader_parameter("k", k)
@@ -299,11 +310,6 @@ func _heat(dt: float) -> void:
 		_lay_fire()
 	if k > 0.2:
 		g.shake = maxf(g.shake, 0.10 + 0.25 * k)
-	hot_t -= dt
-	if skin > HOT and hot_t <= 0.0:
-		hot_t = 0.6
-		g.hit_me(float(g.plane.hull) * clampf((skin - HOT) / 900.0, 0.03, 0.12), p.position + p.ahead() * 20.0, true, "heat")
-		g.hands.say("TOO HOT. NOSE UP, SLOW DOWN" if p.lit == 0 else "TOO HOT. CLIMB STEEPER, OR LESS ENGINE", Pix.RED)
 
 
 ## The fire stands where the air comes from: under the belly, if he does it right.
