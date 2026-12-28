@@ -379,4 +379,11 @@ save('whistle_dive', x * np.minimum(q / .5, 1) * np.clip((s - q) / .25, 0, 1), .
 q = t(1.1)                                                # everybody to his station
 x = low(sg.square(2 * np.pi * (330 + 120 * np.minimum((q % .55) / .30, 1)) * q), 2600) * ((q % .55) < .46)
 save('klaxon', x, .5)
+s = 3.4                                                   # water along a boat's hull: a rush that comes and goes, and slaps
+q = t(s)
+x = band(noise(s), 260, 1500, 1) * (.75 + .25 * np.sin(2 * np.pi * 1.18 * q)) + high(noise(s), 1900) * .22 * (.6 + .4 * np.sin(2 * np.pi * 2.35 * q + 1))
+for a in np.arange(.15, s - .3, .47):
+    i, m = int((a + rng.uniform(-.08, .08)) * R), int(.22 * R)
+    x[i:i + m] += low(noise(.22), 700)[:m] * env(m, .004, .05) * rng.uniform(1.2, 2.4)
+save('wash', ring(x), .7)
 print()
