@@ -745,7 +745,7 @@ func _look_far(says: Array) -> void:
 		d["next"] = _where(r)
 		d["next_dark"] = r.randf() < DARK
 	if next_hit() >= 0:
-		says.append(["OWL: NEXT THEY COME FOR %s, IN %d DAYS" % [title(next_hit()), next_in()], "plain"])
+		says.append(["OWL: %s IS NEXT" % title(next_hit()), "plain"])
 
 
 ## They get ships together for one of our islands beside theirs. They need two days for it; we hear of it a day before, or at once if our satellite is up.

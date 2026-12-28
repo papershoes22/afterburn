@@ -9,6 +9,7 @@ extends RefCounted
 
 var m: Main
 var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
+var wing: RefCounted = preload("res://dev/bot_wing.gd").new(self)          # ... and leading others: GOSHAWK, OWL
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -295,7 +296,7 @@ func _play(g: Game, dt: float) -> void:
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
 		rotors.play(g, dt * fast)
-	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
+	elif g.state == "fly" and not wing.play(g, dt * fast) and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
 		if g.player.pods and not g.seats.gunning():       # (its trigger is a word to the gunners)
 			p.fire = false

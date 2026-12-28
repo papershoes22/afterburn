@@ -9,6 +9,7 @@ const GUNS := 1500.0              # so far off a gun or a launcher of theirs tak
 var team: Array[Wingman] = []     # null = lost, or not here (yet)
 var line: Variant = null          # what was last said about them: one line, however often he presses
 var guard_t := 0.0
+var stir_t := 0.0
 
 
 func tricky() -> bool:
@@ -44,6 +45,26 @@ func always(dt: float) -> void:
 			_forget(w)
 			_lost(i)
 	_under_fire(dt)
+	_stir(dt)
+
+
+## Those of theirs who only circle and wait for their turn at him go for one of ours that is out there. Nobody of ours fights undisturbed.
+func _stir(dt: float) -> void:
+	stir_t -= dt
+	if stir_t > 0.0:
+		return
+	stir_t = 1.1
+	for f in g.foes:
+		if f.kind != "air" or f.side != 1 or f.hunt or f.tag != "" or f.type in ["heli", "vulture"] or not f.alive() or is_instance_valid(f.prey):
+			continue
+		var best: Wingman = null
+		var far := 2300.0
+		for w in team:
+			if w and w.job != "place" and w.position.distance_to(f.position) < far:
+				far = w.position.distance_to(f.position)
+				best = w
+		if best:
+			f.prey = best
 
 
 ## Whoever was after that one has to look for somebody else.
@@ -95,6 +116,9 @@ func meant(wide: float, far: float, not_this: Foe = null) -> Foe:
 		return g.choice.who if g.choice.who != not_this else null
 	var way := g.choice.way()
 	var eye := g.cam.position
+	if g.view == "top" and not g.spy.on:              # (from above the nose points, not the camera)
+		way = g.player.ahead()
+		eye = g.player.position
 	var least := deg_to_rad(wide)
 	var best: Foe = null
 	for f in g.foes:
@@ -116,7 +140,8 @@ static func soft(f: Foe) -> bool:
 	return not f.kind in Foe.GROUND or f.type != "spot" and float(f.t.get("armor", 1.0)) >= 0.5 and not f.t.has("flat") and not f.type in Foe.BUILDINGS
 
 
-## Those who are after him, near him, and nobody has taken on yet: one for each of so many of ours. gently: they only drive them off.
+## Those who are after him and near him, the nearest first: one of ours for each, and a second one if there are more of us than of them. most: so many of ours at once.
+## gently: they only drive them off.
 func _guard(dt: float, near: float, most: int, gently := false) -> void:
 	guard_t -= dt
 	if guard_t > 0.0:
@@ -138,10 +163,10 @@ func _guard(dt: float, near: float, most: int, gently := false) -> void:
 		if w == null or w.job != "place":
 			continue
 		var best: Foe = null
-		var far := near
+		var far := near * 2.0
 		for f in g.foes:
-			if f.kind in ["air", "path"] and f.side == 1 and f.alive() and not f.fled and (f.hunt or f.kind == "path") and not f in taken:
-				var d := f.position.distance_to(me)
+			if f.kind in ["air", "path"] and f.side == 1 and f.alive() and not f.fled and (f.hunt or f.kind == "path") and taken.count(f) < 2 and f.position.distance_to(me) < near:
+				var d := f.position.distance_to(me) + near * taken.count(f)
 				if d < far:
 					far = d
 					best = f

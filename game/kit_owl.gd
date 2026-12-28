@@ -16,7 +16,7 @@ const SPARE := 4                  # so many come to take the place of lost ones,
 const FETCH_S := 35.0
 const BOMB_S := 40.0              # a new bomb, a new missile. (They fetch them at home; nobody wants to watch that.)
 const DART_S := 30.0
-const LOUD := 1.5                 # in the dark and in fog its radar shows it from so much further away
+const LOUD := 0.25                # in the dark and in fog its radar shows it: so much more they see of it (Veil.share)
 const RADARS: Array[String] = ["flak", "sam", "mast", "radome", "roof_gun", "roof_sam", "coast"]      # what of all that stands about it finds
 
 var came := false
@@ -173,7 +173,7 @@ func _look_after(i: int, dt: float) -> void:
 		say("%d: BOMB AWAY" % (i + 1), Pix.GOLD)
 	if sent[i] and w.job == "place":
 		sent[i] = false
-		say("%d: DONE, COMING BACK" % (i + 1), Pix.GREEN)
+		say("%d: DONE, COMING BACK" % (i + 1) if w.tries <= 3 else "%d: CAN'T GET AT IT, COMING BACK" % (i + 1), Pix.GREEN if w.tries <= 3 else Pix.DIM)
 	if not w.bomb:
 		bomb_t[i] += dt * (2.0 if g.plenty else 1.0)
 		if bomb_t[i] > BOMB_S:
@@ -237,7 +237,7 @@ func hunted() -> int:
 	return 1 + int(g.skill > 0.45)
 
 
-func seen(_f: Foe) -> float:
+func loud() -> float:
 	return LOUD
 
 
@@ -251,6 +251,25 @@ func tips() -> Array:
 
 
 # ---------------------------------------------------------------- what he sees of it
+
+## The big map: everybody it has found, the most urgent first.
+func chart(c: Control, at: Vector2, w: float, low: float) -> void:
+	if seen_now.is_empty() or at.y > low - 22.0:
+		return
+	Pix.text(c, at, "WHO IS THERE", Pix.FIRE)
+	var y := at.y + 13.0
+	for q: Array in seen_now:
+		if y > low - 8.0:
+			return
+		if not is_instance_valid(q[0]) or not (q[0] as Foe).alive():
+			continue
+		var f: Foe = q[0]
+		var to := f.position - g.player.position
+		var col := Pix.RED if q[2] == "YOU" else (Pix.GOLD if q[2] != "" or f.meant(g.goal_of) else Pix.PAPER)
+		Pix.text(c, Vector2(at.x, y), f.t.title + (" >" + str(q[2]) if q[2] != "" else ""), col)
+		Pix.text(c, Vector2(at.x + w, y), "%s %s" % [AirMap.km(to.length()), AirMap.compass(Vector2(to.x, to.z))], Pix.DIM, 1, 2)
+		y += 10.0
+
 
 func draw(c: Control, w: float, h: float) -> void:
 	_names(c, w, h)

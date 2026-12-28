@@ -160,6 +160,9 @@ func tick(dt: float) -> void:
 		hunts = false
 		if draw_t <= 0.0:
 			say("DRONES: DONE, COMING BACK", Pix.BLUE)
+	elif hunts and here() > 0 and team.all(func(w: Wingman) -> bool: return w == null or w.job == "place"):      # (hills all round it: they have tried)
+		_forget_him()
+		say("DRONES: CAN'T GET AT IT, COMING BACK", Pix.DIM)
 	if draw_t > 0.0:
 		_draws(dt)
 	elif not p.wheels and not hunts:

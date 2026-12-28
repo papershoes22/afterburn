@@ -235,3 +235,4 @@ func _list() -> void:
 			what += ", RUNWAY CUT"
 		Pix.text(self, Vector2(x + 17, y + 9), what, Pix.GREEN if q.home and q.whole else Pix.DIM)
 		y += 23.0
+	g.kit.chart(self, Vector2(x, y + 2.0), SIDE - 16.0, beside.y + WIDE - 6.0)

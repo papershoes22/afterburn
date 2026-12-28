@@ -8,10 +8,11 @@ const GAIN := 0.45                # how eagerly it goes to its place: so many m/
 const ROOM := 75.0                # so far it keeps from the ground, trees and roofs ...
 const APART := 24.0               # ... and from him and the others
 const EYE_S := 0.2                # so often it looks round
+const FACES := 520.0              # whoever is after him turns on one of us when we are so near behind him
 const BOMB := 230.0               # what the bomb under its belly does (Planes: blast)
 const AIM_S := 5.0                # so long it takes until a missile has found its target
 const DROP_H := 430.0             # ... let go from this high above the target
-const OUT := 430.0                # drawing their missiles away: so far out to the side
+const OUT := Vector3(340, 45, -430)      # drawing their missiles away: so far out to the side and ahead, where he can see them do it
 
 var nr := 1
 var job := "place"                # place = beside him, strike = after its prey, bomb = the same with what hangs under it, draw = out to the side, with flares
@@ -27,6 +28,9 @@ var flares := 0
 var darts := 0
 var bomb := false
 var dropped := false              # it has just let go of it
+var tries := 0                    # so often it has flown up to something on the ground for nothing: hills in the way
+var line_in := Vector3.ZERO       # ... then it comes along the lowest of all the ways in, and first flies out to where that begins
+var out := false
 
 
 static func call_in(g: Game, what: String, at: Vector3, dir: Vector3, fast_now: float) -> Wingman:
@@ -58,6 +62,9 @@ func strike(f: Foe, by_itself := false, only_drive_off := false) -> void:
 	prey = f
 	guards = by_itself
 	gently = only_drive_off
+	tries = 0
+	line_in = Vector3.ZERO
+	out = false
 	job = "bomb" if bomb and f.kind in GROUND else "strike"
 	rocket_t = maxf(rocket_t, AIM_S)
 	if f.kind == "air" and f.tag == "" and not is_instance_valid(f.prey):
@@ -100,7 +107,7 @@ func think(g: Game, dt: float) -> void:
 	elif job == "bomb":
 		_bomb_run(g, looks)
 	elif job == "draw":
-		_keep(g, Vector3(signf(at_side.x) * OUT, 45.0, -60.0))
+		_keep(g, OUT * Vector3(signf(at_side.x), 1, 1))
 		_flare_up(g)
 	else:
 		_keep(g, at_side)
@@ -198,7 +205,7 @@ func _keep(g: Game, beside: Vector3) -> void:
 		go = fast
 		aim_at(way, 2.4)
 		return
-	var way := him.vel + (to * GAIN).limit_length(clampf(him.speed * 0.5, 55.0, 170.0))
+	var way := him.vel + (to * GAIN).limit_length(clampf(him.speed * 0.5, 55.0, 170.0) if to.dot(him.ahead()) < 0.0 else 210.0)      # (behind him it hurries)
 	go = way.length()
 	aim_at(way, 2.6)
 
@@ -215,9 +222,14 @@ func _attack(g: Game, dt: float) -> void:
 	go = fast if dist > 1100.0 else clampf(f.vel.length() + (dist - 240.0) * 0.28, slow, fast)
 	if low_one and dist < 1500.0:
 		go = cruise_speed()
+	if out:
+		_fly_out(f, 1300.0, 320.0)
+		return
 	if dist < (110.0 if not low_one else 120.0 + f.box.size.length() * 0.3 + speed * 0.9) or not low_one and dist < 430.0 and to.dot(f.ahead()) < -0.6 * dist:
 		mode = "break"
 		mode_t = randf_range(1.2, 2.0) if not low_one else 3.6
+		if low_one and rest <= 0.0:                   # (not a single round: he never had it in front of him)
+			_other_way(f)
 		break_dir = (ahead() + frame.x * [-1.1, 1.1].pick_random() + Vector3.UP * randf_range(0.1, 0.6)).normalized()
 		burst = 0
 		return
@@ -228,7 +240,7 @@ func _attack(g: Game, dt: float) -> void:
 			burst -= 1
 			_shoot(g, lead.normalized() if nose > 0.97 else ahead())
 	elif rest <= 0.0 and nose > 0.984 and dist < 780.0:
-		burst = t.rounds
+		burst = int(t.rounds) * (1 if not low_one else 3)      # (over the ground there is only this one moment)
 		gap = 0.0
 		rest = float(t.rest) * randf_range(0.8, 1.3)
 	if darts > 0 and not gently and rocket_t <= 0.0 and not low_one and nose > 0.93 and dist > 420.0 and dist < 1500.0:
@@ -271,17 +283,54 @@ func _bomb_run(g: Game, looks: bool) -> void:
 		return
 	var to := f.position - position
 	var flat := Vector2(to.x, to.z).length()
+	var high := DROP_H + 220.0 * tries                # (from higher up it falls more steeply, over the hill)
+	if flat < 4500.0:                                 # (near already: from the height it has)
+		high = clampf(position.y - f.position.y, high, maxf(high, 1200.0))
 	go = cruise_speed() if flat < 3000.0 else fast
-	aim_at(Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf((f.position.y + DROP_H - position.y) / 700.0, -0.35, 0.35), 2.2)
-	if looks and flat < 2600.0 and ahead().dot(Vector3(to.x, 0, to.z).normalized()) > 0.9:
+	if out:
+		_fly_out(f, 2700.0, high)
+		return
+	aim_at(Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf((f.position.y + high - position.y) / 700.0, -0.35, 0.35), 2.2)
+	if looks and flat < 3200.0 and ahead().dot(Vector3(to.x, 0, to.z).normalized()) > 0.9:
 		var end := Bomb.aim(position, vel)
 		if Vector2((end[0] as Vector3).x - f.position.x, (end[0] as Vector3).z - f.position.z).length() < 170.0 and float(end[1]) > 2.0:
 			_let_go(g, f)
 			return
 	if flat < 260.0:                                  # over it already: out, and once more
 		mode = "break"
-		mode_t = 6.0
+		mode_t = 2.0
 		break_dir = Vector3(ahead().x, 0.05, ahead().z)
+		_other_way(f)
+
+
+## It didn't work from here. Which way in lies lowest? (After the third time it gives up: whoever sent it hears of it.)
+func _other_way(f: Foe) -> void:
+	tries += 1
+	if tries > 3:
+		leave()
+		return
+	out = true
+	var was := line_in
+	var least := INF
+	for i in 16:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 16.0)
+		var worst := -60.0
+		for k in range(1, 11):
+			var q := f.position - d * 230.0 * k
+			worst = maxf(worst, World.solid_y(q.x, q.z) - f.position.y - 46.0 * k)
+		worst += 60.0 * maxf(d.dot(was), 0.0)         # (not the same one again)
+		if worst < least:
+			least = worst
+			line_in = d
+
+
+## To where the run begins.
+func _fly_out(f: Foe, far: float, high: float) -> void:
+	var to := f.position - line_in * far + Vector3.UP * high - position
+	go = cruise_speed() * 1.3
+	aim_at(Vector3(to.x, clampf(to.y, -0.4 * to.length(), 0.4 * to.length()), to.z), 2.2)
+	if Vector2(to.x, to.z).length() < 420.0:
+		out = false
 
 
 func _let_go(g: Game, f: Foe) -> void:
