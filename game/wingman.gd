@@ -9,7 +9,7 @@ const ROOM := 75.0                # so far it keeps from the ground, trees and r
 const APART := 24.0               # ... and from him and the others
 const EYE_S := 0.2                # so often it looks round
 const FACES := 900.0              # whoever is after him turns on one of us that is nearer than this
-const BOMB := 230.0               # what the bomb under its belly does (Planes: blast)
+const BOMB := 170.0               # what the bomb under its belly does (Planes: blast)
 const HITS := 0.45                # so many of its missiles get there
 const AIM_S := 5.0                # so long it takes until a missile has found its target
 const DROP_H := 430.0             # ... let go from this high above the target
@@ -220,7 +220,7 @@ func _attack(g: Game, dt: float) -> void:
 	if low_one and dist < 1500.0:
 		go = cruise_speed()
 	if out:
-		_fly_out(f, 1300.0, 320.0)
+		_fly_out(f, 1900.0, 320.0)
 		return
 	if dist < (110.0 if not low_one else 120.0 + f.box.size.length() * 0.3 + speed * 0.9) or not low_one and dist < 430.0 and to.dot(f.ahead()) < -0.6 * dist:
 		mode = "break"
@@ -289,7 +289,7 @@ func _bomb_run(g: Game, looks: bool) -> void:
 		high = clampf(position.y - f.position.y, high, maxf(high, 1200.0))
 	go = cruise_speed() if flat < 4700.0 else fast       # (slow in time: faster it would fly over the place where it has to let go)
 	if out:
-		_fly_out(f, 3000.0, high)
+		_fly_out(f, 3900.0, high)
 		return
 	aim_at(Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf((f.position.y + high - position.y) / 700.0, -0.35, 0.35), 2.2)
 	if looks and flat < 3200.0 and ahead().dot(Vector3(to.x, 0, to.z).normalized()) > 0.9:
@@ -328,9 +328,9 @@ func _other_way(f: Foe) -> void:
 ## To where the run begins.
 func _fly_out(f: Foe, far: float, high: float) -> void:
 	var to := f.position - line_in * far + Vector3.UP * high - position
-	go = cruise_speed() * 1.3
+	go = cruise_speed() * 1.2
 	aim_at(Vector3(to.x, clampf(to.y, -0.4 * to.length(), 0.4 * to.length()), to.z), 2.2)
-	if Vector2(to.x, to.z).length() < 420.0:
+	if Vector2(to.x, to.z).length() < 950.0:         # (not nearer: it would circle round that place for ever, its turns are that wide)
 		out = false
 
 
@@ -339,7 +339,7 @@ func _let_go(g: Game, f: Foe) -> void:
 	dropped = true
 	var b := Bomb.new()
 	b.kind = "smart"
-	b.blast = BOMB
+	b.blast = BOMB * (0.6 if f.kind == "sea" else 1.0)      # (it takes more than four of them to sink a cruiser)
 	b.goal = f
 	b.vel = vel
 	g.strike.add_child(b)

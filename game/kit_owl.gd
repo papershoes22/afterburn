@@ -14,7 +14,7 @@ const SHIELD := 2800.0            # protecting him: so far out they go for whoev
 const SHIELD_S := 30.0
 const SPARE := 4                  # so many come to take the place of lost ones, and after so many seconds
 const FETCH_S := 35.0
-const BOMB_S := 55.0              # a new bomb, a new missile. (They fetch them at home; nobody wants to watch that.)
+const BOMB_S := 90.0              # a new bomb, a new missile. (They fetch them at home; nobody wants to watch that.)
 const DART_S := 40.0
 const LOUD := 0.25                # in the dark and in fog its radar shows it: so much more they see of it (Veil.share)
 const RADARS: Array[String] = ["flak", "sam", "mast", "radome", "roof_gun", "roof_sam", "coast"]      # what of all that stands about it finds
@@ -48,7 +48,7 @@ func fresh() -> void:
 
 
 func needs() -> bool:
-	return came and (here() < 4 or team.any(func(w: Wingman) -> bool: return w != null and w.hp < w.full * 0.7))
+	return came and (here() < 4 or team.any(func(w: Wingman) -> bool: return w != null and (not w.bomb or w.hp < w.full * 0.7)))
 
 
 # ---------------------------------------------------------------- orders

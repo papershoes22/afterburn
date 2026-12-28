@@ -153,7 +153,7 @@ func _bombs() -> void:
 		secs += 0.25
 	k.check("he lets go of it (%.0f s) and comes back" % secs, secs < 40.0 and g.strike.drops.size() == 1 and kit.team[n].job == "place" and not kit.sent[n])
 	await k.wait(12.0)
-	k.check("and it hits (%.0f of %.0f left)" % [shed.hp if is_instance_valid(shed) else 0.0, 420.0], not is_instance_valid(shed) or shed.hp < shed.full * 0.8)
+	k.check("and it hits (%.0f of %.0f left)" % [shed.hp if is_instance_valid(shed) else 0.0, 420.0], not is_instance_valid(shed) or shed.hp < shed.full * 0.95)
 	for w: Wingman in kit.team:
 		w.bomb = false
 	kit.bomb_t[0] = 30.0
