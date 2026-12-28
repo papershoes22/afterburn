@@ -24,6 +24,7 @@ func run(test: RefCounted) -> void:
 	await _says_no()
 	await _changes()
 	await _slow()
+	await _wins()
 	Snd.opt.steer = 1
 	k.alone = false
 
@@ -307,6 +308,23 @@ func _changes() -> void:
 	k.check("he pulls, and the nozzles turn up (%.0f, then %.0f deg)" % [rad_to_deg(still), rad_to_deg(p.vane.x)], p.vane.x < still - 0.15)
 	k.lean("up" if not Snd.opt.invert else "down", false)
 	await k.wait(0.5)
+
+
+## The last enemy falls while it looks backwards: the mission is won, and it still has to come round.
+func _wins() -> void:
+	Snd.opt.steer = 3
+	await _take()
+	k.put("seat", true)
+	await k.wait(1.0)
+	g.win()
+	k.put("seat", false)
+	var bend := 0.0
+	var way := p.vel.normalized()
+	for i in 100:
+		await k.m.get_tree().process_frame
+		bend = maxf(bend, way.angle_to(p.vel))
+	await k.wait(1.0)
+	k.check("won while it looks back: it comes round all the same and flies on (%.0f deg off its way at most, %d km/h)" % [rad_to_deg(bend), int(p.speed * 3.6)], g.state == "won" and g.kit.act == "" and bend < 0.5 and (-p.att.z).angle_to(p.vel) < 0.4)
 
 
 ## Full real, the stick all the way back until it hangs on its nozzles.

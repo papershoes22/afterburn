@@ -357,9 +357,10 @@ func draw(c: Control, w: float, h: float) -> void:
 		return
 	var spot := hud._see(g.drop_at[0])
 	if spot.z > 0.0 and g.view != "top":              # four marks round the ring, wide enough for the circle of AIM: red = that would hit
+		var col := Pix.RED if _would_hit() else Pix.GOLD
 		for i in 4:
 			var out := Vector2.from_angle(i * PI * 0.5)
-			Pix.line(c, Vector2(spot.x, spot.y) + out * 17.0, Vector2(spot.x, spot.y) + out * 23.0, Pix.RED if _would_hit() else Pix.GOLD)
+			Pix.line(c, Vector2(spot.x, spot.y) + out * 17.0, Vector2(spot.x, spot.y) + out * 23.0, col)
 	for f in g.foes:                                  # where a ship will be when the bomb is down: there the ring belongs
 		if f.side == 1 and f.alive() and f.kind in ["sea", "bot"] and f.vel.length() > 2.0 and f.position.distance_to(g.player.position) < 2500.0:
 			var q := hud._see(f.position + f.vel * float(g.drop_at[1]))

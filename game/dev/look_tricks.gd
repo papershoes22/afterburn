@@ -1,5 +1,5 @@
 extends "res://dev/look_both.gd"
-## Pictures in a row, through the real Main, of what KITE and SWALLOW can do: res://dev/look_tricks.tscn -- --out DIR --do flip|dive|gunner|hangar|ground [--view cockpit]
+## Pictures in a row, through the real Main, of what KITE and SWALLOW can do: res://dev/look_tricks.tscn -- --out DIR --do flip|dive|gunner|hangar|ground|side [--view cockpit]
 ## [--way 0 to 3: how he steers] [--from turn|climb] [--every 6: a picture every so many ninetieths of a second] [--n 40: so many] [--alone] [--look 2]
 
 var out := "/tmp"
@@ -54,6 +54,25 @@ func _ready() -> void:
 		g.set_view(_arg("--view", "chase"))
 	await call("_" + what)
 	get_tree().quit()
+
+
+## KITE from the side and from below, brakes shut and out: do its wheels, brakes and siren look right?
+func _side() -> void:
+	_up(900.0, 110.0, Vector3(0, -0.98, -0.2))
+	for i in 4:
+		for k in 40:
+			_press("brake", i % 2 == 1)
+			_press("left_bumper", i % 2 == 1)
+			m._process(DT)
+		var from := p.att * ((Vector3(-1.0, -0.35, -0.55) if i < 2 else Vector3(0.45, -1.0, -0.8)).normalized() * 30.0)
+		g.cam.transform = Transform3D(Basis.looking_at(-from, p.att.y), p.position + from)
+		g.cam.fov = 45.0
+		g.world.view(g.cam.fov, g.tall_px, g.cam.position)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/s%03d.png" % [out, n])
+		n += 1
+	_press("brake", false)
+	_press("left_bumper", false)
 
 
 ## So many pictures, one every `gap` ninetieths of a second.
