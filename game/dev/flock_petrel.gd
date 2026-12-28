@@ -172,11 +172,11 @@ func _shoots() -> void:
 	k.check("meanwhile PETREL has kept low by itself (%.1f m)" % it.clear, it.clear < 14.0 and it.up)
 	k.put("look", false)
 	await k.wait(0.4)
-	var n := g.shots.size()
+	var n := g.fired                                   # (his own rounds: others may be shooting)
 	k.put("fire", true)
 	await k.wait(0.4)
 	k.put("fire", false)
-	k.check("the trigger: it has no gun", g.shots.size() == n)
+	k.check("the trigger: it has no gun", g.fired == n)
 	for i in 5:
 		await k.wait(1.2)
 		await k.tap("rocket")
@@ -206,6 +206,33 @@ func _buttons() -> void:
 			break
 	k.check("a fighter that can't find it flies home", f.fled)
 	k.alone = true
+	# a bay it can't get out of by itself, and he is looking at something else
+	for what in ["binoculars", "missile camera"]:
+		g.rack = 6.0
+		it.fresh()
+		_put(125.0, World.near(Vector3(6904.0, 0.0, 10904.0), g.field))
+		it.yaw = deg_to_rad(135.0)
+		it.path = it.yaw
+		it._show(0.0, Vector2.ZERO)
+		var saw := false
+		if what == "binoculars":
+			k.put("view", true)
+		else:
+			await k.tap("rocket")
+			await k.wait(0.3)
+			k.put("look", true)
+		for i in 40:
+			await k.wait(0.05)
+			saw = saw or g.spy.on or g.strike.watching
+			if saw and not g.spy.on and not g.strike.watching:
+				break
+		k.check("%s: no way out, and he has the wheel again" % what, saw and g.state == "fly" and not g.spy.on and not g.strike.watching)
+		await k.wait(0.4)
+		k.check("... and keeps it while he still holds that button (%s)" % what, g.state == "fly" and not g.spy.on and not g.strike.watching)
+		k.put("view", false)
+		k.put("look", false)
+		await k.wait(0.3)
+	await _take(1)
 
 
 ## Into the land, a new one; shot down, and picked up.

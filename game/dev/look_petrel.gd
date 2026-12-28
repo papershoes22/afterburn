@@ -321,6 +321,8 @@ func _sand() -> void:
 			over += int(g.state == "fly")
 	_is("sandbanks: %d of %d hopped over" % [over, found], over == found)
 	var tried := 0
+	var back := 0
+	var least := INF
 	for q: Array in World.sites.sea.slice(0, 14):     # straight at the first coast there is, and hands off with the camera away: it turns away by itself
 		var c := Vector3(q[0], 0, q[1])
 		for i in 3:
@@ -339,8 +341,13 @@ func _sand() -> void:
 				if g.state != "fly":
 					hit += 1
 					break
+				if k.runs_out < k.GIVES_BACK:         # (then it is his again: _hands_back)
+					back += 1
+					least = minf(least, k.runs_out)
+					break
 	g.strike.watching = false
-	_is("nobody at the wheel for a minute: %d of %d runs end on land" % [hit, tried], hit == 0)
+	print("AB       %d times it saw no way out and gave him the wheel, %.1f s before the land at the latest" % [back, least if back > 0 else 0.0])
+	_is("nobody at the wheel for a minute: %d of %d runs end on land without a word" % [hit, tried], hit == 0)
 	var c := Vector3(World.sites.sea[0][0], 0, World.sites.sea[0][1])
 	for i in 12:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0)

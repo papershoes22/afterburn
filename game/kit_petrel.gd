@@ -16,6 +16,8 @@ const HOP := 35.0                 # ... and at the top of a hop, if there were n
 const FULL := 150.0
 const TURNS_IN := 8.5             # seconds: closer to a coast than that it has hardly room to turn away
 const REVERSE := 3.0              # backwards, to get off a beach
+const GIVES_BACK := 12.0          # ... and with less than this he gets his hands back, whatever he is looking at
+const SAFE_S := 28.0              # the autopilot is content with a way that stays on the water so many seconds
 const LEAN := 0.23                # how far it leans into a turn (radians)
 const NEAR := 420.0               # so near its berth it is at home
 const REACH := 1000.0             # a target further from the water than this is out of reach: before the shore it has to turn away
@@ -60,6 +62,10 @@ var pool := Vector3.INF           # behind the menus it goes round here
 var alone_t := 0.0
 var auto_x := 0.0                 # how the autopilot turns
 var auto_n := 0
+var auto_best := 0.0              # ... the best of the turns it has looked at so far, and for how many seconds that one stays on the water
+var auto_most := 0.0
+var runs_out := INF               # for how many seconds the autopilot still has water, if it knows no way out (INF: it does)
+var yours := false                # it has given him back the wheel, and he still holds the button for the camera
 var tight := false                # little water round it: slower then, it needs less of it to turn
 
 
@@ -254,40 +260,60 @@ func _hand() -> Vector2:
 	return Vector2(clampf(s.x + g.pad.rudder, -1.0, 1.0), s.y)
 
 
-## Along the coast, never into it: of five ways to turn the one that stays on the water longest.
+## Along the coast, never into it. As it turns now, if that leaves a way out, or else the nearest turn that does; one of them every frame, for they cost something.
 func _by_itself() -> Vector2:
-	auto_n = (auto_n + 1) % 12                        # (once in a while is enough)
-	if auto_n != 1:
-		return Vector2(auto_x, 0.0)
-	var most := 0.0
-	var was := auto_x
-	for x: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
-		var secs := _dry_after(x) + (1.5 if x == was else 0.0) - absf(x)
-		if secs > most:
-			most = secs
-			auto_x = x
-	tight = most < 22.0
+	auto_n = (auto_n + 1) % 12
+	if auto_n == 0:
+		auto_most = -1.0
+		auto_best = auto_x
+	if auto_n < 6 and auto_most < SAFE_S:
+		var x: float = auto_x if auto_n == 0 else [0.0, 0.5, -0.5, 1.0, -1.0][auto_n - 1]
+		var secs := _way_out(x)
+		if secs > auto_most + (0.0 if auto_n == 0 else 1.0):
+			auto_most = secs
+			auto_best = x
+		if auto_n == 5 or auto_most >= SAFE_S:
+			auto_x = auto_best
+			tight = auto_most < 26.0
+			runs_out = auto_most if auto_most < SAFE_S else INF
 	return Vector2(auto_x, 0.0)
 
 
-## So many seconds from now it would run on to land, turning like this all the time (at most half a minute).
+## Turning like this for four seconds, and then whichever way is best: so many seconds from now it would run on to land (at most half a minute).
+func _way_out(x: float) -> float:
+	var a := _run_on(at, path, spin, x, 4.0, 0.0)
+	var most: float = a[0]
+	if most < 4.0:
+		return most
+	for then: float in [x, 1.0, -1.0, 0.0]:
+		most = maxf(most, 4.0 + float(_run_on(a[1], a[2], a[3], then, 26.4, 4.0)[0]))
+		if most >= SAFE_S:
+			break
+	return most
+
+
+## The same if it goes on turning like this all the time.
 func _dry_after(x: float) -> float:
-	var q := at
-	var way := path
-	var now := spin
+	return _run_on(at, path, spin, x, 30.4, 0.0)[0]
+
+
+## From there, turning like this for `secs` seconds: [how long it stays on the water, where it is then, its path, its turn]. t0: how far ahead of now that is.
+func _run_on(q: Vector3, way: float, turn: float, x: float, secs: float, t0: float) -> Array:
 	var most := deg_to_rad(7.5)
 	var sand := 0.0
-	for i in 38:
-		now = lerpf(now, x * most, 0.5)
-		way -= now * 0.8
+	var t := 0.0
+	while t < secs:
+		turn = lerpf(turn, x * most, 0.5)
+		way -= turn * 0.8
 		var d := Vector3.FORWARD.rotated(Vector3.UP, way)
 		q += d * v * 0.8
-		var far := minf(18.0 + i * 5.0, 70.0)         # (close to the shore already it still has to find the way that leads off it)
+		var far := minf(18.0 + (t0 + t) * 6.0, 70.0)      # (close to the shore already it still has to find the way that leads off it)
 		var y := World.solid_y(q.x, q.z)
 		sand = sand + 0.8 if y > 0.05 else 0.0
 		if sand > 1.7 or maxf(y, maxf(World.solid_y(q.x + d.z * far, q.z - d.x * far), World.solid_y(q.x - d.z * far, q.z + d.x * far))) > maxf(clear - 1.0, 0.2):      # (a little low sand it rides over)
-			return i * 0.8
-	return 30.0
+			break
+		t += 0.8
+	return [minf(t, secs), q, way, turn]
 
 
 ## How much of its engines is asked for: 0 to 1.
@@ -563,6 +589,7 @@ func away() -> void:
 
 func always(dt: float) -> void:
 	_flap(dt)
+	_hands_back()
 	for q: Array in away_ones.duplicate():
 		if is_instance_valid(q[0]) and not (q[0] as Node).is_queued_for_deletion():
 			q[1] = (q[0] as Missile).position
@@ -580,6 +607,21 @@ func always(dt: float) -> void:
 		g.player.position = at
 		_ride(dt, _by_itself() if up else Vector2.ZERO, _power(), false)
 		_show(dt, Vector2.ZERO)
+
+
+## He is with his missile, or behind his binoculars, and the autopilot sees no way that stays on the water: then it is his again, while there is time.
+func _hands_back() -> void:
+	if not (g.strike.watching or g.spy.on):
+		runs_out = INF
+	elif runs_out < GIVES_BACK and up and g.state == "fly":
+		yours = g.strike.watching
+		g.spy.shut()
+		g.hands.say("LAND AHEAD. IT'S YOURS", Pix.GOLD)
+		Snd.play("alarm", -12.0)
+		runs_out = INF
+	yours = yours and g.pad.look
+	if yours:
+		g.pad.look = false                            # (strike.gd: _watch comes right after this)
 
 
 ## Behind the menus: round and round on open water, low, the way it is meant to be seen.
@@ -623,6 +665,8 @@ func _flap(dt: float) -> void:
 func fresh() -> void:
 	next_t = 0.0
 	shows = 0.0
+	runs_out = INF
+	yours = false
 	lost.clear()
 
 

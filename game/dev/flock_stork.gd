@@ -106,12 +106,12 @@ func _jumps() -> void:
 	_put(420.0, 170.0)
 	await k.wait(1.0)
 	k.check("too fast in the middle of it: the rest stays aboard (%d)" % _men(), _men() > 40 and _men() < 50 and it.queue == 0)
-	var n := g.shots.size()
+	var n := g.fired                                   # (his own rounds: others may be shooting)
 	k.put("fire", true)
 	await k.wait(0.3)
 	k.put("fire", false)
 	await k.tap("roll")
-	k.check("no gun, but flares", g.shots.size() == n and g.flare_t > 2.0)
+	k.check("no gun, but flares", g.fired == n and g.flare_t > 2.0)
 
 
 func _ways() -> void:

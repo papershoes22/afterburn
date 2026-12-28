@@ -23,6 +23,11 @@ var empty := false
 var run_for: Foe
 var run_from := Vector3.ZERO
 var runs := false
+var heed_t := 0.0
+var stops := false
+var follows := false              # it can fly the way he has looked for
+var follow_t := 0.0
+var heed_x := INF                 # what he has to do instead of what he wants (INF: nothing)
 var narrow := false               # land all round: slower, or he can't get round the corners
 
 
@@ -121,25 +126,88 @@ func _go_to(to: Vector3) -> float:
 		way = grid.get_point_path(_beside(k.at), _beside(to))
 	var far := Vector2(to.x - k.at.x, to.z - k.at.z).length()
 	var aim := Vector3(to.x, 0, to.z)
-	if k._open(k.at, Vector3(to.x - k.at.x, 0, to.z - k.at.z).normalized(), far) < far - 60.0:      # not straight there: the furthest corner of the way that he can see
-		for i in range(way.size() - 1, -1, -1):
-			var q := Vector3(way[i].x, 0, way[i].y)
-			var d := q.distance_to(Vector3(k.at.x, 0, k.at.z))
-			if d < 2600.0 and d > 60.0 and (i <= 1 or k._open(k.at, Vector3(q.x - k.at.x, 0, q.z - k.at.z).normalized(), d) >= d - 50.0):
-				aim = q
-				break
+	if k._open(k.at, Vector3(to.x - k.at.x, 0, to.z - k.at.z).normalized(), far) < far - 60.0:
+		aim = _next_on_way(k.at)
+		follow_t -= 1.0
+		if follow_t <= 0.0:
+			follow_t = 4.0
+			follows = k.up and _can_follow()
+	else:
+		follows = false
 	var f := Vector3.FORWARD.rotated(Vector3.UP, k.path)
 	narrow = [-0.7, 0.0, 0.7].any(func(a: float) -> bool: return k._open(k.at, f.rotated(Vector3.UP, a), 1300.0) < 1250.0)
-	if k.up and k.wall < k.v * 9.5 and k._open(k.at, ((aim - k.at) * Vector3(1, 0, 1)).normalized(), 900.0) < 850.0:      # (whatever the grid says)
-		_turn_away()
-	else:
-		_steer(aim - k.at)
+	_steer(aim - k.at, 0.0, follows)
 	return far
 
 
+## The point of the way that lies some 450 m ahead of there.
+func _next_on_way(q: Vector3) -> Vector3:
+	if way.is_empty():
+		return q + Vector3.FORWARD.rotated(Vector3.UP, k.path) * 500.0
+	var at := Vector2(q.x, q.z)
+	var i := 0
+	var least := INF
+	for n in way.size():
+		if way[n].distance_squared_to(at) < least:
+			least = way[n].distance_squared_to(at)
+			i = n
+	while i < way.size() - 1 and way[i].distance_to(at) < 450.0:
+		i += 1
+	return Vector3(way[i].x, 0, way[i].y)
+
+
+## Can it fly that way, turning no better than it does, for the next half minute or to its end?
+func _can_follow() -> bool:
+	if way.is_empty():
+		return false
+	var q := k.at as Vector3
+	var path: float = k.path
+	var turn: float = k.spin
+	for n in 35:
+		var d := _next_on_way(q) - q
+		var a: Array = k._run_on(q, path, turn, clampf(wrapf(path - atan2(-d.x, -d.z), -PI, PI) * 2.6 - turn * 1.6, -1.0, 1.0), 0.8, n * 0.8)
+		if float(a[0]) < 0.8:
+			return false
+		q = a[1]
+		path = a[2]
+		turn = a[3]
+		if Vector2(q.x, q.z).distance_to(way[way.size() - 1]) < 350.0:
+			return true
+	return true
+
+
+## What he may turn: as near as it gets to what he wants and still leaves him a way out for the next half minute. (Looking only at what lies ahead he got into bays he
+## could not turn round in.)
+func _heed(want: float) -> float:
+	heed_t -= 1.0
+	if heed_t > 0.0:
+		return want if heed_x == INF else heed_x
+	heed_t = 4.0
+	var ways: Array = [want, 0.0, 1.0, -1.0]
+	ways.sort_custom(func(u: float, w: float) -> bool: return absf(u - want) < absf(w - want))
+	var best := want
+	var most := -1.0
+	for x: float in ways:
+		var secs: float = k._way_out(x)
+		if secs > most + 0.5:
+			most = secs
+			best = x
+		if most > 26.0:                               # (less is not enough for half a circle)
+			break
+	heed_x = INF if best == want else best
+	return best
+
+
 ## Which way, with whatever he steers by. y: up.
-func _steer(to: Vector3, y := 0.0) -> void:
+func _steer(to: Vector3, y := 0.0, sure := false) -> void:
 	var dir := Vector3(to.x, 0, to.z).normalized()
+	if sure:                                          # (he has looked where it leads)
+		heed_x = INF
+	elif k.up and not stops:
+		var want := clampf(wrapf(k.yaw - atan2(-dir.x, -dir.z), -PI, PI) * 2.6 - k.spin * 1.6, -1.0, 1.0)
+		var may := _heed(want)
+		if may != want:
+			dir = Vector3.FORWARD.rotated(Vector3.UP, k.yaw - may * 1.2)      # (well to the side: by the circle he only gets a turn as sharp as the circle is far off)
 	if g.from_above():
 		p.steer = Vector2(dir.x, -dir.z)
 	elif Snd.aims():
@@ -152,6 +220,8 @@ func _steer(to: Vector3, y := 0.0) -> void:
 func _speed(want: float) -> void:
 	if narrow and want > 82.0:
 		want = 82.0
+	if k.up and heed_x != INF and not stops and want > 66.0:      # (he can't turn as he wants: slower, and he needs much less room for it)
+		want = 66.0
 	if Snd.easy():
 		p.more = 1.0 if k.v < want - 2.0 else 0.0
 		p.brake = k.v > want + 6.0
@@ -166,6 +236,8 @@ func _speed(want: float) -> void:
 
 func _home() -> void:
 	var to: Vector3 = k.berth()
+	var off: Vector3 = (to - k.at) * Vector3(1, 0, 1)
+	stops = off.length() < 2600.0 and k._open(k.at, off.normalized(), off.length()) >= off.length() - 60.0      # (straight to the place where he stops: no way out needed)
 	var far := _go_to(to)
 	if far < 150.0 and k.v < 14.0 or k._home() and k.v < 3.0:
 		_speed(0.0)
@@ -194,8 +266,16 @@ func _pick() -> Foe:
 
 func _hunt(dt: float) -> void:
 	narrow = false
+	stops = false
 	if not k.up:                                      # the way with the most water before him, and everything the engines have
-		_steer(k.berth() + k._berth_at(g.field)[1] * 4000.0 - k.at if k._home() else Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
+		var out := Vector3.FORWARD.rotated(Vector3.UP, k.yaw)
+		if k._home():
+			out = (k.berth() + k._berth_at(g.field)[1] * 4000.0 - k.at).normalized()
+		_steer(out)
+		if absf(wrapf(k.yaw - atan2(-out.x, -out.z), -PI, PI)) > 0.35:      # (he lies with his nose to the shore: round first, slowly)
+			_speed(6.0)
+			p.brake = k.v > 9.0
+			return
 		p.more = 1.0
 		p.less = 0.0
 		return
@@ -277,8 +357,9 @@ func _way_in(at: Vector3) -> Vector3:
 	return at + best * 3400.0
 
 
+## Away from what he has shot at (or on, if there is nobody); _heed sees to it that there is water.
 func _turn_away() -> void:
-	_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw - k._by_itself().x * 0.8))
+	_steer(k.at - prey.position if is_instance_valid(prey) else Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
 
 
 ## Somebody's ship right in the way: past it.
