@@ -364,7 +364,7 @@ static var place := 0             # which of them is chosen
 ## the player has had enough: siege.gd).
 ## x: the X-1B's own steps (xplane.gd): hang, ready, dropped, lit, above, spent, space, face, below.
 ## t: the big rocket's own steps (trident.gd): base, ready, lit, off, above, dry, drop, home, now, down, orbit.
-## k: the small shuttle's own steps (kit_x37b.gd): ride, orbit, off, open, drop, until, meet, look, bring, far, shut, turn, brake, fire, dark, turns, through, glide, home.
+## k: the small shuttle's own steps (kit_x37b.gd): ride, orbit, off, open, drop, until, meet, look, bring, far, shut, turn, brake, fire, through, glide, home.
 ## flood (the water has come this far). home (of the sortie itself): the airfield that is ours, if not Haven (HOMES). from: where we come
 ## from, [east, south of it, metres up]. low: flying lower than this over the ground, their launchers can't see us.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
@@ -683,7 +683,7 @@ const LIST := [
 	},
 	{
 		"id": "shuttle", "music": "night", "name": "ONCE ROUND THE EARTH", "day": "dawn", "start": "air", "clouds": 1500.0, "par": 720, "near": "field", "skill": 0.10, "wing": false, "only": ["x37b"],
-		"brief": "The small shuttle goes up on top of Trident, leaves a satellite in orbit, flies once round the Earth and comes home glowing, without an engine. Nobody is aboard: you fly it from a desk at Haven.",
+		"brief": "The small shuttle rides up on Trident, leaves a satellite in orbit, flies once round the Earth and glides home. Nobody is aboard: you fly it from a desk.",
 		"steps": [
 			{"k": "ride"}, {"t": "base"}, {"goal": "THE SMALL SHUTTLE"}, {"wait": 1.5}, {"say": "ka"}, {"say": "kb"}, {"wait": 2.0}, {"t": "ready"}, {"goal": "LIGHT THE ENGINES"}, {"hint": "ignite"}, {"t": "lit"}, {"goal": "LIFTOFF"}, {"t": "off"},
 			{"say": "kc"}, {"goal": "KEEP THE DOT IN THE RING"}, {"hint": "nose"}, {"t": "dry"}, {"goal": "DROP THE SIDE BOOSTERS"}, {"hint": "stage"}, {"say": "tf"}, {"t": "drop"}, {"goal": "ON THE WAY TO ORBIT"}, {"wait": 7.0},

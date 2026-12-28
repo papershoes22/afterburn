@@ -26,8 +26,8 @@ var aim_t := 0.0
 var next: Foe                     # the radar its next missile would fly to
 var asked: Foe                    # ... and to which one has just been let go
 var out: Array[Missile] = []      # those that are on their way
-var turned: Missile               # the last one he has turned round, and for how long it is still turning
-var turning := 0.0
+var turned: Missile               # the last one he has turned round, as long as it is still turning,
+var home := Vector3.ZERO          # and where to
 var hum := 0.0
 
 
@@ -130,9 +130,8 @@ func _turn_one() -> void:
 	m.target = who
 	m.life = 10.0
 	turned = m
-	turning = 1.6
-	m.turn = 4.5
-	m.vel = m.vel.rotated(Vector3.UP, 0.4 * signf(randf() - 0.5))      # (straight away from him it would not know which way round)
+	home = who.position - m.position if who else -m.vel
+	m.turn = 0.0
 	if who and who.kind in ["site", "bot"]:           # it comes back with everything it had for us
 		m.punch = PUNCH
 	g.score += 200
@@ -140,6 +139,17 @@ func _turn_one() -> void:
 	g.fx.light(m.position, 60.0, 0.25)
 	Snd.play("locked", -3.0, 1.4)
 	Snd.rumble(0.5, 0.2, 0.15)
+
+
+## Round in a flat bend first: straight over, a low one would dive into the ground, and close to its target, pointing away from it, it would give up.
+func _bring_round(m: Missile, dt: float) -> void:
+	m.lost = false
+	var flat := Vector3(m.vel.x, 0, m.vel.z).normalized()
+	var off := flat.signed_angle_to(Vector3(home.x, 0, home.z), Vector3.UP)
+	m.vel = (flat.rotated(Vector3.UP, clampf(off, -4.2 * dt, 4.2 * dt)) + Vector3.UP * 0.15).normalized() * m.vel.length()
+	if absf(off) < 0.4:
+		m.turn = 4.5
+		turned = null
 
 
 ## Who has fired it: noted when it is new (always). Gone meanwhile? Then the next of the same kind.
@@ -212,9 +222,8 @@ func always(dt: float) -> void:
 			var who := _next_to(m.by, m.position)
 			m.set_meta("from", who.get_instance_id() if who else 0)
 	asked = null
-	turning -= dt
-	if turning > 0.0 and is_instance_valid(turned):   # (close to its target and pointing away from it a missile gives up: not this one)
-		turned.lost = false
+	if is_instance_valid(turned):
+		_bring_round(turned, dt)
 	for i in range(out.size() - 1, -1, -1):
 		if not is_instance_valid(out[i]) or not out[i] in g.rockets:
 			out.remove_at(i)

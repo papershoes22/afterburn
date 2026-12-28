@@ -377,7 +377,8 @@ func _lost() -> void:
 	s.t = 60.0
 	s.to_go = 0.0 - 400.0
 	await k.wait(1.4)
-	k.check("far from Haven at the end: it is lost (%s)" % g.state, g.state in ["crash", "lost"] and g.jets == 0)
+	k.check("far from Haven at the end: it is lost, somewhere in the sea (%s)" % g.state, g.state in ["crash", "lost"] and g.jets == 0 and World.land(g.wreck.x, g.wreck.z) < 0.0 and g.wreck.y < 1.0)
+	await k.shot("in_the_sea")
 	await k.wait(4.5)
 	k.check("the last one: the mission is over", g.state == "lost")
 

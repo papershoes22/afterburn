@@ -101,7 +101,6 @@ var hottest := -60.0
 var hot_t := 0.0
 var good := 0.0
 var all := 0.0
-var told_off := false
 var path := PackedVector3Array()  # the gates to the last straight way in
 var ahead_of := 0                 # the next one
 var touched := 0.0
@@ -275,8 +274,6 @@ func step(s: Dictionary) -> bool:
 			g.used.erase("kit_x37b_brake")
 		"brake": return burnt >= 1.0 or burnt > 0.0 and idle_t > 2.5
 		"fire": _start_down(miss())
-		"dark": return v < SILENT[0]
-		"turns": return v < TURNS[0]
 		"through": return v < SILENT[1]
 		"glide": return act == "glide"
 		"home": return _is_home()
@@ -755,7 +752,6 @@ func _start_down(by: float) -> void:
 	way = [-1.0, 1.0].pick_random()
 	skin = -60.0
 	hot_t = 0.0
-	told_off = false
 	g.cut = 1.0
 	g.player.lit = 0
 	g.player.thrust = 0.0
@@ -768,7 +764,7 @@ func _start_down(by: float) -> void:
 ## Haven, and moves; the stick leans it, and lifts or lowers the nose.
 func _down(dt: float) -> void:
 	var air := 1.0 - exp(-t / THIN_S)
-	_ring()
+	_ring(dt)
 	var s := hand
 	var easy := Snd.easy() or Snd.aims()
 	if Snd.full():                                    # what he lays over stays over
@@ -800,12 +796,29 @@ func _down(dt: float) -> void:
 		if absf(too_far()) > MISSED:                  # it is somewhere, but not here
 			var by := too_far()
 			g.say_feed("DOWN IN THE SEA, %d KM %s" % [int(absf(by)), ("BEYOND " if by > 0.0 else "BEFORE ") + _home()], Pix.RED)
-			g._smash(g.player.position, false, "far from Haven")
+			_into_the_sea()
 		else:
 			_start_glide(false)
 
 
-func _ring() -> void:
+## Far from home: what comes of that one sees at the end, somewhere on open water.
+func _into_the_sea() -> void:
+	var p := g.player
+	var to := p.position
+	for i in 400:
+		var q := p.position + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * i * 25.0
+		if World.land(q.x, q.z) < -8.0:
+			to = q
+			break
+	g.cut = 1.0
+	g.world.set_day(g.data.day)
+	g.xplane.show_fire(0.0)
+	p.position = Vector3(to.x, 1.0, to.z)
+	p.vel = Vector3(cos(course), -0.3, sin(course)) * 160.0
+	g._smash(p.position, true, "far from Haven")
+
+
+func _ring(dt: float) -> void:
 	var by := too_far()
 	var turn := 0.0
 	if v < TURNS[0] and v > TURNS[1]:                 # from one side to the other, the wider, the more way there is too much
@@ -818,7 +831,7 @@ func _ring() -> void:
 	var up := clampf(-by / 45.0, -3.5, 3.5)
 	if v > 5200.0:                                    # (no deeper while it is that hot)
 		up = maxf(up, -1.5)
-	ask = ask.lerp(Vector2(clampf(turn, -55.0, 55.0), up), 0.06)
+	ask = ask.lerp(Vector2(clampf(turn, -55.0, 55.0), up), 1.0 - exp(-3.7 * dt))
 
 
 ## What the scope shows: the dot and the ring.
@@ -1116,7 +1129,7 @@ func draw(c: Control, w: float, h: float) -> void:
 				var high := over_path()
 				var last := ahead_of >= path.size()
 				_rows_of(c, w, h, [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y), Pix.PAPER], [_home(), "%.1f KM" % (Vector2(g.player.position.x - g.field.x, g.player.position.z - g.field.z).length() / 1000.0), Pix.PAPER],
-					["OVER GATES" if high > 0.0 else "UNDER GATES", "%d M" % int(absf(high)), Pix.GREEN if absf(high) < 500.0 else Pix.GOLD]] if not last else [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y - g.field.y), Pix.PAPER]])
+					["TOO HIGH" if high > 0.0 else "TOO LOW", "%d M" % int(absf(high)), Pix.GREEN if absf(high) < 500.0 else Pix.GOLD]] if not last else [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y - g.field.y), Pix.PAPER]])
 
 
 ## A small panel: [what, how much, colour] in each line.
