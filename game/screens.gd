@@ -35,6 +35,7 @@ var fort: FortMap                 # ... and one of its islands from close up
 var air: AirMap                   # the big map that opens in flight
 var asked := {}                   # the order he is putting together: Orders.order
 var pick := 0
+var picker := Picker.new(self)     # the page where one of them is picked
 var fleet: Array = Planes.fleet([])      # the planes this sortie can be flown with
 var rung := false                        # the bell for a new rank has been rung
 var sheet := 0                    # which page of the controls (SHEETS)
@@ -75,7 +76,7 @@ func show_hangar(which: int) -> void:
 	if at_sea():
 		SeaFight.lay_out()
 	var about := _about()
-	fleet = Planes.fleet(about.get("only", []))
+	fleet = picker.sorted(Planes.fleet(about.get("only", [])))
 	var names := []
 	for p: Dictionary in fleet:
 		names.append(p.name)
@@ -86,6 +87,7 @@ func show_hangar(which: int) -> void:
 		if fleet[i].id == want:
 			at = i
 	_open("hangar", names, at)
+	picker.opens()
 	m.game.show_plane(fleet[at].id)
 
 
@@ -266,6 +268,8 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 			show_orders("above" if fort.theirs else "build")
 		queue_redraw()
 		return
+	if page == "hangar":
+		picker.tick(dt)
 	if page == "isles" and step != Vector2i.ZERO:                             # on to the nearest island in that direction
 		var to := WarMap.toward(m.isles, chart.sel, step)
 		Snd.play("move" if to != chart.sel else "tick", -12.0)
@@ -282,7 +286,7 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 			Snd.play("move", -10.0, 1.1)
 			m.game.show_plane("auk")
 	elif page == "hangar" and step != Vector2i.ZERO:
-		sel = posmod(sel + (step.x if step.x != 0 else step.y), items.size())
+		sel = picker.after(step)
 		t = maxf(t, 0.3)
 		Snd.play("move", -12.0)
 		m.game.show_plane(fleet[sel].id)
@@ -607,7 +611,9 @@ func _draw() -> void:
 		"isles", "orders", "sure", "with", "route", "how", "load", "beside", "fort", "map": draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.78))      # (the rest: warmap.gd)
 		"isle_debrief": _isle_debrief(w, h)
 		"isle_end": _isle_end(w, h)
-	if page == "hangar":
+	if page == "hangar" and picker.look != "" and not _sails():
+		pass                                          # (it says so itself)
+	elif page == "hangar":
 		Pix.text(self, Vector2(mid, h - 14), "%s    %s: FLY    %s: BACK" % ["< >: PLANE    UP DOWN: TOWN" if pick == Sorties.FREE else ("< >: WAY THROUGH" if at_sea() else "< >: CHOOSE"), Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "isles":
 		Pix.text(self, Vector2(mid, h - 11), "ARROWS: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")] if not Main.by_pad else "STICK: ISLAND    %s: ORDERS    %s: BACK" % [Main.key("ok"), Main.key("no")], Pix.DIM, 1, 1)
@@ -812,6 +818,8 @@ func _hangar(w: float, h: float) -> void:
 	var mid := roundf(w * 0.5)
 	if _sails():
 		_way_through(w, h, p, mid)
+		return
+	if picker.draws(w, h):
 		return
 	draw_rect(Rect2(0, 0, w, 30), Color(0.03, 0.04, 0.09, 0.62))
 	Pix.text(self, Vector2(mid, 9), "CHOOSE YOUR PLANE" if fleet.size() > 1 else "YOUR PLANE FOR THIS ONE", Pix.PAPER, 1, 1)

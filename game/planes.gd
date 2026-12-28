@@ -339,6 +339,15 @@ const LIST := [
 const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
 
 
+## The same planes on shelves, for the page where one is picked (picker.gd).
+const KINDS := [
+	["FIGHTERS", ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "harpy", "shrike", "cormorant", "viper8", "hornet8", "sable8"]],
+	["ATTACK", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130"]],
+	["BOMBERS", ["albatross", "skua", "vulture8", "raven", "pelican"]],
+	["HELICOPTERS", ["cobra", "heron", "osprey"]],
+	["SPECIALISTS", ["goshawk", "magpie", "owl", "stork", "puffin", "petrel"]]]
+
+
 static func find(id: String) -> Dictionary:
 	for p: Dictionary in LIST:
 		if p.id == id:

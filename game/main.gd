@@ -459,7 +459,9 @@ func _input(e: InputEvent) -> void:
 	Press.heard(e)
 	if Press.by_pad() and not e is InputEventJoypadButton and not e is InputEventJoypadMotion:      # (a mouse nobody holds)
 		return
-	if e is InputEventMouseMotion and not paused and not screens.up:
+	if e is InputEventMouseMotion and screens.up and screens.page == "hangar":      # (there it turns the camera round the plane)
+		mouse_now += Vector2(e.relative.x, -e.relative.y) * PER_PX
+	elif e is InputEventMouseMotion and not paused and not screens.up:
 		var d := Vector2(e.relative.x, -e.relative.y) * PER_PX
 		mouse = (mouse + d).limit_length(1.0)
 		mouse_t = 1.3
@@ -474,7 +476,7 @@ func _input(e: InputEvent) -> void:
 
 ## Nobody needs the pointer: the menus have none, and in flight the mouse must not run into the edge of the screen.
 func _pointer() -> void:
-	var want := Input.MOUSE_MODE_CAPTURED if not paused and not screens.up and not Press.by_pad() else Input.MOUSE_MODE_HIDDEN
+	var want := Input.MOUSE_MODE_CAPTURED if not paused and (not screens.up or screens.page == "hangar") and not Press.by_pad() else Input.MOUSE_MODE_HIDDEN
 	if not here:
 		want = Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:

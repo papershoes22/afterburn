@@ -122,6 +122,9 @@ func _crew_in() -> void:
 	pods = Pods.new(self)
 
 
+var table_cam := Turntable.new()  # ... seen from here
+
+
 ## The hangar shows this plane. (Only behind the menus.)
 func show_plane(id: String) -> void:
 	var p := Planes.find(id)
@@ -1857,10 +1860,7 @@ func rig(which: String) -> Array:
 			var q := seat.position - pick_dir * 62.0 + Vector3.UP * (9.0 - state_t * 6.0)
 			return [q, Basis.looking_at(seat.position - q + Vector3.DOWN * 9.0, Vector3.UP), 64.0]
 		"hangar":
-			var a := orbit * 0.30 + 0.9
-			var far: float = maxf(plane.nose + plane.tail, (plane.tips as Vector3).x * 1.6) * 2.35
-			var q := p + Vector3(cos(a) * far, far * 0.30 + 3.0 * sin(orbit * 0.4), sin(a) * far)
-			return [q, Basis.looking_at(p + Vector3.DOWN * far * 0.165 - q, Vector3.UP), 44.0]
+			return table_cam.rig(self)
 		"title":
 			var a := orbit * 0.11 + 0.5
 			var q := p + Vector3(cos(a) * 46.0, 9.0 + 7.0 * sin(orbit * 0.17), sin(a) * 46.0)
