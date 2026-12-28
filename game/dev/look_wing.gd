@@ -1,5 +1,5 @@
 extends Node
-## Our planes that take orders (flight.gd, wingman.gd), without a picture: res://dev/look_wing.tscn [-- --only goshawk]. Do they keep their place, also in hard turns and
+## Our planes that take orders (flight.gd, wingman.gd), without a picture: res://dev/look_wing.tscn [-- --only goshawk] [--fights] [--ground --trace]. Do they keep their place, also in hard turns and
 ## between hills? How long do they need for a fighter who defends himself, and how many of them does that cost? How long does a moment of thinking take?
 
 const DT := 1.0 / 60.0
@@ -254,9 +254,19 @@ func _ground(id: String) -> void:
 			t += 0.5
 			g.player.position = at + Vector3(0, 900, 3000)
 			g.hull = 100.0
-			if OS.get_cmdline_user_args().has("--ground") and t < 40.0:
-				print("AB    %4.1f s: %s | bombs in the air %s" % [t, ", ".join(k.team.map(func(w: Wingman) -> String: return "-" if w == null else "%s%s %s %d m off %d up %d m/s try %d" % [w.job, "*" if w.bomb else "", w.mode if w.mode_t > 0.0 else "", int(Vector2(w.position.x - at.x, w.position.z - at.z).length()), int(w.position.y - at.y), int(w.speed), w.tries])), g.strike.drops.map(func(b: Bomb) -> int: return int(b.position.distance_to(at)))])
+			if OS.get_cmdline_user_args().has("--trace"):
+				_trace(k, t, at)
 		print("AB %-8s against a %s: %.0f s, %s, %d of ours left" % [id, what, t, "gone" if t < 120.0 else "still there", k.here()])
+
+
+## --ground --trace: where each of them is on the way there, and how far their bombs still have to go.
+func _trace(k: Flight, t: float, at: Vector3) -> void:
+	var line := ""
+	for w in k.team:
+		if w:
+			var off := w.position - at
+			line += "%s%s %d m off, %d up, %d m/s, try %d | " % [w.job, "" if not w.bomb else " with a bomb", int(Vector2(off.x, off.z).length()), int(off.y), int(w.speed), w.tries]
+	print("AB    %5.1f s: %sbombs %s" % [t, line, g.strike.drops.map(func(b: Bomb) -> int: return int(b.position.distance_to(at)))])
 
 
 ## What they cost: the same moments with them and without them.
