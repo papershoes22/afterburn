@@ -101,6 +101,55 @@ func seen(_f: Foe) -> float:
 	return 1.0
 
 
+## It has the left stick and the throttle to itself, whatever way of steering he has chosen: true (space, and the way back through the air).
+func holds() -> bool:
+	return false
+
+
+## A panel of its own (draw) instead of the usual one.
+func panel() -> bool:
+	return false
+
+
+## The steps of its own sortie: {"k": ...}. True = go on.
+func step(_s: Dictionary) -> bool:
+	return true
+
+
+## After a crash there is a new one: where it goes on.
+func again() -> void:
+	pass
+
+
+## What is said when one is lost (last: there is no other). "" = as always.
+func loss(_last: bool) -> String:
+	return ""
+
+
+## Landing it is what the day is about: then nobody skips that.
+func whole() -> bool:
+	return false
+
+
+## What the results take off, and what it adds to them.
+func faults() -> float:
+	return 0.0
+
+
+func tally(_out: Dictionary) -> void:
+	pass
+
+
+## What the first screens in its cockpit show instead of the usual, each as a function(c: Control).
+func pages() -> Array:
+	return []
+
+
+## Whoever shoots: how badly he aims because of it, on top of everything else (veil.gd). 1 = as always.
+func blur(_f: Foe) -> float:
+	return 1.0
+
+
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass

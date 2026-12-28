@@ -69,6 +69,10 @@ const AUK := 3                    # fuel GREAT AUK burns on one run (half a rock
 const DOCK := 0.12                # so much of her the dock mends in a night
 const WORN := 0.40                # with less than that left she stays there
 const LIFT := 6                   # crates that come down on a parachute
+const CARRIES: Array[String] = ["sat", "lift", "shuttle"]      # what the rocket can take up (the plans' names)
+const LIGHT := 4                  # fuel for the small shuttle: it is not that heavy
+const NEW_ONE := 4                # ... and crates to build it, if none stands ready
+const LONGER := 2                 # days it adds to what our satellite still has (none: it leaves one that lasts so long)
 const THEIR_PAUSE := 4
 
 
@@ -198,8 +202,20 @@ static func pad(w: Isles) -> int:
 	return -1
 
 
-## Why nothing can be launched today; "" = it can.
-static func why_no_launch(w: Isles) -> String:
+## Does a shuttle stand ready? (It came home in one piece the last time.)
+static func has_shuttle(w: Isles) -> bool:
+	return int(w.d.shuttle) > 0
+
+
+## What a launch costs: [fuel, crates].
+static func price(w: Isles, what: String) -> Array[int]:
+	if what == "shuttle":
+		return [LIGHT, 0 if has_shuttle(w) else NEW_ONE]
+	return [LAUNCH, 0]
+
+
+## Why this can't be launched today (one of CARRIES); "" = it can.
+static func why_no_launch(w: Isles, what := "sat") -> String:
 	var i := pad(w)
 	if i < 0 or not w.ours(i):
 		return "WE DON'T HOLD THE LAUNCH SITE"
@@ -208,8 +224,13 @@ static func why_no_launch(w: Isles) -> String:
 	if int(w.d.day) < int(w.d.pad):
 		var n := int(w.d.pad) - int(w.d.day)
 		return "THE NEXT ROCKET IS READY IN %d DAY%s" % [n, "S" if n > 1 else ""]
-	if int(isle(w, i).fuel) < LAUNCH:
-		return "IT NEEDS %d FUEL, THERE IS %d" % [LAUNCH, int(isle(w, i).fuel)]
+	var cost := price(w, what)
+	if int(isle(w, i).fuel) < cost[0]:
+		return "IT NEEDS %d FUEL, THERE IS %d" % [cost[0], int(isle(w, i).fuel)]
+	if int(isle(w, i).crates) < cost[1]:
+		return "A NEW SHUTTLE TAKES %d CRATES, THERE ARE %d" % [cost[1], int(isle(w, i).crates)]
+	if what == "shuttle" and not w.strip_ok(i):
+		return "IT NEEDS THE RUNWAY HERE, AND THAT IS BROKEN"
 	return ""
 
 
@@ -297,11 +318,33 @@ static func let_command(w: Isles, on: bool) -> void:
 
 # ---------------------------------------------------------------- the rocket
 
-## what: "sat" or "lift". stood: the booster came home. by_command: nobody of us was there.
-static func launched(w: Isles, what: String, stood: bool, by_command: bool, says: Array) -> void:
+## The rocket has gone up: what that took from the island.
+static func _pay(w: Isles, what: String) -> void:
 	var i := pad(w)
-	isle(w, i).fuel = maxi(int(isle(w, i).fuel) - LAUNCH, 0)
+	var cost := price(w, what)
+	isle(w, i).fuel = maxi(int(isle(w, i).fuel) - cost[0], 0)
+	isle(w, i).crates = maxi(int(isle(w, i).crates) - cost[1], 0)
+
+
+## It came to pieces on the way up, and what stood on it with it.
+static func burst(w: Isles, what: String, says: Array) -> void:
+	_pay(w, what)
+	if what == "shuttle":
+		w.d.shuttle = 0
+	w.d.pad = int(w.d.day) + PAUSE
+	says.append(["THE ROCKET IS LOST" + (", AND THE SHUTTLE WITH IT" if what == "shuttle" else ""), "bad"])
+
+
+## what: one of CARRIES. stood: the booster, or the shuttle, came home. by_command: nobody of us was there. did: the shuttle has done up there what it was sent for.
+static func launched(w: Isles, what: String, stood: bool, by_command: bool, says: Array, did := true) -> void:
+	_pay(w, what)
 	w.d.pad = int(w.d.day) + (PAUSE_LANDED if stood else PAUSE)
+	if what == "shuttle":
+		w.d.shuttle = int(stood)
+		if did:
+			_in_orbit(w, by_command, says)
+		says.append(["THE SHUTTLE IS HOME: ITS NEXT FLIGHT COSTS %d FUEL AND NOTHING ELSE" % LIGHT if stood else "THE SHUTTLE IS LOST: A NEW ONE COSTS %d CRATES" % NEW_ONE, "good" if stood else "bad"])
+		return
 	if what == "sat":
 		w.d.sky_ours = SEES if not by_command else SEES_LESS
 		says.append(["OUR SATELLITE IS UP: WE SEE EVERY GUN THEY HAVE", "good"])
@@ -314,11 +357,22 @@ static func launched(w: Isles, what: String, stood: bool, by_command: bool, says
 	says.append(["THE BOOSTER IS HOME: THE NEXT ROCKET IN %d DAYS" % PAUSE_LANDED if stood else "THE BOOSTER IS LOST: THE NEXT ROCKET IN %d DAYS" % PAUSE, "good" if stood else "plain"])
 
 
-## Command launches. The booster comes home only every other time, and the satellite lasts a day less. (A launch never takes a day: it goes up at
+## What the small shuttle does up there: if they have a satellite, that one falls out of the sky. If not, ours sees for longer.
+static func _in_orbit(w: Isles, by_command: bool, says: Array) -> void:
+	if int(w.d.sky_theirs) > 0:
+		w.d.sky_theirs = 0
+		says.append(["THEIR SATELLITE FELL OUT OF THE SKY: THEY DON'T SEE US ANY MORE", "good"])
+		return
+	var more := LONGER if not by_command else LONGER - 1
+	w.d.sky_ours = int(w.d.sky_ours) + more
+	says.append(["OUR SATELLITE LASTS %d DAY%s NOW: WE SEE EVERY GUN THEY HAVE" % [int(w.d.sky_ours), "" if int(w.d.sky_ours) == 1 else "S"], "good"])
+
+
+## Command launches. The booster (or the shuttle) comes home only every other time, and the satellite lasts a day less. (A launch never takes a day: it goes up at
 ## first light, and the day's mission comes after it.)
 static func command_launches(w: Isles, what: String) -> Array:
 	var says := []
-	if why_no_launch(w) == "":
+	if why_no_launch(w, what) == "":
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([int(w.d.seed), int(w.d.day), "rocket"])
 		launched(w, what, r.randf() < 0.5, true, says)

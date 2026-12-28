@@ -130,6 +130,8 @@ var flash := 0.0
 var lightning := false
 var strike_in := 4.0
 var air := Vector3.ZERO           # which land's air we are in
+var mixed := {}                   # the light between two times of day (between), {} = that of the day itself ...
+var lamp := Vector3.ZERO          # ... and where its sun stands
 var clear := 1.0                  # so much further one sees than with the bare eye (the binoculars)
 var lake_low := 0.0               # how far the water behind the dam has run out (metres)
 var walks := false                # the eye is close to the ground (_tread)
@@ -216,6 +218,7 @@ static func shade(which: String) -> void:
 
 func set_day(which: String) -> void:
 	day = which
+	mixed = {}
 	var d: Dictionary = DAYS[which]
 	_glob("sun_dir", sun())
 	_glob("sun_col", _v(d.sun_col))
@@ -234,6 +237,22 @@ func set_day(which: String) -> void:
 	mat.set_shader_parameter("shade_map", shades[which])
 
 
+## The light half way (k) from one of these to the other, with the sun (or the moon) wherever it stands now: whoever goes once round the world
+## sees it rise and set. a, b: like a day in DAYS; the clouds and the sea stay as they are.
+func between(a: Dictionary, b: Dictionary, k: float, at: Vector3) -> void:
+	lamp = at
+	mixed = {"fog": lerpf(a.fog, b.fog, k), "night": lerpf(a.night, b.night, k)}
+	for what: String in ["sun_col", "amb", "top", "mid", "hor"]:
+		mixed[what] = (a[what] as Color).lerp(b[what], k)
+	_glob("sun_dir", at)
+	_glob("sun_col", _v(mixed.sun_col))
+	_glob("amb_col", _v(mixed.amb))
+	_glob("sky_top", _v(mixed.top))
+	_glob("sky_mid", _v(mixed.mid))
+	_glob("night", mixed.night)
+	_breathe()
+
+
 ## Clouds at another height than this time of day usually has them.
 func raise_clouds(y: float) -> void:
 	cloud_y = y
@@ -241,6 +260,8 @@ func raise_clouds(y: float) -> void:
 
 
 func sun() -> Vector3:
+	if not mixed.is_empty():
+		return lamp
 	var d: Dictionary = DAYS[day]
 	var a := deg_to_rad(float(d.sun[0]))
 	var e := deg_to_rad(float(d.sun[1]))
@@ -268,7 +289,7 @@ func see_through(k: float) -> void:
 
 
 func _breathe() -> void:
-	var d: Dictionary = DAYS[day]
+	var d: Dictionary = DAYS[day] if mixed.is_empty() else mixed
 	var c: Color = d.hor * (_air_mix(0) as Color)
 	_glob("sky_hor", _v(c))
 	_glob("fog_len", float(d.fog) * float(_air_mix(1)) * clear)

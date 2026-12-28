@@ -16,11 +16,11 @@ const WORDS := {
 	"above": ["LOOK FROM ABOVE", "Our satellite sees every gun on this island, and what they reach."],
 	"send": ["SEND SUPPLIES", "One route leaves every island. Set it once: every night it takes along what is lying here."],
 	"rebuild": ["REBUILD THE FACTORY", "Four crates. In two days it makes crates again."],
-	"rocket": ["LAUNCH THE ROCKET", "A satellite, or supplies from above. It goes up at first light: the day is still yours."],
-	"fly": ["FLY IT YOURSELF", "You launch it, and you bring the booster home. Land it, and the next rocket is ready a day sooner."],
+	"rocket": ["LAUNCH THE ROCKET", "A satellite, supplies from above, or the small shuttle. It goes up at first light: the day is still yours."],
+	"fly": ["FLY IT YOURSELF", "You launch it, and you bring home what comes home. Land it, and the next rocket is ready a day sooner."],
 	"plane": ["FLY BESIDE THEM", "In a plane of your choice, over the open water between the two islands."],
 	"auk": ["TAKE GREAT AUK", "The last battleship. Guns, flak and wheel are yours, and command loads three times as much. What breaks on her stays broken until the dock has mended it."],
-	"leave": ["LEAVE IT TO COMMAND", "It goes up while you do something else. But they bring the booster home only every other time, and their satellite lasts a day less."],
+	"leave": ["LEAVE IT TO COMMAND", "It goes up while you do something else. But they land it only every other time, and what they leave up there lasts a day less."],
 	"go": ["GO", "On to the plane."],
 	"stay": ["NOTHING LEAVES", "Everything stays on this island."],
 	"auto": ["COMMAND DECIDES", "Oil to the refinery, fuel to the launch site, crates to the front. For all islands."],
@@ -429,12 +429,17 @@ func _hint(mine: bool) -> Array:
 	if w.plans(sel).has("sea"):
 		return ["%s: DEFEND IT" % Main.key("ok"), Pix.GOLD]
 	if mine:
-		return ["%s: BUILD, SEND, WAIT" % Main.key("ok") if not w.plans(sel).has("sat") else "%s: THE ROCKET IS READY" % Main.key("ok"), Pix.PAPER if not w.plans(sel).has("sat") else Pix.GOLD]
+		return ["%s: BUILD, SEND, WAIT" % Main.key("ok") if not _rocket_waits() else "%s: THE ROCKET IS READY" % Main.key("ok"), Pix.PAPER if not _rocket_waits() else Pix.GOLD]
 	if not w.plans(sel).is_empty():
 		return ["%s: PLAN THE ATTACK" % Main.key("ok"), Pix.GOLD]
 	if int(w.d.sky_ours) > 0:
 		return ["%s: LOOK FROM ABOVE" % Main.key("ok"), Pix.PAPER]
 	return ["OUT OF REACH. TAKE AN ISLAND BESIDE IT FIRST", Pix.DIM]
+
+
+## Can anything be launched from here today?
+func _rocket_waits() -> bool:
+	return w.plans(sel).any(func(what: String) -> bool: return what in Supply.CARRIES)
 
 
 ## The lower half: how the war stands, and the last night.
@@ -577,8 +582,15 @@ func _spent() -> int:
 ## From which island we start, and what happens to the one we leave alone.
 func _where_from(it: String) -> Array:
 	var out := []
-	if it in ["sat", "lift", "rocket"]:
-		out.append(["IT COSTS %d FUEL, NO DAY" % Supply.LAUNCH, Pix.GOLD])
+	if it == "rocket":
+		return [["IT TAKES NO DAY", Pix.GREEN]]
+	if it in Supply.CARRIES:
+		var cost := Supply.price(w, it)
+		out.append(["IT COSTS %d FUEL%s, NO DAY" % [cost[0], " AND %d CRATES" % cost[1] if cost[1] > 0 else ""], Pix.GOLD])
+		if Supply.why_no_launch(w, it) != "":
+			out.append([Supply.why_no_launch(w, it), Color(1.0, 0.45, 0.38)])
+		elif it == "shuttle":
+			out.append(["THEIR SATELLITE IS UP THERE" if int(w.d.sky_theirs) > 0 else ("ONE STANDS READY" if Supply.has_shuttle(w) else "IT HAS TO BE BUILT FIRST"), Pix.BLUE])
 		if it == "lift":
 			out.append(["THEY COME DOWN ON %s" % w.title(Supply.lift_to(w)), Pix.GOLD])
 		return out

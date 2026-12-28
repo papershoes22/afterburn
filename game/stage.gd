@@ -629,7 +629,7 @@ func shell_eye() -> ShellCam:
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera,
 ## "both" = a helicopter with both sticks (rotor.gd), "hover" = the same for something that stands on its engine (Hands._hop).
 func grip() -> String:
-	if state != "fly" or trident.has():
+	if state != "fly" or by_itself():
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"
@@ -638,6 +638,11 @@ func grip() -> String:
 	if hovers():
 		return "hover"
 	return "point" if Snd.aims() and view in ["chase", "cockpit"] else "stick"
+
+
+## The big rocket, or the shuttle out in space: the left stick moves it, up is up, and the four ways of steering don't count.
+func by_itself() -> bool:
+	return trident.has() or kit.holds()
 
 
 ## Standing on its engine, and both sticks are a helicopter's.
@@ -653,7 +658,7 @@ func stands_by_pad() -> bool:
 
 ## A helicopter's pilot with both sticks: these are his buttons (Main._buttons), also in the overhead view.
 func has_both() -> bool:
-	return state == "fly" and Snd.both() and not trident.has() and not strike.watching and not seats.gunning()
+	return state == "fly" and Snd.both() and not by_itself() and not strike.watching and not seats.gunning()
 
 
 ## Is it flown from above now? On its wheels that view is the one from behind (Game._camera), so the sticks are, too.

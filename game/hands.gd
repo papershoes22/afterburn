@@ -102,6 +102,8 @@ func work(dt: float) -> void:
 	p.bare = Snd.full()
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
+	if g.kit.holds():                                 # (out in space none of this does anything)
+		return
 	_hop()
 	_power(dt)
 	_flap_keys(dt)
@@ -329,7 +331,7 @@ func _flap_keys(dt: float) -> void:
 	var p := g.player
 	var way: int = g.pad.flaps
 	g.pad.flaps = 0
-	if p.rotor:
+	if p.rotor or g.plane.has("shuttle"):
 		if way != 0:
 			say("IT HAS NO FLAPS", Pix.DIM)
 		return
@@ -589,7 +591,8 @@ func sounds(dt: float) -> void:
 		blades(near)
 	if g.plane.has("props"):
 		Snd.loop("props", -11.0 if near else (-20.0 if g.state == "fly" else -60.0), 0.85 + 0.25 * g.player.rpm)
-	Snd.loop("burner", -9.0 if near and g.player.boost else -60.0, 0.9 + push * 0.2)
+	if not g.kit.panel():                             # (two who ask for the same sound every moment, one of them for silence: that is silence)
+		Snd.loop("burner", -9.0 if near and g.player.boost else -60.0, 0.9 + push * 0.2)
 	var rush := clampf(0.6125 * Craft.air(g.player.position.y) * g.player.speed * g.player.speed / 60000.0, 0.0, 1.0)
 	if g.plane.has("rocket"):
 		g.xplane.sounds()

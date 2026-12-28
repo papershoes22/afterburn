@@ -44,6 +44,7 @@ const PLANS := {
 	"escort": {"name": "ESCORT OUR SUPPLIES", "text": "Fly beside what leaves this island. With you there command loads twice as much, and only what gets hit is lost. At first light, once a day: the day is still yours."},
 	"intercept": {"name": "STOP THEIR BOMBERS", "text": "They want the hangars, the runway and the crates. Flak and launchers fight beside you, or alone if you stay away. The day is still yours."},
 	"drill": {"name": "TRY THE GUNS", "text": "Sit down at any gun on this island and shoot at a practice raid. Nothing here gets hurt, it costs nothing, and it takes no day."},
+	"shuttle": {"name": "SEND THE SHUTTLE", "text": "The small shuttle, up on the big rocket. It pushes their satellite out of the sky. If they have none, ours lasts two days longer. Land it in one piece, and its next flight costs only fuel. The day is still yours."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
 
@@ -62,7 +63,7 @@ func _init(from := {}) -> void:
 static func fresh(no: int, luck: int) -> Isles:
 	var r := RandomNumberGenerator.new()
 	r.seed = luck
-	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "bombers": -1, "dark": false, "pad": 1, "auto": true, "auto_routes": true, "auk": 1.0, "big": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
+	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "bombers": -1, "dark": false, "pad": 1, "shuttle": 0, "auto": true, "auto_routes": true, "auk": 1.0, "big": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
 	var others := NAMES.keys()
 	others.erase(HOME)
 	for n in 4000:
@@ -130,6 +131,8 @@ func _mend() -> bool:
 			d[k] = 0
 	if not _number(d.get("pad")):
 		d["pad"] = int(d.day)
+	if not _number(d.get("shuttle")):                 # (a war from before there was one)
+		d["shuttle"] = 0
 	if not _number(d.get("auk")):                     # (before 1.8 there was no battleship)
 		d["auk"] = 1.0
 	d.auk = clampf(float(d.auk), 0.0, 1.0)
@@ -367,8 +370,8 @@ func plans(i: int) -> Array[String]:
 		out.assign(["sea", "beach"] if int(d.raid) == i and int(d.raid_in) <= 1 else ["wait"])
 		if out[0] == "sea":
 			out.append("guns")
-		if Supply.pad(self) == i and Supply.why_no_launch(self) == "":
-			out.append_array(["sat", "lift"])
+		if Supply.pad(self) == i:
+			out.append_array(Supply.CARRIES.filter(func(what: String) -> bool: return Supply.why_no_launch(self, what) == ""))
 	elif front(i):
 		out.assign(["blind", "cut", "low"] if int(d.sky_theirs) == 0 or sky(i) == "fog" else ["blind", "cut"])      # (their satellite sees whoever comes in low, but not through fog)
 		if int(d.isles[i].works) == 1:
@@ -421,7 +424,8 @@ func support(i: int) -> Array:
 ## it went, from beach.gd (nothing for "wait"):
 ##   won; ships: how many of ours are ashore; planes: how many cargo planes came through; guns: the share of its flak and launchers that is
 ##   gone; works: the factory is gone; cut: its runway is gone; site: its oil field or launch site is damaged; posts: which of our defenses are gone
-##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands).
+##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands, or the shuttle
+##   has landed; did = the shuttle has done what it was sent for).
 ## Returns what to tell the player, one line for each thing: [text, "good" / "bad" / "plain"].
 func after(order: Dictionary, res: Dictionary) -> Array:
 	var says := []
@@ -433,13 +437,11 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 	if plan == "drill":                               # nothing has happened
 		var sunk := int(res.get("of", 0)) - int(res.get("through", 0))
 		return [["%d OF %d SHIPS STOPPED" % [sunk, int(res.get("of", 0))], "good" if won else "plain"], ["ONLY PRACTICE: %s IS AS IT WAS" % title(i), "plain"]]
-	if plan in ["sat", "lift"]:                       # at first light: the day itself is still to come
+	if plan in Supply.CARRIES:                        # at first light: the day itself is still to come
 		if res.get("up", won):
-			Supply.launched(self, plan, won, false, says)
+			Supply.launched(self, plan, won, false, says, res.get("did", true))
 		else:
-			q.fuel = maxi(int(q.fuel) - Supply.LAUNCH, 0)
-			d.pad = int(d.day) + Supply.PAUSE
-			says.append(["THE ROCKET IS LOST", "bad"])
+			Supply.burst(self, plan, says)
 		return says
 	if plan != "wait":
 		d.flown = int(d.flown) + 1

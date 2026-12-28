@@ -57,7 +57,7 @@ func _ready() -> void:
 	yoke = g.plane.id in ["albatross", "vulture8", "pelican", "ac130"]      # (a helicopter has a stick between the knees, and so has the OSPREY)
 	hand = _part("cab_yoke" if yoke else "cab_stick")
 	power = _part("cab_throttle")
-	if g.player.rocket:
+	if g.plane.has("rocket"):
 		for q: Array in [["cab_pencil", Vector3(0.10, -0.33, -0.36)], ["cab_card", Vector3(-0.10, -0.33, -0.34)]]:
 			loose.append([_part(q[0]), q[1], Vector3.ZERO, Basis.from_euler(Vector3(1.4, 0.4, 0.2)), Fx.anywhere() * 0.25, q[1]])
 	board = SubViewport.new()
@@ -67,7 +67,10 @@ func _ready() -> void:
 	board.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	board.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(board)
-	var draws := [_map, _state, _ball, _engines, _bombs] if not g.player.rocket else [_chambers, _ball]
+	var draws := [_map, _state, _ball, _engines, _bombs] if not g.plane.has("rocket") else [_chambers, _ball]
+	var own := g.kit.pages()
+	for i in own.size():
+		draws[i] = own[i]
 	for i in (plan.screens as Array).size():
 		var q: Array = plan.screens[i]
 		var c := _page(Rect2(i * S.x, 0, S.x, S.y), draws[i])

@@ -69,7 +69,7 @@ func tick(dt: float) -> void:
 	k = g.seated()
 	var h := size.y
 	map.visible = g.state == "fly" and k <= 0.0 and not g.strike.watching and not g.shell_eye().on
-	if g.trident.has():
+	if g.by_itself():
 		map.visible = false
 	if g.seats.at == "guns":                          # his guns are listed there
 		map.visible = false
@@ -390,7 +390,7 @@ func _front() -> void:
 		elif g.skip_t > 0.05:
 			Pix.bar(c, Vector2(w * 0.5 - 50, h * 0.36 + 13), 20, g.skip_t / 1.1, Pix.GOLD)
 			Pix.text(c, Vector2(w * 0.5, h * 0.36), "SKIPPING THE LANDING", Pix.GOLD, 1, 1)
-		elif (k < 0.5 or g.player.wheels) and not g.choice.takes_look():
+		elif (k < 0.5 or g.player.wheels) and not g.choice.takes_look() and not g.kit.whole():
 			Pix.text(c, Vector2(w * 0.5, h - 14), "HOLD %s TO SKIP THE LANDING" % Main.key("look"), Color(Pix.DIM, 0.9), 1, 1)
 	elif g.service > 0.0:
 		Pix.text(c, Vector2(w * 0.5, h * 0.36), "REPAIRING AND RELOADING", Pix.GREEN, 1, 1)
@@ -541,6 +541,8 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
 		blips(c, map.position + map.size * 0.5, map.size)
 		_levers(c, map.position + Vector2(0, -13), true)
+	if g.kit.panel():
+		return
 	if g.player.rocket:
 		_rocket(c, w, h)
 		return
@@ -811,19 +813,7 @@ func _trident(c: Control, w: float, h: float) -> void:
 	if r.act == "apart":
 		return
 	var q: Array = r.scope()
-	var half := 32.0
-	var at := Vector2(half + 8.0, h - half - 8.0)
-	var ring: float = clampf(q[1], 0.07, 1.0) * half
-	var dot := at + (q[0] as Vector2) * Vector2(1, -1) * (half - 2.0)
-	var inside: bool = (dot - at).length() < ring
-	var col := Pix.GREEN if inside else (Pix.GOLD if (dot - at).length() < half * 0.8 or home or fmod(seen, 0.4) < 0.22 else Pix.RED)
-	Pix.panel(c, Rect2(at - Vector2.ONE * (half + 2.0), Vector2.ONE * (half * 2.0 + 4.0)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
-	for i in 32:
-		c.draw_rect(Rect2((at + Vector2.from_angle(i * TAU / 32.0) * ring).round(), Vector2.ONE), col)
-	if not inside:
-		Pix.line(c, dot, dot.move_toward(at, minf((dot - at).length() - ring, 12.0)), Color(col, 0.6))
-	c.draw_rect(Rect2(dot.round() - Vector2.ONE * 2.0, Vector2.ONE * 5.0), Pix.INK)
-	c.draw_rect(Rect2(dot.round() - Vector2.ONE, Vector2.ONE * 3.0), Color.WHITE)
+	dot_in_ring(c, h, q[0], Vector2.ZERO, q[1], home)
 	if not home:
 		if r.lost_t > 0.6 and fmod(seen, 0.4) < 0.26:
 			_call_out(c, mid, h * 0.62, "BRING IT BACK", Color(0.75, 0.08, 0.06, 0.88))
@@ -841,6 +831,24 @@ func _trident(c: Control, w: float, h: float) -> void:
 				_call_out(c, mid, h * 0.56, "TOO LOW!  HOLD %s" % Main.key("rocket"), Color(0.75, 0.08, 0.06, 0.88))
 		"empty": _call_out(c, mid, h * 0.56, "NO FUEL", Color(0.75, 0.08, 0.06, 0.88))
 		"wait": _call_out(c, mid, h * 0.56, "ENGINE: WAIT", Color(0.04, 0.05, 0.10, 0.62))
+
+
+## A dot that he has to hold inside a ring, both -1..1 each way, up is up. calm: being outside is no danger yet.
+func dot_in_ring(c: Control, h: float, spot: Vector2, mid: Vector2, wide: float, calm: bool) -> void:
+	var half := 32.0
+	var at := Vector2(half + 8.0, h - half - 8.0)
+	var to := at + mid * Vector2(1, -1) * (half - 2.0)
+	var ring := clampf(wide, 0.07, 1.0) * half
+	var dot := at + spot * Vector2(1, -1) * (half - 2.0)
+	var inside: bool = (dot - to).length() < ring
+	var col := Pix.GREEN if inside else (Pix.GOLD if (dot - to).length() < half * 0.8 or calm or fmod(seen, 0.4) < 0.22 else Pix.RED)
+	Pix.panel(c, Rect2(at - Vector2.ONE * (half + 2.0), Vector2.ONE * (half * 2.0 + 4.0)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	for i in 32:
+		c.draw_rect(Rect2((to + Vector2.from_angle(i * TAU / 32.0) * ring).round(), Vector2.ONE), col)
+	if not inside:
+		Pix.line(c, dot, dot.move_toward(to, minf((dot - to).length() - ring, 12.0)), Color(col, 0.6))
+	c.draw_rect(Rect2(dot.round() - Vector2.ONE * 2.0, Vector2.ONE * 5.0), Pix.INK)
+	c.draw_rect(Rect2(dot.round() - Vector2.ONE, Vector2.ONE * 3.0), Color.WHITE)
 
 
 func _call_out(c: Control, mid: float, y: float, t: String, back: Color) -> void:
@@ -1649,17 +1657,7 @@ func _glide(c: Control, h: float) -> void:
 			var d := 200.0 + i * 420.0
 			if d > out - 60.0:
 				break
-			var mid := Vector3(g.field.x, up + d * slope, g.field.z + side * (470.0 + d))
-			var pts := []
-			for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				var q := _see(mid + Vector3(e.x * 26.0, e.y * 15.0, 0))
-				if q.z < 0.0:
-					break
-				pts.append(Vector2(q.x, q.y))
-			if pts.size() == 4 and (pts[0] as Vector2).distance_to(pts[1]) > 3.0:
-				for j in 4:
-					Pix.line(c, pts[j], (pts[j] as Vector2).lerp(pts[(j + 1) % 4], 0.28), Color(0.45, 1.0, 0.65, 0.85 - i * 0.07))
-					Pix.line(c, pts[j], (pts[j] as Vector2).lerp(pts[(j + 3) % 4], 0.28), Color(0.45, 1.0, 0.65, 0.85 - i * 0.07))
+			gate(c, Vector3(g.field.x, up + d * slope, g.field.z + side * (470.0 + d)), Vector3(26.0, 0, 0), 15.0, 0.85 - i * 0.07)
 	if out < 5000.0 and p.ahead().z * side < -0.5:
 		var off := (rad_to_deg(atan2(p.position.y - p.leg - up, maxf(out + 150.0, 60.0))) - rad_to_deg(atan(slope))) * (1.0 if not glides else 0.55)
 		var say := "ON THE PATH"
@@ -1689,6 +1687,20 @@ func _glide(c: Control, h: float) -> void:
 			say = "TOO FAST"
 			col = Pix.GOLD
 		Pix.text(c, Vector2(size.x * 0.5, h * 0.34), say, col, 1, 1)
+
+
+## One gate in the air, its four corners. across: from its middle to one side, tall: half as high as it is.
+func gate(c: Control, mid: Vector3, across: Vector3, tall: float, strong: float) -> void:
+	var pts := []
+	for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var q := _see(mid + across * e.x + Vector3.UP * tall * e.y)
+		if q.z < 0.0:
+			return
+		pts.append(Vector2(q.x, q.y))
+	if (pts[0] as Vector2).distance_to(pts[1]) > 3.0:
+		for j in 4:
+			Pix.line(c, pts[j], (pts[j] as Vector2).lerp(pts[(j + 1) % 4], 0.28), Color(0.45, 1.0, 0.65, strong))
+			Pix.line(c, pts[j], (pts[j] as Vector2).lerp(pts[(j + 3) % 4], 0.28), Color(0.45, 1.0, 0.65, strong))
 
 
 func _bracket(c: Control, q: Vector2, r: float, col: Color, leg: float) -> void:
@@ -1837,7 +1849,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 	var y := (h - 62.0 if (not g.aim.on() or g.player.wheels) and g.player.rotor == null else h - 22.0) if k < 0.35 else h - 89.0
 	if g.seats.gunning():
 		y = h - 34.0 if not g.seats.at in ["post", "ship"] else (h - 66.0 if g.seats.at == "post" else (h - 31.0 if g.ship.sea.card.is_empty() else h - 124.0))
-	if g.trident.has():
+	if g.by_itself():
 		y = h - 92.0
 	if g.scoped() > 0.0:                              # inside the eyepiece, clear of its numbers
 		y = h * 0.62

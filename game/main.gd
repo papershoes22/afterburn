@@ -783,7 +783,7 @@ func _process(dt: float) -> void:
 				hand.x = signf(hand.x) * clampf((absf(hand.x) - slack) / (1.0 - slack), 0.0, 1.0)
 				hand.y = 0.0
 				s = hand if hand.length() > keys.length() else keys
-		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and (how == "gun" or not game.from_above()) and not game.trident.has() else s      # (whoever sits at a gun turns it back)
+		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and (how == "gun" or not game.from_above()) and not game.by_itself() else s      # (whoever sits at a gun turns it back)
 		p.aim = _right() if live else Vector2.ZERO
 		p.aim = (p.aim as Vector2).normalized() * pow((p.aim as Vector2).length(), 1.7)
 		p.aim_mouse = mouse_now if live else Vector2.ZERO

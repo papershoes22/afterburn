@@ -7,7 +7,8 @@ import math
 from mathutils import Matrix
 
 from fleet import prop
-from shapes import (AMBER, GLASS, ORANGE, SMOKE, STEEL, WHITE, Part, bar, canopy, fin_rudder, lamps, lid, merge, nozzle, roundel, stores)
+from shapes import (AMBER, COAL, GLASS, ORANGE, SLATE, SMOKE, STEEL, WHITE, Part, bar, canopy, fin_rudder, lamps, lid, merge, nozzle, roundel, stores)
+from trident import R, TOP, engines, fins, tank
 
 
 def swung(p, make, m):
@@ -503,8 +504,7 @@ def x37b():
         p.loft([(y + .02, w + .006, u + .008, .01, 0, z), (y - .02, w + .006, u + .008, .01, 0, z)], SEAM, .75, 20, 2.5)
     # ---- the bay in its back: dark, with something in it; two doors
     p.box(0, -.3, .60, 1.06, 3.5, .30, (.05, .05, .06))
-    p.box(0, .55, .72, .62, .70, .34, (.86, .66, .20), .75)
-    p.box(0, -.75, .70, .56, 1.0, .26, (.56, .60, .66), .75)
+    p.box(0, -.75, .70, .56, 1.0, .26, (.56, .60, .66), .75)                                       # (what lies before it is a part of its own: it stays up there)
     for x in (-.2, .2):
         p.post(x, -.75, .82, .92, .10, .10, SMOKE, .75, 8)
     for s in (-1, 1):
@@ -540,6 +540,69 @@ def x37b():
         p.box(s * .30, 4.12, .02, .05, .10, .05, TILE)
         p.slab([(s * .785, 1.35, .26, .02), (s * .785, .75, .26, .02), (s * .79, .75, .06, .02), (s * .79, 1.35, .06, .02)], ORANGE, .75, (1, 0, 0))
     lamps(p, 2.28, -3.0, -.20)
+    in_space()
+
+
+def in_space():
+    """What the little shuttle meets on its way: the rocket under it, what it carries, and what somebody else has left up there."""
+    FOIL, CELL, RIM = (.88, .66, .20), (.09, .15, .42), (.62, .66, .74)
+    p = Part('x37b_ride')                               # TRIDENT's middle, as trident.py has it, but with an open collar instead of the cover
+    tank(p, 0, 0)
+    engines(p, 0, 0)
+    fins(p, 0, 0, False)
+    p.loft([(TOP, R, R, R), (25, R, R, R)], COAL, .75, 16)
+    p.loft([(25, R, R, R), (33.5, R, R, R)], WHITE, .75, 16)
+    collar(p, 33.5)
+    p = Part('x37b_stage')                              # the second stage alone, its collar's upper edge is its zero
+    p.loft([(-10.6, R, R, R), (-2.6, R, R, R)], WHITE, .75, 16)
+    p.loft([(-10.7, R, R, R), (-10.9, 1.2, 1.2, 1.2)], COAL, .75, 16)
+    p.tube(0, 0, -14.6, -10.9, 1.6, .5, STEEL, .75, 14)
+    p.box(0, -6.4, R, .26, 7.4, .22, SLATE)
+    collar(p, -2.6)
+    p = Part('x37b_sat')                                # ours, folded up as it lies in the bay, in the shuttle's own metres
+    p.box(0, 0, 0, .58, .66, .32, FOIL)
+    p.box(0, 0, 0, .60, .06, .34, SLATE)
+    p.post(0, .06, .16, .24, .05, .05, STEEL, .75, 8)
+    p.post(0, .06, .23, .33, .06, .24, WHITE, .75, 14)
+    p.post(0, .06, .30, .40, .015, .015, STEEL, .75, 6)
+    p.tube(0, 0, -.44, -.33, .11, .05, STEEL, .75, 10)
+    p = Part('x37b_cell')                               # one of its wings, from the hinge outwards
+    for k in range(3):
+        p.box(.36 + k * .62, 0, 0, .58, .62, .025, CELL)
+        for q in (-.16, .16):
+            p.box(.36 + k * .62, q, .015, .58, .015, .01, RIM)
+    bar(p, (0, 0, 0), (1.9, 0, 0), .02, STEEL)
+    # ---- theirs: a long eye that looks down, black wings, an aerial that talks home
+    DARK, PLUM, RED = (.42, .41, .48), (.52, .28, .56), (.82, .16, .18)
+    p = Part('x37b_spy')
+    p.loft([(5.6, 1.18, 1.18, 1.18), (5.5, 1.30, 1.30, 1.30), (1.2, 1.30, 1.30, 1.30), (.9, 1.62, 1.62, 1.62), (-3.4, 1.62, 1.62, 1.62), (-4.2, .80, .80, .80)], DARK, .75, 18, cols=[STEEL, DARK, RED, PLUM, DARK])
+    p.loft([(5.62, 1.05, 1.05, 1.05), (4.4, .5, .5, .5)], (.05, .06, .09), .75, 18)
+    p.loft([(5.66, .62, .62, .62), (5.60, .62, .62, .62)], (.35, .16, .52), .5, 14)
+    p.tube(0, 0, -5.4, -4.2, .62, .26, STEEL, .75, 14)
+    for a in range(0, 360, 45):                         # foil in strips
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        p.box(1.60 * c, -1.2, 1.60 * s, .30, 3.6, .30, (.60, .58, .62) if a % 90 else FOIL)
+    for s in (-1, 1):
+        bar(p, (s * 1.5, -1.3, 0), (s * 3.4, -1.3, 0), .12, STEEL)
+        for k in range(4):
+            x = s * (4.6 + k * 2.5)
+            p.box(x, -1.3, 0, 2.36, 3.9, .08, (.15, .11, .32))
+            for q in range(5):
+                for z in (-.05, .05):
+                    p.box(x, -2.86 + q * .78, z, 2.36, .07, .03, (.62, .42, .74))
+        p.box(s * 13.4, -1.3, 0, .14, 4.1, .16, RED)
+    bar(p, (0, -2.6, 1.4), (0, -2.6, 3.1), .09, STEEL)
+    p.post(0, -2.6, 3.1, 3.7, .2, 1.35, (.70, .70, .74), .75, 18)
+    p.post(0, -2.6, 3.4, 4.3, .04, .04, STEEL, .75, 6)
+    p.box(0, 2.6, 1.42, .34, .34, .26, (2.4, .20, .16), 0.0)
+
+
+def collar(p, y):
+    """What a shuttle stands on: a cone that ends in petals."""
+    p.loft([(y, R, R, R), (y + 1.5, 1.62, 1.62, 1.62), (y + 2.0, 1.62, 1.62, 1.62)], COAL, .75, 16, cols=[COAL, ORANGE])
+    for a in range(0, 360, 60):
+        c, s = math.cos(math.radians(a + 30)), math.sin(math.radians(a + 30))
+        p.box(1.42 * c, y + 2.3, 1.42 * s, .34, 1.0, .34, STEEL)
 
 
 def make_all():
@@ -568,4 +631,4 @@ def cabins(cabin):
     cabin('owl', wide=.96, bow=.70, top=.48, sill=-.220, inside=(.40, .38, .34), trim=(.58, .54, .46), dash=-.190, flight_deck=True,
           mfds=((-.310, -.335, .215, .180), (.310, -.335, .215, .180), (0, -.335, .215, .180), (-.610, -.335, .180, .160), (.610, -.335, .180, .160)), dials=((-.800, -.305, .036), (.800, -.305, .036)))
     cabin('x37b', wide=.70, bow=0, top=.44, sill=-.220, inside=(.20, .22, .26), trim=(.40, .44, .50), dash=-.190,
-          mfds=((-.250, -.340, .220, .190), (.250, -.340, .220, .190), (0, -.340, .220, .190), (0, -.540, .200, .150)))
+          mfds=((-.250, -.340, .220, .190), (.250, -.340, .220, .190), (0, -.430, .205, .185)))

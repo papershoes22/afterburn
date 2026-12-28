@@ -18,6 +18,7 @@ const ENGINE := 24.0                # m/s2 it slows down by with the engine on, 
 const BURN_S := 40.0                # seconds of fuel for that
 const HARD := 9.0                   # m/s: more than this breaks the legs
 const ORBIT := 140000.0
+const SEAT := 42.4                  # the small shuttle's middle, so far ahead of the rocket's
 const PULL_BACK := [-0.12, 0.05]             # how the nose swings back into the ring by itself: SIMPLE, and the others (there it runs away)
 
 
@@ -98,6 +99,8 @@ var fastest := 0.0
 var gas_t := 0.0
 var look := 0.0                     # he looks round it
 var zero := Vector3.INF             # what the platforms are counted from
+var rides := false                  # the small shuttle stands on top of it (kit_x37b.gd): then his plane stays whole,
+var bed: Node3D                     # and everything of the rocket hangs on this
 
 
 func _init(game: Game) -> void:
@@ -145,11 +148,32 @@ func at(q: Vector3) -> Vector3:
 	return Vector3(zero.x + q.x, q.y, zero.z + q.z)
 
 
+## What its parts are fixed to: his plane, of which nothing is left then, or a frame beside it.
+func _on() -> Node3D:
+	return g.player.body if not rides else bed
+
+
+## Its passenger flies on alone: whatever is left of the rocket stays behind.
+func done() -> void:
+	act = ""
+	rides = false
+	bed.queue_free()
+	g.player.position += g.player.body.position
+	g.player.body.position = Vector3.ZERO
+	g.dress_shade()
+
+
 func _clear() -> void:
-	for c in g.player.body.get_children():
-		g.player.body.remove_child(c)
-		c.queue_free()
-	g.player.mats.clear()
+	if rides:
+		if is_instance_valid(bed):
+			bed.queue_free()
+		bed = Node3D.new()
+		g.player.add_child(bed)
+	else:
+		for c in g.player.body.get_children():
+			g.player.body.remove_child(c)
+			c.queue_free()
+		g.player.mats.clear()
 	for s in stacked:
 		if is_instance_valid(s) and s.get_parent() == self:
 			s.queue_free()
@@ -194,9 +218,9 @@ func _start_base() -> void:
 	fast = 0.0
 	fuel = 1.0
 	for i in 3:
-		var s := Stick.new("trident_core" if i == 1 else "trident_side", i != 1)
+		var s := Stick.new(("trident_core" if not rides else "x37b_ride") if i == 1 else "trident_side", i != 1)
 		s.position.x = (i - 1) * 5.0
-		g.player.body.add_child(s)
+		_on().add_child(s)
 		stacked.append(s)
 	g.player.position = at(BASE) + Vector3.UP * (DECK + SIT)
 	g.player.att = stand(Vector3.UP)
@@ -309,6 +333,9 @@ func fly(dt: float) -> void:
 	peak = maxf(peak, p.position.y)
 	if act != "orbit":
 		fastest = maxf(fastest, p.speed)
+	if rides:
+		bed.basis = p.att
+		p.body.position = p.att * Vector3(0, 0, -SEAT)
 
 
 ## The button that does everything here: held, or the throttle.
@@ -387,7 +414,7 @@ func _climb(dt: float) -> void:
 	var thin := air()
 	g.shake = maxf(g.shake, 0.16 + 0.22 * _hard_air() if full else 0.05)
 	for i in stacked.size():
-		if is_instance_valid(stacked[i]) and stacked[i].get_parent() == p.body:
+		if is_instance_valid(stacked[i]) and stacked[i].get_parent() == _on():
 			stacked[i].show_fire((1.0 if full else 0.0) if i != 1 else (1.0 if full else 0.7), thin, dt)
 	if act == "climb" and p.position.y < 260.0:
 		_smoke_below(dt, at(BASE) + Vector3.UP * DECK, 1.6 * (1.0 - p.position.y / 260.0) + 0.3)
@@ -443,7 +470,7 @@ func _drop_them() -> void:
 	for i: int in [0, 2]:
 		var s := stacked[i]
 		var where := s.global_transform
-		g.player.body.remove_child(s)
+		_on().remove_child(s)
 		add_child(s)
 		s.global_transform = where
 

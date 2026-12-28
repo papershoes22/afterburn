@@ -9,7 +9,7 @@ const FOG := {"islands": "mist", "desert": "sand", "north": "mist", "jungle": "m
 const SEES := {"clear": 1.0, "storm": 0.60, "fog": 0.45}      # so much of their usual reach is left to everybody (Veil.murk) ...
 const SEES_AT_NIGHT := 0.55
 const CLOUDS := {"islands": 860.0, "desert": 1200.0, "north": 1100.0, "jungle": 1200.0}
-const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day"}
+const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day", "shuttle": "night"}
 
 ## What stands along every runway: the enemy's airstrip without its guns (they depend on how strong the island is).
 const CAMP := [["tower", 112, 0, Bases.WEST], ["jet", 104, -108, Bases.WEST], ["jet", 104, -80, Bases.WEST], ["jet", 104, 52, Bases.WEST], ["jet", 104, 80, Bases.WEST],
@@ -36,7 +36,7 @@ static func give(w: Isles, o: Dictionary) -> void:
 	data.merge({
 		"name": w.title(i), "brief": Isles.PLANS[plan].text, "near": q.site, "home": w.d.isles[home if home >= 0 else maxi(from, 0)].site, "music": MUSIC[plan],
 		"day": "noon", "clouds": CLOUDS[land], "skill": clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.8),
-		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
+		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill"] + Supply.CARRIES else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
 	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
@@ -46,7 +46,9 @@ static func give(w: Isles, o: Dictionary) -> void:
 		data["jets"] = Supply.JETS + int(w.d.isles[home].hangar)
 	data.isle["gives"] = q.gives
 	data.isle["gear"] = Cover.gear(w, i)
-	if plan in ["sat", "lift"]:
+	if plan == "shuttle":
+		_shuttle(int(w.d.sky_theirs) > 0)
+	elif plan in ["sat", "lift"]:
 		_launch(plan)
 	elif plan == "escort" and o.get("auk", false):
 		_sail(w, i)
@@ -77,7 +79,7 @@ static func _sky(w: Isles, i: int, plan: String, o: Dictionary) -> void:
 	data["murk"] = 1.0
 	for k: String in ["night", "gusts", "says"]:
 		data.erase(k)
-	if plan in ["drill", "sat", "lift"]:
+	if plan in ["drill"] + Supply.CARRIES:
 		return
 	var sky := w.sky(i)
 	var night: bool = o.get("with", []).has("night") or plan in ["sea", "beach", "guns"] and bool(w.d.dark)
@@ -155,7 +157,7 @@ static func _attack(w: Isles, plan: String) -> void:
 		steps.append(up)
 	match plan:
 		"blind":
-			data["best"] = "harpy"
+			data["best"] = "magpie"
 			if int(isle.masts) > 0:
 				steps.append_array([{"say": "i4"}, {"goal": "DESTROY THE RADAR MASTS"}, {"clear": 0, "of": "mast"}, {"dark": "sam"}, {"heal": 20}])
 		"cut":
@@ -295,6 +297,27 @@ static func _launch(plan: String) -> void:
 			continue
 		steps.append({"tb": {"say": "i37" if plan == "sat" else "i38"}, "tk": {"say": "i39" if plan == "sat" else "i40"}}.get(s.get("say", ""), s))
 	data["steps"] = steps
+
+
+## The small shuttle, from there and back to the runway of the same island: the sortie's own steps, with something else to do up there. theirs: they have a
+## satellite, and ours brings a little engine that pushes it down; otherwise it leaves one of ours. One try, as with the rocket.
+static func _shuttle(theirs: bool) -> void:
+	var its: Dictionary = Sorties.LIST.filter(func(s: Dictionary) -> bool: return s.id == "shuttle")[0]
+	data.merge({"start": "air", "home": data.near, "day": its.day, "clouds": its.clouds, "wing": false, "only": ["x37b"], "best": "x37b", "par": 660, "jets": 1, "skill": 0.1}, true)
+	data.erase("out")
+	data.isle["theirs"] = theirs
+	var all: Array = its.steps
+	var at := func(what: String) -> int: return all.find_custom(func(s: Dictionary) -> bool: return s.get("k", "") == what)
+	var night: int = all.find_custom(func(s: Dictionary) -> bool: return s.get("k", "") == "until" and float(s.at) > 0.4)
+	var steps: Array = all.slice(0, at.call("open") + 1)
+	if theirs:
+		steps.append_array([{"goal": "ROUND TO THEIR SATELLITE"}, {"hint": "kit_x37b_time"}, {"k": "until", "at": 0.14}, {"k": "meet"}, {"say": "i66"}, {"goal": "PUT OUR ENGINE ON THEIR SATELLITE"}, {"hint": "kit_x37b_jets"},
+			{"k": "bring"}, {"say": "i67"}, {"k": "far"}, {"goal": "ONCE ROUND THE EARTH"}, {"hint": "kit_x37b_time"}])
+	else:
+		steps.append_array(all.slice(at.call("open") + 1, at.call("until")))
+	steps.append_array(all.slice(night))
+	data["steps"] = steps.filter(func(s: Dictionary) -> bool: return s.get("say", "") != "ka").map(func(s: Dictionary) -> Dictionary:
+		return {"kb": {"say": "i65"}, "kf": {"say": "i68"}}.get(s.get("say", ""), s))
 
 
 ## Finds level, dry, open ground for n more of these round a runway, the nearest first, always the same for the same island.

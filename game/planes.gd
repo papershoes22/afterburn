@@ -296,7 +296,7 @@ const LIST := [
 		"gmax": 8.8, "corner": 150.0, "mil": 7.6, "burn": 7.6, "top": 319.0, "ram": 0.20, "pk": 1.9, "roll": 2.8, "cruise": 185.0,
 		"gun": {"gap": 0.080, "dmg": 4.0, "heat": 0.0170}, "flames": [Vector3(-1.10, -0.22, 6.6), Vector3(1.10, -0.22, 6.6)], "wide": 0.42,
 		"tips": Vector3(8.15, 0.04, 3.2), "eye": Vector3(0.36, 1.40, -5.3), "nose": 9.4, "tail": 9.6, "leg": 2.9, "legs": [Vector3(0, -0.8, -6.4), Vector3(1.5, -0.8, 1.4)], "load": {"smart": 1}, "blast": 220.0,
-		"flaps": [760, 560, 420], "wheels": 520, "vne": 1260, "lag": 1.8, "para": true, "burner": false, "flares": true, "cut": Vector3(0.95, 2.4, 1.6),
+		"flaps": [760, 560, 420], "wheels": 520, "vne": 1260, "lag": 1.8, "para": true, "burner": false, "flares": true, "cut": Vector3(0.95, 2.4, 1.6), "card": "JAMS, AND TURNS MISSILES",
 	},
 	{
 		"id": "goshawk", "name": "GOSHAWK", "role": "DRONE LEADER", "size": 1.6, "hull": 115.0, "rack": 4, "reload": 7.0,
@@ -320,7 +320,7 @@ const LIST := [
 		"gmax": 5.0, "corner": 120.0, "mil": 0.0, "burn": 30.0, "top": 300.0, "ram": 0.0, "pk": 1.4, "roll": 1.6, "cruise": 150.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(0.20, 0.08, 4.9)], "wide": 0.2,
 		"tips": Vector3(2.3, -0.22, 2.8), "eye": Vector3(0, 0.66, -3.3), "nose": 4.6, "tail": 5.0, "leg": 1.7, "legs": [Vector3(0, -0.4, -3.2), Vector3(0.9, -0.4, 1.8)], "load": {}, "blast": 100.0,
-		"flaps": [0, 0, 0], "wheels": 520, "vne": 27500, "lag": 0.4, "para": true, "burner": false, "special": true,
+		"flaps": [0, 0, 0], "wheels": 520, "vne": 27500, "lag": 0.4, "para": true, "burner": false, "special": true, "shuttle": true, "slim": 0.00018,
 	},
 ]
 
