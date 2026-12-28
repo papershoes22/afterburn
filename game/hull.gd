@@ -85,7 +85,7 @@ func comes_down(dt: float) -> bool:
 		_settles(into, flat, up)
 		return true
 	slam_t = 0.35                                     # it slams, and is thrown up again
-	g.fx.splash(at + Vector3.UP, 16.0 + 14.0 * slam)
+	g.fx.splash(at + Vector3.UP, 7.0 + 9.0 * slam)
 	Snd.play("crash", -6.0, 0.75)
 	Snd.play("splash", 0.0, 0.8)
 	g.hit_me(float(g.plane.hull) * (0.06 + 0.26 * slam), at, true, "hard on the water")
@@ -114,7 +114,7 @@ func _settles(into: float, flat: float, up: float) -> void:
 	g.touch_v = into
 	var at := Vector3(p.position.x, World.floor_y(p.position.x, p.position.z) + 1.0, p.position.z)
 	for side: float in [-1.0, 1.0]:
-		g.fx.splash(at + p.frame.x * side * 4.0 - p.frame.z * 3.0, 7.0 + into)
+		g.fx.splash(at + p.frame.x * side * 5.0 - p.frame.z * 4.0, 3.2 + into * 0.3)      # (small ones: he has to see where he is going)
 	Snd.play("splash", 1.0, 0.85)
 	Snd.play("touch", -6.0, 0.7)
 	Snd.rumble(0.5, 0.8, 0.3)
