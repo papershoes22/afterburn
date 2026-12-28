@@ -11,3 +11,8 @@ func _flock() -> void:
 			continue
 		print("AB ---- %s" % id)
 		await (load(path) as GDScript).new().run(self)
+
+
+## Damage by parts: --part wounds (keys_wounds.gd).
+func _wounds() -> void:
+	await (load("res://dev/keys_wounds.gd") as GDScript).new().run(self)

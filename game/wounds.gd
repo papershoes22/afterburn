@@ -21,6 +21,7 @@ var on := false
 var parts := {}                   # name -> {"kind", "side" (-1 left, 0, 1 right), "hp", "full", "at" (model), "gone", "node" (a part that moves: it goes with it), "age"}
 var half := 7.0                   # half its span
 var wing_in := 4.0                # where a wing ends without its outer half
+var engines: Array = []            # where each of its engines is: four of them are two parts, but every one gives its own share
 var tee := false                  # its tail sits on top of its fin
 var last := ""                    # what was hit a moment ago: the next rounds of a burst go there, too
 var last_t := -9.0
@@ -55,7 +56,9 @@ func _init(game: Game, craft: Craft) -> void:
 					var q: Dictionary = parts[_n("stab", side)]
 					var near := box.position.x if side > 0 else -box.end.x
 					var far := box.end.x if side > 0 else -box.position.x
-					q["cut"] = Vector4(near + (far - near) * 0.10, _front(box, side), mid.y, 1.0)
+					var front := _front(box, side)
+					if front > _most(box) - 0.04 and not _is_wing(box, side, front):      # (else nothing goes but the part that moves)
+						q["cut"] = Vector4(near + (far - near) * 0.10, front, mid.y, box.end.z + 0.4)
 					tail_out = maxf(tail_out, far)
 			"canard":
 				if side != 0 and not parts.has(_n("stab", side)):      # (small wings in front do the tail's work)
@@ -68,7 +71,7 @@ func _init(game: Game, craft: Craft) -> void:
 		if parts.has(_n("fin", side)):
 			continue
 		_add("fin", side, box.get_center(), f[2])
-		parts[_n("fin", side)]["cut"] = Vector4(box.position.y + box.size.y * 0.12, _front(box, side), side, 1.0)
+		parts[_n("fin", side)]["cut"] = Vector4(box.position.y + maxf(box.size.y * 0.12, 0.38), _front(box, side), box.get_center().x if side != 0 else 0.0, 1.0)
 		if parts.has("stab_l") and (parts.stab_l.at as Vector3).y > box.get_center().y:
 			tee = true
 	wing_in = clampf(maxf(half * WING, tail_out + 0.12), half * WING, half * 0.66)
@@ -76,7 +79,8 @@ func _init(game: Game, craft: Craft) -> void:
 	for side: int in [-1, 1]:
 		_add("tip", side, Vector3(half * 0.88 * side, pl.tips.y, back))
 		_add("wing", side, Vector3(half * 0.55 * side, pl.tips.y * 0.6, back * 0.6))
-	for q: Vector3 in _engines():
+	engines = _engines()
+	for q: Vector3 in engines:
 		var side := int(signf(q.x)) if absf(q.x) > 0.25 else 0
 		if not parts.has(_n("eng", side)):
 			_add("eng", side, q)
@@ -97,6 +101,23 @@ func _engines() -> Array:
 	return p.moving.filter(func(m: Dictionary) -> bool: return m.kind == "prop").map(func(m: Dictionary) -> Vector3: return m.at)
 
 
+## Is it no tail of its own but the wing's back edge, as on a flying wing? Then the plane goes on beside it, further out.
+func _is_wing(box: AABB, side: int, front: float) -> bool:
+	var out := (box.end.x if side > 0 else -box.position.x) + 0.5
+	var y := box.get_center().y
+	var tri := Models.mesh("%s_b" % g.plane.id).get_faces()
+	for i in range(0, tri.size(), 3):
+		var a := AABB(tri[i], Vector3.ZERO).expand(tri[i + 1]).expand(tri[i + 2])
+		if (a.end.x if side > 0 else -a.position.x) > out and a.position.z < box.position.z and a.end.z > lerpf(front, box.position.z, 0.5) and a.position.y < y + 0.9 and a.end.y > y - 0.9:
+			return true
+	return false
+
+
+## ... and no further forward than this: there the wing begins.
+static func _most(box: AABB) -> float:
+	return box.position.z - box.size.z * 2.6
+
+
 ## Where a tail surface begins, in front of the part of it that moves: forward from there as long as there is something of the plane beside its body at that height.
 func _front(box: AABB, side: int) -> float:
 	var lies := box.size.x > box.size.y               # a tail lies, a fin stands
@@ -113,7 +134,7 @@ func _front(box: AABB, side: int) -> float:
 			continue
 		spans.append(Vector2(a.position.z, a.end.z))
 	var z := box.position.z
-	var most := z - box.size.z * 2.6                  # (never into the wing)
+	var most := _most(box)
 	for n in 12:
 		var was := z
 		for q: Vector2 in spans:
@@ -138,6 +159,13 @@ func heal() -> void:
 			(q.node as Node3D).visible = true
 	_show()
 	_reckon()
+
+
+## A bit of repair in flight (Stage.heal): what still hangs on gets stronger, what is gone stays gone.
+func patch(share: float) -> void:
+	for q: Dictionary in parts.values():
+		if not q.gone:
+			q.hp = minf(float(q.hp) + share * float(q.full), q.full)
 
 
 func hurt() -> bool:
@@ -201,6 +229,8 @@ func lose(n: String) -> void:
 	var with := [n]
 	if q.kind == "wing":                              # with everything that hangs on it
 		with.append_array([_n("tip", q.side), _n("ail", q.side)])
+		if engines.all(func(e: Vector3) -> bool: return e.x * float(q.side) < 0.25 or e.x * float(q.side) > wing_in):
+			with.append(_n("eng", q.side))
 	elif q.kind == "fin" and tee:
 		with.append_array(["stab_l", "stab_r"])
 	if q.kind != "eng":
@@ -216,6 +246,10 @@ func lose(n: String) -> void:
 	_reckon()
 	var side := "" if int(q.side) == 0 else ("LEFT " if int(q.side) < 0 else "RIGHT ")
 	g.say_feed("%s%s %s" % [side, NAMES[q.kind], "GONE" if q.kind != "eng" else "DEAD"], Pix.RED)
+	if p.eng_k <= 0.0 and (q.kind == "eng" or q.kind == "wing"):
+		g.say_feed("NO ENGINE: GLIDE TO A RUNWAY OR EJECT", Pix.GOLD)
+	elif p.tail_k <= 0.0 and q.kind in ["stab", "fin"] and not Snd.easy():
+		g.say_feed("NO TAIL: MORE THROTTLE CLIMBS, LESS SINKS", Pix.GOLD)
 	Snd.play("rip" if q.kind != "eng" else "boom1", 1.0, randf_range(0.85, 1.1))
 	Snd.rumble(0.9, 1.0, 0.35)
 	g.shake = maxf(g.shake, 0.6)
@@ -252,12 +286,18 @@ func _cuts() -> Dictionary:
 		out.lost_f = parts[fins[0]].cut
 	elif fins.size() == 2:                            # both: one cut for the two
 		var c: Vector4 = parts[fins[0]].cut
-		out.lost_f = Vector4(c.x, c.y, 0.0, 1.0)
+		out.lost_f = Vector4(c.x, c.y, c.z, 2.0)
 	return out
 
 
 func _show() -> void:
 	dress(p.mats, _cuts())
+	if not (g.plane.flames as Array).is_empty():
+		for i in mini(p.flames.size(), engines.size()):
+			p.flames[i].visible = not _is_dead(engines[i])
+	for m: Dictionary in p.moving:
+		if m.kind == "prop":
+			m["dead"] = _is_dead(m.at)
 	var sm := g.shade.material_override as ShaderMaterial if g.shade else null
 	if sm:
 		dress([sm], _cuts(), false)
@@ -345,11 +385,19 @@ func _reckon() -> void:
 	if not parts.has("stab_l") and not parts.has("stab"):      # no tail: the ailerons do its work as well
 		p.tail_k = 0.35 + 0.65 * _left("ail")
 	p.fin_k = _left("fin")
-	p.eng_k = _left("eng")
+	p.eng_k = 1.0
 	p.eng_side = 0.0
-	if _is_gone("eng_l") != _is_gone("eng_r"):
-		p.eng_side = -1.0 if _is_gone("eng_l") else 1.0
+	for e: Vector3 in engines:
+		if _is_dead(e):
+			p.eng_k -= 1.0 / engines.size()
+			p.eng_side += (signf(e.x) if absf(e.x) > 0.25 else 0.0) * 2.0 / engines.size()
 	p.rough = 0.22 * lost()
+
+
+## This engine: shot dead, or gone with the wing it hung on.
+func _is_dead(e: Vector3) -> bool:
+	var side := int(signf(e.x)) if absf(e.x) > 0.25 else 0
+	return _is_gone(_n("eng", side)) or side != 0 and _is_gone(_n("wing", side)) and absf(e.x) > wing_in
 
 
 ## How much of this kind there still is, 0 to 1.

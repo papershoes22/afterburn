@@ -624,7 +624,7 @@ func _gusts(dt: float) -> void:
 func _ground_crew(dt: float) -> void:
 	var p := player.position
 	var home := player.wheels and player.speed < 4.0 and (kit.mends() > 0.0 or kit.berth() != Vector3.INF or absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0)      # (whoever has a berth is only `wheels` when he lies there)
-	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing or kit.needs()
+	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing or kit.needs() or wounds.on and wounds.hurt()
 	var off := player.lever > (0.12 if not player.rotor else 0.60) if player.by_lever else player.push > 0.0
 	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
 		service = 0.0 if not home else service

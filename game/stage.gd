@@ -727,6 +727,7 @@ func heal(n: float) -> void:
 	if state == "fly" and hull < plane.hull:
 		hull = minf(hull + n * float(plane.hull) / 100.0, plane.hull)
 		player.soot(clampf(1.0 - hull / float(plane.hull), 0.0, 1.0) * 0.8)
+		wounds.patch(n / 100.0)
 		say_feed("HULL +%d" % int(n), Pix.GREEN)
 
 

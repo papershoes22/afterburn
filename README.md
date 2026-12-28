@@ -256,6 +256,25 @@ What makes the hole matters, as in real life:
 
 Tents, trucks, fuel drums and oil tanks are not buildings: bullets will do.
 
+### So does your plane, and it flies on
+
+Every hit lands somewhere: a wing tip, half a wing, an aileron, one half of the tail, a fin, an engine. Each can take only so much, and then it comes off and tumbles away behind you. As long as
+the hull holds, you are still flying, only differently:
+
+| Gone | What you feel |
+|---|---|
+| **A wing tip** | The plane leans to that side. Hold against it. |
+| **Half a wing** | The same, much stronger, and most of all when you pull hard. Turn towards the whole wing. Lose the other one as well and it is over. |
+| **Ailerons** | It rolls slowly. The rudder helps. |
+| **Half the tail, or all of it** | The nose follows badly. Without any tail the throttle is your elevator: more climbs, less sinks. |
+| **A fin** | The nose swings from side to side. |
+| **An engine** | Less power, and a pull to the dead side. If it was the only one, you are a glider: look for a runway, or eject. |
+
+**Simple**, **Aim** and **Assisted** hold against most of it for you. **Full real** leaves it all to you. A small picture of the plane at the top left shows what is damaged (gold, then red) and what
+is gone. A wing tip that brushes a tree or a roof costs you the tip, not the plane. Land, come to a stop, and everything is put back on. The enemy's planes lose their wings the same way.
+
+Helicopters, the Osprey, Petrel and everything that goes to space have only their hull.
+
 ### The gunship
 
 ![The gunship's thermal camera](pictures/gunship.jpg)

@@ -102,6 +102,15 @@ Picked by the owner from finished models; all of them free from the start. Each 
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.
 
+### Planes that lose pieces and fly on (decided, being built)
+
+The owner: "having your tail halfway ripped off and still managing to fly and land and do stuff is a good feeling." Like War Thunder, but better if possible.
+
+- **It is no second health bar.** The hull still says when it is over (only without both wings it is over at once). What comes off changes how the plane flies, and he can still win and land with it.
+- **He sees it:** the piece tumbles away, the hollow wing stays, a small picture on the panel says what is missing. Every plane, every way of steering.
+- **How hard it is depends on how he steers.** Whoever lets a computer help is helped here, too; full real leaves it all to him.
+- **Landing mends everything.** So a shot-up plane is a reason to fly home, not to give up.
+
 ### Ideas, not decided
 
 - A destroyed base belongs to whoever rebuilds it.

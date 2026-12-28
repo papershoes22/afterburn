@@ -358,6 +358,29 @@ Bombs            All of that at once.
 Tents, trucks, fuel drums and oil tanks are not buildings: bullets will do.
 
 
+SO DOES YOUR PLANE, AND IT FLIES ON
+-----------------------------------
+Every hit lands somewhere, and what has had too much comes off. As long as
+the hull holds you are still flying, only differently.
+
+A wing tip       The plane leans to that side. Hold against it.
+Half a wing      The same, much stronger, most of all when you pull hard.
+                 Turn towards the whole wing. Lose both and it is over.
+Ailerons         It rolls slowly. The rudder helps.
+The tail         The nose follows badly. Without any tail the throttle is
+                 your elevator: more climbs, less sinks.
+A fin            The nose swings from side to side.
+An engine        Less power, and a pull to the dead side. If it was the
+                 only one, you are a glider: find a runway, or eject.
+
+SIMPLE, AIM and ASSISTED hold against most of it for you, FULL REAL leaves
+it to you. The small picture of the plane at the top left shows what is
+damaged (gold, then red) and what is gone. A wing tip that brushes a tree or
+a roof costs you the tip, not the plane. Land and stop: everything is put
+back on. Enemy planes lose their wings, too.
+Helicopters, the Osprey, Petrel and spacecraft have only their hull.
+
+
 STEALTH
 -------
 HARPY, JACKDAW, NIGHTJAR and RAVEN are hard to see. Fighters, missile

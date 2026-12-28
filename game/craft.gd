@@ -538,7 +538,7 @@ func more_lift() -> float:
 ## The tail holds the wing's angle. With half of it he gets half of what he asks for; with none the plane goes back to the one angle that carries it at an easy speed: faster and it climbs, slower and it
 ## sinks, and so he flies it with the throttle. A computer makes do with flaps and ailerons as well: it keeps a little more.
 func _with_what_is_left(x: float) -> float:
-	var k := maxf(tail_k, 0.10 if bare and not auto else 0.34)
+	var k := maxf(tail_k, 0.22 if bare and not auto else 0.45)
 	if k >= 1.0:
 		return x
 	var easy := cruise * 0.80
@@ -549,14 +549,14 @@ func _with_what_is_left(x: float) -> float:
 func _torn(ask: Vector3, by_foot: float, dt: float) -> Vector3:
 	var helped := auto or not bare                    # (somebody holds against it for him, most of the way)
 	torn_t += dt
-	var pull := (area.y - area.x) * clampf(gee, -1.5, 6.0) * (1.05 if not helped else 0.40)
-	ask.z = ask.z * maxf(ail_k, 0.05 if not helped else 0.26) + pull * firm
+	var pull := (area.y - area.x) * clampf(gee / gmax, -0.2, 0.8) * roll_rate * (1.6 if not helped else 0.7)      # (half a wing: full real can hold it up to two thirds of its limit)
+	ask.z = ask.z * maxf(ail_k, 0.14 if not helped else 0.26) + pull * firm
 	ask.z -= by_foot * 0.75 * (1.0 - ail_k) * firm    # no ailerons: the rudder rolls it, slowly
 	ask.x *= lerpf(0.45, 1.0, tail_k)
 	if fin_k < 1.0:
 		var loose := (1.0 - fin_k) * (1.0 if not helped else 0.5) * firm
 		ask.y = lerpf(ask.y, ask.y * 0.25, 1.0 - fin_k) + sin(torn_t * 2.1) * 0.10 * loose
-		ask.z += sin(torn_t * 2.1 + 1.2) * 0.16 * loose
+		ask.z += sin(torn_t * 2.1 + 1.2) * 0.045 * roll_rate * loose
 	ask.y -= eng_side * thrust * (0.10 if not helped else 0.04) * firm
 	return ask
 
@@ -1022,7 +1022,7 @@ func _show_surfaces(dt: float) -> void:
 				(m.node as Node3D).transform = Transform3D(b, (m.at as Vector3) - b * (m.at as Vector3))
 				continue
 			"prop":                                   # they never stand quite still in the air
-				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
+				m.now = fmod(float(m.now) + dt * (3.0 + (34.0 * rpm + 14.0 * thrust if not m.get("dead", false) else 0.0)) * float(m.way), TAU)
 				to = m.now
 		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)

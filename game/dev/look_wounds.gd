@@ -5,9 +5,11 @@ extends Node
 const DT := 1.0 / 60.0
 const CASES := {"whole": [], "a wing tip": ["tip_l"], "half a wing": ["wing_l"], "one aileron": ["ail_l"], "no ailerons": ["ail_l", "ail_r"], "half the tail": ["stab_l"], "no tail": ["stab_l", "stab_r"],
 	"no fin": ["fin", "fin_l", "fin_r"], "an engine": ["eng", "eng_l"], "tip and half the tail": ["tip_l", "stab_r"]}
+## (He does what the manual says: without a tail, and in full real with half a wing, he turns gently; in full real without a tail he keeps his height with the throttle. A tailless plane may wander further.)
 const WAYS: Array[String] = ["simple", "assisted", "full real", "circle"]
 
 var bad := 0
+var off := 0.0                    # how long it has leaned the wrong way: he holds against that, like anybody
 
 
 func _ready() -> void:
@@ -15,6 +17,13 @@ func _ready() -> void:
 	var only: PackedStringArray = a[a.find("--only") + 1].split(",") if a.has("--only") else PackedStringArray(["merlin", "swift", "kite", "albatross", "nightjar", "goshawk", "puffin", "cormorant"])
 	Snd.deaf = true
 	add_child(Snd.new())
+	if a.has("--list"):                              # what each plane can lose, and where it is cut
+		for pl: Dictionary in Planes.LIST:
+			var g := _game(pl.id)
+			print("AB %-10s %s" % [pl.id, "only its hull" if not g.wounds.on else ", ".join(g.wounds.parts.keys().map(func(n: String) -> String: return n + (" %s" % str((g.wounds.parts[n].cut as Vector4).snappedf(0.01)) if g.wounds.parts[n].has("cut") else "")))])
+			g.free()
+		get_tree().quit()
+		return
 	if a.has("--fly"):
 		for id in only:
 			for what: String in CASES:
@@ -66,6 +75,8 @@ func _fly(id: String, what: String) -> void:
 		var low := 1e9
 		var high := -1e9
 		var turned := [0.0, 0.0]
+		var room := 700.0 if what == "no tail" and way == 2 else 420.0
+		off = 0.0
 		for i in int(75.0 / DT):
 			var t := i * DT
 			var side := 0.0 if t < 25.0 else (1.0 if t < 45.0 else (-1.0 if t < 65.0 else 0.0))
@@ -78,8 +89,8 @@ func _fly(id: String, what: String) -> void:
 				high = maxf(high, p.position.y)
 			elif side != 0.0:
 				turned[0 if side < 0.0 else 1] += Vector2(was.x, was.z).angle_to(Vector2(p.ahead().x, p.ahead().z)) * side
-		var held := low > 1400.0 - 420.0 and high < 1400.0 + 420.0
-		var ok: bool = held and turned[0] > 0.5 and turned[1] > 0.5 and p.position.y > 350.0
+		var held := p.eng_k <= 0.0 or low > 1400.0 - room and high < 1400.0 + room
+		var ok: bool = held and turned[0] > 0.4 and turned[1] > 0.4 and p.position.y > (350.0 if p.eng_k > 0.0 else 0.0)      # (without its only engine it has to come down)
 		bad += int(not ok)
 		line += "| %s%-9s %5d to %4d m, %3.0f and %3.0f deg in 20 s, ends %4d m %3d km/h " % ["" if ok else "BAD ", WAYS[way], int(low - 1400.0), int(high - 1400.0), rad_to_deg(turned[0]), rad_to_deg(turned[1]), int(p.position.y), int(p.speed * 3.6)]
 		g.free()
@@ -88,11 +99,15 @@ func _fly(id: String, what: String) -> void:
 
 func _hand(p: Craft, way: int, high: float, side: float) -> void:
 	var up := clampf((high - p.position.y) * 0.004 - p.vel.y * 0.012, -0.5, 0.6)
+	if p.eng_k <= 0.0:                                # a glider: down along a slope of one in eight
+		up = clampf((-0.12 * p.speed - p.vel.y) * 0.02, -0.4, 0.4)
 	p.auto = way == 0
 	p.guided = way == 3
 	p.bare = way == 2
 	p.by_lever = way > 0
 	p.lever = clampf(0.72 + (p.cruise - p.speed) * 0.012, 0.0, 1.0)
+	if way == 2 and p.tail_k <= 0.0:
+		p.lever = clampf(0.6 + (high - p.position.y) * 0.002 - p.vel.y * 0.02, 0.0, 1.0)
 	p.push = 0.0
 	p.rudder = 0.0
 	if way == 0:
@@ -105,14 +120,15 @@ func _hand(p: Craft, way: int, high: float, side: float) -> void:
 		p.stick = Vector2.ZERO
 		return
 	var tilt := atan2(p.att.x.y, p.att.y.y)           # to the left is more than nothing
-	var want := -side * 0.95
-	p.stick = Vector2(clampf((tilt - want) * 1.1 - p.rates.z * 0.25, -1.0, 1.0), clampf((0.30 if side != 0.0 else 0.0) + up, -0.6, 0.9))
+	var want := -side * (0.95 if p.tail_k > 0.0 and (way == 1 or minf(p.area.x, p.area.y) > 0.7) else 0.6)
+	off = clampf(off + (tilt - want) * DT * 0.7, -0.8, 0.8)
+	p.stick = Vector2(clampf((tilt - want) * 1.1 - p.rates.z * 0.25 + off, -1.0, 1.0), clampf((0.30 if side != 0.0 else 0.0) + up, -0.6, 0.9))
 	p.rudder = clampf((tilt - want) * 0.8, -1.0, 1.0) if p.ail_k < 0.3 else 0.0
 
 
 func _pictures(only: PackedStringArray, out: String) -> void:
 	for id in only:
-		for what: String in CASES:
+		for what: String in CASES if not OS.get_cmdline_user_args().has("--three") else ["half a wing", "no tail", "no fin"]:      # (--three: the ones where most can look wrong)
 			if what == "whole":
 				continue
 			seed(5)
