@@ -843,11 +843,11 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(mid, 51), no, Pix.GOLD, 1, 1)
 	if best != "" and best == p.id:
 		Pix.text(self, Vector2(x, y + low + 22), "BEST FOR THIS SORTIE", Pix.GREEN)
-	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and not p.has("rotors") and pick != Sorties.FREE:
+	elif best != "" and Planes.bombs(p) < 6 and not p.has("gunship") and not p.has("rotors") and not p.has("sea") and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + low + 22), "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))], Pix.GOLD)
 	elif best != "" and pick == Sorties.ISLE:
 		Pix.text(self, Vector2(x, y + low + 22), "COMMAND SUGGESTS %s" % Planes.find(best).name, Pix.DIM)
-	elif pick >= 0 and p.gun.has("none") and not p.has("crew") and not p.has("rocket") and not p.has("trident") and best == "" and pick != Sorties.FREE:
+	elif pick >= 0 and p.gun.has("none") and not p.has("crew") and not p.has("rocket") and not p.has("trident") and not p.has("sea") and best == "" and pick != Sorties.FREE:
 		Pix.text(self, Vector2(x, y + low + 22), "NO GUN, AND THIS ONE IS A DOGFIGHT", Pix.GOLD)
 	for i in lines.size():
 		Pix.text(self, Vector2(x, y + 24 + i * 11), lines[i], Color(0.82, 0.85, 0.92))
@@ -856,7 +856,8 @@ func _hangar(w: float, h: float) -> void:
 	for i in 3:
 		if int(limits[i]) > 0 and not p.get("jump", false):
 			steps.append("%d" % int(limits[i]))
-	Pix.text(self, Vector2(x, y + low), "76 M TALL, 27 ENGINES" if p.has("trident") else "ROTORS 0/30/60/90   WHEELS %d" % int(p.wheels) if p.has("pods") else "HOVERS UP TO %d M" % (int(_ceiling(p) / 100.0) * 100) if p.has("rotors") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels), Pix.DIM)
+	var works := "NOZZLES 0/30/60/90   WHEELS %d" % int(p.wheels) if not p.has("sea") else "IT LIVES ON THE WATER"
+	Pix.text(self, Vector2(x, y + low), "76 M TALL, 27 ENGINES" if p.has("trident") else "ROTORS 0/30/60/90   WHEELS %d" % int(p.wheels) if p.has("pods") else "HOVERS UP TO %d M" % (int(_ceiling(p) / 100.0) * 100) if p.has("rotors") else "FLAPS %s   WHEELS %d" % ["/".join(steps), int(p.wheels)] if not steps.is_empty() else works, Pix.DIM)
 	Pix.text(self, Vector2(x, y + low + 10), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 	var bx0 := mid + 22.0                             # what hangs under it
 	var parts := []

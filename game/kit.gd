@@ -16,6 +16,46 @@ static func of(game: Game, id: String) -> Kit:
 	return (load(path) as GDScript).new(game) if ResourceLoader.exists(path) else Kit.new(game)
 
 
+## Why this plane is no use in a sortie or an order (about: its entry in sorties.gd, or Orders.data), or "". The hangar asks (planes.gd: why_not), before he flies.
+static func no_use(_about: Dictionary) -> String:
+	return ""
+
+
+## The same for a plane by its name.
+static func why_not(id: String, about: Dictionary) -> String:
+	var path := "res://kit_%s.gd" % id
+	return (load(path) as GDScript).no_use(about) if ResourceLoader.exists(path) else ""
+
+
+## The sortie he has picked, the way this plane flies it (Game.begin). Whoever changes something has to change a copy.
+func mission(data: Dictionary) -> Dictionary:
+	return data
+
+
+## A step of the story that `mission` has put there ({"k": ...}). True = go on to the next.
+func step(_s: Dictionary) -> bool:
+	return true
+
+
+## The island war: has it done what it was sent for, whatever happens to the plane now? And what beach.gd's report has to say besides.
+func reached() -> bool:
+	return false
+
+
+func report() -> Dictionary:
+	return {}
+
+
+## Where it comes home, if that is not a runway. Vector3.INF = like everybody else.
+func berth() -> Vector3:
+	return Vector3.INF
+
+
+## Are its missiles made for this one? (choice.gd: whom the sights lock on to.)
+func hunts(_f: Foe) -> bool:
+	return true
+
+
 ## Has it something for the trick button?
 func tricky() -> bool:
 	return false

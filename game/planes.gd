@@ -267,10 +267,10 @@ const LIST := [
 		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true,
 	},
 	{
-		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 14.0,
+		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 1e9, "card": "BELOW THEIR RADAR, AT SEA",
 		"text": "Rides on the air above the water, below every radar. Six missiles for ships.",
 		"gmax": 1.8, "corner": 95.0, "mil": 6.0, "burn": 6.0, "top": 153.0, "ram": 0.0, "pk": 3.0, "roll": 0.8, "cruise": 125.0,
-		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 900.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 450.0,
 		"tips": Vector3(11.1, 1.0, 0.0), "eye": Vector3(0, 2.24, -14.3), "nose": 19.0, "tail": 20.4, "leg": 2.4, "legs": [], "load": {}, "blast": 260.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 640, "lag": 2.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "sea": true,
 	},
@@ -353,9 +353,10 @@ static func fleet(only: Array) -> Array:
 	return out
 
 
-## Why a helicopter is no use there ("no_rotors" of a sortie or an order), or "". Better to read it in the hangar than to find out up there.
+## Why a helicopter is no use there ("no_rotors" of a sortie or an order), or what a plane with a file of its own says about it (kit.gd: no_use), or "". Better to
+## read it in the hangar than to find out up there.
 static func why_not(p: Dictionary, about: Dictionary) -> String:
-	return String(about.get("no_rotors", "")) if p.has("rotors") else ""
+	return String(about.get("no_rotors", "")) if p.has("rotors") else Kit.why_not(p.id, about)
 
 
 ## What its gunners fire off in a second, the best of them.

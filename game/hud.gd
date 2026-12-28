@@ -358,7 +358,7 @@ func _front() -> void:
 		_rocket_ring(c)
 		if g.player.rotor or g.player.pods and g.player.nozzle_to > 0.3:
 			_touch_down(c, h)
-		else:
+		elif g.kit.berth() == Vector3.INF:
 			_glide(c, h)
 		if k < 0.35:
 			_plain(c, w, h)
@@ -1309,6 +1309,8 @@ func _way(c: Control, w: float, h: float) -> void:
 		to = g.field + Vector3.UP * 20.0
 		if g.way_in != 0.0 and (g.player.position.z - g.field.z) * g.way_in < 900.0 and g.landing:      # round the mountain first
 			to = g.field + Vector3(0, 320, g.way_in * 3600.0)
+		if g.kit.berth() != Vector3.INF:
+			to = g.kit.berth()
 		what = Sorties.home_name(g.home_at)
 	elif g.goal_of == "trip":
 		to = g.middle + Vector3.UP * 40.0

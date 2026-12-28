@@ -251,7 +251,7 @@ func locks(dt: float) -> void:
 	var at_launcher := g.beach.post.gun != null and g.beach.post.gun.type == "sam"      # (its missiles are for planes)
 	var reach := LOCK * (lerpf(1.0, g.veil.murk, 0.5) if not g.veil.dark else 1.0)      # (in fog and storm a missile has to be nearer, too)
 	var ok := func(f: Foe) -> bool:
-		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat"):
+		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat") or not g.kit.hunts(f):
 			return false
 		if at_launcher and not f.kind in ["air", "path", "drone"]:
 			return false

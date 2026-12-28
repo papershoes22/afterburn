@@ -9,6 +9,7 @@ extends RefCounted
 
 var m: Main
 var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
+var own: RefCounted               # ... and in a plane that is flown in a way of its own, or used for something else: bot_NAME.gd, if there is one
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -69,6 +70,8 @@ func _init(main: Main) -> void:
 	for i in Sorties.LIST.size():
 		if o.get("sortie", "") == Sorties.LIST[i].id:
 			o.sortie = str(i)
+	if ResourceLoader.exists("res://dev/bot_%s.gd" % m.save.plane):
+		own = (load("res://dev/bot_%s.gd" % m.save.plane) as GDScript).new(self)
 	var given: Array = Sorties.LIST[int(o.sortie)].get("only", []) if o.has("sortie") and int(o.sortie) >= 0 else []
 	if not given.is_empty() and not m.save.plane in given:      # (what only one plane is made for can't be flown with another: the rocket's sortie even crashes)
 		m.save.plane = given[0]
@@ -195,7 +198,7 @@ func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts:
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts and not (own and own.throttles):
 		_give(g, dt * fast)
 
 
@@ -295,6 +298,8 @@ func _play(g: Game, dt: float) -> void:
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
 		rotors.play(g, dt * fast)
+	elif g.state == "fly" and own and own.play(g, dt * fast):
+		pass
 	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
 		if g.player.pods and not g.seats.gunning():       # (its trigger is a word to the gunners)

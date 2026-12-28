@@ -16,7 +16,7 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
-		data = SeaFight.mission(data)                 # (the battleship's: through the waters he picked)
+		data = kit.mission(SeaFight.mission(data))    # (the battleship's: through the waters he picked; and some planes fly it in a way of their own)
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -617,7 +617,7 @@ func _gusts(dt: float) -> void:
 ## Standing still at Haven: repaired, reloaded, and off again.
 func _ground_crew(dt: float) -> void:
 	var p := player.position
-	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
+	var home := player.wheels and player.speed < 4.0 and (absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0 or kit.berth() != Vector3.INF)      # (whoever has a berth is only `wheels` when he lies there)
 	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing or kit.needs()
 	var off := player.lever > (0.12 if not player.rotor else 0.60) if player.by_lever else player.push > 0.0
 	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
@@ -1626,8 +1626,8 @@ func _step(s: Dictionary) -> bool:
 		strike.build(s)
 	elif s.has("x"):
 		return xplane.step(s)
-	elif s.has("t") or s.has("s"):
-		return trident.step(s) if s.has("t") else ship.step(s)
+	elif s.has("t") or s.has("s") or s.has("k"):
+		return trident.step(s) if s.has("t") else (ship.step(s) if s.has("s") else kit.step(s))
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
 	elif s.keys()[0] in ISLE_STEPS:
