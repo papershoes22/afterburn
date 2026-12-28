@@ -594,6 +594,9 @@ func _where_from(it: String) -> Array:
 			out.append(["%d %s TO %s" % [int(all[1][k]), k.to_upper(), w.title(all[0])], Pix.GOLD])
 	elif it == "hunt":
 		out.append(["THEY COME FROM %s" % w.title(Supply.feeds(w, sel)), Pix.GOLD])
+	elif it == "bring":
+		var all := Supply.by_air(w, sel)
+		return [["%d CRATES FROM %s" % [int(all[1]), w.title(all[0])], Pix.GOLD], ["YOU START FROM THERE", Pix.GOLD], ["IT TAKES NO DAY", Pix.GREEN]] if not all.is_empty() else []
 	if it == "drill":
 		return [["IT TAKES NO DAY", Pix.GREEN]]
 	if it == "guns":

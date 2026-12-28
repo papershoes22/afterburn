@@ -183,6 +183,8 @@ func show_orders(at: Variant = 0) -> void:
 			list.push_front("intercept")
 		if Supply.may_run(w) and not Supply.load_of(w, i, true).is_empty() and w.hit() != i:
 			list.append("escort")
+		if Supply.may_run(w) and not Supply.by_air(w, i).is_empty() and w.hit() != i:
+			list.append("bring")
 		if not list.has("guns") and w.d.isles[i].posts.any(func(p: Array) -> bool: return p[0] in ["flak", "coast"]):
 			list.append("drill")
 		list.append("build")
@@ -1108,6 +1110,8 @@ func _isle_debrief(w: float, h: float) -> void:
 	var rows := [["TIME", "%d:%02d" % [int(res.time) / 60, int(res.time) % 60]], ["DESTROYED", str(int(res.kills))], ["JETS LOST", str(int(res.jets_lost))]]
 	if int(isle.get("of", 0)) > 0 and Orders.order.get("plan", "") in ["blind", "cut", "low"]:
 		rows.append(["SHIPS ASHORE", "%d OF %d" % [int(isle.get("ships", 0)), int(isle.of)]])
+	elif isle.has("men"):                             # (taken from the air: kit_stork.gd)
+		rows.append(["AT THE RUNWAY", "%d MEN" % int(isle.men)])
 	rows.append(["SCORE", str(int(res.score))])
 	Pix.panel(self, Rect2(mid - 120, y, 240, rows.size() * 16.0 + 12.0), Color(0.05, 0.06, 0.11, 0.88))
 	for i in rows.size():

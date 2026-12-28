@@ -44,6 +44,7 @@ const PLANS := {
 	"escort": {"name": "ESCORT OUR SUPPLIES", "text": "Fly beside what leaves this island. With you there command loads twice as much, and only what gets hit is lost. At first light, once a day: the day is still yours."},
 	"intercept": {"name": "STOP THEIR BOMBERS", "text": "They want the hangars, the runway and the crates. Flak and launchers fight beside you, or alone if you stay away. The day is still yours."},
 	"drill": {"name": "TRY THE GUNS", "text": "Sit down at any gun on this island and shoot at a practice raid. Nothing here gets hurt, it costs nothing, and it takes no day."},
+	"bring": {"name": "BRING THEM CRATES", "text": "No ship gets through to this island. Fly there in STORK and let eight crates go over its runway, or land with them. They come out of another island's store. At first light, once a day: the day is still yours."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
 
@@ -421,7 +422,8 @@ func support(i: int) -> Array:
 ## it went, from beach.gd (nothing for "wait"):
 ##   won; ships: how many of ours are ashore; planes: how many cargo planes came through; guns: the share of its flak and launchers that is
 ##   gone; works: the factory is gone; cut: its runway is gone; site: its oil field or launch site is damaged; posts: which of our defenses are gone
-##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands).
+##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands); men: it was taken from the air, and so many
+##   paratroopers stand at its runway; crates: ... and so many crates came down there.
 ## Returns what to tell the player, one line for each thing: [text, "good" / "bad" / "plain"].
 func after(order: Dictionary, res: Dictionary) -> Array:
 	var says := []
@@ -451,6 +453,11 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 		d.bombers = -1
 		_bombed(i, maxi(int(res.get("of", BOMBERS)) - stopped, 0), says)
 		return says
+	if plan == "bring":
+		d["ran"] = int(d.day)
+		d["ran_from"] = -1
+		Supply.brought(self, i, int(res.get("crates", 0)), says)
+		return says
 	if plan in ["hunt", "escort"]:                    # ... for a supply run, too. (When it cost the whole day, nobody was better off for flying one.)
 		_run_over(i, plan == "hunt", res, says)
 		return says
@@ -479,9 +486,10 @@ func after(order: Dictionary, res: Dictionary) -> Array:
 			if won:
 				q.own = OURS
 				q.posts = []
-				for k in 1 + int(res.get("ships", 1)):        # what the ships bring stands there at once
+				var came := int(res.get("ships", 1)) if not res.has("men") else clampi(int(res.men) / 20, 0, 2)      # (what sixty men carry is less than what three ships do)
+				for k in 1 + came:                            # what the ships bring stands there at once
 					q.posts.append(["flak", 0, 0])
-				q.crates = 1 + int(res.get("ships", 1)) + int(res.get("planes", 0))
+				q.crates = 1 + came + int(res.get("planes", 0)) + int(res.get("crates", 0)) / 2
 				q.guns = Supply.strength(self, i)
 				q.head = false
 				d.taken = int(d.taken) + 1

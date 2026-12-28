@@ -9,7 +9,7 @@ const FOG := {"islands": "mist", "desert": "sand", "north": "mist", "jungle": "m
 const SEES := {"clear": 1.0, "storm": 0.60, "fog": 0.45}      # so much of their usual reach is left to everybody (Veil.murk) ...
 const SEES_AT_NIGHT := 0.55
 const CLOUDS := {"islands": 860.0, "desert": 1200.0, "north": 1100.0, "jungle": 1200.0}
-const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day"}
+const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day", "bring": "day"}
 
 ## What stands along every runway: the enemy's airstrip without its guns (they depend on how strong the island is).
 const CAMP := [["tower", 112, 0, Bases.WEST], ["jet", 104, -108, Bases.WEST], ["jet", 104, -80, Bases.WEST], ["jet", 104, 52, Bases.WEST], ["jet", 104, 80, Bases.WEST],
@@ -28,7 +28,7 @@ static func give(w: Isles, o: Dictionary) -> void:
 	var i := int(o.at)
 	var plan: String = o.plan
 	var q: Dictionary = w.d.isles[i]
-	var from := w.base_for(i)
+	var from := w.base_for(i) if plan != "bring" else int(Supply.by_air(w, i)[0])
 	var home := from if from >= 0 and w.strip_ok(from) else w.haven_for(i)      # (ours, but in pieces: we start in the air and land somewhere else)
 	var guns := float(q.guns)
 	var land := w.area(i)
@@ -52,6 +52,10 @@ static func give(w: Isles, o: Dictionary) -> void:
 		_sail(w, i)
 	elif plan in ["hunt", "escort"]:
 		_run(w, plan, i, home)
+	elif plan == "bring":
+		data.isle["posts"] = Cover.posts(w, i)
+		data.isle["way"] = Cover.ways(q.site)[0]
+		_bring(w, i)
 	elif plan == "intercept":
 		data.isle["posts"] = Cover.posts(w, i)
 		data.isle["way"] = Cover.ways(q.site)[0]
@@ -81,7 +85,7 @@ static func _sky(w: Isles, i: int, plan: String, o: Dictionary) -> void:
 		return
 	var sky := w.sky(i)
 	var night: bool = o.get("with", []).has("night") or plan in ["sea", "beach", "guns"] and bool(w.d.dark)
-	if plan in ["hunt", "escort", "intercept"]:       # (at first light)
+	if plan in ["hunt", "escort", "intercept", "bring"]:       # (at first light)
 		data["day"] = "polar" if land == "north" else "dawn"
 	if sky != "clear":
 		data["day"] = (STORM if sky == "storm" else FOG)[land]
@@ -253,6 +257,14 @@ static func _run(w: Isles, plan: String, i: int, home: int) -> void:
 		data.steps.append({"air": true})
 	data.steps.append_array([{"goal": "FLY TO THE CONVOY"}, {"trip": 4000.0}, {"run": "ours" if ours else "theirs"},
 		{"goal": "BRING THEM THROUGH" if ours else ("SHOOT DOWN THE TRANSPORTS" if air else "SINK THE SUPPLY SHIPS")}, {"through": true}, {"wait": 1.0}, {"say": "i53" if ours else "i49"}, {"land": true}, {"win": true}])
+
+
+## STORK with its crates to an island of ours that is cut off: theirs lie all round it, and they have seen it start.
+static func _bring(w: Isles, i: int) -> void:
+	var hard := clampf(0.24 + 0.03 * int(w.d.day) + 0.04 * (int(w.d.no) - 1), 0.25, 0.7)
+	data.merge({"only": ["stork"], "best": "stork", "skill": hard, "name": w.title(i)}, true)
+	data["steps"] = [{"goal": "TAKE OFF"}, {"ours": true}, {"say": "st5"}, {"air": true}, {"goal": "FLY TO %s" % data.name}, {"trip": 4300.0}, {"goal": "CRATES TO THE RUNWAY"},
+		{"foes": {"viper": 1 + roundi(hard * 2.0)}, "side": "around", "far": 3000}, {"k": "crates", "of": int(Supply.by_air(w, i)[1])}, {"wait": 1.0}, {"say": "st6"}, {"land": true}, {"win": true}]
 
 
 ## The same with GREAT AUK: the long way round, through the open sea next to that land. As long as BEHEMOTH is afloat it comes last.

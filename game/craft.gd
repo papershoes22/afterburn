@@ -70,6 +70,9 @@ var cruise := 150.0
 var slow := 95.0                  # these three also for the simple ones
 var fast := 265.0
 var lag := 1.5                    # how slowly the engine follows
+var rises := 44.0                 # rolling this fast the tail can lift the nose (m/s),
+var lands := 82.0                 # and so fast simple steering comes in to land
+var blown := 1.0                  # engines that blow over wing and tail: it needs only this share of the air others need to hold its nose up
 var rotor: Rotor                  # a helicopter: that flies it (rotor.gd)
 var pods := false                 # OSPREY: its nozzles are whole engines with rotors on them
 var burner := true
@@ -162,6 +165,9 @@ func set_wings(d: Dictionary) -> void:
 	roll_rate = d.roll
 	cruise = d.cruise
 	lag = d.get("lag", 1.5)
+	rises = d.get("rises", 44.0)
+	lands = d.get("lands", 82.0)
+	blown = d.get("blown", 1.0)
 	burner = d.get("burner", true)
 	swings = d.get("swings", false)
 	jump = d.get("jump", false)
@@ -231,8 +237,8 @@ func _air_step(dt: float) -> void:
 	hover = smoothstep(0.30, 0.75, nozzle) * (1.0 - smoothstep(45.0, 95.0, speed)) * clampf(thrust * 1.8, 0.0, 1.0)
 	if hops():                                        # (its small jets work as soon as the nozzles are a little down)
 		hover = smoothstep(0.12, 0.35, nozzle) * (1.0 - smoothstep(45.0, 95.0, speed))
-	firm = clampf(q / 3000.0, 0.0, 1.0)               # how firmly the air holds the tail
-	stalled = (absf(x) > 1.04 or q < 1300.0 and not (pods and held_up + hold > G)) and hover < 0.4 and not (rocket and h > 15000.0) and not hops()
+	firm = clampf(q / (3000.0 * blown), 0.0, 1.0)     # how firmly the air holds the tail
+	stalled = (absf(x) > 1.04 or q < 1300.0 * blown and not (pods and held_up + hold > G)) and hover < 0.4 and not (rocket and h > 15000.0) and not hops()
 	# ---- the hands
 	var down := att.inverse() * Vector3.DOWN
 	var by_foot := rudder if not auto else 0.0
@@ -530,7 +536,7 @@ func _engine(dt: float, thick: float, drag: float, way: Vector3, lift: float) ->
 		if push > 0.0:
 			give = (mil + (burn - mil) * clampf((push - 0.6) / 0.4, 0.0, 1.0)) * b * minf(push / 0.6, 1.0)
 		if push < 0.6:                                # hands off: hold the cruising speed (with the brake out: a slow one)
-			var keep := lerpf(slow if brake else cruise, 66.0 if brake else 82.0, gear)      # wheels down: the speed to land at
+			var keep := lerpf(slow if brake else cruise, lands - 16.0 if brake else lands, gear)      # wheels down: the speed to land at
 			if pods and nozzle_to > 0.3:              # (its rotors are on their way up: it wants to stand)
 				keep = 0.0
 			give = maxf(give, clampf(drag + G * way.y + (keep - speed) * 0.35, 0.0, mil * b))
@@ -604,7 +610,7 @@ func _roll(dt: float, _q: float, hold: float) -> void:
 	steer = steer.lerp(Vector2(side, pull), 1.0 - exp(-7.0 * dt))
 	var flat := Vector3(-att.z.x, 0, -att.z.z).normalized()
 	flat = flat.rotated(Vector3.UP, -steer.x * 0.75 * clampf(speed / 9.0, 0.0, 1.0) / (1.0 + speed / 22.0) * dt)
-	var nose := lerpf(asin(clampf(-att.z.y, -1.0, 1.0)), 0.21 * pull * clampf((speed - 44.0) / 18.0, 0.0, 1.0), 1.0 - exp(-3.2 * dt))
+	var nose := lerpf(asin(clampf(-att.z.y, -1.0, 1.0)), 0.21 * pull * clampf((speed - rises) / 18.0, 0.0, 1.0), 1.0 - exp(-3.2 * dt))
 	aoa = nose + 0.02
 	var lift := hold * _wing(aoa / STALL)
 	gee = 1.0
@@ -951,13 +957,14 @@ func _show_surfaces(dt: float) -> void:
 				to = m.now
 			"bay": to = -m.side * 1.9 * (1.0 - doors)      # (drawn open)
 			"sail": to = 0.0
+			"ramp": to = -0.54 * (1.0 - doors)            # (under a transport's tail; drawn open)
 			"hub", "rotor", "disc":
 				_show_rotor(m, dt)
 				continue
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved

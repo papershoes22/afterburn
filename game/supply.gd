@@ -417,6 +417,33 @@ static func escorted(w: Isles, i: int, share: float, says: Array, with_her := fa
 	says.append(["%s REACHED %s" % [" AND ".join(got), w.title(all[0])] if not got.is_empty() else "NOTHING REACHED %s" % w.title(all[0]), "good" if not got.is_empty() else "bad"])
 
 
+## Crates by air, for an island of ours that no convoy reaches because none of ours lies beside it: [which island they come from, how many], or [] = it doesn't need
+## any, or nobody has some. It moves what is there, it makes nothing. One flight a day, like every supply run.
+const HOLD_OF_STORK := 8
+
+
+static func by_air(w: Isles, i: int) -> Array:
+	if not w.ours(i) or not w.cut_off(i):
+		return []
+	var best := -1
+	for k in Isles.MANY:
+		if k != i and w.ours(k) and w.strip_ok(k) and int(isle(w, k).crates) > 0 and (best < 0 or w.place(k).distance_to(w.place(i)) < w.place(best).distance_to(w.place(i))):
+			best = k
+	var n := mini(HOLD_OF_STORK, room(w, i, "crates") - int(isle(w, i).crates))
+	return [best, mini(n, int(isle(w, best).crates))] if best >= 0 and n > 0 else []
+
+
+## So many of them came down where they should. What was aboard is gone from the store either way.
+static func brought(w: Isles, i: int, n: int, says: Array) -> void:
+	var all := by_air(w, i)
+	if all.is_empty():
+		return
+	n = clampi(n, 0, all[1])
+	isle(w, all[0]).crates = int(isle(w, all[0]).crates) - int(all[1])
+	_add(w, i, "crates", n)
+	says.append(["%d OF %d CRATES CAME DOWN ON %s" % [n, int(all[1]), w.title(i)] if n > 0 else "NOT ONE CRATE REACHED %s" % w.title(i), "good" if n * 2 >= int(all[1]) else "bad"])
+
+
 # ---- GREAT AUK, the last battleship. She lies where the refinery is, burns fuel like nothing else, and what is broken on her stays broken until the dock has
 # mended it. Once she is sunk she is gone for this war.
 

@@ -101,6 +101,41 @@ func _proofs() -> void:
 	print("ISLES proofs: %s" % ("all right" if wrong == 0 else "%d WRONG" % wrong))
 
 
+## STORK: an island taken by paratroopers holds a little less than one three ships came to, and crates by air come out of a store of ours.
+func _by_air() -> void:
+	var got := []
+	for res: Dictionary in [{"won": true, "ships": 3, "planes": 2}, {"won": true, "ships": 0, "planes": 0, "men": 44, "crates": 8}, {"won": true, "ships": 0, "planes": 0, "men": 21, "crates": 0}]:
+		var w := Isles.fresh(1, 5)
+		Supply.let_command(w, false)
+		var i: int = w.beside(0)[0]
+		w.after({"at": i, "plan": "low"}, res)
+		got.append([w.ours(i), w.d.isles[i].posts.size(), int(w.d.isles[i].crates)])
+	_is("taken from the air it is ours, with fewer guns than by ship %s" % str(got), got[0] == [true, 4, 6] and got[1] == [true, 3, 7] and got[2] == [true, 2, 2])
+	var w := Isles.fresh(1, 5)
+	Supply.let_command(w, false)
+	var at := -1
+	for i in range(1, Isles.MANY):
+		if not i in w.beside(0):
+			at = i
+	w.d.isles[0].crates = 6
+	_is("nobody flies crates to an island that is not ours", Supply.by_air(w, at).is_empty())
+	w.d.isles[at].own = Isles.OURS
+	w.d.isles[at].crates = 0
+	_is("cut off: what Haven has, six", Supply.by_air(w, at) == [0, 6])
+	_is("Haven is beside nobody of ours either, but it needs none it hasn't got", Supply.by_air(w, 0).is_empty())
+	var all := func() -> int: return w.d.isles.reduce(func(n: int, q: Dictionary) -> int: return n + int(q.crates), 0)
+	var was: int = all.call()
+	var says := w.after({"at": at, "plan": "bring"}, {"won": true, "crates": 4})
+	_is("four of six come down: two are lost, none is made (%d, %d)" % [was, all.call()], int(w.d.isles[at].crates) == 4 and int(w.d.isles[0].crates) == 0 and all.call() == was - 2 and says[0] == ["4 OF 6 CRATES CAME DOWN ON %s" % w.title(at), "good"])
+	_is("it takes no day, but there is one supply run a day", int(w.d.day) == 1 and not Supply.may_run(w))
+	w.d.isles[0].crates = 6
+	for k in w.beside(at):
+		w.d.isles[k].own = Isles.OURS
+	_is("with one of ours beside it the convoys do that", Supply.by_air(w, at).is_empty())
+	var again := Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))
+	_is("nothing new has to be in a save", again != null and JSON.stringify(again.d, "", true) == JSON.stringify(Isles.from_save(JSON.parse_string(JSON.stringify(again.d))).d, "", true))
+
+
 ## GREAT AUK: what she costs, what she brings, what stays broken, and that a war from before her goes on.
 func _battleship() -> void:
 	var w := Isles.fresh(1, 5)
@@ -179,6 +214,7 @@ func _runs() -> void:
 	says = w.after({"at": 0, "plan": "drill"}, {"won": true, "of": 4, "through": 1, "posts": [0, 1, 2]})
 	_is("practice changes nothing", JSON.stringify(w.d) == was and says[0][0] == "3 OF 4 SHIPS STOPPED")
 	_battleship()
+	_by_air()
 	_steps()
 	_skies()
 	_raids()

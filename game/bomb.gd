@@ -21,6 +21,10 @@ const KINDS := {
 		"text": "There is only one. Drop it from high up"},
 	"rocket": {"name": "ROCKETS", "one": "ROCKETS", "part": "missile", "size": 1.0, "power": 0.0, "hard": 0.0, "wide": 20.0, "ring": 14.0, "col": Color(1.0, 0.76, 0.40),
 		"text": "Off with the trigger, one after another (pods.gd)"},
+	"men": {"name": "PARATROOPERS", "one": "MEN", "part": "pilot", "size": 0.7, "power": 0.0, "hard": 1.0, "wide": 300.0, "ring": 110.0, "col": Color(0.60, 0.86, 1.0),
+		"text": "They jump by tens, and storm what stands near (kit_stork.gd)"},
+	"crate": {"name": "CRATES", "one": "CRATES", "part": "crate", "size": 1.25, "power": 0.0, "hard": 0.0, "wide": 40.0, "ring": 16.0, "col": Color(1.0, 0.82, 0.48),
+		"text": "Supplies on a parachute (kit_stork.gd)"},
 	"bomblet": {"name": "", "one": "", "part": "bomblet", "size": 1.8, "power": 0.45, "hard": 0.0, "wide": 34.0, "ring": 30.0, "col": Color.WHITE, "text": ""},
 }
 

@@ -7,6 +7,9 @@ class_name Planes
 ## afterburner. para: has a brake parachute. swings: its wings sweep back. jump: its nozzles turn down.
 ## stealth, stick, special, burn_s, sight, rotors, crew: see there. punch: what one of its missiles does, if that is more than usual (against armor, too).
 ## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
+## rises: rolling this fast it can lift its nose (m/s), lands: so fast simple steering comes in to land, slow: ... and flies with the brake held, blown: how little air
+## its tail needs (Craft.blown). drops: its load comes down on parachutes (kit_stork.gd). sea: it lives on the water (kit_petrel.gd). card: what only this one can do, one
+## line in the hangar.
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
 const LIST := [
@@ -275,11 +278,11 @@ const LIST := [
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 640, "lag": 2.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "sea": true,
 	},
 	{
-		"id": "stork", "name": "STORK", "role": "TRANSPORT", "size": 1.6, "hull": 380.0, "rack": 0, "reload": 9.0,
+		"id": "stork", "name": "STORK", "role": "TRANSPORT", "size": 1.6, "hull": 380.0, "rack": 0, "reload": 9.0, "card": "SLOW, AND STOPS ANYWHERE",
 		"text": "Opens its ramp, and the sky fills with parachutes. Stops on any short runway.",
-		"gmax": 3.2, "corner": 82.0, "mil": 6.4, "burn": 6.4, "top": 217.0, "ram": 0.05, "pk": 2.6, "roll": 1.1, "cruise": 140.0,
+		"gmax": 3.2, "corner": 62.0, "mil": 6.4, "burn": 6.4, "top": 217.0, "ram": 0.05, "pk": 2.6, "roll": 1.1, "cruise": 140.0, "slow": 74.0, "rises": 26.0, "lands": 54.0, "blown": 0.35,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.6,
-		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {}, "blast": 100.0,
+		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {"men": 60, "crate": 8}, "blast": 1.0, "drops": true, "sight": true,
 		"flaps": [0, 430, 330], "wheels": 420, "vne": 860, "lag": 1.8, "para": false, "burner": false, "flares": true, "cut": Vector3(1.4, 2.6, 1.8),
 	},
 	{

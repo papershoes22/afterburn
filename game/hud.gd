@@ -343,6 +343,7 @@ func _front() -> void:
 		_post_sight(c, w, h)
 	elif g.scoped() > 0.0:
 		_eyepiece(c, w, h)
+		g.kit.draw(c, w, h)
 	elif g.spy.on:
 		_marks(c)
 		_binoculars(c, w, h)

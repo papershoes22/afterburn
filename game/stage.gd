@@ -259,7 +259,7 @@ func _new_jet() -> Craft:
 	var c := Craft.new()
 	add_child(c)
 	c.set_wings(plane)
-	c.slow = 95.0
+	c.slow = plane.get("slow", 95.0)
 	c.dress_plane(plane)
 	c.light_up(plane.flames, plane.wide)
 	c.leg = float(plane.leg) * float(plane.size)
@@ -663,7 +663,7 @@ func from_above() -> bool:
 
 ## The two that are made for bombing.
 func big_plane() -> bool:
-	return Planes.bombs(plane) > 6 and not plane.has("rotors")
+	return Planes.bombs(plane) > 6 and not plane.has("rotors") and not plane.has("drops")
 
 
 ## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.
