@@ -131,7 +131,7 @@ func whole() -> bool:
 ## The bay. Nobody opens it in the wind.
 func trick(_held: bool) -> void:
 	if act == "glide":
-		g.hands.say("THE BAY STAYS SHUT IN THE AIR", Pix.DIM)
+		g.hands.say("THE BAY STAYS SHUT", Pix.DIM)
 		return
 	if not open and act == "down":
 		g.hands.say("NOT IN THIS HEAT", Pix.RED)
