@@ -649,12 +649,12 @@ func _tail_gunner(dt: float) -> void:
 	for f in foes:
 		if f.kind == "air" and f.side == 1 and f.alive():
 			var to := f.position - player.position
-			if to.length() < far and player.ahead().dot(to.normalized()) < domes:
+			if to.length() < far and player.ahead().dot(to.normalized()) < domes and kit.covers(to):
 				far = to.length()
 				best = f
 	if best == null or fmod(clock, 1.9) > 1.1:
 		return
-	var from := player.position + player.att.z * float(plane.tail) * 1.5 + player.att.y * 2.0
+	var from := player.position + player.att * ((plane.rear_seat as Vector3) * float(plane.size) if plane.has("rear_seat") else Vector3(0, 2, float(plane.tail) * 1.5))
 	if plane.has("top_seat") and player.ahead().dot((best.position - player.position).normalized()) > -0.5:
 		from = player.position + player.att * ((plane.top_seat if best.position.y > player.position.y else plane.belly_seat) as Vector3) * float(plane.size)
 	var lead := best.position - from + (best.vel - player.vel) * (far / 800.0)
@@ -1484,7 +1484,8 @@ func _cruise(dt: float) -> void:
 	if player.hover > 0.1:                            # we won standing still in the air: stay there
 		player.want = Vector2.ZERO
 		player.push = 0.0
-	player.fly(dt)
+	if not kit.flies(dt):
+		player.fly(dt)
 	if state == "won" and state_t > 5.0 and state_t - dt <= 5.0:
 		over.emit(result(true))
 

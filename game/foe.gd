@@ -161,6 +161,7 @@ var lead_k := 1.0                 # how well this burst is led
 var corner_v := 150.0
 var dizzy := 0.0                  # how long we have been going round in circles
 var knows := 0.0                  # so many seconds more it knows where the player is (veil.gd)
+var ducks := 0.0                  # so many seconds more its crew stays in cover: nobody shoots (kit_kite.gd)
 var level := 1                    # one of our guns: how good it is (Supply.RATE and the others)
 
 
@@ -584,6 +585,9 @@ func settle() -> void:
 func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float, who: Craft = null) -> void:
 	## A crew with a gun that swings: bombers, boats, the boss's turrets. who: at whom, if not at the player.
 	rest -= dt
+	if ducks > 0.0:
+		_in_cover(dt)
+		return
 	if who == null:
 		who = g.player
 		if not g.flying() or not g.veil.sees(self, reach * 1.25):
@@ -617,6 +621,18 @@ func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause:
 			lead_k = randf_range(0.50 + skill * 0.35, 1.12)
 			gap = 0.0
 			rest = pause * randf_range(0.8, 1.5) * (1.35 - skill * 0.6)
+
+
+## Nobody stands at these guns for a moment: the barrels sink, and when the crew is back it has to find its target again.
+func _in_cover(dt: float) -> void:
+	ducks -= dt
+	burst = 0
+	rest = maxf(rest, 0.5)
+	for n in guns:
+		var way := -n.global_basis.z.normalized()
+		var s := n.scale.x
+		var low := Basis.looking_at(Vector3(way.x, -0.35 * Vector2(way.x, way.z).length() - 0.01, way.z).normalized(), Vector3.UP if absf(way.y) < 0.97 else Vector3.BACK)
+		n.global_basis = Basis(n.global_basis.orthonormalized().slerp(low, 1.0 - exp(-3.0 * dt))).scaled_local(Vector3.ONE * s * (1.0 if n == body else float(t.size)))
 
 
 ## A ship with somewhere to go. "sail": to its goal, and there it stays ("ashore"). "stalk": after one of our landing ships.

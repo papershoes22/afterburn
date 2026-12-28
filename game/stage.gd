@@ -59,7 +59,7 @@ var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
 var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "next_held": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
-	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "trick": 0, "gun_1": false, "gun_2": false, "gun_3": false}
+	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "trick": 0, "trick_on": false, "gun_1": false, "gun_2": false, "gun_3": false}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo
@@ -618,7 +618,7 @@ func sight_dir() -> Vector3:
 		return aim.dir()
 	if seats.at == "ship":
 		return ship.dir()
-	return player.ahead()
+	return kit.nose()
 
 
 ## The camera that follows a big shell: that of our island's guns, or the battleship's.
@@ -799,7 +799,7 @@ func missile_away() -> void:
 ## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
 func _see_from_inside(on: bool) -> void:
 	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane() and not spy.on
-	var e: Vector3 = plane.eye
+	var e: Vector3 = plane.eye if seats.at != "rear" else plane.rear_seat
 	for m in player.mats:
 		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
 		m.set_shader_parameter("cut_size", plane.get("cut", Vector3(0.62, 1.25, 0.95)))

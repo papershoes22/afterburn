@@ -438,7 +438,7 @@ func _wheel_keys(dt: float) -> void:
 		return
 	var most := float(g.plane.wheels)
 	var fast := p.ias * 3.6
-	if p.rotor:
+	if p.rotor or p.stays:
 		if g.pad.gear:
 			g.pad.gear = false
 			say("ITS SKIDS STAY OUT" if g.plane.id == "cobra" else "ITS WHEELS STAY OUT", Pix.DIM)

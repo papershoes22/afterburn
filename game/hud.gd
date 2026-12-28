@@ -262,7 +262,8 @@ func _sights(c: Control) -> void:
 		Pix.text(c, Vector2(x0, m.y + 32), _power_word(), col, 1, 2)
 	_levers(c, Vector2(x1, m.y + 32), false, 0, col)
 	# which way
-	var yaw := rad_to_deg(atan2(p.ahead().x, -p.ahead().z))
+	var nose := g.kit.nose()
+	var yaw := rad_to_deg(atan2(nose.x, -nose.z))
 	for i in range(-4, 5):
 		var v := (roundf(yaw / 10.0) + i) * 10.0
 		var x := m.x + (v - yaw) * 1.3
@@ -272,7 +273,7 @@ func _sights(c: Control) -> void:
 			if deg % 90 == 0:
 				Pix.text(c, Vector2(x + 1, m.y - 50), ["N", "E", "S", "W"][deg / 90], col, 1, 1)
 	# the ladder: true to the world outside
-	var flat := Vector3(p.ahead().x, 0, p.ahead().z)
+	var flat := Vector3(nose.x, 0, nose.z)
 	if flat.length() > 0.05:
 		flat = flat.normalized()
 		for i in range(-8, 9):
@@ -588,12 +589,12 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x, y + 44), "BMB", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 44), str(g.bombs), Pix.PAPER if g.bombs > 0 else Pix.RED, 1, 2)
 	c.draw_rect(Rect2(x - 4, y + (36 if g.arm == "missile" else 45), 2, 6), Pix.FIRE)
-	var n := _see(g.player.position + g.player.ahead() * 900.0)
+	var n := _see(g.player.position + g.kit.nose() * 900.0)
 	if n.z > 0.0 and g.view != "top":
 		_cross(c, Vector2(roundf(n.x), roundf(n.y)), Color(1, 1, 1, 0.85))
 	elif g.view == "top":
 		var p := _see(g.player.position)
-		var f := Vector2(g.player.ahead().x, g.player.ahead().z).normalized()
+		var f := Vector2(g.kit.nose().x, g.kit.nose().z).normalized()
 		for i in range(2, 9):
 			var q := Vector2(p.x, p.y) + f * (16.0 + i * 9.0)
 			c.draw_rect(Rect2(q.round(), Vector2(2, 2)), Color(1, 1, 1, 0.75 - i * 0.07))
@@ -920,7 +921,7 @@ func levers() -> Array:
 		out.append(["FLAPS %s" % Hands.STEPS[p.notch], Pix.RED if hot else (Pix.GOLD if moving else Pix.PAPER)])
 	if g.hands.wheels_gone:
 		out.append(["NO WHEELS", Pix.RED])
-	elif p.gear_out or p.gear > 0.02:
+	elif (p.gear_out or p.gear > 0.02) and not p.stays:
 		var hot: bool = g.hands.wheel_t > 0.0 and blink
 		out.append(["WHEELS DOWN" if p.gear_out else "WHEELS UP", Pix.RED if hot else (Pix.GREEN if p.gear > 0.98 else Pix.GOLD)])
 	if p.brake:

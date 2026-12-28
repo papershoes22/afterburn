@@ -76,7 +76,7 @@ func hands(dt: float) -> void:
 	pick = null
 	if g.arm != "bomb" or g.player.wheels:
 		return
-	g.drop_at = Bomb.aim(g.player.position + Vector3.DOWN * 2.0, g.player.vel)
+	g.drop_at = g.kit.falls(Bomb.aim(g.player.position + Vector3.DOWN * 2.0, g.player.vel))
 	if g.kind == "smart":
 		pick = _best_for_guided(g.drop_at[0])
 	var is_on := on_target() == 2

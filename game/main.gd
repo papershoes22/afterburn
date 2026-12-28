@@ -799,6 +799,7 @@ func _process(dt: float) -> void:
 		if game.kit.tricky() and game.seats.at == "pilot" and not how in ["both", "hover"]:      # (one button for the trick of a plane that has one: kit.gd)
 			p.seat = false
 			p.trick = _tap_or_hold("seat", dt) if live else 0
+			p.trick_on = live and Press.on("seat")
 		p.next_held = live and Press.on("next")
 		p.gear = p.gear or (live and back == 1)
 		p.view = live and eyes == 1 and not game.spy.on
