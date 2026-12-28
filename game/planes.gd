@@ -356,8 +356,10 @@ static func fleet(only: Array) -> Array:
 
 ## Why a helicopter ("no_rotors" of a sortie or an order), or OWL, is no use there, or "". Better to read it in the hangar than to find out up there.
 static func why_not(p: Dictionary, about: Dictionary) -> String:
-	if p.has("commands"):                             # OWL: its fighters have one bomb each. That is enough for a gun or a runway, not for a town, nor for these two
+	if p.has("commands"):                             # OWL: its fighters have one bomb each. That is enough for a gun or a runway, not for a town, a convoy at sea, or these two
 		for s: Dictionary in about.get("steps", []):
+			if s.get("run", "") is String and s.get("run", "") == "theirs" and not about.isle.run.air:
+				return "FOUR SMALL BOMBS WON'T STOP A CONVOY"
 			if s.has("raze") or s.has("boss") or s.get("bots") is Dictionary and (s.bots as Dictionary).has("colossus"):
 				return "FOUR SMALL BOMBS ARE NOT ENOUGH FOR THAT"
 	return String(about.get("no_rotors", "")) if p.has("rotors") else ""

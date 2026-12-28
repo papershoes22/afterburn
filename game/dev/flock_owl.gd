@@ -76,6 +76,10 @@ func _hangar() -> void:
 		if Planes.why_not(Planes.find("owl"), s) != "":
 			stays.append(s.id)
 	k.check("where its fighters are no use the hangar says so (%s)" % ", ".join(stays), stays.has("streets") and stays.has("colossus") and stays.has("leviathan") and not stays.has("patrol") and not stays.has("runway"))
+	var hunts := []
+	for air: bool in [false, true]:
+		hunts.append(Planes.why_not(Planes.find("owl"), {"isle": {"run": {"air": air}}, "steps": [{"run": "theirs"}]}))
+	k.check("supply ships are too much for them (%s), transports in the air are not" % hunts[0], hunts[0] != "" and hunts[1] == "" and Planes.why_not(Planes.find("owl"), {"isle": {"run": {"air": false}}, "steps": [{"run": "ours"}]}) == "")
 	k.check("and other planes may go there", Planes.why_not(Planes.find("merlin"), Sorties.LIST.filter(func(s: Dictionary) -> bool: return s.id == "streets")[0]) == "")
 
 
