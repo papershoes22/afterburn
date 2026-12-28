@@ -20,6 +20,7 @@ var hopped := false
 var hop_t := 0.0
 var log_t := 0.0
 var empty := false
+var narrow := false               # land all round: slower, or he can't get round the corners
 
 
 func _init(bot: RefCounted) -> void:
@@ -85,11 +86,11 @@ func _map() -> void:
 				dry[Vector2i(x, y)] = true
 				grid.set_point_solid(Vector2i(x, y))
 	for c: Vector2i in dry:                           # (and keep off the shore)
-		for x in range(-3, 4):
-			for y in range(-3, 4):
+		for x in range(-4, 5):
+			for y in range(-4, 5):
 				var q := c + Vector2i(x, y)
 				if grid.is_in_boundsv(q) and not dry.has(q):
-					grid.set_point_weight_scale(q, maxf(grid.get_point_weight_scale(q), 6.0 - maxi(absi(x), absi(y)) * 1.5))
+					grid.set_point_weight_scale(q, maxf(grid.get_point_weight_scale(q), 9.0 - maxi(absi(x), absi(y)) * 2.0))
 
 
 ## A water cell as near as it gets to there, on our side of it.
@@ -124,7 +125,12 @@ func _go_to(to: Vector3) -> float:
 			if d < 2600.0 and d > 60.0 and (i <= 1 or k._open(k.at, Vector3(q.x - k.at.x, 0, q.z - k.at.z).normalized(), d) >= d - 50.0):
 				aim = q
 				break
-	_steer(aim - k.at)
+	var f := Vector3.FORWARD.rotated(Vector3.UP, k.path)
+	narrow = [-0.7, 0.0, 0.7].any(func(a: float) -> bool: return k._open(k.at, f.rotated(Vector3.UP, a), 1300.0) < 1250.0)
+	if k.up and k.wall < k.v * 9.5 and k._open(k.at, ((aim - k.at) * Vector3(1, 0, 1)).normalized(), 900.0) < 850.0:      # (whatever the grid says)
+		_turn_away()
+	else:
+		_steer(aim - k.at)
 	return far
 
 
@@ -141,6 +147,8 @@ func _steer(to: Vector3, y := 0.0) -> void:
 
 
 func _speed(want: float) -> void:
+	if narrow and want > 82.0:
+		want = 82.0
 	if Snd.easy():
 		p.more = 1.0 if k.v < want - 2.0 else 0.0
 		p.brake = k.v > want + 6.0
@@ -182,6 +190,7 @@ func _pick() -> Foe:
 
 
 func _hunt(dt: float) -> void:
+	narrow = false
 	if not k.up:                                      # the way with the most water before him, and everything the engines have
 		_steer(k.berth() + k._berth_at(g.field)[1] * 4000.0 - k.at if k._home() else Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
 		p.more = 1.0
@@ -196,6 +205,9 @@ func _hunt(dt: float) -> void:
 		_speed(150.0)
 		return
 	prey = _pick()
+	if _round_ships():
+		_speed(105.0)
+		return
 	if g.goal_of == "trip" or prey == null:
 		var to := g.middle if g.beach.on == "" else g.beach.off(900.0)
 		if g.goal_of != "trip" and Vector2(to.x - k.at.x, to.z - k.at.z).length() < 1900.0:
@@ -209,17 +221,17 @@ func _hunt(dt: float) -> void:
 	var far := to.length()
 	if aside > 0.0:
 		_turn_away()
-		_speed(105.0)
+		_speed(105.0 if k.wall == INF else 82.0)
 		return
 	var clear_way: float = k._open(k.at, to.normalized(), far)
-	if far < 900.0 or k.wall < k.v * 7.5:             # too near to turn on, or the shore: out, and round again
+	if far < 900.0 or k.wall < k.v * 10.5:            # too near to turn on, or the shore: out, and round again
 		aside = 11.0
 		return
 	if far < 4200.0 and clear_way > minf(far - 1200.0, 1500.0) and clear_way > 1000.0:
 		_steer(to)
 		_speed(100.0)
 		var off := g.player.ahead().angle_to(to)
-		if off < 0.22 and far < 1850.0 and g.lock >= 1.0 and g.mark == prey and k.next_t <= 0.0 and k.away_ones.is_empty():
+		if off < 0.22 and far < 1850.0 and g.lock >= 1.0 and g.mark == prey and k.next_t <= 0.0 and (k.away_ones.is_empty() or prey.type in ["hq", "works", "pens", "cruiser", "turbines"]):
 			p.rocket = true
 		elif off < 0.2 and far < 1850.0 and g.mark != prey and fmod(g.clock, 0.6) < dt:
 			p.next = true
@@ -232,3 +244,16 @@ func _hunt(dt: float) -> void:
 
 func _turn_away() -> void:
 	_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw - k._by_itself().x * 0.8))
+
+
+## Somebody's ship right in the way: past it.
+func _round_ships() -> bool:
+	for f in g.foes:
+		if f.kind == "sea" and f.alive() and not f.shut:
+			var to: Vector3 = f.position - k.at
+			to.y = 0.0
+			var off := g.player.ahead().signed_angle_to(to, Vector3.UP)
+			if to.length() < 750.0 and absf(off) < 0.30:
+				_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw - (1.0 if off > 0.0 else -1.0) * 0.8))
+				return true
+	return false

@@ -14,6 +14,7 @@ const LOW := 3.0                  # so high over the water it rides then, and at
 const HIGH := 12.0
 const HOP := 35.0                 # ... and at the top of a hop, if there were nothing to it (it gets to 28)
 const FULL := 150.0
+const TURNS_IN := 8.5             # seconds: closer to a coast than that it has hardly room to turn away
 const REVERSE := 3.0              # backwards, to get off a beach
 const LEAN := 0.23                # how far it leans into a turn (radians)
 const NEAR := 420.0               # so near its berth it is at home
@@ -274,7 +275,8 @@ func _dry_after(x: float) -> float:
 		way -= now * 0.8
 		var d := Vector3.FORWARD.rotated(Vector3.UP, way)
 		q += d * v * 0.8
-		if World.land(q.x, q.z) > -1.0 or World.land(q.x + d.z * 60.0, q.z - d.x * 60.0) > -1.0 or World.land(q.x - d.z * 60.0, q.z + d.x * 60.0) > -1.0:
+		var far := minf(18.0 + i * 5.0, 70.0)         # (close to the shore already it still has to find the way that leads off it)
+		if World.land(q.x, q.z) > 0.0 or World.land(q.x + d.z * far, q.z - d.x * far) > 0.0 or World.land(q.x - d.z * far, q.z + d.x * far) > 0.0:
 			return i * 0.8
 	return 30.0
 
@@ -457,7 +459,7 @@ func _warn(dt: float) -> void:
 	wall = INF
 	var sand := 0.0
 	var on := 0.0
-	while on < maxf(v, 30.0) * 9.0:
+	while on < maxf(v, 30.0) * 11.0:
 		on += 40.0
 		var q := at + d * on
 		var y := maxf(World.solid_y(q.x, q.z), maxf(World.solid_y(q.x + d.z * 18.0, q.z - d.x * 18.0), World.solid_y(q.x - d.z * 18.0, q.z + d.x * 18.0)))
@@ -468,7 +470,7 @@ func _warn(dt: float) -> void:
 	if wall < INF:
 		side = signf(_open(at, d.rotated(Vector3.UP, -0.9), 2000.0) - _open(at, d.rotated(Vector3.UP, 0.9), 2000.0) + 0.5)
 		horn_t -= 0.2
-		if v > 25.0 and wall < v * 6.0 and horn_t <= 0.0:
+		if v > 25.0 and wall < v * TURNS_IN and horn_t <= 0.0:
 			horn_t = 0.9
 			Snd.play("alarm", -17.0)
 
@@ -686,8 +688,8 @@ class Skimmer extends Missile:
 	func _ready() -> void:
 		super()
 		for c in get_children():
-			(c as Node3D).scale *= 2.3
-			(c as Node3D).position *= 2.3
+			(c as Node3D).scale *= 1.6
+			(c as Node3D).position *= 1.6
 		life = 26.0
 		top = 330.0
 
@@ -764,15 +766,15 @@ func draw(c: Control, w: float, h: float) -> void:
 	var home := g.landing or g.rack < 1.0 or g.hull < float(g.plane.hull) * 0.4
 	if home:
 		_ring_of_home(hud, c)
-	if wall < v * 6.5 and v > 25.0:                   # land ahead, and to which side
-		if fmod(hud.seen, 0.5) < 0.34:
-			Pix.text(c, mid, "<<  LAND AHEAD" if side < 0.0 else "LAND AHEAD  >>", Pix.RED, 1, 1)
+	if wall < INF and v > 25.0:                       # land ahead, and to which side: gold as long as there is time, then red
+		if wall > v * TURNS_IN or fmod(hud.seen, 0.5) < 0.34:
+			Pix.text(c, mid, "<<  LAND AHEAD" if side < 0.0 else "LAND AHEAD  >>", Pix.GOLD if wall > v * TURNS_IN else Pix.RED, 1, 1)
 	elif not up and g.player.rpm > 0.3 and v > 3.0:
 		var weak := g.player.rpm < 0.9 and v > 14.0 and v < 40.0
 		Pix.text(c, mid, "ALL ENGINES, OR IT STAYS IN THE WATER" if weak else "%d OF %d KM/H" % [int(v * 3.6), int(RISES * 3.6)], Pix.GOLD, 1, 1)
 	elif home and _home() and g.service <= 0.0:
 		Pix.text(c, mid, "STOP HERE, IN THE WATER" if absf(v) > 4.0 else ("ENGINES OFF" if g.player.lever > 0.12 and g.player.by_lever else ""), Pix.GREEN, 1, 1)
-	if hud.k < 0.35:                                  # over the panel: does anybody see him?
+	if hud.k < 0.35 and (g.veil.watched > 0 or not g.player.wheels and g.foes.any(func(f: Foe) -> bool: return f.side == 1 and f.alive() and f.position.distance_squared_to(at) < 1.6e7)):      # over the panel: does anybody see him?
 		var say := "UNSEEN"
 		var col := Pix.GREEN
 		if g.veil.watched > 0:
