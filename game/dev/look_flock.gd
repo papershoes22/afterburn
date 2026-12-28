@@ -1,7 +1,7 @@
 extends Node
 ## Pictures of the new planes that are only drawn so far (tools/flock.py): res://dev/look_flock.tscn -- --out DIR [--only puffin] [--look 1] [--day afternoon] [--w 1280 --h 800]
 
-const FLOCK: Array[String] = ["cormorant", "kite", "puffin", "petrel", "magpie", "swallow", "goshawk", "stork"]
+const FLOCK: Array[String] = ["cormorant", "kite", "puffin", "petrel", "magpie", "swallow", "goshawk", "stork", "owl", "x37b"]
 
 
 func _ready() -> void:
@@ -37,7 +37,7 @@ func _ready() -> void:
 			var mi := Models.make(who, 1.0, 1.0)
 			g.add_child(mi)
 			var low := who == "petrel"
-			mi.position = Vector3(2600, 6.5, 9200) if low else Vector3(2100, 620, 9300)
+			mi.position = Vector3(2600, 6.5, 9200) if low else (Vector3(2100, 620, 9300) if who != "x37b" else Vector3(2100, Trident.ORBIT, 9300))
 			mi.rotation = Vector3(0.0, 0.0, 0.0) if low else [Vector3(0.05, 0.0, 0.22), Vector3(0.03, 0.0, -0.15), Vector3(0.0, 0.0, 0.9), Vector3.ZERO][k] as Vector3
 			var r := mi.mesh.get_aabb().size.length() * 0.5
 			var dir := [Vector3(0.80, 0.34, -1.0), Vector3(-0.85, 0.42, 0.95), Vector3(0.30, -0.42, -1.0), Vector3(1.0, 0.05, -0.05)][k] as Vector3

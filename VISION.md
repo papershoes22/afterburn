@@ -82,6 +82,26 @@ The owner asked for one or two helicopters and the Osprey, one of them a Cobra w
 - They are made for what stands and drives on the ground. Against fighters their missiles do two thirds of what a fighter's do: a volley of eight had beaten the enemy's best pilot in two seconds.
 - What they can't do, the hangar says before the flight: SHEPHERD and supply runs by air, where the transports are faster than they are.
 
+### Ten more aircraft (decided, being built)
+
+Picked by the owner from finished models; all of them free from the start. Each is there for something nobody else can do, and pays for it somewhere.
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **CORMORANT**, propeller fighter | a torpedo that runs through the water by itself | half as fast as a jet |
+| **KITE**, dive bomber | dive nearly straight down; its siren sends gun crews into cover for some seconds | the slowest of the ten |
+| **SWALLOW**, acrobat | throw its nose round in flight and shoot backwards | every flip costs nearly all its speed |
+| **PETREL**, rides on the air above the water | below every radar, six missiles that each sink a destroyer | climb: hills are walls |
+| **STORK**, transport | paratroopers and crates: an island taken from the air, once its flak is silent | shoot |
+| **PUFFIN**, flying boat | land on the water and start again from there; depth charges | land in a storm |
+| **MAGPIE**, radar thief | blind launchers, turn missiles round that are already flying | hide: fighters find it at once |
+| **GOSHAWK**, drone leader | two drones that take orders | turn well by itself |
+| **OWL**, flying radar (AWACS) | see everything through fog and night, and send our fighters where they are needed | defend itself: only flares |
+| **X-37B**, the small shuttle | once round the world and home, without an engine for the landing | anything at all down here |
+
+- **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
+  it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.
+
 ### Ideas, not decided
 
 - A destroyed base belongs to whoever rebuilds it.
