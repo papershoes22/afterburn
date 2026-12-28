@@ -203,6 +203,7 @@ func tick(dt: float) -> void:
 	_pieces(dt)
 	_shots(dt)
 	_rockets(dt)
+	kit.always(dt)
 	strike.tick(dt)
 	town.tick(dt)
 	machines.tick(dt)
@@ -256,7 +257,11 @@ func _fly(dt: float) -> void:
 		return
 	if not seats.gunning():
 		_view_keys()
-	var s: Vector2 = pad.steer
+	var s: Vector2 = kit.stick(pad.steer)
+	if int(pad.trick) > 0:
+		used["trick"] = true
+		kit.trick(int(pad.trick) == 2)
+		pad.trick = 0
 	if s.length() > 0.5 or (Snd.aims() and (pad.aim as Vector2).length() + (pad.aim_mouse as Vector2).length() * 40.0 > 0.4):
 		used["steer"] = true
 	aim.tick(dt)
@@ -307,8 +312,9 @@ func _fly(dt: float) -> void:
 				say_feed("MISSILE DODGED", Pix.BLUE)
 	if xplane.held:                                   # still hanging under the bomber
 		xplane.carry(dt)
-	else:
+	elif not kit.flies(dt):
 		player.fly(dt)
+	kit.tick(dt)
 	if data.has("gusts") and not player.wheels:
 		_gusts(dt)
 	xplane.tick(dt)
@@ -322,8 +328,10 @@ func _fly(dt: float) -> void:
 		_tail_gunner(dt)
 	strike.hands(dt)
 	_refill(dt)
-	_touch(dt)
-	_ground_crew(dt)
+	if not kit.touch():
+		_touch(dt)
+	if state == "fly":
+		_ground_crew(dt)
 	if state != "fly":
 		return
 	if absf(player.drop_side) > 0.25:
@@ -610,7 +618,7 @@ func _gusts(dt: float) -> void:
 func _ground_crew(dt: float) -> void:
 	var p := player.position
 	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
-	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing
+	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing or kit.needs()
 	var off := player.lever > (0.12 if not player.rotor else 0.60) if player.by_lever else player.push > 0.0
 	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
 		service = 0.0 if not home else service
@@ -788,6 +796,9 @@ func _guns(dt: float) -> void:
 		jammed = false
 	if plane.has("rotors"):
 		hands.arms()
+		return
+	if pad.fire and not player.wheels and kit.trigger(dt):
+		used["gun"] = true
 		return
 	if pad.fire and plane.has("gunship"):
 		if gun_t <= 0.0:
@@ -1805,6 +1816,9 @@ func rig(which: String) -> Array:
 		return trident.rig()
 	if ship.aboard():
 		return ship.rig()
+	var its := kit.rig(which)
+	if not its.is_empty():
+		return its
 	match which:
 		"cockpit":
 			var b := player.pose()
@@ -1943,56 +1957,3 @@ func _camera(dt: float) -> void:
 	world.view(cam.fov, tall_px, cam.position)
 	_see_from_inside(inside())
 	mist = lerpf(mist, 1.0 if world.in_cloud(at + b * Vector3(0, 0, -6)) else 0.0, 1.0 - exp(-9.0 * dt))
-
-
-## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
-func _see_from_inside(on: bool) -> void:
-	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane() and not spy.on
-	var e: Vector3 = plane.eye
-	for m in player.mats:
-		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
-		m.set_shader_parameter("cut_size", plane.get("cut", Vector3(0.62, 1.25, 0.95)))
-		m.set_shader_parameter("shade", sun_here)
-		if m.next_pass:
-			(m.next_pass as ShaderMaterial).set_shader_parameter("cut", Vector4(0, 0, 0, 1.0 if on else 0.0))
-
-
-## How far the bomb sight's eyepiece is open: 0 = we are not looking through it.
-func scoped() -> float:
-	if state != "fly" or view != "sight" or player.wheels or strike.watching or seats.gunning():
-		return 0.0
-	return smoothstep(0.55, 1.0, view_t)
-
-
-## How far the cockpit has come up around us: 0 outside, 1 seated.
-func seated() -> float:
-	if state != "fly" or strike.watching or seats.gunning() or spy.on:
-		return 0.0
-	var k := smoothstep(0.55, 1.0, view_t)
-	if view == "cockpit":
-		return k
-	return 1.0 - smoothstep(0.0, 0.35, view_t) if view_was == "cockpit" else 0.0
-
-
-## (Counted from the seat: in a long plane that is far from its middle.)
-func inside() -> bool:
-	return state == "fly" and cam.position.distance_to(player.position + player.pose() * (plane.eye as Vector3) * float(plane.size)) < 7.0
-
-
-func _shadow() -> void:
-	shade.visible = player.visible and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
-	if not shade.visible:
-		return
-	var s := world.sun()
-	var p := player.position
-	var y := World.floor_y(p.x, p.z)
-	for i in 3:
-		var at := p - s * (p.y - y) / maxf(s.y, 0.55)
-		y = World.floor_y(at.x, at.z)
-	shade.global_transform = player.body.global_transform
-	for q: Array in shade_parts:
-		(q[0] as Node3D).transform = (q[1] as Node3D).transform
-	var wet := y <= 0.05
-	(shade.material_override as ShaderMaterial).set_shader_parameter("ground", y + (0.8 if wet else 3.0))
-	var dark := Vector3(0.04, 0.16, 0.42) if wet else Vector3(0.10, 0.24, 0.10)
-	(shade.material_override as ShaderMaterial).set_shader_parameter("ink", dark * (0.45 if world.day == "night" else 1.0))

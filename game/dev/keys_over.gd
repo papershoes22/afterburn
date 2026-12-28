@@ -1,4 +1,4 @@
-extends "res://dev/keys_rotors.gd"
+extends "res://dev/keys_flock.gd"
 ## The part of the control test (keys.gd) about changing over: from one way of flying, one view, one seat or one page to another. What was held, or
 ## remembered, from before must not go on working afterwards. (Every check here stood for a real fault once: 12-27.)
 

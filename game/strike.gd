@@ -83,7 +83,7 @@ func hands(dt: float) -> void:
 	if is_on and not ready_was and g.view == "sight":
 		Snd.play("locked", -11.0)
 	ready_was = is_on
-	if not g.pad.release or gap_t > 0.0:
+	if not g.pad.release or gap_t > 0.0 or g.pad.rocket and g.kit.release():
 		return
 	if int(g.load_now.get(g.kind, 0)) <= 0:
 		if g.pad.rocket and g.bombs > 0:               # that kind is used up: take the next one that is left
@@ -113,6 +113,7 @@ func hands(dt: float) -> void:
 	b.basis = g.player.att
 	b.set_meta("tally", {"hit": false})
 	drops.append(b)
+	g.kit.dropped(b)
 	dart_last = false
 	Snd.play("release", -2.0, randf_range(0.95, 1.05) * (0.7 if g.kind == "giant" else 1.0))
 	if not g.used.has("bombcam"):

@@ -88,9 +88,9 @@ func _count(dt: float) -> void:
 
 ## Does he see the player from where he is? reach: how far he would see an ordinary plane.
 func sees(f: Foe, reach := EYES) -> bool:
-	if not hides() and not dim():
+	if not hides() and not dim() and g.kit.seen(f) >= 1.0:
 		return true
-	if f.position.distance_to(g.player.position) < maxf(reach * share(), CLOSE):
+	if f.position.distance_to(g.player.position) < maxf(reach * share() * g.kit.seen(f), CLOSE):
 		f.knows = KNOWS
 	return f.knows > 0.0
 

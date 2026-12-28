@@ -870,6 +870,8 @@ func _hangar(w: float, h: float) -> void:
 		Pix.text(self, Vector2(bx0, y), "1. LAUNCH, KEEP THE NOSE STEADY", Pix.GOLD)
 		Pix.text(self, Vector2(bx0, y + 12.0), "2. DROP THE SIDE BOOSTERS", Pix.GOLD)
 		Pix.text(self, Vector2(bx0, y + 24.0), "3. LAND THE RIGHT ONE", Pix.GOLD)
+	elif p.has("card"):                              # (what only this one can do, in one line: planes.gd)
+		Pix.text(self, Vector2(bx0, y + 94.0), p.card, Pix.GREEN)
 	elif p.has("stealth"):
 		Pix.text(self, Vector2(bx0, y + 94.0), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
 	elif p.has("crew"):

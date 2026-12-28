@@ -595,6 +595,7 @@ func sounds(dt: float) -> void:
 		g.xplane.sounds()
 	if g.trident.has():
 		g.trident.sounds()
+	g.kit.sounds(dt)
 	Snd.loop("wind", -30.0 + rush * 14.0 + g.mist * 12.0 + (8.0 if g.state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
 	var falling_one: bool = g.strike.watching and g.strike.eye != null and g.strike.eye.fuse < 0.0
 	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(g.strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)
@@ -661,6 +662,14 @@ func show_drogue(dt: float) -> void:
 ## A new control gets one line the first time it would help. told: what this player has read before (saved with the options).
 func teach() -> void:
 	var p := g.player
+	if g.hint_t <= 0.0 and not p.wheels and not g.landing and not g.strike.watching and not g.spy.on:
+		for q: Array in g.kit.tips():
+			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]):
+				Snd.opt.told[q[0]] = true
+				g.used.erase(q[0])
+				g.hint = q[0]
+				g.hint_t = 9.0
+				return
 	if p.rotor and not p.wheels and g.hint_t <= 0.0 and not g.landing and not g.strike.watching and not g.spy.on:
 		var tips := [["blades", 3.0], ["podfire", 12.0], ["crew", 22.0], ["steady", 34.0]]
 		if Snd.both():

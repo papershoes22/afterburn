@@ -362,6 +362,7 @@ func _front() -> void:
 			_glide(c, h)
 		if k < 0.35:
 			_plain(c, w, h)
+		g.kit.draw(c, w, h)
 		if g.aim.on() and not g.player.wheels:
 			_aim_circle(c)
 			if k < 0.35 and g.player.rotor == null:   # from outside: where it is really going (the nose says only where the gun points)
@@ -1828,6 +1829,9 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"view": ("%s: COCKPIT, OVERHEAD OR CHASE VIEW" if not g.big_plane() else "%s: BOMB SIGHT, COCKPIT, OVERHEAD OR CHASE VIEW") % Main.key("view"),
 		"roll": ("%s: BARREL ROLL.  THROWS OFF GUNS AND MISSILES" if not g.plane.has("flares") else "%s: FLARES.  THEY FOOL MISSILES") % Main.key("roll"),
 	}.get(g.hint, "")
+	for q: Array in g.kit.tips():
+		if q[0] == g.hint:
+			t = q[2]
 	if t == "" or g.ship.aboard() and g.hint != "shipcard" and not g.ship.sea.card.is_empty():
 		return
 	var y := (h - 62.0 if (not g.aim.on() or g.player.wheels) and g.player.rotor == null else h - 22.0) if k < 0.35 else h - 89.0

@@ -80,6 +80,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   Trigger = rockets, release button = missile, next weapon = a word to the gunners (`Hands.arms`).
 - Their models: `tools/rotors.py`, alone with `-- rotors`, in `data/rotors.bin.gz` with `rotors_moves.json` and `rotors_cabins.json`. A rotor is a hub, blades (seen when it
   turns slowly) and a `disc` (`rotor.gdshader`: what is left of the blades at full speed).
+- `kit.gd` (`game.kit`) = what only one plane can do. Ten planes have a file of their own for it, `kit_NAME.gd` (found by the plane's id), every other plane has the empty one. The game asks it at fixed
+  places (`flies`, `tick`, `always`, `trigger`, `release`, `touch`, `rig`, `draw`, `tips`, `seen` ...) and knows no plane by name. The trick = the seat button (L3, N), tapped or held; `card` in
+  `planes.gd` = its one line in the hangar. Their checks: `dev/flock_NAME.gd`, run by `--part flock` (`--only NAME`). Their models: `tools/flock.py`, alone with `-- flock`, in `data/flock.bin.gz` with
+  `flock_moves.json` and `flock_cabins.json`.
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
   `data/moves.json` with their hinges. `Craft.dress_plane` puts them together, `_show_surfaces` turns them.
