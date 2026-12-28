@@ -101,7 +101,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   the small picture. `Craft` flies by the numbers it writes (`area`, `ail_k`, `tail_k`, `fin_k`, `eng_k`: `_with_what_is_left`, `_torn`, `more_lift`). No plane has a model for it: the shaders leave
   out what is missing (`wound.gdshaderinc`, in the model's own metres; `inside.gdshader` = the hollow behind it), and `Wounds.dress` tells any plane's materials. `rip` = an enemy loses a wing.
   Where to cut comes from the moving parts (`moves.json`): a new plane needs nothing, but look at it: `look_wounds.tscn -- --list` = what each can lose, `--fly` = does each still fly in every way of
-  steering, `--out DIR --three` = pictures. Checks: `--part wounds` (`dev/keys_wounds.gd`).
+  steering, `--out DIR --three` = pictures. Checks: `--part wounds` (`dev/keys_wounds.gd`); `--step hitch` = does the picture stand still when the first piece comes off (55 ms on a Deck, until
+  `Wounds.warm_up` drew that shader once at the start of a flight: whatever has a shader of its own and turns up in the middle of a fight needs that).
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
   `STRIKES` on they are THE WAR (all open from the start), the last one (`FREE`) is free fire. `only` = the planes a sortie can be flown with.

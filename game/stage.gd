@@ -226,6 +226,7 @@ func _ready() -> void:
 	ship = Flagship.new(self)
 	add_child(ship)
 	player = _new_jet()
+	Wounds.warm_up(self as Game)
 	aim.reset()
 	sun_cam = SunCam.new(self)
 	add_child(sun_cam)

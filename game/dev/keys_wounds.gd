@@ -304,3 +304,33 @@ func _spared() -> void:
 		if Planes.SHOW.has(id):
 			await _take(id)
 			k.check("%s: no parts, only its hull" % id, not g.wounds.on and not g.wounds.hurt())
+
+
+## Not part of the test, only by --step hitch: does the picture stand still when a piece comes off for the first time? The longest wait between two pictures, before and in the twelve after each thing.
+## Start it with empty caches (its own data folder and MESA_SHADER_CACHE_DIR), or an earlier run has made everything ready.
+func _hitch() -> void:
+	Snd.opt.steer = 0
+	await _take()
+	await _longest(240)
+	var line := "AB HITCH as usual %.1f ms" % await _longest(180)
+	var f: Foe = g.spawn("viper", p.position + p.ahead() * 260.0 + Vector3.UP * 10.0, p.ahead())
+	line += ", an enemy comes %.1f" % await _longest(12)
+	await _longest(40)
+	Wounds.rip(g, f, true)
+	line += ", its wing tip goes %.1f" % await _longest(12)
+	for n: String in ["tip_l", "stab_l", "fin", "fin_l", "eng", "eng_l", "wing_r"]:
+		if g.wounds.parts.has(n):
+			g.wounds.lose(n)
+			line += ", mine: %s %.1f" % [n, await _longest(12)]
+	print(line)
+
+
+func _longest(frames: int) -> float:
+	var most := 0
+	var was := Time.get_ticks_usec()
+	for i in frames:
+		await k.m.get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		most = maxi(most, now - was)
+		was = now
+	return most / 1000.0

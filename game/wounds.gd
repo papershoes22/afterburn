@@ -13,6 +13,7 @@ const TIP_LIFT := 0.16            # so much of one wing's lift goes with it
 const WING_LIFT := 0.40
 const STUMP_S := 7.0              # so long it smokes where something is missing
 const CLIP_S := 0.45              # after a brush with a tree or a roof nobody asks for so long whether the stump touches it, too
+const INSIDE := preload("res://inside.gdshader")
 const NAMES := {"tip": "WING TIP", "wing": "HALF THE WING", "ail": "AILERON", "stab": "HALF THE TAIL", "fin": "FIN", "eng": "ENGINE"}
 
 var g: Game
@@ -303,6 +304,22 @@ func _show() -> void:
 		dress([sm], _cuts(), false)
 
 
+## The hollow of a wing drawn once while the flight begins, where nobody sees it: else the picture stands still when the first piece comes off, because the graphics chip has never had that shader.
+static func warm_up(game: Game) -> void:
+	var speck := MeshInstance3D.new()
+	speck.mesh = Models.mesh("viper")
+	var m := ShaderMaterial.new()
+	m.shader = INSIDE       # (nothing is missing on it, so it leaves out every point)
+	speck.material_override = m
+	speck.layers = 1 | SunCam.LAYER
+	speck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	speck.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	game.add_child(speck)
+	game.get_tree().create_timer(0.6).timeout.connect(speck.queue_free)
+	if Snd.me:
+		Snd.me._stream("rip")
+
+
 ## Tells these materials what is missing, and hangs the hollow of the wing on them.
 static func dress(mats: Array, cuts: Dictionary, hollow := true) -> void:
 	var torn: bool = (cuts.lost_w as Vector4).w > 0.5
@@ -320,7 +337,7 @@ static func dress(mats: Array, cuts: Dictionary, hollow := true) -> void:
 		var has: bool = end.shader.resource_path.ends_with("inside.gdshader")
 		if torn and not has and end.next_pass == null:
 			var i := ShaderMaterial.new()
-			i.shader = preload("res://inside.gdshader")
+			i.shader = INSIDE
 			end.next_pass = i
 		var last_one := end.next_pass as ShaderMaterial if not has else end
 		if last_one:
