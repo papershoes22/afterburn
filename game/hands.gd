@@ -603,7 +603,7 @@ func sounds(dt: float) -> void:
 	Snd.loop("warn", -13.0 if g.rockets_at_me() > 0 and g.state == "fly" else -60.0, 1.0)
 	Snd.loop("pull", -13.0 if g.pull_up and g.state == "fly" and not g.player.wheels else -60.0, 1.0)
 	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, g.player.gee) if g.state == "fly" and g.player.gee > 5.0 else -60.0, 1.0)
-	Snd.loop("tyres", -30.0 + 18.0 * clampf(g.player.speed / 80.0, 0.0, 1.0) if g.player.wheels and g.player.speed > 2.0 else -60.0, 0.6 + g.player.speed / 130.0)
+	Snd.loop("tyres", -30.0 + 18.0 * clampf(g.player.speed / 80.0, 0.0, 1.0) if g.player.wheels and g.player.speed > 2.0 and not g.kit.afloat() else -60.0, 0.6 + g.player.speed / 130.0)
 	Snd.loop("alarm", -19.0 if g.state == "fly" and g.hull < g.plane.hull * 0.25 else -60.0, 1.0)
 	Snd.loop("seek", -26.0 if g.state == "fly" and g.choice.ready and g.lock < 1.0 else -60.0, 1.0)
 	# spray when we skim the sea

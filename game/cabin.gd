@@ -242,7 +242,7 @@ func _map(c: Control) -> void:
 
 
 func _state(c: Control) -> void:
-	_back(c, Bomb.KINDS[g.kind].one if g.arm == "bomb" else "MISSILES")
+	_back(c, Bomb.KINDS[g.kind].one if g.arm == "bomb" else g.kit.first_arm())
 	var share: float = g.hull / float(g.plane.hull)
 	var col := Color(0.18, 0.78, 0.42) if share > 0.6 else (Pix.GOLD if share > 0.3 else Pix.RED)
 	# our own shape from above

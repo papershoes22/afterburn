@@ -39,6 +39,8 @@ static func give(w: Isles, o: Dictionary) -> void:
 		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
+	if from >= 0 and not w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"]:
+		data["ruined"] = w.d.isles[from].site         # (a runway in pieces, nearer than home: not every plane minds)
 	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
 	data.isle["tarmac"] = int(q.tarmac)
 	_sky(w, i, plan, o)

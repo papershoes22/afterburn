@@ -6,6 +6,10 @@ class_name Planes
 ## wheels: the same for the wheels, vne: for the whole plane (full real). lag: how slowly the engine follows the throttle. burner: has an
 ## afterburner. para: has a brake parachute. swings: its wings sweep back. jump: its nozzles turn down.
 ## stealth, stick, special, burn_s, sight, rotors, crew: see there. punch: what one of its missiles does, if that is more than usual (against armor, too).
+## sag: what lift costs it (16 = a jet), off_at: rolling so fast its nose comes up (m/s), firm_at: with so
+## much air under it the tail holds it firmly (Pa; a jet 3,000 = 250 km/h: whatever should fly slower than that needs less), card: the one line in the hangar about what only this one can do.
+## slow: what simple steering slows down to with the brake held, lands: ... and with the wheels out, without the brake and with it (m/s).
+## fish: where its torpedo hangs (fish_kit.gd). boat: its hull floats (kit_puffin.gd).
 ## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
@@ -246,9 +250,9 @@ const LIST := [
 		"id": "cormorant", "name": "CORMORANT", "role": "PROPELLER FIGHTER", "size": 1.6, "hull": 120.0, "rack": 0, "reload": 9.0,
 		"text": "A round engine as wide as a door, bent wings, six guns, and a torpedo for ships.",
 		"gmax": 9.5, "corner": 92.0, "mil": 9.5, "burn": 9.5, "top": 192.0, "ram": -0.55, "pk": 3.0, "roll": 2.7, "cruise": 140.0,
-		"gun": {"gap": 0.036, "dmg": 3.8, "heat": 0.0088}, "flames": [], "wide": 0.3,
-		"tips": Vector3(7.4, 0.30, -0.65), "eye": Vector3(0, 1.36, -0.55), "nose": 6.3, "tail": 7.0, "leg": 2.9, "legs": [Vector3(0, -0.5, 5.4), Vector3(2.7, -1.2, -1.6)], "load": {"iron": 2, "fire": 1}, "blast": 220.0,
-		"flaps": [420, 340, 280], "wheels": 330, "vne": 860, "lag": 1.3, "para": false, "burner": false, "props": true,
+		"gun": {"gap": 0.036, "dmg": 4.6, "heat": 0.0088}, "flames": [], "wide": 0.3, "sag": 9.0, "off_at": 22.0, "firm_at": 1150.0, "fish": Vector3(0, -1.42, -1.2), "card": "TORPEDO: LOW AND SLOW",
+		"tips": Vector3(7.4, 0.30, -0.65), "eye": Vector3(0, 1.36, -0.55), "nose": 6.3, "tail": 7.0, "leg": 2.9, "legs": [Vector3(0, -0.5, 5.4), Vector3(2.7, -1.2, -1.6)], "load": {"fish": 1, "iron": 2, "fire": 1}, "blast": 220.0,
+		"flaps": [420, 340, 280], "slow": 60.0, "lands": Vector2(54.0, 44.0), "wheels": 330, "vne": 860, "lag": 1.3, "para": false, "burner": false, "props": true,
 	},
 	{
 		"id": "kite", "name": "KITE", "role": "DIVE BOMBER", "size": 1.6, "hull": 110.0, "rack": 0, "reload": 9.0,
@@ -286,9 +290,9 @@ const LIST := [
 		"id": "puffin", "name": "PUFFIN", "role": "FLYING BOAT", "size": 1.6, "hull": 260.0, "rack": 0, "reload": 9.0,
 		"text": "Lands on the water and starts again from there. Torpedoes and depth charges.",
 		"gmax": 3.4, "corner": 72.0, "mil": 7.4, "burn": 7.4, "top": 133.0, "ram": -0.55, "pk": 3.0, "roll": 1.2, "cruise": 98.0,
-		"gun": {"gap": 0.075, "dmg": 4.2, "heat": 0.0110}, "flames": [], "wide": 0.3,
-		"tips": Vector3(10.4, 3.0, -0.2), "eye": Vector3(0, 1.56, -4.7), "nose": 8.9, "tail": 10.8, "leg": 2.2, "legs": [Vector3(0, -0.9, -5.6), Vector3(1.3, -0.8, 0.6)], "load": {"iron": 6}, "blast": 260.0,
-		"flaps": [0, 300, 240], "wheels": 300, "vne": 560, "lag": 1.2, "para": false, "burner": false, "flares": true, "props": true, "cut": Vector3(1.0, 2.0, 1.5), "boat": true,
+		"gun": {"gap": 0.075, "dmg": 4.2, "heat": 0.0110}, "flames": [], "wide": 0.3, "sag": 12.0, "off_at": 24.0, "firm_at": 1500.0, "fish": Vector3(4.3, 2.12, -0.5), "fish_size": 0.72, "card": "OR 8 DEPTH CHARGES",
+		"tips": Vector3(10.4, 3.0, -0.2), "eye": Vector3(0, 1.56, -4.7), "nose": 8.9, "tail": 10.8, "leg": 2.2, "legs": [Vector3(0, -0.9, -5.6), Vector3(1.3, -0.8, 0.6)], "load": {"fish": 2}, "blast": 260.0,
+		"flaps": [0, 300, 240], "slow": 52.0, "lands": Vector2(58.0, 48.0), "wheels": 300, "vne": 560, "lag": 1.2, "para": false, "burner": false, "flares": true, "props": true, "cut": Vector3(1.0, 2.0, 1.5), "boat": true,
 	},
 	{
 		"id": "magpie", "name": "MAGPIE", "role": "RADAR THIEF", "size": 1.6, "hull": 110.0, "rack": 4, "reload": 7.5,
