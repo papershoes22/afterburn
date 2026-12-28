@@ -257,7 +257,7 @@ func _down() -> void:
 		k.lean("up", true)
 		await k.wait(1.4)
 		k.lean("up", false)
-		k.check("up lifts the nose and the dot (%.1f km, %.0f degrees)" % [s.dev, s.nose], s.dev > 0.6 and s.nose > s.NOSE + 4.0)
+		k.check("up lifts the nose and the dot (%.1f km, %.0f degrees)" % [s.dev, s.tilt], s.dev > 0.6 and s.tilt > s.NOSE + 4.0)
 		if way == 1:
 			await k.shot("coming_down")
 			Snd.deaf = false

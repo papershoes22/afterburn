@@ -92,7 +92,7 @@ var to_go := 0.0                  # km to where the glider takes over
 var beside := 0.0                 # km to the side of the straight way
 var dev := 0.0                    # km higher (or lower) than it should be
 var ask := Vector2.ZERO           # what the ring asks for: lean (degrees), dev
-var nose := NOSE
+var tilt := NOSE
 var lean := 0.0
 var course := 0.0                 # radians off the straight way: to the right
 var way := 1.0
@@ -746,7 +746,7 @@ func _start_down(by: float) -> void:
 	beside = 0.0
 	dev = 0.0
 	ask = Vector2.ZERO
-	nose = NOSE
+	tilt = NOSE
 	lean = 0.0
 	course = 0.0
 	way = [-1.0, 1.0].pick_random()
@@ -772,7 +772,7 @@ func _down(dt: float) -> void:
 	else:
 		lean += clampf(s.x * 66.0 - lean, -48.0 * dt, 48.0 * dt)
 	var level := lerpf(NOSE_END, NOSE, smoothstep(700.0, 2600.0, v))
-	nose = lerpf(nose, level + s.y * 12.0, 1.0 - exp(-3.0 * dt))
+	tilt = lerpf(tilt, level + s.y * 12.0, 1.0 - exp(-3.0 * dt))
 	var gust := 0.25 * sin(t * 0.7) + 0.20 * sin(t * 1.3 + 1.0)
 	var pulls := (ask.y - dev) * 0.25 if easy else (-dev * 0.03 if not Snd.full() else dev * 0.04)
 	var falls := 1.0 - cos(deg_to_rad(lean))
@@ -881,7 +881,7 @@ func _lay_it(slow: float) -> void:
 	p.rates = Vector3.ZERO
 	p.lit = 0
 	var on := Vector3(cos(course), 0, sin(course))
-	var b := Basis.looking_at(on, Vector3.UP) * Basis(Vector3.BACK, -deg_to_rad(lean)) * Basis(Vector3.RIGHT, deg_to_rad(nose))
+	var b := Basis.looking_at(on, Vector3.UP) * Basis(Vector3.BACK, -deg_to_rad(lean)) * Basis(Vector3.RIGHT, deg_to_rad(tilt))
 	p.att = b.orthonormalized()
 
 
@@ -904,7 +904,7 @@ func _start_glide(afresh: bool) -> void:
 		dev = 0.0
 		beside = 0.0
 		course = 0.0
-		nose = NOSE_END
+		tilt = NOSE_END
 		lean = 0.0
 		g.cut = 1.0
 		t = 99.0                                      # (the thin air is long behind it)

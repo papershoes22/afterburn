@@ -141,7 +141,7 @@ func meant(wide: float, far: float, not_this: Foe = null) -> Foe:
 
 
 ## Can small guns do anything to that one?
-static func soft(f: Foe) -> bool:
+static func hurtable(f: Foe) -> bool:
 	return not f.kind in Foe.GROUND or f.type != "spot" and float(f.t.get("armor", 1.0)) >= 0.5 and not f.t.has("flat") and not f.type in Foe.BUILDINGS
 
 

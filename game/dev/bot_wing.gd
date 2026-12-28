@@ -55,7 +55,7 @@ func _leads(g: Game, k: Flight) -> void:
 		_order(g, 2, "draw", 6.0)
 	elif not k.hunts and k.draw_t <= 0.0:
 		var f := k.meant(10.0, 4000.0)
-		if f and Flight.soft(f):
+		if f and Flight.hurtable(f):
 			_order(g, 1, "attack", 7.0)
 
 

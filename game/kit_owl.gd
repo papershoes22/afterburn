@@ -74,7 +74,7 @@ func _send() -> void:
 	if f == null:
 		say("POINT AT SOMEBODY, OR PICK HIM: %s" % Main.key("next"), Pix.DIM, "empty")
 		return
-	var hard := not soft(f) or f.kind in Foe.GROUND and f.hp > 160.0      # (a gun is no use against that)
+	var hard := not hurtable(f) or f.kind in Foe.GROUND and f.hp > 160.0      # (a gun is no use against that)
 	var best := -1
 	var far := INF
 	var free := 0

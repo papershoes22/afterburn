@@ -70,7 +70,7 @@ func trick(held: bool) -> void:
 	if f == null:
 		_back()
 		return
-	if not soft(f):
+	if not hurtable(f):
 		say("%s: THEIR GUNS ARE TOO SMALL" % f.t.title, Pix.DIM, "empty")
 		return
 	var fell := _let_go()
