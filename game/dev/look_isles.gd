@@ -40,8 +40,45 @@ func _is(what: String, ok: bool) -> void:
 		print("ISLES WRONG: ", what)
 
 
+## OWL (kit_owl.gd) finds out where they come next, and there they come; from a save as well, and one from before knows nothing of it.
+func _owl_proofs() -> void:
+	var known := 0
+	var kept := 0
+	var in_time := 0
+	for n in 200:
+		var w := Isles.fresh(1, 5000 + n)
+		for i in w.beside(0):
+			w.d.isles[i].own = Isles.OURS
+			break
+		var says := w.after({"at": 0, "plan": "wait"}, {"owl": true})
+		if int(w.d.raid) >= 0:
+			_is("an attack that has just been planned is known two days before", w.hit() == int(w.d.raid) and int(w.d.seen_to) == int(w.d.day))
+			continue
+		var there := w.next_hit()
+		known += int(there >= 0 and says.any(func(l: Array) -> bool: return (l[0] as String).begins_with("OWL")))
+		var again: Isles = Isles.from_save(JSON.parse_string(JSON.stringify(w.d)))
+		_is("what OWL has seen is in the save", again != null and again.next_hit() == there and again.next_in() == w.next_in())
+		var day := int(w.d.day) + w.next_in() - 2
+		var ships := w.next_force()
+		var dark: bool = w.d.next_dark
+		for k in 12:
+			if int(w.d.raid) >= 0:
+				break
+			w.after({"at": 0, "plan": "wait"}, {})
+		kept += int(int(w.d.raid) == there and bool(w.d.dark) == dark and int(w.d.next) == -1)
+		in_time += int(int(w.d.day) == day and absi(int(w.d.force) - ships) <= 1)      # (one ship more, if they get a satellite meanwhile)
+	print("ISLES OWL: knows the next attack in %d wars, %d came where and when in the day it said, %d on that day and with so many ships" % [known, kept, in_time])
+	_is("OWL knows where they come next (%d of %d came there, %d on the day)" % [kept, known, in_time], known > 100 and kept == known and in_time == known)
+	var old: Dictionary = JSON.parse_string(JSON.stringify(Isles.fresh(1, 77).d))
+	for k: String in ["seen_to", "next", "next_dark"]:
+		old.erase(k)
+	var mended: Isles = Isles.from_save(old)
+	_is("a war from before OWL goes on", mended != null and mended.next_hit() == -1 and int(mended.d.seen_to) == 0 and mended.d.next_dark == false)
+
+
 ## What once was wrong, and must not be again.
 func _proofs() -> void:
+	_owl_proofs()
 	var w := Isles.fresh(1, 1000)
 	for q: Dictionary in w.d.isles:
 		q.own = Isles.OURS

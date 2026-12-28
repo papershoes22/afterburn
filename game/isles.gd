@@ -62,7 +62,8 @@ func _init(from := {}) -> void:
 static func fresh(no: int, luck: int) -> Isles:
 	var r := RandomNumberGenerator.new()
 	r.seed = luck
-	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "bombers": -1, "dark": false, "pad": 1, "auto": true, "auto_routes": true, "auk": 1.0, "big": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0})
+	var w := Isles.new({"no": no, "seed": luck, "day": 1, "anger": 0.0, "raid": -1, "raid_in": 0, "knows": true, "force": 0, "sky_ours": 0, "sky_theirs": 0, "ran": 0, "ran_from": -1, "bombers": -1, "dark": false, "pad": 1, "auto": true, "auto_routes": true, "auk": 1.0, "big": true, "isles": [], "links": [], "over": "", "flown": 0, "taken": 0, "lost": 0, "held": 0,
+		"seen_to": 0, "next": -1, "next_dark": false})
 	var others := NAMES.keys()
 	others.erase(HOME)
 	for n in 4000:
@@ -125,7 +126,7 @@ static func _number(v: Variant) -> bool:
 ## What a war from 1.4 lacks. False: what is there makes no sense.
 func _mend() -> bool:
 	var old: bool = not d.has("auto")
-	for k: String in ["raid_in", "sky_ours", "sky_theirs", "ran", "ran_from"]:
+	for k: String in ["raid_in", "sky_ours", "sky_theirs", "ran", "ran_from", "seen_to"]:
 		if not _number(d.get(k)):
 			d[k] = 0
 	if not _number(d.get("pad")):
@@ -140,6 +141,10 @@ func _mend() -> bool:
 		d["bombers"] = -1
 	if not d.get("dark") is bool:
 		d["dark"] = false
+	if not _number(d.get("next")) or int(d.next) >= MANY:      # (before 1.9 nobody could look that far)
+		d["next"] = -1
+	if not d.get("next_dark") is bool:
+		d["next_dark"] = false
 	if old and int(d.raid) >= 0:
 		d.raid_in = 1
 	for q: Dictionary in d.isles:
@@ -334,9 +339,25 @@ func cut_off(i: int) -> bool:
 	return count(int(d.isles[i].own)) > 1
 
 
-## Where they are coming, as far as we know: a day before, with a satellite two days before. -1: we know of nothing.
+## Where they are coming, as far as we know: a day before, with a satellite, or on a day after OWL has flown, two days before. -1: we know of nothing.
 func hit() -> int:
-	return int(d.raid) if int(d.raid) >= 0 and (int(d.raid_in) <= 1 or int(d.sky_ours) > 0) else -1
+	return int(d.raid) if int(d.raid) >= 0 and (int(d.raid_in) <= 1 or int(d.sky_ours) > 0 or int(d.seen_to) >= int(d.day)) else -1
+
+
+## Where they come after that, if OWL has found it out (_look_far) and it still lies at the front. -1: nobody knows.
+func next_hit() -> int:
+	var i := int(d.next)
+	return i if i >= 0 and int(d.raid) < 0 and ours(i) and front(i) and count(THEIRS) > 0 else -1
+
+
+## ... in so many days, counted like raid_in, as things stand now: a factory more or less changes it.
+func next_in() -> int:
+	return maxi(ceili((1.0 - float(d.anger)) / _angers()), 1) + 2
+
+
+## ... and with so many ships.
+func next_force() -> int:
+	return _ships_on(int(d.day) + next_in() - 2)
 
 
 ## So many days until something broken here (its runway: "strip", its field or factory: "fit") is ready again.
@@ -421,9 +442,16 @@ func support(i: int) -> Array:
 ## it went, from beach.gd (nothing for "wait"):
 ##   won; ships: how many of ours are ashore; planes: how many cargo planes came through; guns: the share of its flak and launchers that is
 ##   gone; works: the factory is gone; cut: its runway is gone; site: its oil field or launch site is damaged; posts: which of our defenses are gone
-##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands).
+##   (their numbers in the island's list); up: the rocket's upper stage is in orbit (won = the booster stands); owl: it was flown with OWL, the flying radar.
 ## Returns what to tell the player, one line for each thing: [text, "good" / "bad" / "plain"].
 func after(order: Dictionary, res: Dictionary) -> Array:
+	var says := _after(order, res)
+	if res.get("owl", false) and order.plan != "drill":
+		_look_far(says)
+	return says
+
+
+func _after(order: Dictionary, res: Dictionary) -> Array:
 	var says := []
 	var i := int(order.at)
 	var q: Dictionary = d.isles[i]
@@ -663,7 +691,7 @@ func _night(says: Array) -> void:
 		d.raid = -1
 		return
 	_bombers_get_ready(says)
-	d.anger = float(d.anger) + (0.18 + 0.12 * factories(THEIRS) + 0.02 * (int(d.no) - 1)) * (1.0 if count(OURS) > 1 else 0.6)      # (with their back to the wall a player gets some air)
+	d.anger = float(d.anger) + _angers()
 	if float(d.anger) >= 1.0 and int(d.raid) < 0:
 		_gather(r, says)
 
@@ -692,9 +720,53 @@ func _dig_in(i: int, says: Array) -> void:
 		q.guns = minf(guns + 0.02 + 0.01 * factories(THEIRS), most)
 
 
-## They get ships together for one of our islands beside theirs, the weaker the likelier. They need two days for it; we hear of it a day before, or
-## at once if our satellite is up.
+## So much nearer a night brings their next attack.
+func _angers() -> float:
+	return (0.18 + 0.12 * factories(THEIRS) + 0.02 * (int(d.no) - 1)) * (1.0 if count(OURS) > 1 else 0.6)      # (with their back to the wall a player gets some air)
+
+
+## So many ships they have for an attack on that day.
+func _ships_on(day: int) -> int:
+	return clampi(3 + int(day / 6.0) + (int(d.no) - 1) + int(int(d.sky_theirs) > 0), 3, 6) - int(not d.big)      # (with their satellite they know how many it takes)
+
+
+## OWL was up there: it has seen where they get ready for their next attack, and whether they mean to come at night. From then on that is settled.
+func _look_far(says: Array) -> void:
+	if over():
+		return
+	d["seen_to"] = int(d.day)
+	if hit() >= 0:
+		if int(d.raid_in) > 1 and int(d.sky_ours) <= 0:      # (the satellite has said so itself)
+			says.append(["OWL SEES SHIPS: THEY COME FOR %s IN TWO DAYS" % title(hit()), "bad"])
+		return
+	if next_hit() < 0:
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([int(d.seed), int(d.day), "owl"])
+		d["next"] = _where(r)
+		d["next_dark"] = r.randf() < DARK
+	if next_hit() >= 0:
+		says.append(["OWL: NEXT THEY COME FOR %s, IN %d DAYS" % [title(next_hit()), next_in()], "plain"])
+
+
+## They get ships together for one of our islands beside theirs. They need two days for it; we hear of it a day before, or at once if our satellite is up.
 func _gather(r: RandomNumberGenerator, says: Array) -> void:
+	var settled := next_hit()
+	var i := settled if settled >= 0 else _where(r)
+	if i < 0:
+		return
+	d.anger = float(d.anger) - 1.0
+	d.raid = i
+	d.raid_in = 2
+	d["dark"] = bool(d.next_dark) if settled >= 0 else r.randf() < DARK
+	d["next"] = -1
+	d.knows = int(d.sky_theirs) > 0 or r.randf() < 0.5
+	d.force = _ships_on(int(d.day))
+	if int(d.sky_ours) > 0:
+		says.append(["OUR SATELLITE SEES SHIPS: THEY COME FOR %s IN TWO DAYS" % title(i), "bad"])
+
+
+## One of our islands beside theirs, the weaker the likelier. -1: there is none.
+func _where(r: RandomNumberGenerator) -> int:
 	var can := []
 	var sum := 0.0
 	for i in d.isles.size():
@@ -702,18 +774,9 @@ func _gather(r: RandomNumberGenerator, says: Array) -> void:
 			sum += 1.25 - float(d.isles[i].guns)
 			can.append([i, sum])
 	if can.is_empty():
-		return
+		return -1
 	var at := r.randf() * sum
-	var i: int = can.back()[0]
 	for c: Array in can:
 		if at <= float(c[1]):
-			i = c[0]
-			break
-	d.anger = float(d.anger) - 1.0
-	d.raid = i
-	d.raid_in = 2
-	d["dark"] = r.randf() < DARK
-	d.knows = int(d.sky_theirs) > 0 or r.randf() < 0.5
-	d.force = clampi(3 + int(int(d.day) / 6.0) + (int(d.no) - 1) + int(int(d.sky_theirs) > 0), 3, 6) - int(not d.big)      # (with their satellite they know how many it takes)
-	if int(d.sky_ours) > 0:
-		says.append(["OUR SATELLITE SEES SHIPS: THEY COME FOR %s IN TWO DAYS" % title(i), "bad"])
+			return c[0]
+	return can.back()[0]
