@@ -138,6 +138,8 @@ func _show() -> void:
 	for m: Dictionary in g.player.moving if g.player else []:
 		if m.kind == "chick":
 			(m.node as Node3D).visible = wing[0 if float(m.side) > 0.0 else 1]
+	if g.shade:                                       # (its flat shadow, near the ground)
+		g.shade.mesh = Models.mesh("goshawk" if wing.has(true) else "goshawk_b")
 
 
 func _lost(i: int) -> void:

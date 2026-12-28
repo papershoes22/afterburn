@@ -3,7 +3,7 @@ extends Kit
 ## Planes of ours that take orders (wingman.gd), and what their leaders have in common: who is still there, whom he means, who shoots at them, and the one line that
 ## says what they have been told. GOSHAWK's two drones: kit_goshawk.gd. The four fighters that come along with OWL: kit_owl.gd.
 
-const HURTS := 2.0                # nobody rolls out of their fire for them: what hits, hits hard
+const HURTS := 4.5                # nobody rolls out of their fire for them: what hits, hits hard
 const GUNS := 1500.0              # so far off a gun or a launcher of theirs takes one of them for its target
 
 var team: Array[Wingman] = []     # null = lost, or not here (yet)
@@ -48,19 +48,24 @@ func always(dt: float) -> void:
 	_stir(dt)
 
 
-## Those of theirs who only circle and wait for their turn at him go for one of ours that is out there. Nobody of ours fights undisturbed.
+## Those of theirs who only wait for their turn at him go for one of ours that is busy with somebody else. So nobody of ours fights undisturbed, and two against one is
+## worth more than twice one.
 func _stir(dt: float) -> void:
 	stir_t -= dt
 	if stir_t > 0.0:
 		return
 	stir_t = 1.1
 	for f in g.foes:
-		if f.kind != "air" or f.side != 1 or f.hunt or f.tag != "" or f.type in ["heli", "vulture"] or not f.alive() or is_instance_valid(f.prey):
+		if f.kind != "air" or f.side != 1 or f.tag != "" or f.type in ["heli", "vulture"] or not f.alive():
 			continue
+		if is_instance_valid(f.prey):
+			if not f.prey is Wingman or (f.prey as Wingman).job != "place" and f.prey.position.distance_to(f.position) < 2600.0:
+				continue
+			f.prey = null                             # (that one has gone home)
 		var best: Wingman = null
-		var far := 2300.0
+		var far := 2300.0 if not f.hunt else minf(Wingman.FACES, f.position.distance_to(g.player.position))      # (whoever is after him already, only when one of us is right there)
 		for w in team:
-			if w and w.job != "place" and w.position.distance_to(f.position) < far:
+			if w and w.job != "place" and w.prey != f and w.position.distance_to(f.position) < far:
 				far = w.position.distance_to(f.position)
 				best = w
 		if best:

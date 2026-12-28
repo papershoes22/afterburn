@@ -4,12 +4,13 @@ extends Foe
 ## side 0), so its mark, its dot on the maps, its smoke and its fall are like theirs. Here is how it flies: simple paths (Craft.glide), six of them cost next to
 ## nothing. Whom it goes for, the one who leads them says (flight.gd); by itself it only keeps its place, stays clear of the hills and saves its skin.
 
-const GAIN := 0.45                # how eagerly it goes to its place: so many m/s for every metre
+const GAIN := 0.55                # how eagerly it goes to its place: so many m/s for every metre
 const ROOM := 75.0                # so far it keeps from the ground, trees and roofs ...
 const APART := 24.0               # ... and from him and the others
 const EYE_S := 0.2                # so often it looks round
-const FACES := 520.0              # whoever is after him turns on one of us when we are so near behind him
+const FACES := 900.0              # whoever is after him turns on one of us that is nearer than this
 const BOMB := 230.0               # what the bomb under its belly does (Planes: blast)
+const HITS := 0.45                # so many of its missiles get there
 const AIM_S := 5.0                # so long it takes until a missile has found its target
 const DROP_H := 430.0             # ... let go from this high above the target
 const OUT := Vector3(340, 45, -430)      # drawing their missiles away: so far out to the side and ahead, where he can see them do it
@@ -56,7 +57,7 @@ func stock_up() -> void:
 	bomb = t.has("bay")
 
 
-## Off for this one. Whoever is attacked by us defends himself, unless he has something else to do.
+## Off for this one.
 func strike(f: Foe, by_itself := false, only_drive_off := false) -> void:
 	leave()
 	prey = f
@@ -67,14 +68,10 @@ func strike(f: Foe, by_itself := false, only_drive_off := false) -> void:
 	out = false
 	job = "bomb" if bomb and f.kind in GROUND else "strike"
 	rocket_t = maxf(rocket_t, AIM_S)
-	if f.kind == "air" and f.tag == "" and not is_instance_valid(f.prey):
-		f.prey = self
 
 
 ## Back to its place.
 func leave() -> void:
-	if is_instance_valid(prey) and is_instance_valid((prey as Foe).prey) and (prey as Foe).prey == self:
-		(prey as Foe).prey = null
 	prey = null
 	guards = false
 	gently = false
@@ -179,10 +176,10 @@ func _flash(g: Game, n: int) -> void:
 func _flare_up(g: Game) -> void:
 	if flare_t > 0.0:
 		return
-	flare_t = 0.28
-	g.fx.puff(position + frame.z * 4.0, vel * 0.35 + Fx.anywhere() * 9.0, 2.6, 1.5, randf_range(1.3, 2.2), Color(1.0, 0.90, 0.65), 3, -14.0, 0.9)
-	g.fx.puff(position + frame.z * 5.0, vel * 0.25, 1.4, 6.0, 1.8, Color(0.95, 0.95, 0.97), 0, 1.0, 1.0)
-	if randf() < 0.3:
+	flare_t = 0.20
+	g.fx.puff(position + frame.z * 4.0, vel * 0.4 + frame.x * randf_range(-26, 26) + Vector3.DOWN * randf_range(0, 14), 6.0, 3.5, randf_range(1.2, 2.0), Color(1.0, 0.90, 0.65), 3, -12.0, 0.9)
+	g.fx.puff(position + frame.z * 6.0, vel * 0.2, 2.6, 11.0, 2.2, Color(0.95, 0.95, 0.97), 0, 1.0, 1.0)
+	if randf() < 0.25:
 		Snd.at("missile", position, g.cam, -12.0)
 
 
@@ -233,6 +230,8 @@ func _attack(g: Game, dt: float) -> void:
 		break_dir = (ahead() + frame.x * [-1.1, 1.1].pick_random() + Vector3.UP * randf_range(0.1, 0.6)).normalized()
 		burst = 0
 		return
+	if nose > 0.94 and dist < 650.0 and f.kind == "air":
+		f.tailed += dt * 1.7                          # (he notices, and throws himself about as he would before the player: Foe._fighter)
 	if burst > 0:
 		gap -= dt
 		if gap <= 0.0:
@@ -270,6 +269,8 @@ func _dart(g: Game, f: Foe) -> void:
 	m.vel = vel
 	m.speed = speed + 40.0
 	m.turn = 1.8
+	if randf() > HITS:                                # (he shakes it off: it burns out just short of him)
+		m.life = 0.8 * f.position.distance_to(position) / 400.0
 	g.add_child(m)
 	g.rockets.append(m)
 	Snd.at("missile", m.position, g.cam, 0.0)
@@ -286,14 +287,14 @@ func _bomb_run(g: Game, looks: bool) -> void:
 	var high := DROP_H + 220.0 * tries                # (from higher up it falls more steeply, over the hill)
 	if flat < 4500.0:                                 # (near already: from the height it has)
 		high = clampf(position.y - f.position.y, high, maxf(high, 1200.0))
-	go = cruise_speed() if flat < 3000.0 else fast
+	go = cruise_speed() if flat < 4700.0 else fast       # (slow in time: faster it would fly over the place where it has to let go)
 	if out:
-		_fly_out(f, 2700.0, high)
+		_fly_out(f, 3000.0, high)
 		return
 	aim_at(Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf((f.position.y + high - position.y) / 700.0, -0.35, 0.35), 2.2)
 	if looks and flat < 3200.0 and ahead().dot(Vector3(to.x, 0, to.z).normalized()) > 0.9:
 		var end := Bomb.aim(position, vel)
-		if Vector2((end[0] as Vector3).x - f.position.x, (end[0] as Vector3).z - f.position.z).length() < 170.0 and float(end[1]) > 2.0:
+		if Vector2((end[0] as Vector3).x - f.position.x, (end[0] as Vector3).z - f.position.z).length() < 380.0 and float(end[1]) > 2.0:
 			_let_go(g, f)
 			return
 	if flat < 260.0:                                  # over it already: out, and once more

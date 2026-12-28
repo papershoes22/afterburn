@@ -83,7 +83,7 @@ func _four() -> void:
 	await _take()
 	var kit := g.kit
 	k.check("four fighters of ours beside it, two pairs", kit.here() == 4 and kit.team[0].type == "wing_merlin" and kit.team[3].type == "wing_swift" and kit.team.all(func(w: Wingman) -> bool: return w.side == 0))
-	await k.wait(9.0)
+	await k.wait(13.0)
 	var far := 0.0
 	for w: Wingman in kit.team:
 		far = maxf(far, w.position.distance_to(g.player.position + g.player.frame * w.at_side))
@@ -201,15 +201,16 @@ func _sees() -> void:
 	await k.wait(0.6)
 	k.check("and he is told so as soon as somebody has found him (%s)" % g.veil.why, g.veil.watched > 0 and g.veil.why == "RADAR")
 	var at := g.field + Vector3(-300, 0, -2600)      # a whole crowd in front of him, over a base with guns: can he read it?
+	g.player.position = at + Vector3(200, 800, 3400)
+	g.player.face(Vector3(0, -0.10, -1).normalized())
 	for q: Array in [["viper", 2600, -500], ["viper", 3300, 250], ["hornet", 2900, 600], ["bomber", 5200, -900], ["bomber", 5300, -700], ["gunboat", 4200, 900]]:
 		var f := _comes(q[0], q[1], q[2])
 		if f.kind == "sea":
 			f.position.y = 0.0
 	for i in 5:
 		g.spawn(["flak", "sam", "mast", "flak", "sam"][i], at + Vector3(130.0 * i, 0, 90.0 * (i % 2)), Vector3.FORWARD).settle()
-	g.player.position = at + Vector3(200, 800, 3400)
-	g.player.face(Vector3(0, -0.16, -1).normalized())
-	await k.wait(0.5)
+	g.aim.reset()
+	await k.wait(0.6)
 	await k.shot("owl_names")
 	k.m.look_at_map()
 	await k.wait(0.6)

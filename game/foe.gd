@@ -105,11 +105,11 @@ const TYPES := {
 	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},
 	# ---- planes of ours that take orders (wingman.gd). bite, rounds, rest: their gun, darts: missiles, bay: a bomb, flares: how often they can throw some out
 	"chick": {"part": "chick", "size": 1.6, "hp": 60, "grow": 3.0, "pts": 0, "go": [85.0, 200.0, 400.0], "turn": 0.50, "kind": "air", "boom": 8.0, "camo": 0.5, "tips": Vector3(2.05, 0, 1.2), "flames": [Vector3(0, 0, 2.5)], "wide": 0.13, "title": "DRONE",
-		"bite": 2.4, "rounds": 5, "rest": 1.5, "flares": 3},
+		"bite": 2.0, "rounds": 5, "rest": 1.5, "flares": 3},
 	"wing_merlin": {"part": "merlin", "size": 1.6, "hp": 110, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 380.0], "turn": 0.42, "kind": "air", "boom": 12.0, "tips": Vector3(6.7, -0.1, 5.7), "flames": [Vector3(-0.82, 0, 8.4), Vector3(0.82, 0, 8.4)], "wide": 0.5, "title": "MERLIN",
-		"bite": 2.8, "rounds": 6, "rest": 1.5, "flares": 2, "darts": 1, "bay": true},
+		"bite": 2.0, "rounds": 6, "rest": 1.5, "flares": 2, "darts": 1, "bay": true},
 	"wing_swift": {"part": "swift", "size": 1.6, "hp": 85, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 370.0], "turn": 0.50, "kind": "air", "boom": 11.0, "tips": Vector3(4.9, 0.05, 3.7), "flames": [Vector3(0, 0.05, 7.1)], "wide": 0.62, "title": "SWIFT",
-		"bite": 2.8, "rounds": 6, "rest": 1.3, "flares": 2, "darts": 1, "bay": true},
+		"bite": 2.0, "rounds": 6, "rest": 1.3, "flares": 2, "darts": 1, "bay": true},
 }
 
 const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for

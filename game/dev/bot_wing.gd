@@ -7,6 +7,8 @@ var next_t := 3.0                 # until his next order
 var step := 0
 var said := {}                    # how often he has given which order
 var log_t := 0.0
+var had := 0
+var lost := 0
 
 
 func _init(bot: RefCounted) -> void:
@@ -20,6 +22,10 @@ func play(g: Game, dt: float) -> bool:
 	next_t -= dt
 	log_t -= dt
 	var k := g.kit as Flight
+	if k.here() < had and not g.player.wheels:
+		lost += had - k.here()
+		print("AB %6.1f LOST one of ours, that makes %d" % [g.clock, lost])
+	had = k.here()
 	if b.o.has("log") and log_t <= 0.0:
 		log_t = 4.0
 		print("AB  t%4d %s | %s" % [int(b.clock), g.plane.name, ", ".join(k.team.map(func(w: Wingman) -> String: return "-" if w == null else "%s %d hp%d" % [w.job if w.prey == null or not is_instance_valid(w.prey) else (w.prey as Foe).type, int(w.position.distance_to(g.player.position)), int(w.hp)]))])
@@ -100,7 +106,7 @@ func _commands(g: Game, k: Flight) -> void:
 	for f in g.foes:
 		if not k.can(f) or f.position.distance_to(me.position) > 9000.0 or taken.count(f) >= (1 if f.full < 260.0 else 2):
 			continue
-		if f.kind in Foe.GROUND and not (f.meant(g.goal_of) or f.kind == "sea" and g.goal_of == ""):
+		if f.kind in Foe.GROUND and not (f.meant(g.goal_of) or g.goal_of == "" and g.beach.on == ""):
 			continue
 		var d := f.position.distance_to(me.position) - (4000.0 if f.hunt else 0.0) + (3000.0 if f.kind in Foe.GROUND else 0.0)
 		if d < far:

@@ -14,7 +14,12 @@ func _ready() -> void:
 	Snd.opt.steer = 0
 	add_child(Snd.new())
 	for id: String in ["goshawk", "owl"]:
-		if only in ["", id]:
+		if only in ["", id] and a.has("--ground"):
+			_ground(id)
+		elif only in ["", id] and a.has("--fights"):
+			_fights(id)
+			_melee(id)
+		elif only in ["", id]:
 			_flies(id)
 			_place(id)
 			_hills(id)
@@ -249,6 +254,8 @@ func _ground(id: String) -> void:
 			t += 0.5
 			g.player.position = at + Vector3(0, 900, 3000)
 			g.hull = 100.0
+			if OS.get_cmdline_user_args().has("--ground") and t < 40.0:
+				print("AB    %4.1f s: %s | bombs in the air %s" % [t, ", ".join(k.team.map(func(w: Wingman) -> String: return "-" if w == null else "%s%s %s %d m off %d up %d m/s try %d" % [w.job, "*" if w.bomb else "", w.mode if w.mode_t > 0.0 else "", int(Vector2(w.position.x - at.x, w.position.z - at.z).length()), int(w.position.y - at.y), int(w.speed), w.tries])), g.strike.drops.map(func(b: Bomb) -> int: return int(b.position.distance_to(at)))])
 		print("AB %-8s against a %s: %.0f s, %s, %d of ours left" % [id, what, t, "gone" if t < 120.0 else "still there", k.here()])
 
 

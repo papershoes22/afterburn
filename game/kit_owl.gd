@@ -14,8 +14,8 @@ const SHIELD := 2800.0            # protecting him: so far out they go for whoev
 const SHIELD_S := 30.0
 const SPARE := 4                  # so many come to take the place of lost ones, and after so many seconds
 const FETCH_S := 35.0
-const BOMB_S := 40.0              # a new bomb, a new missile. (They fetch them at home; nobody wants to watch that.)
-const DART_S := 30.0
+const BOMB_S := 55.0              # a new bomb, a new missile. (They fetch them at home; nobody wants to watch that.)
+const DART_S := 40.0
 const LOUD := 0.25                # in the dark and in fog its radar shows it: so much more they see of it (Veil.share)
 const RADARS: Array[String] = ["flak", "sam", "mast", "radome", "roof_gun", "roof_sam", "coast"]      # what of all that stands about it finds
 
@@ -290,7 +290,7 @@ func draw(c: Control, w: float, h: float) -> void:
 ## Beside each of them: what it is, how far, whom it is after. The most urgent first, and never one over the other. Guns and launchers get a dot, and a name where he
 ## points.
 func _names(c: Control, w: float, h: float) -> void:
-	var taken: Array[Rect2] = []
+	var taken: Array[Rect2] = [Rect2(w - 152.0, h - 88.0, 152.0, 88.0), Rect2(0.0, h - 66.0, 132.0, 66.0)]      # (the panel, and the small map)
 	var low := h * (0.76 if g.seated() > 0.5 else 0.97)
 	var way := see(c, g.cam.position + g.choice.way() * 3000.0)
 	for q: Array in seen_now:
@@ -313,7 +313,7 @@ func _names(c: Control, w: float, h: float) -> void:
 		var after: String = q[2]
 		if after != "":
 			t += (" " if t != "" else "") + ">" + after
-		if t == "" or taken.size() >= 8:
+		if t == "" or taken.size() >= 10:
 			continue
 		var r := Rect2(at + Vector2(-Pix.wide(t) * 0.5, 7.0 if f != g.mark else 16.0), Vector2(Pix.wide(t), 9))
 		if taken.any(func(o: Rect2) -> bool: return o.intersects(r)):
