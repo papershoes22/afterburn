@@ -86,7 +86,7 @@ func tick(dt: float) -> void:
 	if g.view == "top":
 		r = Vector3.RIGHT
 	m.set_shader_parameter("right", Vector2(r.x, r.z).normalized())
-	m.set_shader_parameter("reach", 1700.0 if not g.ship.aboard() else 5200.0)
+	m.set_shader_parameter("reach", g.kit.reach() if not g.ship.aboard() else 5200.0)
 	if not g.saying.is_empty():
 		typed = minf(g.said_t / maxf(g.saying.long * 0.85, 0.1), 1.0)
 	glass.queue_redraw()
@@ -539,7 +539,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 	## Outside the cockpit: a small map, speed, height, what is loaded.
 	if map.visible:
 		Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
-		blips(c, map.position + map.size * 0.5, map.size)
+		blips(c, map.position + map.size * 0.5, map.size, g.kit.reach())
 		_levers(c, map.position + Vector2(0, -13), true)
 	if g.player.rocket:
 		_rocket(c, w, h)

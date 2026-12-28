@@ -103,6 +103,13 @@ const TYPES := {
 	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
 	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},
+	# ---- planes of ours that take orders (wingman.gd). bite, rounds, rest: their gun, darts: missiles, bay: a bomb, flares: how often they can throw some out
+	"chick": {"part": "chick", "size": 1.6, "hp": 60, "grow": 3.0, "pts": 0, "go": [85.0, 200.0, 400.0], "turn": 0.62, "kind": "air", "boom": 8.0, "camo": 0.5, "tips": Vector3(2.05, 0, 1.2), "flames": [Vector3(0, 0, 2.5)], "wide": 0.13, "title": "DRONE",
+		"bite": 2.4, "rounds": 5, "rest": 1.5, "flares": 3},
+	"wing_merlin": {"part": "merlin", "size": 1.6, "hp": 110, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 380.0], "turn": 0.52, "kind": "air", "boom": 12.0, "tips": Vector3(6.7, -0.1, 5.7), "flames": [Vector3(-0.82, 0, 8.4), Vector3(0.82, 0, 8.4)], "wide": 0.5, "title": "MERLIN",
+		"bite": 2.8, "rounds": 6, "rest": 1.5, "flares": 2, "darts": 1, "bay": true},
+	"wing_swift": {"part": "swift", "size": 1.6, "hp": 85, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 370.0], "turn": 0.62, "kind": "air", "boom": 11.0, "tips": Vector3(4.9, 0.05, 3.7), "flames": [Vector3(0, 0.05, 7.1)], "wide": 0.62, "title": "SWIFT",
+		"bite": 2.8, "rounds": 6, "rest": 1.3, "flares": 2, "darts": 1, "bay": true},
 }
 
 const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for
@@ -399,7 +406,7 @@ func _fighter(g: Game, dt: float) -> void:
 			prey = g.beach.any_post()
 			if prey == null:
 				tag = ""
-	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop") else (g.player as Craft)
+	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop" or prey is Wingman) else (g.player as Craft)
 	if side == 0:
 		who = g.mark_for(self)
 	if fled:
@@ -584,6 +591,8 @@ func settle() -> void:
 func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float, who: Craft = null) -> void:
 	## A crew with a gun that swings: bombers, boats, the boss's turrets. who: at whom, if not at the player.
 	rest -= dt
+	if who == null and side == 1:
+		who = g.kit.bait(self)
 	if who == null:
 		who = g.player
 		if not g.flying() or not g.veil.sees(self, reach * 1.25):
@@ -723,15 +732,18 @@ func _site(g: Game, dt: float) -> void:
 		return
 	if not type in ["sam", "roof_sam"] or dark:
 		return
-	if not g.flying() or g.hidden() or not g.veil.sees(self, 2600.0):
-		return
-	var to := g.player.position - position
+	var who := g.kit.bait(self)
+	if who == null:
+		who = g.player
+		if not g.flying() or g.hidden() or not g.veil.sees(self, 2600.0):
+			return
+	var to := who.position - position
 	var yaw := atan2(-to.x, -to.z)
 	spin_part.rotation.y = lerp_angle(spin_part.rotation.y, yaw - body.rotation.y, 1.0 - exp(-2.5 * dt))
 	rocket_t -= dt * (1.0 if g.count("mast") + g.count("radome") > 0 else (0.7 if type == "roof_sam" else 0.45))
 	if rocket_t <= 0.0 and to.length() < 2100.0 and to.length() > 260.0 and g.rockets_at_me() < 2:
 		rocket_t = randf_range(14.0, 21.0) - skill * 3.0
-		g.foe_rocket(self, g.player, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
+		g.foe_rocket(self, who, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
 
 
 ## One of our guns that has been made better: it takes more, and there is more round it.

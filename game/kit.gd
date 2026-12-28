@@ -101,6 +101,31 @@ func seen(_f: Foe) -> float:
 	return 1.0
 
 
+## Whom a gun or a launcher of theirs shoots at instead of the player, or null.
+func bait(_f: Foe) -> Craft:
+	return null
+
+
+## So many more of their fighters than usual go for the kill at the same time.
+func hunted() -> int:
+	return 0
+
+
+## How far the small map reaches, in metres.
+func reach() -> float:
+	return 1700.0
+
+
+## Does the big map show this one, too?
+func finds(_f: Foe) -> bool:
+	return false
+
+
+## What the island war has to know about this flight, on top of everything else (isles.gd: after).
+func report() -> Dictionary:
+	return {}
+
+
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass
