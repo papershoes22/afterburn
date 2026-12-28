@@ -597,7 +597,7 @@ func sounds(dt: float) -> void:
 		blades(near)
 	if g.plane.has("props"):
 		Snd.loop("props", -11.0 if near else (-20.0 if g.state == "fly" else -60.0), 0.85 + 0.25 * g.player.rpm)
-	if not g.kit.panel():                             # (two who ask for the same sound every moment, one of them for silence: that is silence)
+	if not g.kit.panel() and not g.trident.has():     # (two who ask for the same sound every moment, one of them for silence: that is silence, and the big rocket's roar was)
 		Snd.loop("burner", -9.0 if near and g.player.boost else -60.0, 0.9 + push * 0.2)
 	var rush := clampf(0.6125 * Craft.air(g.player.position.y) * g.player.speed * g.player.speed / 60000.0, 0.0, 1.0)
 	if g.plane.has("rocket"):

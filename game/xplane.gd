@@ -195,8 +195,8 @@ func power(dt: float) -> void:
 		elif g.pad.more > 0.3 and tap_t <= 0.0:
 			p.lit = mini(p.lit + 1, 4)
 			tap_t = STEP
-		elif g.pad.less > 0.3 and tap_t <= 0.0:
-			p.lit = maxi(p.lit - 1, 0)
+		elif g.pad.less > 0.3 and tap_t <= 0.0 and p.lit > 0:
+			p.lit -= 1
 			tap_t = STEP
 	g.pad.rocket = false
 	if p.fuel <= 0.0:
@@ -204,6 +204,8 @@ func power(dt: float) -> void:
 			g.say_feed("FUEL GONE", Pix.GOLD)
 			Snd.play("empty", 0.0, 0.7)
 		p.lit = 0
+	if p.lit == 0 and was == 0 and g.pad.less > 0.3 and tap_t <= 0.0:      # nothing burns any more: the same button is the air brake (on a pad there is no other one outside AIM)
+		p.brake = true
 	if p.lit > was:
 		g.used["chamber"] = true
 		Snd.play("light", -2.0, 0.85 + 0.08 * p.lit)
