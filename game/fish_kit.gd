@@ -147,14 +147,16 @@ func draw(c: Control, w: float, h: float) -> void:
 		q = hud._see(ring)
 		if q.z > 0.0:
 			hud._ring(c, Vector2(q.x, q.y), 7.0, Pix.GOLD if who == "" else Pix.RED)
-	if ring == Vector3.INF and (right or g.player.position.y > 160.0) or g.player.gear_out:
+	if ring == Vector3.INF or g.player.gear_out or g.player.notch == 3:      # (no ship ahead, or he wants to land: then nobody asks)
 		return
 	Pix.text(c, Vector2(w * 0.5, h * 0.29), words(), Pix.GREEN if right and who == "" else (Pix.RED if right else Pix.GOLD), 1, 1)
 
 
 ## What the line under the sight says.
 func words() -> String:
-	match String(run.get("no", "")):
+	if run.is_empty():
+		return ""
+	match String(run.no):
 		"": return "HEIGHT AND SPEED ARE RIGHT" if who == "" else "LET GO: %s, %d S" % [who, int(hits_in + TinFish.UP_S + float(run.secs))]
 		"TOO FAST": return "TOO FAST FOR A TORPEDO.  UNDER %d KM/H" % int(TinFish.TOO_FAST * 3.6)
 		"TOO HIGH": return "TOO HIGH FOR A TORPEDO.  UNDER 60 M"

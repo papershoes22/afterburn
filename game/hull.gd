@@ -254,7 +254,7 @@ func _foam(dt: float, flat: Vector3, step: float) -> void:
 			at.y = y
 			g.fx.puff(at, right * side * (3.0 + v * 0.26) + Vector3.UP * randf_range(2.0, 4.0 + v * 0.16) + p.vel * 0.35, 0.9, 2.2 + v * 0.10, randf_range(0.6, 1.1), Color(0.95, 0.99, 1.0), 4, -6.0, 1.2)
 	if v > 2.5 and wake_t <= 0.0:
-		wake_t = 0.05
+		wake_t = clampf(2.0 / v, 0.05, 0.6)
 		var at := p.position - flat * 13.0
 		at.y = y
 		for i in 2:

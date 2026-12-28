@@ -329,15 +329,10 @@ func _half_a_strip() -> void:
 		k.check("and is off before the first hole (%d m)" % int(from.distance_to(p.position)), not p.wheels and from.distance_to(p.position) < 280.0 and g.hull == float(g.plane.hull))
 		_full(false)
 		g.load_now["fish"] = 0                        # down again: they load it up there
-		p.wheels = true
-		p.gear_out = true
-		p.gear = 1.0
-		p.position = from
-		p.speed = 0.0
-		p.lever = 0.0
-		p.vel = Vector3.ZERO
+		var stood: Vector3 = await _comes_in(42.0)
+		k.check("down again, and it stands %d m behind the runway's end, before the first hole (%s, hull %d)" % [int(470.0 - (stood.z - g.field.z)), g.state, int(g.hull)], p.wheels and stood.z - g.field.z > 145.0 and g.hull == float(g.plane.hull))
 		await _until(func() -> bool: return int(g.load_now.fish) == 1, 7.0)
-		k.check("standing there again: repaired and reloaded", int(g.load_now.fish) == 1)
+		k.check("standing there: repaired and reloaded", int(g.load_now.fish) == 1)
 		g.safe = 0.0
 		var hole: Vector3 = g.kit.holes[2]
 		p.position = Vector3(g.field.x, p.position.y, g.field.z + 190.0)

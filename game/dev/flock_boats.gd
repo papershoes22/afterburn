@@ -70,6 +70,32 @@ func _put(along: float, high: float, v: float, up := 0.0, flaps := 0) -> void:
 	g.aim.reset()
 
 
+## Wheels and flaps out, just before the southern end of the runway and a little above it, engine idling: this is how a landing ends. Returns where it stood still.
+func _comes_in(v: float) -> Vector3:
+	var p := g.player
+	p.wheels = false
+	p.gear_out = true
+	p.gear = 1.0
+	p.position = g.field + Vector3(0, 7.0 + p.leg, 480)
+	p.speed = v
+	p.face(Vector3(0, -0.05, -1).normalized())
+	p.ias = v
+	g.hands.fresh_in_the_air()
+	p.gear_out = true
+	p.gear = 1.0
+	p.notch = 3
+	p.flap = 1.0
+	p.air_t = 20.0
+	p.lever = 0.0
+	p.rpm = 0.0
+	g.aim.reset()
+	await _until(func() -> bool: return p.wheels or g.state != "fly", 8.0)
+	k.put("brake", true)
+	await _until(func() -> bool: return p.speed < 0.5, 14.0)
+	k.put("brake", false)
+	return p.position
+
+
 func _ship(type: String, far: float, beside := 0.0, sails := 0.0) -> Foe:
 	var f := g.spawn(type, at + way * far + way.cross(Vector3.UP) * beside, way.cross(Vector3.UP))
 	f.position.y = 0.0

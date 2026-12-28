@@ -14,6 +14,7 @@ func run(test: RefCounted) -> void:
 	await _submarines()
 	await _pilots()
 	await _in_the_way()
+	await _wheels_too()
 	await _after()
 	Snd.opt.steer = 1
 	k.alone = false
@@ -337,6 +338,32 @@ func _in_the_way() -> void:
 	g.player.speed = 38.0
 	await _until(func() -> bool: return g.state == "crash", 8.0)
 	k.check("fast into the shore: that was it", g.state == "crash" and not g.kit.hull.on)
+
+
+## On a runway it is a plane like the others.
+func _wheels_too() -> void:
+	await _new("puffin", 1)
+	var p := g.player
+	g.load_now["fish"] = 1
+	var stood: Vector3 = await _comes_in(50.0)
+	k.check("on a runway, on its wheels: it stands after %d m (hull %d)" % [int(480.0 - (stood.z - g.field.z)), int(g.hull)], p.wheels and not g.kit.hull.on and g.state == "fly" and g.on_strip(stood))
+	var secs: float = await _until(func() -> bool: return int(g.load_now.fish) == 2, 7.0)
+	k.check("home there, too, and quicker (%.1f s)" % secs, secs > 0.0 and secs < 4.5)
+	g.used["gear"] = true
+	await k.tap("seat")
+	k.check("and there he can change what it carries", int(g.load_now.get("depth", 0)) == 8)
+	p.notch = 2
+	p.flap = 0.6
+	var from := p.position
+	_full(true)
+	await _until(func() -> bool: return p.speed > 34.0, 14.0)
+	_pull(true)
+	await _until(func() -> bool: return not p.wheels, 8.0)
+	await k.wait(0.6)
+	_pull(false)
+	await k.wait(2.0)
+	k.check("and off again after %d m" % int(from.distance_to(p.position)), not p.wheels and g.state == "fly" and p.position.y > g.field.y + 8.0)
+	_full(false)
 
 
 func _after() -> void:

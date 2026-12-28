@@ -9,7 +9,7 @@ var prey: Foe
 var out_t := 0.0                  # flying away from a ship, to come round again
 var spot := Vector3.INF           # where on the water he wants to come down,
 var way := Vector3.ZERO           # ... and which way,
-var lined := false                # and whether he has been on that line yet
+var lined := false                # and whether he has been where that line begins
 var said := ""
 
 
@@ -27,7 +27,9 @@ func gentle(g: Game, to: Vector3) -> Vector3:
 	var low := 0.0
 	for i in 6:
 		low = maxf(low, g.solid(me.position.x + me.vel.x * i * 0.8, me.position.z + me.vel.z * i * 0.8))
-	var room := clampf((me.position.y - low) / (me.speed * 4.5), 0.03, 0.30)
+	var room := clampf((me.position.y - low) / (me.speed * 4.5), 0.03, 0.60)
+	if absf(a) > 0.5:                                 # (round first, then down: in a steep bank the nose falls by itself)
+		room = 0.03
 	return f.rotated(Vector3.UP, clampf(a, -1.0, 1.0)) + Vector3.UP * clampf(d.y / maxf(Vector2(d.x, d.z).length(), 0.3), -room, 0.8)
 
 
@@ -94,7 +96,7 @@ func _runs_in(g: Game, dt: float) -> bool:
 	var high := LOW if d < 2100.0 and out_t <= 0.0 else 220.0
 	var least := 0.0
 	for i in 9:
-		least = maxf(least, World.solid_y(me.position.x + me.vel.x * i * 0.6, me.position.z + me.vel.z * i * 0.6))
+		least = maxf(least, World.solid_y(me.position.x + me.vel.x * i, me.position.z + me.vel.z * i))
 	high = maxf(high, least + (60.0 if least > 1.0 else 0.0))
 	bot._to(g, dir + Vector3.UP * clampf((high - me.position.y) / (me.speed * 2.6), -0.22, 0.35), 2.8)
 	bot._raw(g)
@@ -102,7 +104,7 @@ func _runs_in(g: Game, dt: float) -> bool:
 		print("AB  fish t%4d %s d%5d off %4d h%4d %3d m/s sink %5.1f nose %4d out %.1f  %s" % [int(g.clock), prey.type, int(d), int(rad_to_deg(f.signed_angle_to(dir, Vector3.UP))), int(me.position.y), int(me.speed), -me.vel.y, int(rad_to_deg(asin(-me.att.z.y))), out_t, kit.words()])
 	bot.want_speed = 94.0 if d < 2600.0 else float(me.cruise)
 	bot.want_brake = me.speed > 106.0 and d < 2300.0
-	if out_t <= 0.0 and kit.who != "" and kit.run.get("no", "x") == "" and d < 1250.0 and f.dot(dir) > 0.98:
+	if out_t <= 0.0 and kit.who != "" and kit.run.get("no", "x") == "" and d < 850.0 and f.dot(dir) > 0.98:
 		_say("torpedo at %s, %d m away, %d m high, %d km/h: %s" % [prey.t.title, int(d), int(me.position.y), int(me.speed * 3.6), kit.words()], g)
 		g.pad.rocket = true
 		g.pad.release = true
@@ -151,31 +153,33 @@ func _to_the_water(g: Game) -> void:
 		_say("comes down on the water, %d m from here" % int(spot.distance_to(me.position)), g)
 	var along := (spot - me.position).dot(way)
 	var aside := (spot - me.position).dot(way.cross(Vector3.UP))
-	var in_line := along > -300.0 and along < 2300.0 and absf(aside) < 160.0 and me.ahead().dot(way) > 0.9
+	var in_line := lined and along > -900.0 and absf(aside) < 160.0 and me.ahead().dot(way) > 0.9
 	bot.flap_t = 1.0                                  # (he works the flaps himself: _give thinks of runways)
 	var step := 3 if in_line and me.ias * 3.6 < 225.0 else 0
 	if step != me.notch and not Snd.easy() and fmod(g.clock, 0.4) < 0.05:
 		g.pad.flaps = signi(step - me.notch)
 	if me.gear_out:
 		g.pad.gear = true
-	lined = lined or in_line
 	if bot.o.has("log") and int(g.clock / 3.0) != int((g.clock - g.step_dt) / 3.0):
 		print("AB  sea t%4d along %5d aside %5d %s h%4d %3d m/s sink %5.1f  %s" % [int(g.clock), int(along), int(aside), "in line" if in_line else "coming round", int(me.position.y), int(me.speed), -me.vel.y, g.kit.hull.words()])
 	if not in_line:
-		if lined and along < -300.0:                  # past it: look for another
+		if lined and along < -900.0:                  # past it: look for another
 			spot = Vector3.INF
 			return
-		var start := spot - way * 1900.0 + Vector3.UP * 150.0
-		var to := start - me.position
-		if Vector2(to.x, to.z).length() < 420.0:
-			to = way * 900.0 + way.cross(Vector3.UP) * aside * 2.0
-			to.y = 150.0 - me.position.y
-		bot._to(g, Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf(to.y / 500.0, -0.15, 0.3), 2.4)
-		bot._hands(g)
+		var to := spot - way * 2100.0 - me.position
+		to.y = 0.0
+		lined = lined or to.length() < 450.0
+		if lined:                                     # on to the line
+			to = way * 700.0 + way.cross(Vector3.UP) * aside
+		var least := 0.0
+		for i in 9:
+			least = maxf(least, World.solid_y(me.position.x + me.vel.x * i * 1.2, me.position.z + me.vel.z * i * 1.2))
+		bot._to(g, to.normalized() + Vector3.UP * clampf((maxf(150.0, least + 110.0) - me.position.y) / 420.0, -0.15, 0.4), 2.4)
+		bot._raw(g)
 		bot.want_speed = 74.0
 		return
 	var high: float = me.position.y - Hull.KEEL
-	var sink := clampf(high * 0.16, 1.3, 6.5)
+	var sink := clampf(high * 0.16, 1.3, 8.5)
 	var dir := (way + way.cross(Vector3.UP) * clampf(aside * 0.003, -0.25, 0.25)).normalized() + Vector3.UP * (me.aoa * 0.97 - sink / maxf(me.speed, 40.0))
 	bot._to(g, dir, 3.4)
 	bot._raw(g)
@@ -214,7 +218,8 @@ func _looks_for_water(g: Game) -> void:
 func _afloat(g: Game) -> void:
 	var me := g.player
 	bot.flap_t = 1.0
-	if (g.landing or bot.home) and g.service >= 0.0:
+	var whole := me.speed < 1.0 and g.bombs >= Planes.bombs(g.plane) and g.hull >= float(g.plane.hull)
+	if (g.landing or bot.home) and g.service >= 0.0 and (g.landing or not whole):
 		_say("afloat, sank %.1f m/s, hull %d" % [g.touch_v, int(g.hull)], g)
 		bot.want_brake = true
 		return
