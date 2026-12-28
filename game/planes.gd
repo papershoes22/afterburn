@@ -241,10 +241,91 @@ const LIST := [
 		"seats": ["belly", "tail"], "tail_seat": Vector3(0, 0.35, 11.4), "belly_seat": Vector3(0, -1.75, -1.2),
 		"crew": {"belly": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "tail": {"gap": 0.090, "dmg": 4.6, "far": 950.0}},
 	},
+	# ---- ten more (tools/flock.py has their looks). Each is there for something nobody else can do: VISION.md
+	{
+		"id": "cormorant", "name": "CORMORANT", "role": "PROPELLER FIGHTER", "size": 1.6, "hull": 120.0, "rack": 0, "reload": 9.0,
+		"text": "A round engine as wide as a door, bent wings, six guns, and a torpedo for ships.",
+		"gmax": 9.5, "corner": 92.0, "mil": 9.5, "burn": 9.5, "top": 192.0, "ram": -0.55, "pk": 3.0, "roll": 2.7, "cruise": 140.0,
+		"gun": {"gap": 0.036, "dmg": 3.8, "heat": 0.0088}, "flames": [], "wide": 0.3,
+		"tips": Vector3(7.4, 0.30, -0.65), "eye": Vector3(0, 1.36, -0.55), "nose": 6.3, "tail": 7.0, "leg": 2.9, "legs": [Vector3(0, -0.5, 5.4), Vector3(2.7, -1.2, -1.6)], "load": {"iron": 2, "fire": 1}, "blast": 220.0,
+		"flaps": [420, 340, 280], "wheels": 330, "vne": 860, "lag": 1.3, "para": false, "burner": false, "props": true,
+	},
+	{
+		"id": "kite", "name": "KITE", "role": "DIVE BOMBER", "size": 1.6, "hull": 110.0, "rack": 0, "reload": 9.0,
+		"text": "Dives straight down with a siren on each leg. A gunner sits with his back to you.",
+		"gmax": 7.0, "corner": 78.0, "mil": 6.6, "burn": 6.6, "top": 119.0, "ram": -0.60, "pk": 3.0, "roll": 1.9, "cruise": 92.0,
+		"gun": {"gap": 0.070, "dmg": 3.8, "heat": 0.0120}, "flames": [], "wide": 0.3,
+		"tips": Vector3(7.75, 0.28, -0.6), "eye": Vector3(0, 1.34, -1.05), "nose": 6.8, "tail": 7.6, "leg": 3.1, "legs": [], "load": {"iron": 4, "deep": 1}, "blast": 300.0,
+		"flaps": [330, 280, 230], "wheels": 0, "vne": 660, "lag": 1.4, "para": false, "burner": false, "props": true, "seats": ["tail"], "tail_gun": true, "tail_seat": Vector3(0, 1.35, 2.5),
+	},
+	{
+		"id": "swallow", "name": "SWALLOW", "role": "ACROBAT", "size": 1.6, "hull": 92.0, "rack": 4, "reload": 6.5,
+		"text": "Nozzles that turn. It throws its nose round and shoots at whoever is behind it.",
+		"gmax": 14.8, "corner": 150.0, "mil": 9.2, "burn": 15.2, "top": 417.0, "ram": 0.40, "pk": 1.20, "roll": 4.9, "cruise": 198.0,
+		"gun": {"gap": 0.055, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(-0.92, -0.06, 8.7), Vector3(0.92, -0.06, 8.7)], "wide": 0.46,
+		"tips": Vector3(6.9, 0.02, 6.6), "eye": Vector3(0, 1.06, -5.75), "nose": 10.4, "tail": 9.4, "leg": 3.0, "legs": [Vector3(0, -0.7, -6.0), Vector3(1.5, -0.6, 2.0)], "load": {"iron": 2, "smart": 1}, "blast": 230.0,
+		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true,
+	},
+	{
+		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 14.0,
+		"text": "Rides on the air above the water, below every radar. Six missiles for ships.",
+		"gmax": 1.8, "corner": 95.0, "mil": 6.0, "burn": 6.0, "top": 153.0, "ram": 0.0, "pk": 3.0, "roll": 0.8, "cruise": 125.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 900.0,
+		"tips": Vector3(11.1, 1.0, 0.0), "eye": Vector3(0, 2.24, -14.3), "nose": 19.0, "tail": 20.4, "leg": 2.4, "legs": [], "load": {}, "blast": 260.0,
+		"flaps": [0, 0, 0], "wheels": 0, "vne": 640, "lag": 2.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "sea": true,
+	},
+	{
+		"id": "stork", "name": "STORK", "role": "TRANSPORT", "size": 1.6, "hull": 380.0, "rack": 0, "reload": 9.0,
+		"text": "Opens its ramp, and the sky fills with parachutes. Stops on any short runway.",
+		"gmax": 3.2, "corner": 82.0, "mil": 6.4, "burn": 6.4, "top": 217.0, "ram": 0.05, "pk": 2.6, "roll": 1.1, "cruise": 140.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.6,
+		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {}, "blast": 100.0,
+		"flaps": [0, 430, 330], "wheels": 420, "vne": 860, "lag": 1.8, "para": false, "burner": false, "flares": true, "cut": Vector3(1.4, 2.6, 1.8),
+	},
+	{
+		"id": "puffin", "name": "PUFFIN", "role": "FLYING BOAT", "size": 1.6, "hull": 260.0, "rack": 0, "reload": 9.0,
+		"text": "Lands on the water and starts again from there. Torpedoes and depth charges.",
+		"gmax": 3.4, "corner": 72.0, "mil": 7.4, "burn": 7.4, "top": 133.0, "ram": -0.55, "pk": 3.0, "roll": 1.2, "cruise": 98.0,
+		"gun": {"gap": 0.075, "dmg": 4.2, "heat": 0.0110}, "flames": [], "wide": 0.3,
+		"tips": Vector3(10.4, 3.0, -0.2), "eye": Vector3(0, 1.56, -4.7), "nose": 8.9, "tail": 10.8, "leg": 2.2, "legs": [Vector3(0, -0.9, -5.6), Vector3(1.3, -0.8, 0.6)], "load": {"iron": 6}, "blast": 260.0,
+		"flaps": [0, 300, 240], "wheels": 300, "vne": 560, "lag": 1.2, "para": false, "burner": false, "flares": true, "props": true, "cut": Vector3(1.0, 2.0, 1.5), "boat": true,
+	},
+	{
+		"id": "magpie", "name": "MAGPIE", "role": "RADAR THIEF", "size": 1.6, "hull": 110.0, "rack": 4, "reload": 7.5,
+		"text": "Blinds their launchers and turns missiles round in flight. Fighters see it at once.",
+		"gmax": 8.8, "corner": 150.0, "mil": 7.6, "burn": 7.6, "top": 319.0, "ram": 0.20, "pk": 1.9, "roll": 2.8, "cruise": 185.0,
+		"gun": {"gap": 0.080, "dmg": 4.0, "heat": 0.0170}, "flames": [Vector3(-1.10, -0.22, 6.6), Vector3(1.10, -0.22, 6.6)], "wide": 0.42,
+		"tips": Vector3(8.15, 0.04, 3.2), "eye": Vector3(0.36, 1.40, -5.3), "nose": 9.4, "tail": 9.6, "leg": 2.9, "legs": [Vector3(0, -0.8, -6.4), Vector3(1.5, -0.8, 1.4)], "load": {"smart": 1}, "blast": 220.0,
+		"flaps": [760, 560, 420], "wheels": 520, "vne": 1260, "lag": 1.8, "para": true, "burner": false, "flares": true, "cut": Vector3(0.95, 2.4, 1.6),
+	},
+	{
+		"id": "goshawk", "name": "GOSHAWK", "role": "DRONE LEADER", "size": 1.6, "hull": 115.0, "rack": 4, "reload": 7.0,
+		"text": "Two drones ride on its wings. They let go on a word, and do as they are told.",
+		"gmax": 10.2, "corner": 162.0, "mil": 8.0, "burn": 13.2, "top": 375.0, "ram": 0.34, "pk": 1.30, "roll": 3.0, "cruise": 195.0,
+		"gun": {"gap": 0.065, "dmg": 4.0, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.8)], "wide": 0.62,
+		"tips": Vector3(9.2, 0.20, 3.8), "eye": Vector3(0, 1.26, -5.1), "nose": 9.6, "tail": 9.0, "leg": 2.9, "legs": [Vector3(0, -0.7, -5.4), Vector3(1.6, -0.6, 1.8)], "load": {"smart": 2}, "blast": 240.0,
+		"flaps": [900, 600, 460], "wheels": 540, "vne": 1500, "lag": 1.5, "para": true,
+	},
+	{
+		"id": "owl", "name": "OWL", "role": "FLYING RADAR", "size": 1.6, "hull": 300.0, "rack": 0, "reload": 9.0,
+		"text": "Sees through fog and night, and sends our fighters where they are needed.",
+		"gmax": 3.0, "corner": 104.0, "mil": 5.8, "burn": 5.8, "top": 236.0, "ram": 0.05, "pk": 2.4, "roll": 0.95, "cruise": 165.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.4,
+		"tips": Vector3(18.0, 0.36, 7.9), "eye": Vector3(0, 1.62, -14.7), "nose": 17.4, "tail": 18.0, "leg": 3.3, "legs": [Vector3(0, -1.3, -13.0), Vector3(2.2, -1.0, 1.0)], "load": {}, "blast": 100.0,
+		"flaps": [0, 460, 350], "wheels": 460, "vne": 960, "lag": 2.0, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8),
+	},
+	{
+		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,
+		"text": "Nobody is aboard: you fly it from the ground. Once round the world, and home without an engine.",
+		"gmax": 5.0, "corner": 120.0, "mil": 0.0, "burn": 30.0, "top": 300.0, "ram": 0.0, "pk": 1.4, "roll": 1.6, "cruise": 150.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(0.20, 0.08, 4.9)], "wide": 0.2,
+		"tips": Vector3(2.3, -0.22, 2.8), "eye": Vector3(0, 0.66, -3.3), "nose": 4.6, "tail": 5.0, "leg": 1.7, "legs": [Vector3(0, -0.4, -3.2), Vector3(0.9, -0.4, 1.8)], "load": {}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 520, "vne": 27500, "lag": 0.4, "para": true, "burner": false, "special": true,
+	},
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "harpy", "jackdaw", "shrike", "kingfisher", "viper8", "hornet8", "sable8", "condor", "nightjar", "cobra", "heron", "osprey", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "x1b", "trident", "auk"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
 
 
 static func find(id: String) -> Dictionary:

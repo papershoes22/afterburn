@@ -946,13 +946,18 @@ func _show_surfaces(dt: float) -> void:
 			"pod": to = nozzle * NOZZLE
 			"turret": to = gun_yaw
 			"barrel": to = gun_pitch
+			"dome":                                   # the disc on a flying radar: once round in ten seconds
+				m.now = fmod(float(m.now) + dt * 0.63, TAU)
+				to = m.now
+			"bay": to = -m.side * 1.9 * (1.0 - doors)      # (drawn open)
+			"sail": to = 0.0
 			"hub", "rotor", "disc":
 				_show_rotor(m, dt)
 				continue
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved
