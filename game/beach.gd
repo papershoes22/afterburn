@@ -436,7 +436,7 @@ func _take() -> void:
 	g.banner = "%s IS OURS" % g.data.name
 	g.banner_t = 4.5
 	Snd.sting("win")
-	if not runway_gone() and not g.player.wheels:     # ours to land on, with their sheds still beside it. (Unless he stands on our old one.)
+	if not no_strip() and not g.player.wheels:        # ours to land on, with their sheds still beside it. (Unless he stands on our old one.)
 		g.settle_home(g.data.near, g.middle)
 		g.strip.visible = false
 
@@ -451,7 +451,7 @@ func _they_leave() -> void:
 				f.goal = off(room())
 
 
-## Every runway of ours that is whole: [site, where].
+## Every runway of ours that is whole (or good enough for this plane): [site, where].
 func our_runways() -> Array:
 	var isle: Dictionary = g.data.get("isle", {})
 	if isle.is_empty():
@@ -461,9 +461,9 @@ func our_runways() -> Array:
 	if not isle.nowhere:
 		out.append([g.data.home, World.near(Stage.site_at(g.data.home), me)])
 	for q: Array in isle.others:
-		if int(q[1]) == Isles.OURS and q[2] and q[0] != g.data.home:
+		if int(q[1]) == Isles.OURS and (q[2] or g.kit.any_strip()) and q[0] != g.data.home:
 			out.append([q[0], World.near(Stage.site_at(q[0]), me)])
-	if g.data.near != g.data.home and not runway_gone() and (taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"]):
+	if g.data.near != g.data.home and not no_strip() and (taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"]):
 		out.append([g.data.near, g.middle])
 	return out
 
@@ -511,6 +511,11 @@ func runway_gone() -> bool:
 	if not g.data.isle.plan in ["blind", "cut", "low", "raid"]:
 		return not g.data.isle.strip or g.base_hits >= bombs_it_takes()
 	return not g.data.isle.strip or g.count("runway") <= 2
+
+
+## ... not even with this plane.
+func no_strip() -> bool:
+	return runway_gone() and not g.kit.any_strip()
 
 
 # ---------------------------------------------------------------- every frame

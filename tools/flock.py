@@ -84,10 +84,12 @@ def cormorant():
     p.pair([(.20, -4.5, .38, .22), (2.35, -4.95, .42, .13), (2.55, -5.5, .42, .10), (2.4, -5.75, .42, .10), (.20, -5.85, .38, .18)], SEA)
     p.hinged('elev', [([(.26, -5.80, .38, .18), (2.4, -5.70, .42, .11), (2.3, -6.30, .42, .04), (.26, -6.55, .38, .05)], DEEP)])
     p.loft([(-3.0, .535, .70, .57, 0, .06), (-3.5, .475, .625, .51, 0, .075)], SUN, .75, 18)          # a yellow band
-    tin_fish(p, 0, 1.2, -1.42)
+    with p.moving('store', ((0, 1.2, -1.42), (0, 2.2, -1.42)), 0, 1):      # (a part of its own: once it is dropped it is gone. way = which one goes first)
+        tin_fish(p, 0, 1.2, -1.42)
     for y in (2.1, .4):
         p.box(0, y, -1.05, .10, .30, .34, STEEL)
     lamps(p, 7.2, .7, .30)
+    tin_fish(Part('tin_fish'), 0, 0, 0)                 # the same one on its way through the water (tin_fish.gd)
 
 
 def kite():
@@ -173,13 +175,43 @@ def puffin():
             bar(p, (s * 8.0, y, 1.12), (s * (7.8 if y > 0 else 8.1), y * .7, 2.78), .05, RIM)
         bar(p, (s * 1.15, .9, .55), (s * 4.6, .9, 2.62), .075, RIM)
         roundel(p, s * 6.3, .15, 2.99, .80)
-        tin_fish(p, s * 4.3, .5, 2.12, .72)
+        with p.moving('store', ((s * 4.3, .5, 2.12), (s * 4.3, 1.5, 2.12)), s, 1 if s > 0 else 2):
+            tin_fish(p, s * 4.3, .5, 2.12, .72)
+        for k in range(4):                              # or depth charges instead: the game shows one or the other (kit_puffin.gd)
+            x = s * (5.05 + k * .66)
+            with p.moving('drum', ((x, .4, 2.22), (x, 1.4, 2.22)), s, 1 + k * 2 + (s < 0)):
+                drum(p, x, .4, 2.22 + k * .03)
     p.slab([(0, -5.6, .95, .34), (0, -8.2, 3.55, .24), (0, -9.7, 3.65, .20), (0, -9.7, .95, .30)], COALB, 1.0, (1, 0, 0))
     p.slab([(0, -7.74, 3.02, .27), (0, -8.2, 3.59, .26), (0, -9.7, 3.69, .24), (0, -9.7, 3.02, .25)], ORANGE, 1.0, (1, 0, 0))
     fin_rudder(p, [(0, -9.7, 1.0, .28), (0, -9.7, 3.30, .20), (0, -10.6, 3.25, .05), (0, -10.8, 1.1, .07)], DUSK)
     p.pair([(.0, -8.3, 3.75, .24), (3.7, -8.8, 3.80, .15), (3.7, -9.7, 3.80, .13), (.0, -9.8, 3.75, .22)], COALB)
     p.hinged('elev', [([(.1, -9.75, 3.75, .20), (3.65, -9.65, 3.80, .13), (3.65, -10.35, 3.80, .04), (.1, -10.7, 3.75, .06)], DUSK)])
     lamps(p, 10.2, .3, 3.02)
+    drum(Part('depth_charge'), 0, 0, 0)
+    raft()
+
+
+def drum(p, x, y, z):
+    """A depth charge: a drum with a yellow band."""
+    p.loft([(y + .46, .24, .24, .24, x, z), (y + .42, .28, .28, .28, x, z), (y + .10, .28, .28, .28, x, z), (y - .10, .28, .28, .28, x, z), (y - .42, .28, .28, .28, x, z), (y - .46, .24, .24, .24, x, z)],
+           (.22, .25, .24), .75, 12, cols=[STEEL, (.22, .25, .24), (.96, .76, .20), (.22, .25, .24), STEEL])
+
+
+def raft():
+    """A rubber boat with one of ours in it, waving."""
+    p = Part('raft')
+    ring = [(1.25 * math.cos(a), 1.25 * math.sin(a), .16) for a in (2 * math.pi * k / 12 for k in range(12))]
+    for k in range(12):
+        bar(p, ring[k], ring[(k + 1) % 12], .34, ORANGE if k % 3 else WHITE)
+    p.post(0, 0, -.10, .02, 1.2, 1.2, (.55, .20, .06), .75, 12)
+    p.loft([(.24, .22, .40, .34, 0, .52), (-.20, .26, .44, .36, 0, .50)], (.30, .34, .22), .75, 10)      # him: his jacket, a yellow vest, a white helmet
+    p.box(0, .20, .62, .40, .16, .42, AMBER)
+    p.loft([(.16, .10, .12, .12, 0, 1.12), (.05, .20, .22, .18, 0, 1.12), (-.16, .16, .18, .16, 0, 1.12)], WHITE, .75, 10)
+    p.box(0, .15, 1.10, .26, .10, .12, SMOKE)
+    bar(p, (.22, 0, .80), (.52, .10, 1.62), .08, (.30, .34, .22))
+    bar(p, (-.22, 0, .78), (-.46, .26, .42), .08, (.30, .34, .22))
+    for s in (-1, 1):
+        bar(p, (s * .14, .20, .22), (s * .20, .95, .20), .10, (.24, .27, .18))
 
 
 def petrel():

@@ -386,4 +386,11 @@ for f, a in ((548, .55), (557, .50)):
         x += np.sin(2 * np.pi * f * m * q + .5 * np.sin(2 * np.pi * 3 * q + m)) * a * g
 x = np.tanh(x * 1.2) * (.90 + .10 * np.sin(2 * np.pi * 9 * q)) + ring(band(noise(2.25), 600, 3200)) * .30
 save('siren', x, .8)
+s = 3.4                                                   # water along a boat's hull: a rush that comes and goes, and slaps
+q = t(s)
+x = band(noise(s), 260, 1500, 1) * (.75 + .25 * np.sin(2 * np.pi * 1.18 * q)) + high(noise(s), 1900) * .22 * (.6 + .4 * np.sin(2 * np.pi * 2.35 * q + 1))
+for a in np.arange(.15, s - .3, .47):
+    i, m = int((a + rng.uniform(-.08, .08)) * R), int(.22 * R)
+    x[i:i + m] += low(noise(.22), 700)[:m] * env(m, .004, .05) * rng.uniform(1.2, 2.4)
+save('wash', ring(x), .7)
 print()

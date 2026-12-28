@@ -582,7 +582,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 		return
 	for i in int(g.plane.rack):
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 37 + (i / 4) * 4), clampf(g.rack - i, 0.0, 1.0))
-	Pix.text(c, Vector2(x, y + 35), "MSL", Pix.PAPER if g.arm == "missile" else Pix.DIM)
+	Pix.text(c, Vector2(x, y + 35), "MSL" if g.kit.first_arm() == "MISSILES" else "GUNS", Pix.PAPER if g.arm == "missile" else Pix.DIM)
 	if g.arm == "bomb":                               # which kind, and how many of those
 		var left: int = g.load_now.get(g.kind, 0)
 		Pix.text(c, Vector2(x, y + 44), Bomb.KINDS[g.kind].one, Bomb.KINDS[g.kind].col)
@@ -1595,7 +1595,7 @@ func _bomb_camera(c: Control, w: float, h: float) -> void:
 	_far_picture(c, w, h, s.watch_t, ink)
 	var falls: bool = s.eye != null and is_instance_valid(s.eye) and not s.with_dart
 	if s.with_dart:
-		Pix.text(c, Vector2(33, h - 31), Strike.DARTS[s.hit_kind if s.dart == null else ("missile" if s.dart is Missile else "rocket")] + " CAMERA", ink)
+		Pix.text(c, Vector2(33, h - 31), Strike.DARTS[s.hit_kind if s.dart == null else Strike.sort_of(s.dart)] + " CAMERA", ink)
 	else:
 		var what: String = Bomb.KINDS[s.eye.kind if falls else s.hit_kind].one
 		Pix.text(c, Vector2(33, h - 31), "BOMB CAMERA" + ("  " + what if what != "" else ""), ink)
@@ -1639,7 +1639,7 @@ func _bomb_camera(c: Control, w: float, h: float) -> void:
 ## The way down: gates in the air to the runway's near end, and two lamps that say high or low.
 func _glide(c: Control, h: float) -> void:
 	var p := g.player
-	if p.wheels or not (p.gear_out or g.landing):
+	if p.wheels or not (p.gear_out or g.landing) or g.kit.soft(p.position):      # (or he is coming down on the water)
 		return
 	var dz := p.position.z - g.field.z
 	var side := signf(dz)

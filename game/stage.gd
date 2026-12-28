@@ -259,7 +259,7 @@ func _new_jet() -> Craft:
 	var c := Craft.new()
 	add_child(c)
 	c.set_wings(plane)
-	c.slow = 95.0
+	c.slow = plane.get("slow", 95.0)
 	c.dress_plane(plane)
 	c.light_up(plane.flames, plane.wide)
 	c.leg = float(plane.leg) * float(plane.size)
@@ -468,7 +468,7 @@ func slope() -> float:
 
 
 func flying() -> bool:
-	return state == "fly" and not player.wheels
+	return state == "fly" and (not player.wheels or kit.afloat())
 
 
 ## Too low for their radar? (Only in sorties that say how low that is.)
@@ -519,7 +519,7 @@ func gap_to_friend(me: Foe) -> float:
 
 
 func mark_for(friend: Foe) -> Craft:
-	if state == "demo" or player.wheels:
+	if state == "demo" or player.wheels and not kit.afloat():
 		return null
 	var best: Foe = null
 	var far := 2600.0
@@ -668,7 +668,7 @@ func from_above() -> bool:
 
 ## The two that are made for bombing.
 func big_plane() -> bool:
-	return Planes.bombs(plane) > 6 and not plane.has("rotors")
+	return Planes.bombs(plane) > 6 and not plane.has("rotors") and not plane.has("boat")
 
 
 ## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.
@@ -678,7 +678,7 @@ func views() -> Array[String]:
 
 ## On to the next weapon: missiles, then each kind of bomb that is left.
 func next_arm(way: int) -> void:
-	var all := ["missile"] if (view != "sight" and int(plane.rack) > 0) or bombs == 0 else []       # (through the bomb sight there are only bombs)
+	var all := ["missile"] if (view != "sight" and (int(plane.rack) > 0 or kit.first_arm() == "GUNS")) or bombs == 0 else []       # (through the bomb sight there are only bombs)
 	for k: String in load_now:
 		if int(load_now[k]) > 0:
 			all.append(k)
@@ -691,7 +691,7 @@ func next_arm(way: int) -> void:
 		kind = to
 	Snd.play("tick", -6.0)
 	feed.erase(arm_line)                              # one line for this, however often it is pressed
-	say_feed("MISSILES" if arm == "missile" else "%s  %d" % [Bomb.KINDS[kind].name, load_now[kind]], Pix.PAPER if arm == "missile" else Bomb.KINDS[kind].col)
+	say_feed(kit.first_arm() if arm == "missile" else "%s  %d" % [Bomb.KINDS[kind].name, load_now[kind]], Pix.PAPER if arm == "missile" else Bomb.KINDS[kind].col)
 	arm_line = feed.back()
 
 

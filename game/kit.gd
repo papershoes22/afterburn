@@ -203,3 +203,33 @@ func report() -> Dictionary:
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass
+
+
+## A mission is about to begin with this plane: what of it is different for this one (where it starts, what hangs under it).
+func given(data: Dictionary) -> Dictionary:
+	return data
+
+
+## What the release button works when no bomb is in hand. A plane without missiles says GUNS: then nothing but these in hand is a choice of its own.
+func first_arm() -> String:
+	return "MISSILES"
+
+
+## Afloat: it stands or rolls like on wheels (Craft.wheels), but everybody can see it, and shoot at it.
+func afloat() -> bool:
+	return false
+
+
+## May it come down here without wheels, the way it is flying now?
+func soft(_at: Vector3) -> bool:
+	return false
+
+
+## Standing still away from any runway: so fast is it repaired and reloaded here (1 = like at home, 0 = not at all).
+func mends() -> float:
+	return 0.0
+
+
+## Can it use a runway of ours that is in pieces?
+func any_strip() -> bool:
+	return false

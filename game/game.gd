@@ -16,7 +16,7 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
-		data = SeaFight.mission(data)                 # (the battleship's: through the waters he picked)
+		data = kit.given(SeaFight.mission(data))      # (the battleship's: through the waters he picked)
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -416,7 +416,7 @@ func _look_ahead() -> void:
 
 ## Wheels out (or standing on its engine), slowly down, and level ground below: that is a landing, nobody has to shout.
 func _comes_down_softly(at: Vector3) -> bool:
-	if player.vel.y < -7.0 or not (player.gear_out or player.hover > 0.5):
+	if player.vel.y < -7.0 or not (player.gear_out or player.hover > 0.5 or kit.soft(at)):
 		return false
 	var on := at + Vector3(player.vel.x, 0, player.vel.z).limit_length(60.0)
 	return town.inside(at) == null and absf(World.solid_y(on.x, on.z) - World.solid_y(at.x, at.z)) < 3.0
@@ -617,7 +617,7 @@ func _gusts(dt: float) -> void:
 ## Standing still at Haven: repaired, reloaded, and off again.
 func _ground_crew(dt: float) -> void:
 	var p := player.position
-	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
+	var home := player.wheels and player.speed < 4.0 and (kit.mends() > 0.0 or absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0)
 	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing or kit.needs()
 	var off := player.lever > (0.12 if not player.rotor else 0.60) if player.by_lever else player.push > 0.0
 	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
@@ -625,7 +625,7 @@ func _ground_crew(dt: float) -> void:
 		return
 	if service < 0.0:
 		return
-	service += dt / 3.2
+	service += dt / 3.2 * (kit.mends() if kit.mends() > 0.0 else 1.0)
 	if service >= 1.0:
 		service = -1.0
 		_like_new()
@@ -673,6 +673,8 @@ func _meet_ground(at: Vector3, y: float) -> void:
 	var up := Vector3(World.solid_y(at.x - 8, at.z) - World.solid_y(at.x + 8, at.z), 16.0, World.solid_y(at.x, at.z - 8) - World.solid_y(at.x, at.z + 8)).normalized()
 	var into := -player.vel.dot(up)
 	var wet := y <= 0.05
+	if plane.has("boat") and World.wet(at.x, at.z):   # (a flying boat's tail and floats may touch it: hull.gd)
+		return
 	var tilt := absf(atan2(player.att.x.y, player.att.y.y))
 	if into > (13.0 if not wet else 10.0) or tilt > 0.8 or at.y < y - 10.0 or y > World.floor_y(at.x, at.z) + 3.0:
 		_smash(at, wet)
@@ -1640,7 +1642,7 @@ func _step(s: Dictionary) -> bool:
 		strike.clock_left = s.timer
 		strike.clock_of = s.of
 	elif s.has("land"):
-		if data.has("isle") and (data.isle.nowhere and (not beach.taken or beach.runway_gone()) or data.home == data.near and beach.runway_gone()):      # there is nothing left to land on
+		if data.has("isle") and (data.isle.nowhere and (not beach.taken or beach.no_strip()) or data.home == data.near and beach.no_strip()):      # there is nothing left to land on
 			return true
 		if not landing:
 			landing = true

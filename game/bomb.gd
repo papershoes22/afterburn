@@ -22,9 +22,14 @@ const KINDS := {
 	"rocket": {"name": "ROCKETS", "one": "ROCKETS", "part": "missile", "size": 1.0, "power": 0.0, "hard": 0.0, "wide": 20.0, "ring": 14.0, "col": Color(1.0, 0.76, 0.40),
 		"text": "Off with the trigger, one after another (pods.gd)"},
 	"bomblet": {"name": "", "one": "", "part": "bomblet", "size": 1.8, "power": 0.45, "hard": 0.0, "wide": 34.0, "ring": 30.0, "col": Color.WHITE, "text": ""},
+	"fish": {"name": "TORPEDO", "one": "TORPEDO", "part": "tin_fish", "size": 1.6, "power": 0.0, "hard": 0.0, "wide": 20.0, "ring": 14.0, "col": Color(0.72, 0.86, 0.80),
+		"text": "Runs through the water by itself (tin_fish.gd)"},
+	"depth": {"name": "DEPTH CHARGES", "one": "DEPTH", "part": "depth_charge", "size": 1.6, "power": 0.6, "hard": 0.0, "wide": 40.0, "ring": 105.0, "col": Color(0.98, 0.80, 0.30),
+		"text": "Sinks, and then goes off. For submarines"},
 }
 
 const OPENS := 175.0              # how high above the ground a cluster bomb comes apart
+const SINKS := 1.5                # so long a depth charge sinks before it goes off
 
 var kind := "iron"
 var vel := Vector3.ZERO
