@@ -666,21 +666,25 @@ func _shells_and_planes(g: Game, q: Post, jet: Foe) -> void:
 			jet = g.spawn("viper", g.player.position + out * far + Vector3(0, 0.18 * far, 0) - out.cross(Vector3.UP) * way * 170.0, out.cross(Vector3.UP) * way)
 			jet.mode = "led"
 			jet.vel = out.cross(Vector3.UP) * way * 170.0
-			var to := Post.lead(g.player.position, jet) - g.player.position
-			q.yaw = atan2(-to.x, -to.z)
-			q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
 			q.wait = 0.0
 			put("fire", true)
 			var t := 0.0
-			while t < 4.0 and jet.alive():
+			var shots := g.fired
+			while t < 4.0:
+				if g.fired == shots:                  # (he follows it until the shot is off: a key needs a moment)
+					var to := Post.lead(g.player.position, jet) - g.player.position
+					q.yaw = atan2(-to.x, -to.z)
+					q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
 				jet.position += jet.vel * m.get_process_delta_time()
 				await m.get_tree().process_frame
 				t += m.get_process_delta_time()
 				if t > 0.1:
 					put("fire", false)
-				if not jet.alive() and hits == 0:
-					await wait(0.06)
-					await shot("gun_burst")
+				if not is_instance_valid(jet) or not jet.alive():      # (what is down is cleared away soon: nobody may ask it anything after this)
+					hits += 1
+					if hits == 1:
+						await wait(0.06)
+						await shot("gun_burst")
+					break
 			put("fire", false)
-			hits += int(not jet.alive())
 	check("real shots at planes that fly straight on, aimed at the ring: %d of 6 down" % hits, hits >= 5)
