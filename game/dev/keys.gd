@@ -1616,6 +1616,12 @@ func _rocket() -> void:
 	p.vel = Vector3(0, 300, -600)
 	await wait(0.6)
 	check("no fuel, no fire", p.lit == 0)
+	put("less", true)
+	await wait(0.6)
+	check("nothing burns: the same button is the air brake", p.brake)
+	put("less", false)
+	await wait(0.2)
+	check("and closed again", not p.brake)
 	var gas := p.gas
 	var a := p.att
 	lean("up", true)
@@ -1667,6 +1673,13 @@ func _trident() -> void:
 	check("the bomb button lights it, even while they talk", r.lit_t >= 0.0)
 	await wait(3.4)
 	check("three seconds later it flies", r.act == "climb" and g.player.vel.y > 0.0)
+	var deaf := Snd.deaf                              # (the test hears nothing, or this couldn't be asked)
+	Snd.deaf = false
+	await wait(1.2)
+	var roar: float = Snd.me.loops.burner.volume_db if Snd.me.loops.has("burner") else -60.0
+	check("and it roars (%d dB)" % int(roar), roar > -14.0)
+	Snd.deaf = deaf
+	Snd.hush()
 	r.t = 20.0
 	r.off = Vector2.ZERO
 	lean("right", true)
