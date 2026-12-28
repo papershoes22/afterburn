@@ -886,7 +886,7 @@ func _foes(dt: float) -> void:
 			if f.kind == "air" and f.side == 1 and f.alive():
 				near.append(f)
 		near.sort_custom(func(a: Foe, b: Foe) -> bool: return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
-		var n := 1 + int(skill * 1.9)
+		var n := 1 + int(skill * 1.9) + kit.hunted()
 		for f in near:
 			f.hunt = n > 0 or f.type == "vulture"
 			n -= 1
@@ -1528,7 +1528,7 @@ func result(won: bool) -> Dictionary:
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
 	if data.has("isle"):
-		out["isle"] = beach.report(won)
+		out["isle"] = beach.report(won).merged(kit.report())
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
 	out.ship = ship.tally() if ship.on else []
 	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []

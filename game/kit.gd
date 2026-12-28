@@ -165,6 +165,41 @@ func covers(_to: Vector3) -> bool:
 	return true
 
 
+## In the dark and in bad weather: so much more of an ordinary plane than usual they see of it (veil.gd).
+func loud() -> float:
+	return 0.0
+
+
+## Whom a gun or a launcher of theirs shoots at instead of the player, or null.
+func bait(_f: Foe) -> Craft:
+	return null
+
+
+## So many more of their fighters than usual go for the kill at the same time.
+func hunted() -> int:
+	return 0
+
+
+## How far the small map reaches, in metres.
+func reach() -> float:
+	return 1700.0
+
+
+## Does the big map show this one, too?
+func finds(_f: Foe) -> bool:
+	return false
+
+
+## What else stands on the big map's page, below the airfields: from here on, so wide, down to there.
+func chart(_c: Control, _at: Vector2, _w: float, _low: float) -> void:
+	pass
+
+
+## What the island war has to know about this flight, on top of everything else (isles.gd: after).
+func report() -> Dictionary:
+	return {}
+
+
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass

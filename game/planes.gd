@@ -6,6 +6,7 @@ class_name Planes
 ## wheels: the same for the wheels, vne: for the whole plane (full real). lag: how slowly the engine follows the throttle. burner: has an
 ## afterburner. para: has a brake parachute. swings: its wings sweep back. jump: its nozzles turn down.
 ## stealth, stick, special, burn_s, sight, rotors, crew: see there. punch: what one of its missiles does, if that is more than usual (against armor, too).
+## commands: it has no arms, others shoot for it (kit_owl.gd). card: what only it can do, in one line for the hangar.
 ## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
@@ -305,7 +306,7 @@ const LIST := [
 		"gmax": 10.2, "corner": 162.0, "mil": 8.0, "burn": 13.2, "top": 375.0, "ram": 0.34, "pk": 1.30, "roll": 3.0, "cruise": 195.0,
 		"gun": {"gap": 0.065, "dmg": 4.0, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.8)], "wide": 0.62,
 		"tips": Vector3(9.2, 0.20, 3.8), "eye": Vector3(0, 1.26, -5.1), "nose": 9.6, "tail": 9.0, "leg": 2.9, "legs": [Vector3(0, -0.7, -5.4), Vector3(1.6, -0.6, 1.8)], "load": {"smart": 2}, "blast": 240.0,
-		"flaps": [900, 600, 460], "wheels": 540, "vne": 1500, "lag": 1.5, "para": true,
+		"flaps": [900, 600, 460], "wheels": 540, "vne": 1500, "lag": 1.5, "para": true, "card": "2 DRONES TAKE YOUR ORDERS",
 	},
 	{
 		"id": "owl", "name": "OWL", "role": "FLYING RADAR", "size": 1.6, "hull": 300.0, "rack": 0, "reload": 9.0,
@@ -313,7 +314,7 @@ const LIST := [
 		"gmax": 3.0, "corner": 104.0, "mil": 5.8, "burn": 5.8, "top": 236.0, "ram": 0.05, "pk": 2.4, "roll": 0.95, "cruise": 165.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.4,
 		"tips": Vector3(18.0, 0.36, 7.9), "eye": Vector3(0, 1.62, -14.7), "nose": 17.4, "tail": 18.0, "leg": 3.3, "legs": [Vector3(0, -1.3, -13.0), Vector3(2.2, -1.0, 1.0)], "load": {}, "blast": 100.0,
-		"flaps": [0, 460, 350], "wheels": 460, "vne": 960, "lag": 2.0, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8),
+		"flaps": [0, 460, 350], "wheels": 460, "vne": 960, "lag": 2.0, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "commands": true, "card": "SEES ALL, LEADS 4 FIGHTERS",
 	},
 	{
 		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,
@@ -354,8 +355,14 @@ static func fleet(only: Array) -> Array:
 	return out
 
 
-## Why a helicopter is no use there ("no_rotors" of a sortie or an order), or "". Better to read it in the hangar than to find out up there.
+## Why a helicopter ("no_rotors" of a sortie or an order), or OWL, is no use there, or "". Better to read it in the hangar than to find out up there.
 static func why_not(p: Dictionary, about: Dictionary) -> String:
+	if p.has("commands"):                             # OWL: its fighters have one bomb each. That is enough for a gun or a runway, not for a town, a convoy at sea, or these two
+		for s: Dictionary in about.get("steps", []):
+			if s.get("run", "") is String and s.get("run", "") == "theirs" and not about.isle.run.air:
+				return "FOUR SMALL BOMBS WON'T STOP A CONVOY"
+			if s.has("raze") or s.has("boss") or s.get("bots") is Dictionary and (s.bots as Dictionary).has("colossus"):
+				return "FOUR SMALL BOMBS ARE NOT ENOUGH FOR THAT"
 	return String(about.get("no_rotors", "")) if p.has("rotors") else ""
 
 

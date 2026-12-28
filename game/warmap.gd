@@ -196,7 +196,8 @@ func _head() -> void:
 		Pix.text(self, Vector2(at.x + 4, y - 1), ("THEY ARE COMING FOR %s" if int(w.d.raid_in) <= 1 else "IN TWO DAYS THEY COME FOR %s") % w.title(hit), Color.WHITE)
 		Pix.text(self, Vector2(beside.x + SIDE - 6, y - 1), "ITS CHANCES WITHOUT YOU: %d%%" % roundi(w.alone(hit) * 100.0), Color(1.0, 0.86, 0.80), 1, 2)
 	else:
-		Pix.text(self, Vector2(at.x, y - 1), "ISLAND WAR" if int(w.d.no) < 2 else "ISLAND WAR %d" % int(w.d.no), Pix.PAPER)
+		var soon := w.next_hit()                      # (OWL has found it out)
+		Pix.text(self, Vector2(at.x, y - 1), "IN %d DAYS THEY COME FOR %s" % [w.next_in(), w.title(soon)] if soon >= 0 else ("ISLAND WAR" if int(w.d.no) < 2 else "ISLAND WAR %d" % int(w.d.no)), Pix.PAPER if soon < 0 else Pix.FIRE)
 		Pix.text(self, Vector2(beside.x + SIDE, y - 1), "DAY %d" % int(w.d.day), Pix.GOLD, 1, 2)
 
 
@@ -421,6 +422,11 @@ func _notes(q: Dictionary, mine: bool) -> Array:
 		out.append(["BOMBERS COME AT FIRST LIGHT", Pix.RED])
 	if w.hit() == sel:
 		out.append([("ENEMY SHIPS OFF THE COAST" if int(w.d.raid_in) <= 1 else "THEY COME IN TWO DAYS") + (", AT NIGHT" if w.d.dark else ""), Pix.RED])
+		if int(w.d.seen_to) >= int(w.d.day):
+			out.append(["OWL HAS COUNTED %d SHIPS" % int(w.d.force), Pix.GOLD])
+	elif w.next_hit() == sel:
+		out.append(["OWL: THEY COME HERE NEXT", Pix.FIRE])
+		out.append(["IN %d DAYS, %d SHIPS%s" % [w.next_in(), w.next_force(), ", AT NIGHT" if w.d.next_dark else ""], Pix.FIRE])
 	return out
 
 

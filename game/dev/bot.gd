@@ -12,6 +12,7 @@ var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ...
 var thief: RefCounted = preload("res://dev/bot_magpie.gd").new(self)      # ... in MAGPIE
 var shuttle: RefCounted = preload("res://dev/bot_shuttle.gd").new(self)    # ... in the small shuttle
 var trick: RefCounted = preload("res://dev/bot_dives.gd").new(self)      # ... in KITE and SWALLOW
+var wing: RefCounted = preload("res://dev/bot_wing.gd").new(self)          # ... and leading others: GOSHAWK, OWL
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -300,7 +301,7 @@ func _play(g: Game, dt: float) -> void:
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
 		rotors.play(g, dt * fast)
-	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
+	elif g.state == "fly" and not wing.play(g, dt * fast) and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
 		if g.plane.id == "magpie":
 			thief.play(g, dt * fast)

@@ -166,10 +166,10 @@ func _draw() -> void:
 				draw_rect(Rect2(p + q.position - Vector2.ONE, q.size + Vector2(1, 1)), DARK)
 				draw_rect(Rect2(p + q.position, q.size), Color(0.82, 0.82, 0.86))
 	for f in g.foes:                                  # what we are after, and our ships
-		if f.alive() and not f.shut and (f.side == 0 or f.meant(g.goal_of)) and f.type != "bishop":
+		if f.alive() and (not f.shut and (f.side == 0 or f.meant(g.goal_of)) or g.kit.finds(f)) and f.type != "bishop":
 			var p := dot(World.near(f.position, here))
 			if _on_it(p):
-				draw_rect(Rect2(p, Vector2.ONE * 2.0), Pix.BLUE if f.side == 0 else Pix.GOLD)
+				draw_rect(Rect2(p, Vector2.ONE * 2.0), Pix.BLUE if f.side == 0 else (Pix.GOLD if f.meant(g.goal_of) else RED))
 	for q: Dictionary in fields:
 		_field(dot(q.at), q)
 	if g.goal_of != "home" and _on_it(dot(World.near(g.middle, here))):      # where the sortie wants us
@@ -235,3 +235,4 @@ func _list() -> void:
 			what += ", RUNWAY CUT"
 		Pix.text(self, Vector2(x + 17, y + 9), what, Pix.GREEN if q.home and q.whole else Pix.DIM)
 		y += 23.0
+	g.kit.chart(self, Vector2(x, y + 2.0), SIDE - 16.0, beside.y + WIDE - 6.0)
