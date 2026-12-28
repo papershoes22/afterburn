@@ -89,7 +89,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_magpie.gd` = jammer and turned missiles (`Kit.blur`, `seen`). `kit_kite.gd` = dive, siren (`Foe.ducks`), pull-out; `kit_swallow.gd` = the flip: `Kit.nose()` is where the guns point, `player.ahead()` stays
     where it flies. `look_kite.tscn`, `look_swallow.tscn`, `look_tricks.tscn`.
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
-  - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, `kit_cormorant.gd`, `kit_puffin.gd`;
+  - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
   - Slow planes need numbers of their own in `planes.gd`: `firm_at` (how much air the tail needs: without it nothing flies level below about 250 km/h), `sag`, `off_at`, `lands`.
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
@@ -217,6 +217,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
   `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON and OSPREY, alone with `-- rotors`, `dread.py` = the battleships, their planes and boats, alone with `-- dread`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
+- `gaps.py` = does a piece of a plane hang in the air? (Reads the finished models; run it after changing or adding a plane. What hangs under a wing needs a `pylon`.) After joining branches load every
+  script once (`godot --check-only --script`): two branches that use one name for two things pass the linter.
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
@@ -267,6 +269,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - The engine's extra depth pass drew the land twice (its shader walks a ray for every pixel). It is off in `project.godot`; leave it off.
 - `Dictionary` steps in `sorties.gd` are read-only, and a lambda that runs later must not hold a `Foe`: it may be gone by then.
 - The player's VULTURE is `vulture8` in the code: the enemy's ace was `vulture` first. Two models must not share a name.
+- Bishop can't be killed, so nothing tells you when he does what would kill anybody else: he flew 400 m under the sea. `Foe._pulls_out` keeps him up, `look_bishop.tscn` measures it.
 - A plane that has to be asked for (`special`) is not in `Planes.fleet([])`. Loops over the hangar go through `Screens.fleet`, not `Planes.LIST`.
 - After adding a class file, one import; before that every script that names it fails to parse.
 - Everything a blast sets off at once has to share a budget (`Havoc.BUSY`): wounds wait in `Town.jobs`, the rest of a frame belongs to the game.

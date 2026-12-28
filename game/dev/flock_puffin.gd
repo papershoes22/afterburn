@@ -1,16 +1,20 @@
 extends "res://dev/flock_boats.gd"
 ## PUFFIN, checked by --part flock --only puffin: down on to the water and off again in every way of steering, what breaks it, storms, being at home afloat, what it carries and
-## how he changes that, submarines, and pilots in the water.
+## how he changes that, its five gunners, submarines, and pilots in the water.
 
 
 func run(test: RefCounted) -> void:
 	k = test
+	if Main.args.has("--just"):                       # --just gunners: only that
+		await call("_" + Main.args[Main.args.find("--just") + 1])
+		return
 	for steer in 4:
 		await _down_and_off(steer)
 	await _breaks()
 	await _storm()
 	await _home()
 	await _loads()
+	await _gunners()
 	await _submarines()
 	await _pilots()
 	await _in_the_way()
@@ -216,8 +220,6 @@ func _home() -> void:
 func _loads() -> void:
 	await _new("puffin", 1)
 	k.check("in the air: two torpedoes", int(g.load_now.get("fish", 0)) == 2)
-	await k.tap("seat")
-	k.check("the trick button up there: not here (%s)" % (g.feed.back()[0] if not g.feed.is_empty() else ""), int(g.load_now.get("fish", 0)) == 2 and _said("ON THE GROUND, OR AFLOAT"))
 	g.load_now["fish"] = 1
 	await _float()
 	g.clock = 0.5                                     # (nobody mends anything meanwhile)
@@ -234,6 +236,79 @@ func _loads() -> void:
 	for q: Array in [["escort", "depth"], ["sea", "fish"]]:      # what a mission gives it
 		var d: Dictionary = g.kit.given({"isle": {"plan": q[0], "run": {"air": false}}})
 		k.check("a mission \"%s\" begins with %s" % q, d.size() == 1 and g.kind == q[1])
+
+
+## In the air the button goes from gun to gun; afloat, held down, too. By themselves they shoot at whoever comes, only not at one far below.
+func _gunners() -> void:
+	await _new("puffin", 1)
+	_clear()
+	_put(-900, 300, 95)
+	await k.wait(0.4)
+	var p := g.player
+	for id: String in g.plane.seats:
+		await k.tap("seat")
+		await k.wait(0.7)
+		var mid := float(Seats.DOMES[id].mid)
+		var out := p.att * -(Basis(Vector3.UP, mid)).z
+		k.check("%s: he sits there, and looks out that way (%.2f)" % [Seats.DOMES[id].name, g.seats.tail_dir().dot(out)], g.seats.at == id and g.seats.tail_dir().dot(out) > 0.8 and int(g.load_now.get("fish", 0)) == 2)
+		var y := g.seats.yaw
+		var n: int = g.plane.seats.find(id)
+		var barrel: Vector3 = p.aims[n]
+		await k.sight("left", 0.3)
+		k.check("... the gun turns, and one sees it from outside", absf(wrapf(g.seats.yaw - y, -PI, PI)) > 0.08 and absf(wrapf(p.aims[n].x - barrel.x, -PI, PI)) > 0.05)
+		var f := g.fired
+		k.put("fire", true)
+		await k.wait(0.5)
+		await k.shot("gunner_" + id)
+		k.put("fire", false)
+		k.check("... and fires (%d)" % (g.fired - f), g.fired > f + 4)
+	await k.tap("seat")
+	await k.wait(0.4)
+	k.check("after the fifth: the pilot again", g.seats.at == "pilot" and g.state == "fly")
+	k.alone = false                                   # (otherwise the test keeps everybody far away)
+	for q: Array in [["behind and above", Vector3(60, 90, 420), true], ["ahead", Vector3(-40, 30, -430), true], ["on the left", Vector3(-400, 40, 30), true], ["far below", Vector3(30, -260, 60), false]]:
+		_clear()
+		_put(-900, 420, 95)
+		await k.wait(0.3)
+		var f := g.spawn("viper", p.position + p.att * (q[1] as Vector3), p.ahead())
+		f.mode = "led"                                # (it stays where a check puts it)
+		var busy := false
+		for i in 24:
+			f.position = p.position + p.att * (q[1] as Vector3)
+			f.hp = f.full
+			await k.wait(0.05)
+			busy = busy or g.crew.busy()
+		k.check("a fighter %s: %s" % [q[0], "they shoot" if busy else "nobody can get at it"], busy == bool(q[2]))
+	_clear()
+	k.alone = true
+	_put(0, 60, 95)
+	await k.tap("seat")
+	var low := 1e9
+	var high := 0.0
+	for i in 60:
+		await k.wait(0.1)
+		low = minf(low, p.position.y)
+		high = maxf(high, p.position.y)
+	k.check("at a gun, over open water: it stays low by itself (%d to %d m)" % [int(low), int(high)], low > 20.0 and high < 95.0 and g.state == "fly")
+	for i in g.plane.seats.size():
+		await k.tap("seat")
+	k.check("round to the pilot", g.seats.at == "pilot")
+	await _float()
+	g.hull = g.plane.hull * 0.5
+	k.put("seat", true)
+	await k.wait(0.6)
+	k.put("seat", false)
+	k.check("afloat, held down: to the guns, and the torpedoes stay what they are", g.seats.at == "bow" and g.plane.load.has("fish"))
+	await _until(func() -> bool: return g.hull >= float(g.plane.hull), 14.0)
+	k.check("... it is mended meanwhile, and doesn't drive off (%d of %d, %.1f m/s)" % [int(g.hull), int(g.plane.hull), p.speed], g.hull >= float(g.plane.hull) and p.speed < 1.5 and g.kit.hull.on)
+	for i in g.plane.seats.size():
+		await k.tap("seat")
+	k.check("... and back to the wheel", g.seats.at == "pilot" and g.kit.hull.on)
+	k.alone = false
+	var f := g.spawn("viper", p.position + p.att * Vector3(-300, 120, -260), -p.ahead())
+	await k.wait(1.6)
+	k.check("afloat they shoot, too", g.crew.busy() or not is_instance_valid(f) or f.hp < f.full)
+	_clear()
 
 
 func _submarines() -> void:

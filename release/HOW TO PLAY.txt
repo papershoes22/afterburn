@@ -523,7 +523,10 @@ OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
             where they attack next.
-PUFFIN      On the ground or afloat: torpedoes, or depth charges.
+PUFFIN      On the ground or afloat: torpedoes, or depth charges. In the air
+            (or held down afloat): its five guns, one after another, and
+            back to the pilot. They shoot by themselves, too, but not far
+            down: stay low over the water.
 
 KITE        Get 1,000 m above the target, nose down, and hold the air brake
             (H, left bumper). The bomb falls where the nose points, and the
@@ -632,7 +635,7 @@ KITE        Dive bomber: one big bomb, four small ones, a siren, a gunner
             behind you. 430 km/h.
 SWALLOW     The acrobat: shoots at whoever is behind it.
 PUFFIN      Flying boat: lands on calm water and is at home there. Two
-            torpedoes or eight depth charges.
+            torpedoes or eight depth charges, five gunners.
 MAGPIE      The radar thief: blinds launchers, sends missiles back.
 GOSHAWK     Two drones ride on its wings and do as they are told.
 OWL         The flying radar: no gun, sees everybody, and four fighters do

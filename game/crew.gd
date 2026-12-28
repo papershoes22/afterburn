@@ -65,6 +65,10 @@ func tick(dt: float) -> void:
 		if seat == "chin":
 			p.gun_yaw = (m.at as Vector2).x
 			p.gun_pitch = (m.at as Vector2).y
+	if g.plane.has("mounts"):                         # (their barrels turn with them: craft.gd)
+		for i in g.plane.seats.size():
+			var at: Vector2 = men[g.plane.seats[i]].at
+			p.aims[i] = Vector3(at.x, at.y, float(Seats.DOMES[g.plane.seats[i]].get("mid", PI)))
 
 
 func _man(seat: String, m: Dictionary, k: Dictionary, dt: float) -> void:
@@ -94,7 +98,7 @@ func _man(seat: String, m: Dictionary, k: Dictionary, dt: float) -> void:
 	at.y = move_toward(at.y, to.y, TURNS * dt)
 	m.at = at
 	m.gap = float(m.gap) - dt
-	if m.who == null or hold or p.wheels and p.speed > 3.0 or float(m.gap) > 0.0:
+	if m.who == null or hold or p.wheels and p.speed > 3.0 and not g.kit.afloat() or float(m.gap) > 0.0:
 		return
 	if absf(wrapf(to.x - at.x, -PI, PI)) + absf(to.y - at.y) > 0.05:
 		return

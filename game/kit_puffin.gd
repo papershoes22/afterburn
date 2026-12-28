@@ -1,7 +1,7 @@
 extends FishKit
 ## PUFFIN: a flying boat. It lands on calm water and starts again from there (hull.gd), and standing still on it is at home: repaired and reloaded, only slower than on a
 ## runway. Two torpedoes (fish_kit.gd) or eight depth charges: a mission with submarines begins with those, and on the ground or afloat the trick button changes over.
-## It also fetches our pilots out of the sea (rafts.gd).
+## It also fetches our pilots out of the sea (rafts.gd). Five gunners shoot by themselves (crew.gd, seats.gd): in the air the seat button is theirs. None of them reaches far down.
 
 const LOADS := {"fish": 2, "depth": 8}
 const MENDS := 0.4                # so fast its own crew works, with a wrench in one hand (1 = a runway's)
@@ -36,16 +36,16 @@ func carry(what: String) -> void:
 	g.kind = what
 
 
+## (In the air the button changes seats, as in every plane with gunners.)
 func tricky() -> bool:
-	return true
+	return g.player.wheels
 
 
-func trick(_held: bool) -> void:
-	var is_now: String = g.plane.load.keys()[0]
-	if not g.player.wheels:
-		g.say_feed("%s: CHANGE THEM ON THE GROUND, OR AFLOAT" % Bomb.KINDS[is_now].name, Pix.DIM)
-		Snd.play("empty", -10.0)
+func trick(held: bool) -> void:
+	if held:                                          # to the guns, also while it is being mended
+		g.seats.swap()
 		return
+	var is_now: String = g.plane.load.keys()[0]
 	if g.player.speed > 4.0:
 		g.say_feed("STAND STILL FIRST", Pix.DIM)
 		return
@@ -56,6 +56,16 @@ func trick(_held: bool) -> void:
 	g.service = maxf(g.service, 0.0)
 	g.say_feed("%s  %d" % [Bomb.KINDS[other].name, int(g.load_now[other])], Bomb.KINDS[other].col)
 	Snd.play("clunk", -3.0, 0.85)
+
+
+## Over open water it stays low: nobody gets under it there.
+func keeps() -> Vector2:
+	var p := g.player
+	for i in 24:
+		var q := p.position + p.vel * i
+		if World.solid_y(q.x, q.z) > 1.0:
+			return super.keeps()
+	return Vector2(45, 45)
 
 
 func afloat() -> bool:
@@ -124,7 +134,8 @@ func tick(dt: float) -> void:
 func tips() -> Array:
 	return [["kit_puffin_water", 7.0, "CALM WATER IS A RUNWAY.  WHEELS UP, SLOW, AND SOFTLY"],
 		["kit_puffin_drop", 20.0, "%s: LOW AND SLOW FOR TORPEDOES" % Main.key("rocket") if g.plane.load.has("fish") else "%s: DEPTH CHARGES, ON THE STREAK OF A PERISCOPE" % Main.key("rocket")],
-		["kit_puffin_swap", 1e9, "%s: TORPEDOES OR DEPTH CHARGES" % Main.key("seat")],
+		["kit_puffin_guns", 34.0, "%s: SIT DOWN AT ONE OF ITS FIVE GUNS.  FROM BELOW NOBODY GUARDS YOU" % Main.key("seat")],
+		["kit_puffin_swap", 1e9, "%s: TORPEDOES OR DEPTH CHARGES.  HOLD: THE GUNS" % Main.key("seat")],
 		["kit_puffin_off", 1e9, "STANDING STILL IT IS MENDED.  THEN FULL THROTTLE, AND PULL"]]
 
 

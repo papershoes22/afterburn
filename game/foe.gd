@@ -466,7 +466,30 @@ func _fighter(g: Game, dt: float) -> void:
 	if g.gap_to_friend(self) < 40.0:
 		want.y = clampf(want.y + 0.6, -1, 1)
 	push = 1.0 if boost else 0.0
+	if type == "bishop":
+		_pulls_out()
 	fly(dt)
+	if type == "bishop" and position.y < _shelf():    # (the last few metres: nothing gets him down there)
+		position.y = _shelf()
+		vel = Vector3(vel.x, maxf(vel.y, speed * 0.06), vel.z).normalized() * speed
+		face(vel.normalized())
+
+
+## Bishop never crashes: so he breaks off every dive while there is room to pull out, or one would see him fly through the water and come out again.
+func _pulls_out() -> void:
+	var down := clampf(-vel.y / maxf(speed, 1.0), 0.0, 1.0)
+	var needs := speed * speed / (G * gmax * 0.42) * (1.0 - sqrt(1.0 - down * down)) + speed * down * 0.5 + 45.0
+	var low := 0.0
+	for i in 7:
+		var q := position + vel * i * 0.45
+		low = maxf(low, World.floor_y(q.x, q.z))
+	if position.y - low < needs:
+		aim_at(Vector3(ahead().x, 0, ahead().z).normalized() + Vector3.UP * 0.9, 3.6)
+		push = 1.0
+
+
+func _shelf() -> float:
+	return World.floor_y(position.x, position.z) + 12.0
 
 
 func _chase(g: Game, dt: float, who: Craft) -> void:

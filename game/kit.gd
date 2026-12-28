@@ -200,6 +200,11 @@ func report() -> Dictionary:
 	return {}
 
 
+## Somebody sits at one of its guns, and it flies by itself: how low it may go, and how far above whatever lies ahead it stays.
+func keeps() -> Vector2:
+	return Vector2(150, 190)
+
+
 ## The mission is over, or he sits in another plane: put away whatever stands about.
 func away() -> void:
 	pass

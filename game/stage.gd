@@ -804,10 +804,11 @@ func missile_away() -> void:
 ## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
 func _see_from_inside(on: bool) -> void:
 	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane() and not spy.on
-	var e: Vector3 = plane.eye if seats.at != "rear" else plane.rear_seat
+	var e: Vector3 = plane.eye if not seats.at in ["rear", "back"] else plane[seats.at + "_seat"]
+	var room: Vector3 = plane.get("cut", Vector3(0.62, 1.25, 0.95)) if seats.at != "back" else Vector3(0.75, 0.75, 0.75)      # (his glass dome, not the wing it stands on)
 	for m in player.mats:
 		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
-		m.set_shader_parameter("cut_size", plane.get("cut", Vector3(0.62, 1.25, 0.95)))
+		m.set_shader_parameter("cut_size", room)
 		m.set_shader_parameter("shade", sun_here)
 		if m.next_pass:
 			(m.next_pass as ShaderMaterial).set_shader_parameter("cut", Vector4(0, 0, 0, 1.0 if on else 0.0))
@@ -832,7 +833,7 @@ func seated() -> float:
 
 ## (Counted from the seat: in a long plane that is far from its middle.)
 func inside() -> bool:
-	return state == "fly" and cam.position.distance_to(player.position + player.pose() * (plane.eye as Vector3) * float(plane.size)) < 7.0
+	return state == "fly" and (cam.position.distance_to(player.position + player.pose() * (plane.eye as Vector3) * float(plane.size)) < 7.0 or seats.at == "back" and seats.since > 0.2)
 
 
 func _shadow() -> void:

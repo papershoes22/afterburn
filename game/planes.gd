@@ -214,7 +214,7 @@ const LIST := [
 	},
 	# ---- with rotors (rotor.gd). rotors: lift = what full collective gives (times its weight), fast: m/s level, climb: m/s, side: sideways m/s,
 	# yaw: radians a second, wash: how far a blade reaches (m, as drawn), torque: how much full real has to work the pedals.
-	# crew: gunners of ours who shoot by themselves (crew.gd): which seats, and their gun
+	# crew: gunners of ours who shoot by themselves (crew.gd): which seats, and their gun. his, reach: what it does, and how far, when the player sits there himself (else a quarter more than theirs)
 	{
 		"id": "cobra", "name": "COBRA", "role": "ATTACK HELICOPTER", "size": 1.6, "look": 8.6, "hull": 170.0, "rack": 8, "reload": 6.0,
 		"text": "Rockets, missiles, and a turret under the nose: leave it to your gunner, or take it yourself.",
@@ -290,11 +290,15 @@ const LIST := [
 	},
 	{
 		"id": "puffin", "name": "PUFFIN", "role": "FLYING BOAT", "size": 1.6, "hull": 260.0, "rack": 0, "reload": 9.0,
-		"text": "Lands on the water and starts again from there. Torpedoes and depth charges.",
+		"text": "Lands on the water and starts again from there. Five gunners keep fighters away.",
 		"gmax": 3.4, "corner": 72.0, "mil": 7.4, "burn": 7.4, "top": 133.0, "ram": -0.55, "pk": 3.0, "roll": 1.2, "cruise": 98.0,
 		"gun": {"gap": 0.075, "dmg": 4.2, "heat": 0.0110}, "flames": [], "wide": 0.3, "sag": 12.0, "off_at": 24.0, "firm_at": 1500.0, "fish": Vector3(4.3, 2.12, -0.5), "fish_size": 0.72, "card": "OR 8 DEPTH CHARGES",
 		"tips": Vector3(10.4, 3.0, -0.2), "eye": Vector3(0, 1.56, -4.7), "nose": 8.9, "tail": 10.8, "leg": 2.2, "legs": [Vector3(0, -0.9, -5.6), Vector3(1.3, -0.8, 0.6)], "load": {"fish": 2}, "blast": 260.0,
 		"flaps": [0, 300, 240], "slow": 52.0, "lands": Vector2(58.0, 48.0), "wheels": 300, "vne": 560, "lag": 1.2, "para": false, "burner": false, "flares": true, "props": true, "cut": Vector3(1.0, 2.0, 1.5), "boat": true,
+		"seats": ["bow", "back", "port", "starboard", "stern"], "mounts": true, "bow_seat": Vector3(0, 1.30, -6.95), "back_seat": Vector3(0, 3.84, -0.20), "port_seat": Vector3(-1.15, 0.66, 3.35),
+		"starboard_seat": Vector3(1.15, 0.66, 3.35), "stern_seat": Vector3(0, 0.92, 10.0),
+		"crew": {"bow": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}, "back": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}, "port": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0},
+			"starboard": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}, "stern": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}},
 	},
 	{
 		"id": "magpie", "name": "MAGPIE", "role": "RADAR THIEF", "size": 1.6, "hull": 110.0, "rack": 4, "reload": 7.5,
@@ -381,4 +385,4 @@ static func _crew_fire(p: Dictionary) -> float:
 ## 0..1 for the bars in the hangar. (turns: a slow one turns tighter than its G say. looks: a plane whose engines only wake up high and fast says here how it compares.)
 static func bars(p: Dictionary) -> Array:
 	return [["SPEED", inverse_lerp(285.0, 445.0, p.get("looks", [p.top])[0])], ["CLIMB", inverse_lerp(5.5, 19.0, p.get("looks", [0.0, p.burn])[1])], ["TURN", inverse_lerp(3.5, 14.8, p.get("turns", p.gmax))], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
-		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") and not p.has("crew") else (1.0 if p.has("gunship") else inverse_lerp(30.0, 102.0, _crew_fire(p)))], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]
+		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") and not p.has("crew") else (1.0 if p.has("gunship") else inverse_lerp(30.0, 102.0, maxf(_crew_fire(p), p.gun.dmg / p.gun.gap)))], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]

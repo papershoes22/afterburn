@@ -987,7 +987,7 @@ func _sheet() -> Array:
 		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
 		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
 	var tricks := [["seat", "SWALLOW: the flip. Hold: look back longer"], ["seat", "MAGPIE: jam, and stop. Hold: turn a missile round"], ["seat", "GOSHAWK: drones, attack. Again: back. Hold: draw fire"],
-		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN, on the ground or afloat: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
+		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN, in the air: its five guns, one by one"], ["seat", "PUFFIN, on the ground or afloat: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
 		["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
 		["roll", "X-37B, in orbit: time runs faster, and back"]]
 	return [flying, fighting, guns, _hovering(), ship, tricks][sheet]

@@ -122,6 +122,7 @@ var spun := 1.0                   # how fast the blades of a rotor go round: 0 .
 var spun_at := 0.0
 var gun_yaw := 0.0                # the turret under the chin: to the left, and up
 var gun_pitch := 0.0
+var aims := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])      # where PUFFIN's five gunners point: to the left, up, and which way they look at rest
 var low := 999.0                  # the air under our wheels, in metres
 var hold_now := 0.0               # what the wing could pull right now, in G
 
@@ -973,6 +974,11 @@ func _show_surfaces(dt: float) -> void:
 			"sail": to = 0.0
 			"hub", "rotor", "disc":
 				_show_rotor(m, dt)
+				continue
+			"mount":
+				var a := aims[int(m.way) - 1]
+				var b := Basis(Vector3.UP, a.x) * Basis(Vector3.RIGHT, a.y) * Basis(Vector3.UP, -a.z)
+				(m.node as Node3D).transform = Transform3D(b, (m.at as Vector3) - b * (m.at as Vector3))
 				continue
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + 34.0 * rpm + 14.0 * thrust) * float(m.way), TAU)

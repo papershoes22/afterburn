@@ -27,6 +27,12 @@ const DOMES := {
 	"right": {"name": "RIGHT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": -PI * 0.5},
 	# ---- KITE: back to back with the pilot, behind glass on top of the body. Whoever comes from below he can't reach
 	"rear": {"name": "REAR GUNNER", "side": 1.45, "low": -0.16, "high": 1.30, "ahead": false},
+	# ---- PUFFIN: five of them. None can shoot far down: below is the hull of a boat, and that is where one gets at it
+	"bow": {"name": "NOSE GUNNER", "side": 1.15, "low": -0.30, "high": 0.95, "ahead": true, "mid": 0.0},
+	"back": {"name": "TOP GUNNER", "side": 9.0, "low": -0.12, "high": 1.42, "ahead": true, "mid": 0.0},
+	"port": {"name": "LEFT GUNNER", "side": 1.20, "low": -0.30, "high": 0.90, "ahead": false, "mid": PI * 0.5},
+	"starboard": {"name": "RIGHT GUNNER", "side": 1.20, "low": -0.30, "high": 0.90, "ahead": false, "mid": -PI * 0.5},
+	"stern": {"name": "TAIL GUNNER", "side": 1.25, "low": -0.30, "high": 1.05, "ahead": false, "mid": PI},
 }
 const BOUNCES := 70               # so many rounds that glance off fly about at the same time
 
@@ -115,6 +121,9 @@ func sit(where: String) -> void:
 	if door:
 		door.queue_free()
 		door = null
+	for m: Dictionary in g.player.moving:              # (his own barrels he has before his eyes already)
+		if m.kind == "mount":
+			(m.node as Node3D).visible = g.plane.seats[int(m.way) - 1] != at
 	Snd.play("whoosh", -12.0, 1.2)
 	g.say_feed("PILOT'S SEAT" if at == "pilot" else ("GUNNER" if at == "guns" else str(DOMES[at].name)), Pix.PAPER)
 
@@ -159,6 +168,10 @@ func fly(dt: float, s: Vector2) -> void:
 	p.auto = true
 	p.effort = 0.8
 	p.brake = false
+	if p.wheels and g.kit.afloat():                   # (nobody at the wheel: it drifts, and is mended meanwhile)
+		p.want = Vector2.ZERO
+		p.push = 0.0
+		return
 	if at == "guns":
 		_circle(dt, s)
 		return
@@ -172,8 +185,9 @@ func fly(dt: float, s: Vector2) -> void:
 		var to := Vector3(g.field.x - p.position.x, 0, g.field.z - p.position.z)
 		if to.length() > 1500.0:
 			course = course.slerp(to.normalized(), minf(dt * 0.12, 1.0)).normalized()
-	hold = clampf(hold + s.y * 45.0 * dt, 150.0, 9000.0)
-	var up := _slope(maxf(hold, _low_ahead() + 190.0), 300.0)
+	var least := g.kit.keeps()
+	hold = clampf(hold + s.y * 45.0 * dt, least.x, 9000.0)
+	var up := _slope(maxf(hold, _low_ahead() + least.y), 300.0)
 	p.aim_at((course + Vector3.UP * up).normalized(), 2.0)
 	p.push = 0.75 if up > 0.3 else 0.0
 
@@ -378,9 +392,10 @@ func _beside(dt: float, k: Dictionary) -> void:
 		yaw = atan2(-out.x, -out.z)
 		pitch = asin(clampf(out.y, -0.99, 0.99))
 	if view == null and at != "chin":
-		view = Models.make("door_gun", 1.0, 0.0, false)
+		view = Models.make("door_gun" if at in ["left", "right"] else "tail_guns", 1.0, 0.0, false)
 		view.layers = 1
 		g.cam.add_child(view)
+	if door == null and at in ["left", "right"]:
 		door = Models.make("door_frame", 1.0, 0.0, false)
 		door.layers = 1
 		g.cam.add_child(door)
@@ -388,6 +403,7 @@ func _beside(dt: float, k: Dictionary) -> void:
 		door.basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)).inverse() * p.pose() * Basis(Vector3.UP, float(k.mid))
 	gap_t -= dt
 	var gun_of: Dictionary = (g.plane.crew as Dictionary)[at]
+	var far: float = gun_of.get("reach", float(gun_of.far) * 1.25)
 	if g.pad.fire and not g.jammed and gap_t <= 0.0:
 		gap_t = float(gun_of.gap) * 0.85
 		fired += 1
@@ -404,11 +420,11 @@ func _beside(dt: float, k: Dictionary) -> void:
 		for f in g.foes:
 			if f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and not f.t.has("flat"):
 				var to := g.lead_to(f)
-				if to.length() < float(gun_of.far) * 1.25 and dir.angle_to(to) < close:
+				if to.length() < far and dir.angle_to(to) < close:
 					close = dir.angle_to(to)
 					dir = to.normalized()
 		var from := Crew.eye_of(g, at) + turned * (Vector3(0.15, -0.9, -3.4) if at != "chin" else Vector3(0, -0.5, -2.2))
-		Crew.shoot(g, from, dir, float(gun_of.dmg) * 1.25, float(gun_of.far) * 1.25, at, true)
+		Crew.shoot(g, from, dir, float(gun_of.get("his", float(gun_of.dmg) * 1.25)), far, at, true)
 		kick = 1.0
 		g.shake = maxf(g.shake, 0.12 if at != "chin" else 0.16)
 	g.heat = maxf(g.heat - dt * (0.40 if not g.pad.fire or g.jammed else 0.0), 0.0)
@@ -687,7 +703,7 @@ func rig() -> Array:
 
 ## Nothing of our own plane before the gunner's eyes.
 func hides_plane() -> bool:
-	return at != "pilot" and at != "rear" and since > 0.2 and g.state == "fly" and not g.strike.watching and (at != "top" or pitch > 0.6)
+	return at != "pilot" and at != "rear" and since > 0.2 and g.state == "fly" and not g.strike.watching and (not at in ["top", "back"] or pitch > 0.6)
 
 
 func _exit_tree() -> void:

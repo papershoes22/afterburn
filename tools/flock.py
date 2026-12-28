@@ -4,10 +4,10 @@ Same axes and the same alpha rules as there. So far only their looks: nothing he
 """
 import math
 
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from fleet import prop
-from shapes import (AMBER, COAL, GLASS, ORANGE, SLATE, SMOKE, STEEL, WHITE, Part, bar, canopy, fin_rudder, lamps, lid, merge, nozzle, roundel, stores)
+from shapes import (AMBER, COAL, GLASS, ORANGE, SLATE, SMOKE, STEEL, WHITE, Part, bar, canopy, fin_rudder, lamps, lid, merge, nozzle, pylon, roundel, stores)
 from trident import R, TOP, engines, fins, tank
 
 
@@ -98,7 +98,7 @@ def kite():
     p = Part('kite')
     p.loft([(6.3, .34, .34, .34, 0, .10), (6.0, .50, .56, .56, 0, .08), (4.4, .62, .72, .74), (2.6, .70, .82, .78), (.4, .72, .92, .76), (-2.4, .56, .72, .58, 0, .04), (-5.2, .30, .44, .34, 0, .16), (-7.0, .10, .20, .14, 0, .26)],
            MEADOW, n=16, sq=2.5, cols=[SUN, BARK, MEADOW, MEADOW, MEADOW, MEADOW, BARK])
-    prop(p, 1, 0, 6.35, .10, 1.95, 3, SUN, WHITE)
+    prop(p, 1, 0, 6.25, .10, 1.95, 3, SUN, WHITE)
     p.loft([(5.5, .30, .20, .30, 0, -.62), (5.2, .42, .26, .42, 0, -.66), (3.2, .40, .24, .36, 0, -.68), (2.4, .20, .12, .14, 0, -.66)], BARK, .75, 12)
     p.loft([(5.53, .27, .17, .27, 0, -.62), (5.46, .27, .17, .27, 0, -.62)], SMOKE, .75, 12)
     for s in (-1, 1):
@@ -110,6 +110,9 @@ def kite():
     p.pair([(.60, 2.3, -.40, .50), (2.2, 2.2, -1.00, .42), (2.2, -.70, -1.00, .38), (.60, -.90, -.40, .46)], MEADOW)
     p.pair([(2.2, 2.2, -1.00, .42), (7.0, 1.45, .10, .18), (7.0, -.20, .10, .16), (2.2, -.70, -1.00, .38)], MEADOW)
     p.pair([(6.85, 1.50, .06, .21), (7.75, 1.20, .28, .11), (7.75, .00, .28, .09), (6.85, -.18, .06, .19)], ORANGE)
+    for s in (-1, 1):                                   # its flaps hang free behind the wing, on brackets
+        for x, y, z in ((1.25, -1.02, -.70), (2.0, -.94, -.99), (2.7, -.84, -.91), (4.2, -.70, -.57), (4.95, -.60, -.39), (6.6, -.40, -.03)):
+            p.box(s * x, y + .16, z + .06, .05, .56, .10, BARK)
     p.hinged('flap', [([(1.0, -1.05, -.60, .12), (2.15, -.95, -1.05, .12), (2.15, -1.60, -1.10, .05), (1.0, -1.70, -.65, .05)], BARK), ([(2.4, -.90, -.98, .12), (4.5, -.70, -.50, .11), (4.5, -1.28, -.53, .04), (2.4, -1.55, -1.02, .05)], BARK)])
     p.hinged('ail', [([(4.65, -.66, -.46, .11), (6.95, -.40, .06, .09), (6.95, -.92, .04, .03), (4.65, -1.24, -.49, .04)], BARK)])
     with_slats = [(3.1, .98), (6.3, .98)]
@@ -125,7 +128,7 @@ def kite():
     p.slab([(0, -4.7, .46, .20), (0, -5.5, 1.95, .15), (0, -6.5, 2.05, .13), (0, -6.6, .34, .18)], MEADOW, 1.0, (1, 0, 0))
     p.slab([(0, -5.32, 1.60, .18), (0, -5.5, 1.99, .17), (0, -6.5, 2.09, .15), (0, -6.52, 1.60, .16)], ORANGE, 1.0, (1, 0, 0))
     fin_rudder(p, [(0, -6.6, .30, .17), (0, -6.5, 2.02, .13), (0, -7.4, 1.98, .05), (0, -7.6, .36, .06)], BARK)
-    p.pair([(.24, -5.2, .60, .20), (2.7, -5.4, .62, .14), (2.7, -6.25, .62, .12), (.24, -6.35, .60, .18)], MEADOW)
+    p.pair([(.04, -5.2, .58, .20), (2.7, -5.4, .62, .14), (2.7, -6.25, .62, .12), (.04, -6.35, .58, .18)], MEADOW)
     p.hinged('elev', [([(.28, -6.30, .60, .17), (2.68, -6.20, .62, .12), (2.68, -6.85, .62, .04), (.28, -7.05, .60, .05)], BARK)])
     p.loft([(2.1, .07, .07, .07, 0, -1.28), (1.7, .30, .30, .30, 0, -1.28), (.7, .36, .36, .36, 0, -1.28), (-.5, .20, .20, .20, 0, -1.28), (-1.0, .10, .10, .10, 0, -1.28)], (.30, .33, .30), .75, 14, cols=[SUN, (.30, .33, .30), (.30, .33, .30), (.30, .33, .30)])
     for a in (45, 135, 225, 315):
@@ -174,11 +177,13 @@ def puffin():
         for y in (1.2, -.3):
             bar(p, (s * 8.0, y, 1.12), (s * (7.8 if y > 0 else 8.1), y * .7, 2.78), .05, RIM)
         bar(p, (s * 1.15, .9, .55), (s * 4.6, .9, 2.62), .075, RIM)
-        roundel(p, s * 6.3, .15, 2.99, .80)
+        roundel(p, s * 6.3, .15, 2.94, .80)
+        pylon(p, s * 4.3, .5, 2.12 + .19, .9, .9, .12, COALB)
         with p.moving('store', ((s * 4.3, .5, 2.12), (s * 4.3, 1.5, 2.12)), s, 1 if s > 0 else 2):
             tin_fish(p, s * 4.3, .5, 2.12, .72)
         for k in range(4):                              # or depth charges instead: the game shows one or the other (kit_puffin.gd)
             x = s * (5.05 + k * .66)
+            pylon(p, x, .4, 2.22 + k * .03 + .24, .22, .22, .16, COALB)
             with p.moving('drum', ((x, .4, 2.22), (x, 1.4, 2.22)), s, 1 + k * 2 + (s < 0)):
                 drum(p, x, .4, 2.22 + k * .03)
     p.slab([(0, -5.6, .95, .34), (0, -8.2, 3.55, .24), (0, -9.7, 3.65, .20), (0, -9.7, .95, .30)], COALB, 1.0, (1, 0, 0))
@@ -186,9 +191,44 @@ def puffin():
     fin_rudder(p, [(0, -9.7, 1.0, .28), (0, -9.7, 3.30, .20), (0, -10.6, 3.25, .05), (0, -10.8, 1.1, .07)], DUSK)
     p.pair([(.0, -8.3, 3.75, .24), (3.7, -8.8, 3.80, .15), (3.7, -9.7, 3.80, .13), (.0, -9.8, 3.75, .22)], COALB)
     p.hinged('elev', [([(.1, -9.75, 3.75, .20), (3.65, -9.65, 3.80, .13), (3.65, -10.35, 3.80, .04), (.1, -10.7, 3.75, .06)], DUSK)])
+    # ---- five gunners, in the order of its seats (planes.gd): over its beak, on top of the wing, one in each blister, and behind the rudder
+    gun_dome(p, (0, 6.95, 1.02), .40, 0, 1, COALB)
+    p.loft([(1.15, .22, .12, .1, 0, 2.90), (.80, .50, .52, .1, 0, 2.90), (-.40, .50, .52, .1, 0, 2.90), (-1.05, .20, .10, .1, 0, 2.90)], COALB, 1.0, 14)      # (above the engines, or he sees nothing to the sides)
+    gun_dome(p, (0, .20, 3.42), .54, 0, 2, COALB)
+    for s in (-1, 1):
+        gun_dome(p, (s * .98, -3.35, .60), .42, -s * math.pi / 2, 3 if s < 0 else 4, COALB)
+    gun_dome(p, (0, -9.85, .86), .30, math.pi, 5, COALB)
     lamps(p, 10.2, .3, 3.02)
     drum(Part('depth_charge'), 0, 0, 0)
     raft()
+
+
+def gun_dome(p, at, r, mid, nr, col):
+    """A gunner's glass dome, and in it two barrels that turn with him: mid = which way they look at rest (0 = ahead, counted to the left), nr = his number (craft.gd: aims)."""
+    x, y, z = at
+    n, m = 12, 4
+    lies = abs(math.sin(mid)) > .5 or mid > 3                                                           # (at its sides and its tail the dome lies on its side)
+    way = Vector((-math.sin(mid), math.cos(mid), 0)) if lies else Vector((0, 0, 1))
+    u = way.orthogonal().normalized()
+    v = way.cross(u)
+    c = Vector(at)
+    ring = lambda k, q: c + (u * math.cos(2 * math.pi * k / n) + v * math.sin(2 * math.pi * k / n)) * r * math.cos(q) + way * r * math.sin(q)
+    for j in range(m):
+        a, b = j / m * math.pi / 2, (j + 1) / m * math.pi / 2
+        for k in range(n):
+            four = [ring(k, a), ring(k + 1, a), ring(k + 1, b), ring(k, b)]
+            rib = k % 3 == 0 and j < m - 1
+            p.solid([tuple(q) for q in (four if j < m - 1 else four[:3])], [[0, 1, 2, 3] if j < m - 1 else [0, 1, 2]], col if rib else GLASS, .75 if rib else .5)
+    for k in range(n):                                  # its rim
+        bar(p, tuple(ring(k, 0) * 1.0), tuple(ring(k + 1, 0)), .035, col)
+    ahead = Vector((-math.sin(mid), math.cos(mid), 0))
+    side = Vector((math.cos(mid), math.sin(mid), 0))
+    lift = Vector((0, 0, r * .35 if not lies else 0))
+    with p.moving('mount', ((x, y, z), (x, y, z + 1)), way=nr):
+        for s in (-1, 1):
+            a = c + lift + side * s * r * .30
+            bar(p, tuple(a + ahead * r * .2), tuple(a + ahead * (r + .55)), .045, SMOKE)
+            bar(p, tuple(a + ahead * (r + .50)), tuple(a + ahead * (r + .95)), .026, STEEL)
 
 
 def drum(p, x, y, z):
@@ -340,7 +380,7 @@ def swallow():
     p.hinged('ail', [([(4.05, -4.72, .04, .18), (6.05, -5.70, .02, .10), (6.05, -6.35, .02, .03), (4.05, -5.60, .03, .05)], NIGHTB)])
     for s in (-1, 1):
         lean = (.95, 0, -.30 * s)
-        p.slab([(s * 1.62, -3.4, .34, .20), (s * 2.10, -5.6, 2.45, .11), (s * 2.10, -7.0, 2.45, .09), (s * 1.66, -6.6, .30, .18)], BLUE, 1.0, lean)
+        p.slab([(s * 1.52, -3.2, -.10, .22), (s * 2.10, -5.6, 2.45, .11), (s * 2.10, -7.0, 2.45, .09), (s * 1.56, -6.6, -.10, .20)], BLUE, 1.0, lean)
         p.slab([(s * 1.98, -5.05, 1.95, .14), (s * 2.12, -5.6, 2.49, .12), (s * 2.12, -7.0, 2.49, .11), (s * 2.00, -6.88, 1.95, .13)], ORANGE, 1.0, lean)
         p.loft([(-5.8, .22, .16, .16, s * 1.72, .06), (-7.6, .20, .12, .12, s * 1.84, .04), (-10.6, .10, .05, .05, s * 2.30, .02), (-12.4, .02, .02, .02, s * 2.62, .0)], NIGHTB, 1.0, 10, cols=[BLUE, NIGHTB, CREAM])                                             # the fork
         roundel(p, s * 3.5, -2.9, .15, .62)
@@ -404,10 +444,10 @@ def goshawk():
     for s in (-1, 1):
         p.slab([(s * .90, -4.0, .40, .26), (s * 2.75, -6.9, 2.35, .12), (s * 2.75, -8.5, 2.35, .10), (s * .92, -7.4, .36, .22)], SLATEB, 1.0, (.72, 0, -.69 * s))
         p.slab([(s * 2.34, -6.24, 1.92, .16), (s * 2.78, -6.9, 2.39, .13), (s * 2.78, -8.5, 2.39, .12), (s * 2.36, -8.26, 1.92, .15)], ORANGE, 1.0, (.72, 0, -.69 * s))
-        p.box(s * 4.2, -1.5, .42, .16, 1.7, .56, SLATEB)
+        p.box(s * 4.2, -1.5, .47, .16, 1.7, .68, SLATEB)
         with p.moving('chick', ((s * 4.2, -1.3, .98), (s * 5.2, -1.3, .98)), s):                       # (they let go: then only what holds them is left. kit_goshawk.gd)
             chick(p, (s * 4.2, -1.3, .98))
-        roundel(p, s * 2.6, -1.2, .30, .56)
+        roundel(p, s * 2.6, -1.2, .20, .56)
     p.hinged('rud', [([(1.02, -7.1, .52, .22), (2.55, -8.25, 2.10, .13), (2.58, -9.0, 2.12, .04), (1.02, -8.1, .52, .06)], BARS, (.72, 0, -.69))])
     lid(p, -1.8, -3.6, .36, 1.22, 1.06, SLATEB)
     lamps(p, 9.0, -3.5, .24)
@@ -461,8 +501,8 @@ def stork():
     p.slab([(0, -8.4, 1.6, .60), (0, -11.8, 6.2, .40), (0, -13.9, 6.3, .34), (0, -13.6, 1.5, .52)], MILK, 1.0, (1, 0, 0))
     p.slab([(0, -10.7, 4.8, .49), (0, -11.8, 6.25, .44), (0, -13.9, 6.35, .38), (0, -13.86, 4.8, .43)], ORANGE, 1.0, (1, 0, 0))
     fin_rudder(p, [(0, -13.6, 1.8, .48), (0, -13.9, 5.6, .34), (0, -15.1, 5.6, .06), (0, -15.2, 2.0, .10)], SHADE)
-    p.pair([(.0, -11.6, 6.45, .42), (5.8, -13.2, 6.55, .20), (5.8, -14.7, 6.55, .17), (.0, -14.3, 6.45, .36)], MILK)
-    p.hinged('elev', [([(.2, -14.2, 6.45, .34), (5.7, -14.6, 6.55, .16), (5.7, -15.4, 6.55, .04), (.2, -15.4, 6.45, .07)], QUILL)])
+    p.pair([(.0, -11.6, 6.36, .42), (5.8, -13.2, 6.50, .20), (5.8, -14.7, 6.50, .17), (.0, -14.3, 6.38, .36)], MILK)
+    p.hinged('elev', [([(.2, -14.2, 6.38, .34), (5.7, -14.6, 6.50, .16), (5.7, -15.4, 6.50, .04), (.2, -15.4, 6.38, .07)], QUILL)])
     lamps(p, 14.2, -.6, 1.80)
 
 

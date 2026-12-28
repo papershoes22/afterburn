@@ -567,7 +567,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 	else:
 		Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 9), str(int(g.player.position.y)), Pix.PAPER, 1, 2)
-	if g.plane.has("crew"):
+	if g.plane.has("crew") and g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
 	elif g.plane.gun.has("none"):
@@ -1731,6 +1731,17 @@ func _edge(c: Control, p: Vector3, col: Color, w: float, h: float, z: float) -> 
 	c.draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), col)
 
 
+## A missile is on its way to him: what helps against it. At a gun on the ground, on the ship and on the runway nothing does, and then it says whom it is after.
+func against_it() -> String:
+	if g.seats.at == "post":
+		return "IT IS LOCKED ON TO YOUR GUN"
+	if g.ship.aboard():
+		return "IT IS LOCKED ON TO YOUR SHIP"
+	if g.plane.has("flares"):
+		return "%s: FLARES" % Main.key("roll")
+	return "%s: ROLL" % Main.key("roll") if not g.player.wheels else "IT IS LOCKED ON TO YOU"
+
+
 func _edges(c: Control, w: float, h: float) -> void:
 	if g.state != "fly":
 		return
@@ -1738,7 +1749,7 @@ func _edges(c: Control, w: float, h: float) -> void:
 	if g.rockets_at_me() > 0 and fmod(seen, 0.32) < 0.2:
 		c.draw_rect(Rect2(w * 0.5 - 38, y - 15, 76, 12), Color(0.75, 0.08, 0.06, 0.88))
 		Pix.text(c, Vector2(w * 0.5, y - 13), "MISSILE", Color.WHITE, 1, 1, false)
-		Pix.text(c, Vector2(w * 0.5, y - 1), "%s: %s" % [Main.key("roll"), "FLARES" if g.plane.has("flares") else "ROLL"], Pix.PAPER, 1, 1)
+		Pix.text(c, Vector2(w * 0.5, y - 1), against_it(), Pix.PAPER, 1, 1)
 	elif g.pull_up and not g.player.wheels and fmod(seen, 0.32) < 0.2:
 		c.draw_rect(Rect2(w * 0.5 - 38, y - 15, 76, 12), Color(0.75, 0.08, 0.06, 0.88))
 		Pix.text(c, Vector2(w * 0.5, y - 13), "PULL UP", Color.WHITE, 1, 1, false)

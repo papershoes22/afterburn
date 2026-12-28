@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 PARTS = {}
 
@@ -211,9 +212,19 @@ def canopy(p, secs, frame, ribs=(), hoops=(), roof=None, wide=.07, n=14, sq=2.0,
 
 
 # ---- what every plane has: stores under the wings, marks, engines, lamps, air brakes, rudders
+def pylon(p, x, y, z, fore, aft, wide=.08, col=SLATE):
+    """What something hangs on: from (x, y, z), its back, up to whatever of the plane is above it there. Without one it floats under the wing (tools/gaps.py finds such things)."""
+    hit = BVHTree.FromBMesh(p.bm).ray_cast(Vector((x, y, z)), Vector((0, 0, 1)), 1.2)
+    if hit[0] is None:
+        return
+    top = hit[0].z + .03
+    p.slab([(x, y + fore, z - .03, wide), (x, y - aft, z - .03, wide), (x, y - aft * .9, top, wide * .9), (x, y + fore * .6, top, wide * .9)], col, .75, (1, 0, 0))
+
+
 def stores(p, spots, col=WHITE, tip=ORANGE):
     for x, y, z in spots:
         for s in (-1, 1):
+            pylon(p, s * x, y - .1, z + .13, .55, .60)
             p.loft([(y + 1.5, .03, .03, .03, s * x, z), (y + 1.1, .13, .13, .13, s * x, z), (y - 1.2, .13, .13, .13, s * x, z)],
                    col, .75, 6, cols=[tip, col])
 

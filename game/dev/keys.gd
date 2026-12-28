@@ -939,6 +939,21 @@ func _his_own_gun() -> void:
 	await wait(0.6)
 	check("it zooms", g.cam.fov < fov * 0.6)
 	put("zoom", false)
+	var jet := g.spawn("viper", g.player.position + Vector3(0, 300, 0) - g.cam.global_basis.z * 1500.0, g.cam.global_basis.z)
+	g.foe_rocket(jet, g.player)
+	await wait(0.1)
+	check("a missile on its way to the gun: nobody tells him to roll (%s)" % m.hud.against_it(), g.rockets_at_me() == 1 and m.hud.against_it().contains("YOUR GUN") and not m.hud.against_it().contains(Main.key("roll") + ":"))
+	for i in 12:                                      # (it blinks)
+		if fmod(m.hud.seen, 0.32) < 0.12:
+			break
+		await wait(0.03)
+	await shot("gun_missile")
+	for r in g.rockets.duplicate():
+		g.rockets.erase(r)
+		r.queue_free()
+	var by: Vector3 = g.cam.global_position - g.cam.global_basis.z * 900.0
+	q._lands([by, -g.cam.global_basis.z * Post.FAST, 0.0, 0.0, true, 0.0, Post.HIS], jet.position - Vector3(0, 0, 30), jet.position + Vector3(0, 0, 30))
+	check("one of its shells brings a fighter down, if it hits it (%d left)" % int(maxf(jet.hp, 0.0)), not jet.alive())
 	var f := g.fired
 	put("fire", true)
 	await wait(0.4)

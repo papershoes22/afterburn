@@ -3,7 +3,7 @@ calls make_all(). Turrets and rotors are parts of their own: the game turns them
 import math
 
 from buildings import DARK, SOOT, chunk, girders, mix, rubble
-from shapes import AMBER, CRIMSON, GLASS, MOSS, OLIVE, SAND, SMOKE, STEEL, WHITE, Part, bar
+from shapes import AMBER, CRIMSON, GLASS, MOSS, OLIVE, SAND, SMOKE, STEEL, WHITE, Part, bar, pylon
 
 DRAB, MUD, TRACK = (.33, .35, .24), (.42, .38, .27), (.15, .15, .16)
 EYE = (2.4, .30, .12)
@@ -64,6 +64,7 @@ def helicopter():
         p.loft([(-1.45, .28, .28, .28, s * .82, .98), (-1.62, .28, .28, .28, s * .84, .98)], (1.4, .55, .16), 0.0, 10)
         p.slab([(s * .7, .9, .05, .16), (s * 2.7, .55, -.15, .10), (s * 2.7, -.35, -.15, .10), (s * .7, -.45, .05, .14)], DRAB, 1.0)
         for x, r_ in ((1.55, .30), (2.35, .20)):          # what hangs under the stubs
+            pylon(p, s * x, .15, r_ - .55, .30, .30, .10, DRAB)
             p.tube(s * x, -.55, -.75, 1.05, r_, r_, mix(MOSS, DARK, .2), .75, 10)
             p.tube(s * x, -.55, 1.05, 1.12, r_ * .8, r_ * .8, SMOKE, .75, 10)
         p.slab([(s * .15, -6.6, .8, .09), (s * 1.5, -6.9, .8, .06), (s * 1.5, -7.4, .8, .05), (s * .15, -7.4, .8, .07)], DRAB, 1.0)

@@ -430,7 +430,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Cormorant** | The propeller fighter: six guns and a torpedo. Half as fast as a jet, and it turns inside every one of them. |
 | **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 430 km/h: take somebody along. |
 | **Swallow** | The acrobat: throws its nose round and shoots at whoever is behind it. |
-| **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges. In a storm it needs a runway. |
+| **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges, and five gunners. In a storm it needs a runway. |
 | **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
 | **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
 | **Owl** | The flying radar: no gun, no bombs. It sees everybody through fog and night, and four fighters do what you say. They hunt it. |
@@ -478,7 +478,8 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   are back after a landing.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.
-- **Puffin, the load.** On the ground or afloat: torpedoes, or depth charges for submarines.
+- **Puffin, the load and the gunners.** On the ground or afloat: torpedoes, or depth charges for submarines. In the air (or held down afloat): sit down at one of its guns, in the nose, on top, on the
+  left, on the right, in the tail; once more, and you are the pilot again. All five shoot by themselves, too. None of them reaches far down: stay low over the water, where nobody gets under you.
 
 **Diving with the Kite.** Get 1,000 meters above the target, put the nose down and hold the air brake (H, left bumper). The bomb falls where the nose points. The siren sends the crews at their guns into
 cover for a few seconds. Let the bomb go above 500 meters; when you let go of the button, the Kite pulls out by itself. Its wheels always stay out.
