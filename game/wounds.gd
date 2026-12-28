@@ -71,7 +71,7 @@ func _init(game: Game, craft: Craft) -> void:
 		if parts.has(_n("fin", side)):
 			continue
 		_add("fin", side, box.get_center(), f[2])
-		parts[_n("fin", side)]["cut"] = Vector4(box.position.y + maxf(box.size.y * 0.12, 0.38), _front(box, side), box.get_center().x if side != 0 else 0.0, 1.0)
+		parts[_n("fin", side)]["cut"] = Vector4(box.position.y + maxf(box.size.y * 0.12, 0.38), _front(box, side), box.get_center().x if side != 0 else 0.0, box.size.x * 0.5 + (0.30 if side != 0 else 0.45))
 		if parts.has("stab_l") and (parts.stab_l.at as Vector3).y > box.get_center().y:
 			tee = true
 	wing_in = clampf(maxf(half * WING, tail_out + 0.12), half * WING, half * 0.66)
@@ -286,7 +286,7 @@ func _cuts() -> Dictionary:
 		out.lost_f = parts[fins[0]].cut
 	elif fins.size() == 2:                            # both: one cut for the two
 		var c: Vector4 = parts[fins[0]].cut
-		out.lost_f = Vector4(c.x, c.y, c.z, 2.0)
+		out.lost_f = Vector4(c.x, c.y, c.z, c.w + 10.0)
 	return out
 
 

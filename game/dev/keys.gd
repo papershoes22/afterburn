@@ -565,6 +565,7 @@ func run() -> void:
 	await _hover()
 	await _rotors()
 	await _flock()
+	await _wounds()
 	await _circle()
 	await _over()
 	await _held()

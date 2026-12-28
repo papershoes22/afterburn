@@ -150,34 +150,56 @@ func _flies(steer: int) -> void:
 	g.wounds.heal()
 
 
-## A wing tip in the wall of a house, the rest of it beside the house: it costs the tip. The whole plane into it: that is the end.
+## A wing tip in a tree or a roof, the rest of it beside that, with the game's own flight: it costs the tip. The whole plane into it: that is the end.
 func _clips() -> void:
 	Snd.opt.steer = 0
 	await _take()
-	var spot := Vector3.INF
-	for n in 4000:                                    # a place where its left wing tip is just in something and its body isn't
-		var x := fposmod(n * 137.0, 9000.0) - 1500.0
-		var z := fposmod(n * 311.0, 9000.0) - 1500.0
-		var y := World.solid_y(x, z)
-		var top := World.roof_y(x, z)
-		if y > 1.0 and top - y > 4.0:
-			spot = Vector3(x, top, z)
-			break
-	k.check("there is a house to try it with", spot != Vector3.INF)
-	var half: float = (g.plane.tips as Vector3).x * float(g.plane.size) * 0.94
-	p.position = spot + Vector3(half, -1.0 + 0.0, 0.0)
-	p.position.y = spot.y - 1.0 - (p.pose() * ((g.plane.tips as Vector3) * float(g.plane.size))).y
+	var size := float(g.plane.size)
 	p.face(Vector3.FORWARD)
-	p.speed = p.cruise
-	var clear := World.roof_y(p.position.x, p.position.z) < p.position.y - 3.0
-	var was := g.hull
-	g.wounds.clip_t = -9.0
-	var cost := g.wounds.clips(-1, spot)
-	k.check("a wing tip in a roof, the way free for the rest (%s): the tip is gone, the plane isn't" % str(clear), not clear or (cost and "tip_l" in _names() and g.state == "fly" and g.hull < was and g.hull > was * 0.8))
-	k._put_up(p, p.cruise)
-	await k.wait(1.0)
-	k.check("and it flies on", g.state == "fly")
-	await k.shot("wounds_tip")
+	var tip: Vector3 = p.pose() * (Vector3(-(g.plane.tips as Vector3).x, (g.plane.tips as Vector3).y, (g.plane.tips as Vector3).z) * 0.94 * size)
+	var from := Vector3.INF
+	for n in 60000:
+		var x := fposmod(n * 137.13, 9000.0) - 1500.0
+		var z := fposmod(n * 311.71, 9000.0) - 1500.0
+		var top := World.roof_y(x, z)
+		if World.floor_y(x, z) < 6.0 or top - World.floor_y(x, z) < 5.0:
+			continue
+		var at := Vector3(x, top - 1.2, z) - tip       # its middle, when its left tip is just in there
+		var free := true
+		for i in 14:                                  # nothing in the way of its body, nor of the other wing, before and after
+			for side: float in [-2.5, 0.0, 2.5, -tip.x]:
+				free = free and World.roof_y(at.x + side, at.z + 30.0 - i * 8.0) < at.y - 2.8 * size
+		for i in 6:                                   # ... and the way to it is free for the left one
+			free = free and World.roof_y(x, z + 8.0 + i * 5.0) < top - 2.0
+		if free:
+			from = at + Vector3(0, 0, 12.0)
+			break
+	k.check("there is a tree or a roof to try it with", from != Vector3.INF)
+	if from != Vector3.INF:
+		var was := g.hull
+		p.position = from
+		p.speed = p.cruise
+		p.vel = Vector3.FORWARD * p.speed
+		p.rates = Vector3.ZERO
+		g.safe = 0.0
+		for i in 30:
+			await k.m.get_tree().process_frame
+			if g.wounds.lost() > 0 or g.state != "fly":
+				break
+		k.check("the left wing tip goes through it: %s gone, the plane isn't (%s, hull %d of %d)" % [", ".join(_names()), g.state, int(g.hull), int(was)], "tip_l" in _names() and not "wing_l" in _names() and g.state == "fly" and g.hull < was and g.hull > was * 0.8)
+		g.safe = 9999.0
+		await k.wait(0.12)
+		await k.shot("wounds_tip")
+		p.position.y += 700.0
+		await k.wait(1.5)
+		k.check("and it flies on", g.state == "fly")
+		await k.shot("wounds_tip_on")
+	await _take()
+	p.position = Vector3(5920, World.floor_y(5920, 6700) + 5.0, 6700)      # straight into the ground: no wing tip saves him there
+	p.face(Vector3(0, -0.5, -1).normalized())
+	p.vel = p.ahead() * p.speed
+	await k.wait(0.4)
+	k.check("the whole plane into the ground is still the end", g.state != "fly")
 
 
 func _engine() -> void:
