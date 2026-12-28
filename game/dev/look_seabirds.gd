@@ -23,6 +23,7 @@ func _ready() -> void:
 		var p := Planes.find(id)
 		_turns(p)
 		_starts(p)
+		_stalls(p)
 	get_tree().quit()
 
 
@@ -54,6 +55,34 @@ func _turns(p: Dictionary) -> void:
 			last = [v.length() / maxf(rate, 0.001), rate, v.length()]
 	print("AB %-10s turn: half circle %.1f s, whole %.1f s | tightest %.0f m, quickest %.0f deg/s | after 24 s: %.0f m, %.0f deg/s at %.0f km/h, %.1f G, height %.0f" % [p.name, half, whole, tight, rad_to_deg(quick), last[0], rad_to_deg(last[1]), last[2] * 3.6, c.gee, c.position.y])
 	c.queue_free()
+
+
+## Assisted: pulled up with the engine idling until it is too slow to fly, then hands off and full throttle. How long, and how much height, until it flies again?
+func _stalls(p: Dictionary) -> void:
+	var out: Array[String] = []
+	for hard: float in [0.3, 0.6]:
+		var c := fresh(p, 1500, float(p.cruise) * 0.8)
+		c.auto = false
+		c.by_lever = true
+		var secs := 0.0
+		while secs < 60.0 and not c.stalled:
+			c.lever = 0.0
+			c.stick = Vector2(0, hard)
+			c.fly(DT)
+			secs += DT
+		var top := c.position.y
+		var low := top
+		var back := -1.0
+		for i in 60 * 40:
+			c.lever = 1.0
+			c.stick = Vector2.ZERO
+			c.fly(DT)
+			low = minf(low, c.position.y)
+			if back < 0.0 and not c.stalled and c.speed > c.stall_speed() * 1.3:
+				back = i * DT
+		out.append("stick %.0f%%: too slow after %.0f s, flies again %.0f s later, %.0f m lower" % [hard * 100.0, secs, back, top - low])
+		c.queue_free()
+	print("AB %-10s stall: %s" % [p.name, " | ".join(out)])
 
 
 func _starts(p: Dictionary) -> void:
