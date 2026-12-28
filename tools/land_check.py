@@ -2,7 +2,7 @@
 """Is any land missing? tools/land_check.py [VIEWS] [SEED] [SHADER]: draws random views twice, with the game's shader and with a
 slow, exact one (dev/look_land.gd), and counts the pixels where the game shows sea or sky, or something far behind,
 although land or a cloud stands there. Pixels lost in the haze count less. A "piece" is a hole more than an edge wide
-(at least 5 x 5 pixels somewhere). Worst views: build/land/worst.png."""
+(at least 5 x 5 pixels somewhere). Worst views: build/land/worst.png. With --low: seen from the ground, as at a coast gun."""
 import glob
 import os
 import re
@@ -25,6 +25,8 @@ def read(i, kind):
 
 
 def main():
+    low = ['--low'] if '--low' in sys.argv else []
+    sys.argv = [x for x in sys.argv if x != '--low']
     views = sys.argv[1] if len(sys.argv) > 1 else '40'
     seed = sys.argv[2] if len(sys.argv) > 2 else '77'
     shader = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else os.path.join(HERE, 'game', 'terrain.gdshader')
@@ -32,7 +34,7 @@ def main():
     for f in glob.glob(OUT + '/*.png'):
         os.remove(f)
     r = subprocess.run([HERE + '/tools/run.sh', '280', '640', '400', 'res://dev/look_land.tscn', '--', '--out', OUT, '--views', views,
-                        '--seed', seed, '--shader', shader], capture_output=True, text=True)
+                        '--seed', seed, '--shader', shader, *low], capture_output=True, text=True)
     print('\n'.join(x for x in (r.stdout + r.stderr).splitlines() if x.startswith('AB') or 'SCRIPT' in x or 'SHADER' in x or 'hader comp' in x))
     rows, holes, pieces = [], [], 0
     steps = int(re.search(r'const int STEPS = (\d+);', open(shader).read())[1])

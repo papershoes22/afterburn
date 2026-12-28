@@ -5,7 +5,9 @@ extends Node3D
 
 const W := 32768.0                # the world repeats after so many metres
 const N := 4096                   # spots of 8 m along one side of it
-const CLOUDS_W := 16384.0         # ... and the clouds after so many
+const CLOUDS_W := 16384.0         # the clouds' map is so wide ...
+const BIG := 2.5                  # ... drawn so many times as wide and as tall as it is (terrain.gdshader has the same two numbers)
+const TALL := 1.9
 const LEFT := 1656.0              # the islands' quarter of it: its west and north edge. Haven lies in its middle
 const TOP := -3904.0
 ## The three lands beyond the islands, as climate() counts them.
@@ -109,6 +111,7 @@ static var cover_tex: ImageTexture             # forest, rock, coast, ground of 
 static var cloud_tex: ImageTexture
 static var noise_tex: ImageTexture
 static var cone_tex: ImageTexture
+static var tops_tex: ImageTexture
 static var shades := {}                       # a day's mountain shadows, read when that day first comes up
 static var home := Vector2.ZERO
 static var noise_img: Image
@@ -129,18 +132,21 @@ var strike_in := 4.0
 var air := Vector3.ZERO           # which land's air we are in
 var clear := 1.0                  # so much further one sees than with the bare eye (the binoculars)
 var lake_low := 0.0               # how far the water behind the dam has run out (metres)
+var walks := false                # the eye is close to the ground (_tread)
+var warm: MeshInstance3D          # a speck drawn with the other version of the land's shader, so that it is ready when it is needed
+var warm_t := 0
 
 
 func _ready() -> void:
 	if world_tex == null:
 		_load()
 	mat = ShaderMaterial.new()
-	mat.shader = Look.land_shader()
 	mat.set_shader_parameter("world_map", world_tex)
 	mat.set_shader_parameter("cover_map", cover_tex)
 	mat.set_shader_parameter("cloud_map", cloud_tex)
 	mat.set_shader_parameter("noise_map", noise_tex)
 	mat.set_shader_parameter("cone_map", cone_tex)
+	mat.set_shader_parameter("top_map", tops_tex)
 	mat.set_shader_parameter("home", home)
 	_lake()
 	var q := QuadMesh.new()
@@ -151,6 +157,7 @@ func _ready() -> void:
 	m.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+	dress()
 	set_day("noon")
 
 
@@ -183,11 +190,28 @@ static func _load() -> void:
 	var ci := Image.new()
 	ci.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/cones.pix"))
 	cone_tex = ImageTexture.create_from_image(ci)
+	var ti := Image.new()
+	ti.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/tops.pix"))
+	tops_tex = ImageTexture.create_from_image(ti)
 	sites = JSON.parse_string(FileAccess.get_file_as_string("res://data/sites.json"))
 	home = Vector2(sites.field[0], sites.field[1])
 	for q: Dictionary in sites.grounds:               # (an island of the war is asked for by its name, like every other place)
 		if not sites.has(q.name):
 			sites[q.name] = [q.x, q.z, q.height]
+
+
+## A day's mountain shadows, ready to be used. It takes a moment: better before a flight than in it. (Some days share theirs.)
+static func shade(which: String) -> void:
+	if shades.has(which):
+		return
+	var file: String = DAYS[which].get("shade", which)
+	if not shades.has(file):
+		var im := Image.new()
+		im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/shade_%s.pix" % file))
+		shades[file] = ImageTexture.create_from_image(im)
+		shade_img[file] = im
+	shades[which] = shades[file]
+	shade_img[which] = shade_img[file]
 
 
 func set_day(which: String) -> void:
@@ -206,11 +230,7 @@ func set_day(which: String) -> void:
 	mat.set_shader_parameter("cloud_y", cloud_y)
 	mat.set_shader_parameter("cloud_tall", cloud_tall)
 	mat.set_shader_parameter("swell", d.swell)
-	if not shades.has(which):
-		var im := Image.new()
-		im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://data/shade_%s.pix" % d.get("shade", which)))
-		shades[which] = ImageTexture.create_from_image(im)
-		shade_img[which] = im
+	shade(which)
 	mat.set_shader_parameter("shade_map", shades[which])
 
 
@@ -277,7 +297,7 @@ func tick(dt: float) -> bool:
 	## Returns true the moment lightning strikes.
 	clock = fmod(clock + dt, 3600.0)
 	cloud_off += Vector2(2.1, 6.0) * dt
-	cloud_off = Vector2(fposmod(cloud_off.x, CLOUDS_W), fposmod(cloud_off.y, CLOUDS_W))
+	cloud_off = Vector2(fposmod(cloud_off.x, CLOUDS_W * BIG), fposmod(cloud_off.y, CLOUDS_W * BIG))
 	_glob("now_s", clock)
 	mat.set_shader_parameter("cloud_off", -cloud_off)
 	var struck := false
@@ -292,8 +312,44 @@ func tick(dt: float) -> bool:
 	return struck
 
 
-func view(fov_deg: float, tall_px: float) -> void:
+## eye: where the camera is, if the land is to be drawn for it (_tread).
+func view(fov_deg: float, tall_px: float, eye := Vector3.INF) -> void:
 	mat.set_shader_parameter("px_ang", 2.0 * tan(deg_to_rad(fov_deg) * 0.5) / tall_px)
+	if eye.is_finite():
+		_tread(eye)
+
+
+## The land's shader comes in two versions: a fast one for the air, and a careful one for an eye close to the ground, or whole rows of trees and the mountains
+## behind them get lost. It changes at 45 m, and back at 60.
+func _tread(eye: Vector3) -> void:
+	var low := eye.y - maxf(land(eye.x, eye.z), 0.0) < (60.0 if walks else 45.0)
+	if low != walks:
+		walks = low
+		mat.shader = Look.land_shader(false, walks)
+	if warm:
+		warm_t += 1
+		if warm_t > 4:
+			warm.queue_free()
+			warm = null
+
+
+## (Again) after the player has chosen another level of graphics.
+func dress() -> void:
+	mat.shader = Look.land_shader(false, walks)
+	if warm:
+		warm.queue_free()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.002
+	q.center_offset = Vector3(-0.998, -0.998, 0)
+	var other := mat.duplicate() as ShaderMaterial
+	other.shader = Look.land_shader(false, not walks)
+	warm = MeshInstance3D.new()
+	warm.mesh = q
+	warm.material_override = other
+	warm.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	warm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(warm)
+	warm_t = 0
 
 
 ## The map repeats every 32,768 m. Far from home each copy is a little different (the shader has the same sums).
@@ -378,11 +434,15 @@ static func solid_y(x: float, z: float) -> float:
 
 
 func in_cloud(p: Vector3) -> bool:
-	if p.y < cloud_y - 20.0 * cloud_tall or p.y > cloud_y + 76.0 * cloud_tall:
+	if p.y < cloud_y - 14.0 * cloud_tall or p.y > cloud_y + 84.0 * cloud_tall * TALL:
 		return false
-	var c := cloud_img.get_pixel(posmod(int((p.x - cloud_off.x) / 4.0), 4096), posmod(int((p.z - cloud_off.y) / 4.0), 4096)).r
-	var top := c * 127.5 * cloud_tall * thin(p.x, p.z)
-	return top > 1.5 and p.y < cloud_y + top and p.y > cloud_y - 0.32 * top
+	var top := _cloud_top(p.x, p.z)
+	return top > 3.0 and p.y < cloud_y + top and p.y > cloud_y - 0.07 * top
+
+
+## How high the cloud over this place reaches above its foot (the shader: big_top).
+func _cloud_top(x: float, z: float) -> float:
+	return cloud_img.get_pixel(posmod(int((x - cloud_off.x) / 4.0 / BIG), 4096), posmod(int((z - cloud_off.y) / 4.0 / BIG), 4096)).r * 127.5 * cloud_tall * thin(x, z) * TALL
 
 
 ## How much sun reaches this place: clouds and mountains in the way.
@@ -391,7 +451,7 @@ func sun_at(p: Vector3) -> float:
 	var k := 1.0
 	if p.y < cloud_y:
 		var q := p + s * (cloud_y - p.y) / maxf(s.y, 0.22)
-		var c := cloud_img.get_pixel(posmod(int((q.x - cloud_off.x) / 4.0), 4096), posmod(int((q.z - cloud_off.y) / 4.0), 4096)).r * 127.5 * cloud_tall * thin(q.x, q.z)
+		var c := _cloud_top(q.x, q.z) * 0.55
 		k = 1.0 - 0.7 * smoothstep(1.5, 11.0, c)
 	if p.y < 520.0:
 		var top: float = (shade_img[day] as Image).get_pixel(posmod(floori(p.x / 16.0), N / 2), posmod(floori(p.z / 16.0), N / 2)).r * 510.0

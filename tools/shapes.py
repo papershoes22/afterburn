@@ -137,7 +137,11 @@ class Part:
 def merge(p, q):
     me = bpy.data.meshes.new('t')
     q.bm.to_mesh(me)
+    was = len(p.bm.faces)
     p.bm.from_mesh(me)
+    p.bm.faces.ensure_lookup_table()
+    for f in p.bm.faces[was:]:                          # (it moves with whatever is being drawn just now)
+        f[p.which] = p.now
     PARTS.pop('_', None)
 
 

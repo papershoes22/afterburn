@@ -186,7 +186,7 @@ func _trip(far: float) -> bool:
 	if g.state != "fly" or g.player.wheels:
 		return false
 	var held_t := skip_t
-	skip_t = skip_t + g.step_dt if g.pad.look and not g.strike.watching else 0.0
+	skip_t = skip_t + g.step_dt if g.pad.look and not g.strike.watching and not g.choice.takes_look() else 0.0      # (with a target picked the button shows that one)
 	if held_t > 0.0 and skip_t == 0.0 and not g.strike.watching:
 		hushed = true
 	if skip_t < 0.8:
@@ -582,6 +582,8 @@ func exposed() -> Array[Foe]:
 		var some := afloat()
 		if is_instance_valid(escort) and escort.alive():
 			some.append(escort)
+		if g.ship.afloat():
+			some.append(g.ship.foe)
 		return some
 	var out: Array[Foe] = []
 	for f in posts:
@@ -596,7 +598,7 @@ func exposed() -> Array[Foe]:
 func afloat() -> Array[Foe]:
 	var out: Array[Foe] = []
 	for i in ships.size():
-		if fate[i] == "" and ships[i].side == 0 and ships[i].alive():
+		if fate[i] == "" and is_instance_valid(ships[i]) and ships[i].side == 0 and ships[i].alive():
 			out.append(ships[i])
 	for f in cargo:
 		if f.alive() and f.mode == "cargo":
@@ -771,6 +773,8 @@ func _crates(dt: float) -> void:
 func reached() -> bool:
 	if rocket():
 		return g.trident.land_v > 0.0
+	if g.ship.on:
+		return g.ship.sea.over() and g.ship.sea.won()
 	if g.data.isle.has("run"):
 		return not g.convoy.ships.is_empty() and g.convoy.many("") == 0 and g.convoy.won()
 	if g.data.isle.plan == "intercept":
@@ -812,6 +816,8 @@ func report(won: bool) -> Dictionary:
 	if rocket():
 		out["up"] = g.trident.dropped
 		return out
+	if g.ship.on:
+		return g.ship.sea.report(won)
 	if isle.has("run"):
 		return g.convoy.report(won)
 	if isle.plan == "intercept":

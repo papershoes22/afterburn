@@ -43,6 +43,19 @@ var lift := 0.4
 var focus := Vector3.ZERO
 var left_free := false            # the left stick and the triggers have been let go since: what is still held from flying must not swing the camera
 var near_free := false
+var mouse_free := false           # ... and the mouse: a hand that was aiming a moment ago is still moving
+var still_t := 0.0
+var open_t := 0.0
+# ... or that goes with a missile, or a rocket of a helicopter: the last one he has fired
+var dart: Object                  # that one as long as it flies (Missile or Shot)
+var dart_last := false            # he fired it after his last bomb
+var dart_to: Foe                  # what it is after ...
+var dart_aim := Vector3.INF       # ... or where it should come down
+var with_dart := false            # the camera went out for it, not for a bomb
+var head := Vector3.ZERO          # where it is, and how it flies
+var speed := Vector3.ZERO
+var hit_who: Foe                  # what it has hit, if that still flies on, or falls
+var body: Node3D                  # the rocket itself: only this camera is ever near enough to see one
 
 # ---- the bomb sight
 var hold := 500.0                 # the height the plane keeps by itself
@@ -100,6 +113,7 @@ func hands(dt: float) -> void:
 	b.basis = g.player.att
 	b.set_meta("tally", {"hit": false})
 	drops.append(b)
+	dart_last = false
 	Snd.play("release", -2.0, randf_range(0.95, 1.05) * (0.7 if g.kind == "giant" else 1.0))
 	if not g.used.has("bombcam"):
 		g.hint = "bombcam"
@@ -156,6 +170,7 @@ func tick(dt: float) -> void:
 	_come_down(dt)
 	_take_offs(dt)
 	_countdown(dt)
+	_darts()
 	_watch(dt)
 
 
@@ -232,9 +247,10 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 	if not roof:
 		at.y = ground
 	var fx := g.fx
-	hit_at = at
-	hit_age = 0.0
-	hit_kind = b.kind
+	if not with_dart:                                 # (he is out there with a missile: the picture stays with that one)
+		hit_at = at
+		hit_age = 0.0
+		hit_kind = b.kind
 	if not wet:
 		g.ground.burn(at, {"iron": 24.0, "smart": 22.0, "bomblet": 9.0, "fire": 26.0, "deep": 20.0, "giant": 150.0}[b.kind], 1.0 if b.kind != "bomblet" else 0.7)
 		if b.kind != "bomblet":
@@ -349,6 +365,91 @@ func _count_houses(n: int) -> void:
 	report.append(["%d BUILDING%s DESTROYED" % [n, "S" if n > 1 else ""], Pix.GOLD, TOWN, n])
 	if report.size() > 6:
 		report.pop_front()
+
+
+# ---------------------------------------------------------------- missiles and rockets, for the camera
+
+const DARTS := {"missile": "MISSILE", "rocket": "ROCKET"}
+const LETS_GO := 0.42             # so many seconds before the end the camera stays back
+
+
+## He has fired one: a missile at `to` (or at nobody), or a rocket that should come down at `aim`.
+func sent(o: Object, to: Foe, aim: Vector3) -> void:
+	dart = o
+	dart_to = to
+	dart_aim = aim
+	dart_last = true
+	if drops.is_empty() and not watching:
+		report.clear()
+	_where_is_it()
+	if not (Snd.opt.told as Dictionary).has("dartcam"):
+		Snd.opt.told["dartcam"] = true
+		g.hint = "dartcam"
+		g.hint_t = 5.0
+
+
+## It is over with it: it has hit somebody, or a house, or the ground, or it has burnt out (then nothing is reported yet).
+func arrived(o: Object, at: Vector3, who: Foe) -> void:
+	if o != dart:
+		return
+	if not dart_last and not with_dart:               # he has let go of a bomb since: that is what he wants to see
+		dart = null
+		return
+	hit_kind = "missile" if o is Missile else "rocket"
+	dart = null
+	hit_at = at
+	hit_age = 0.0
+	hit_who = who if who and who.kind in ["air", "path", "drone"] else null
+	if who:
+		_note(who)
+	elif report.is_empty():
+		if is_instance_valid(dart_to) and dart_to.alive():
+			report.append(["MISSED THE %s" % dart_to.t.title, Pix.DIM, 0])
+		else:
+			_missed(at)
+
+
+func _where_is_it() -> void:
+	if dart is Missile:
+		head = (dart as Missile).position
+		speed = (dart as Missile).vel
+	elif dart is Shot:
+		head = (dart as Shot).pos
+		speed = (dart as Shot).vel
+
+
+## Metres to go. INF: nobody knows, it flies straight on.
+func dart_left() -> float:
+	if is_instance_valid(dart_to):
+		return head.distance_to(dart_to.position)
+	return head.distance_to(dart_aim) if dart_aim != Vector3.INF else INF
+
+
+## Every moment, whether he looks or not.
+func _darts() -> void:
+	if dart != null and not is_instance_valid(dart):
+		dart = null
+	_where_is_it()
+	if hit_who != null:                               # what he has hit up there goes on falling: the camera goes with it
+		if is_instance_valid(hit_who) and hit_age < 9.0 and hit_who.position.distance_to(hit_at) < 700.0:
+			hit_at = hit_who.position
+		else:
+			hit_who = null
+	var near: bool = watching and with_dart and dart is Shot
+	if body == null and near:
+		body = Models.make("missile", 1.1, 0.0)
+		g.add_child(body)
+	if body:
+		body.visible = near
+		if near:
+			body.transform = Transform3D(Basis.looking_at(speed.normalized(), Vector3.UP if absf(speed.normalized().y) < 0.98 else Vector3.BACK).scaled(body.scale), head)
+	if dart is Shot:                                  # (from so near its own light would hide everything)
+		(dart as Shot).fat = 0.22 if near else 1.0
+
+
+func _beside_it() -> Vector3:
+	var way := speed.normalized()
+	return head - way * 15.0 + Vector3.UP * 4.2 + way.cross(Vector3.UP).normalized() * 4.0
 
 
 func _missed(at: Vector3) -> void:
@@ -667,27 +768,42 @@ func _countdown(dt: float) -> void:
 ## mouse, its wheel, and its right button to zoom.
 func _watch(dt: float) -> void:
 	watch_t += dt
-	var on: bool = g.state == "fly" and g.pad.look and not g.pad.release and not g.player.wheels and g.seats.at == "pilot"
+	var gunner: bool = g.player.rotor != null and g.seats.dome()      # (he fires those, too)
+	var on: bool = g.state == "fly" and g.pad.look and not g.pad.release and not g.player.wheels and (g.seats.at == "pilot" or gunner)
 	if watching and not on:
 		watching = false
+		with_dart = false
+		if not gunner:
+			g.seats.take_over()
 		g.view_t = 1.0
 		Snd.play("click", -12.0, 0.8)
 		return
 	if not watching:
-		if not on or (drops.is_empty() and hit_age > 6.0):
-			if hit_age > 10.0 and drops.is_empty():
+		var goes := dart_last and dart != null
+		if not on or (drops.is_empty() and not goes and hit_age > (6.0 if not DARTS.has(hit_kind) else 3.0)):      # (then the button shows him the target again)
+			if hit_age > 10.0 and drops.is_empty() and not goes:
 				report.clear()
 			return
 		watching = true
+		with_dart = goes or drops.is_empty() and DARTS.has(hit_kind)
+		if not gunner:
+			g.seats.let_go()
 		watch_t = 0.0
 		by_hand = false
 		left_free = false
 		near_free = false
-		g.used["bombcam"] = true
+		mouse_free = false
+		still_t = 0.0
+		open_t = 0.0
+		g.used["bombcam" if not with_dart else "dartcam"] = true
 		high = g.player.position.y
 		Snd.play("click", -8.0)
-		eye = drops.back() if not drops.is_empty() else null
-		if eye:
+		eye = drops.back() if not drops.is_empty() and not goes else null
+		if goes:
+			place = _beside_it()
+			look = head + speed * 0.3
+			far = 80.0
+		elif eye:
 			report.clear()
 			place = _behind(eye)
 			look = eye.position + eye.vel * 0.4
@@ -698,7 +814,9 @@ func _watch(dt: float) -> void:
 			look = hit_at + Vector3.UP * 10.0
 	if _move_by_hand(dt):
 		return
-	if eye and is_instance_valid(eye) and drops.has(eye):
+	if with_dart:
+		_go_with_it(dt)
+	elif eye and is_instance_valid(eye) and drops.has(eye):
 		var way := eye.vel.normalized()
 		if eye.left() > (2.3 if eye.kind == "giant" else 0.95) and eye.fuse < 0.0:
 			place = place.lerp(_behind(eye), 1.0 - exp(-14.0 * dt)) + eye.vel * dt * exp(-14.0 * dt)
@@ -718,13 +836,36 @@ func _watch(dt: float) -> void:
 	place.y = maxf(place.y, World.solid_y(place.x, place.z) + 7.0)
 
 
+## Behind it and a little to the side, until just before the end; then round what it has done.
+func _go_with_it(dt: float) -> void:
+	if dart != null:
+		if dart_left() > LETS_GO * speed.length():
+			var late := exp(-14.0 * dt)
+			place = place.lerp(_beside_it(), 1.0 - late) + speed * dt * late
+			look = look.lerp(head + speed * 0.3, 1.0 - exp(-10.0 * dt))
+		else:
+			place += speed * 0.10 * dt
+			look = look.lerp(head, 1.0 - exp(-12.0 * dt))
+		var off := place - head
+		turn = atan2(off.z, off.x)
+		far = clampf(Vector2(off.x, off.z).length(), 45.0, 260.0)
+		return
+	turn += dt * 0.12
+	far = lerpf(far, 85.0, 1.0 - exp(-1.0 * dt))
+	place = place.lerp(_round(hit_at), 1.0 - exp(-1.7 * dt))
+	look = look.lerp(hit_at + Vector3.UP * 5.0, 1.0 - exp((-3.0 if hit_who == null else -9.0) * dt))
+
+
 ## True = the player has taken the camera into his own hands.
 func _move_by_hand(dt: float) -> bool:
-	var falls: bool = eye != null and is_instance_valid(eye) and drops.has(eye)
+	var falls: bool = eye != null and is_instance_valid(eye) and drops.has(eye) or with_dart and dart != null
 	if not falls:
 		eye = null
-	var s: Vector2 = g.pad.aim * dt * 2.2 + g.pad.aim_mouse * 1.3
-	var near: float = float(g.pad.more) - float(g.pad.less)
+	still_t = still_t + dt if g.pad.aim_mouse == Vector2.ZERO else 0.0
+	open_t += dt
+	mouse_free = mouse_free or still_t > 0.15 or open_t > 0.6
+	var s: Vector2 = g.pad.aim * dt * 2.2 + (g.pad.aim_mouse * 1.3 if mouse_free else Vector2.ZERO)
+	var near := 0.0                                   # (nothing he still holds from flying counts, neither stick nor key, until he has let go of it once)
 	if Main.by_pad:
 		var l: Vector2 = g.pad.left
 		left_free = left_free or l.length() < 0.15
@@ -734,8 +875,11 @@ func _move_by_hand(dt: float) -> bool:
 		if near_free:
 			near += float(g.pad.near)
 	else:
-		near += float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
-	var goal := eye.position if falls else hit_at + Vector3.UP * (60.0 if hit_kind == "giant" else 9.0)
+		var held: float = float(g.pad.more) - float(g.pad.less) + float(g.pad.steer.y) * (-1.0 if Snd.opt.invert else 1.0)
+		near_free = near_free or float(g.pad.more) < 0.15 and float(g.pad.less) < 0.15 and absf(g.pad.steer.y) < 0.15
+		if near_free:
+			near += held
+	var goal := (head if with_dart else eye.position) if falls else hit_at + Vector3.UP * (60.0 if hit_kind == "giant" else 9.0)
 	if not by_hand:
 		if s.length() < 0.004 and absf(near) < 0.25 and g.pad.wheel == 0.0:
 			return false
@@ -779,9 +923,9 @@ func _behind(b: Bomb) -> Vector3:
 
 
 func _round(at: Vector3) -> Vector3:
-	var up := 210.0 if hit_kind == "giant" else 78.0
+	var up := 210.0 if hit_kind == "giant" else (78.0 if not DARTS.has(hit_kind) else 30.0)
 	var q := at + Vector3(cos(turn) * far, up, sin(turn) * far)
-	q.y = maxf(q.y, World.solid_y(q.x, q.z) + 40.0)
+	q.y = maxf(q.y, World.solid_y(q.x, q.z) + (40.0 if not DARTS.has(hit_kind) else 12.0))
 	return _in_sight(q, at + Vector3.UP * 14.0)
 
 
@@ -873,6 +1017,11 @@ func line_up() -> Array:
 ## Meanwhile nobody holds the stick: the plane flies on level, over whatever is ahead, and once the bomb is down it circles the place.
 func fly_on() -> void:
 	var p := g.player
+	if p.rotor:                                       # it stands where it is, or keeps to its course
+		p.auto = true
+		p.brake = false
+		g.seats.stand_by(0.0, Vector2.ZERO)
+		return
 	if p.hover > 0.2:                                 # standing still in the air: stay there
 		p.auto = true
 		p.want = Vector2.ZERO
@@ -884,7 +1033,7 @@ func fly_on() -> void:
 		var q := p.position + p.vel * i * 0.7
 		low = maxf(low, World.solid_y(q.x, q.z))
 	var f := Vector3(p.ahead().x, 0, p.ahead().z).normalized()
-	if eye == null:
+	if eye == null and dart == null:
 		var to := hit_at - p.position
 		to.y = 0.0
 		if to.length() > 1300.0:

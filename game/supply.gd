@@ -11,7 +11,7 @@ const KINDS := {
 	"flak": {"name": "FLAK GUN", "cost": 1, "power": 0, "reach": 1700.0, "against": "air", "most": 8, "worth": 0.08, "size": 13.0,
 		"text": "Shoots at planes, and at ships that come close. Needs no power."},
 	"coast": {"name": "COAST GUN", "cost": 3, "power": -1, "reach": 3000.0, "against": "sea", "most": 4, "worth": 0.16, "size": 18.0,
-		"text": "Sinks ships from far away, if it can see them. The arrows: where they can land, and for how many seconds your guns reach them."},
+		"text": "Sinks ships up to 3 km out, if it can see them. Two that stand far apart hit both sides of a ship: crossfire, half as much damage again."},
 	"sam": {"name": "LAUNCHER", "cost": 3, "power": -1, "reach": 2400.0, "against": "air", "most": 4, "worth": 0.13, "size": 16.0,
 		"text": "Missiles against planes. Blind without a radar on the island."},
 	"radar": {"name": "RADAR", "cost": 2, "power": -2, "reach": 4500.0, "against": "air", "most": 2, "worth": 0.05, "size": 13.0,
@@ -65,6 +65,9 @@ const PAUSE := 3                  # days until the next one ...
 const PAUSE_LANDED := 2           # ... if the booster came home
 const SEES := 3                   # days a satellite lasts, today counted
 const SEES_LESS := 2              # ... one that command has launched
+const AUK := 3                    # fuel GREAT AUK burns on one run (half a rocket)
+const DOCK := 0.12                # so much of her the dock mends in a night
+const WORN := 0.40                # with less than that left she stays there
 const LIFT := 6                   # crates that come down on a parachute
 const THEIR_PAUSE := 4
 
@@ -326,6 +329,8 @@ static func command_launches(w: Isles, what: String) -> Array:
 
 static func night(w: Isles, r: RandomNumberGenerator, says: Array) -> void:
 	_make(w)
+	if auk_here(w):
+		w.d.auk = minf(float(w.d.auk) + DOCK, 1.0)
 	if w.d.auto_routes:
 		command_routes(w)
 	_convoys(w, r, says)
@@ -367,14 +372,14 @@ static func _make(w: Isles) -> void:
 
 ## What would leave this island tonight, and where to: [island, {what: how much}], or [] = nothing does. twice: with somebody beside them they
 ## load twice as much. coming: what others have sent there already ("island what" -> how much).
-static func load_of(w: Isles, i: int, twice := false, coming := {}) -> Array:
+static func load_of(w: Isles, i: int, twice := false, coming := {}, with_her := false) -> Array:
 	var to := int(isle(w, i).route)
 	if not w.ours(i) or to < 0 or not to in ways(w, i):
 		return []
 	var from := isle(w, i)
 	var goods := {}
 	for what: String in LOAD:
-		var n := mini(int(from[what]), int(LOAD[what]) * (2 if twice else 1))
+		var n := mini(int(from[what]), int(LOAD[what]) * (3 if with_her else (2 if twice else 1)))
 		if what == "oil" and from.gives == "refinery" or what == "fuel" and from.gives == "launch":      # (that is where it was meant to go)
 			n = 0
 		n = mini(n, maxi(room(w, to, what) - int(isle(w, to)[what]) - int(coming.get("%d %s" % [to, what], 0)), 0))
@@ -398,8 +403,8 @@ static func may_run(w: Isles) -> bool:
 
 
 ## The convoy he was with: twice the load, and that share of it arrives.
-static func escorted(w: Isles, i: int, share: float, says: Array) -> void:
-	var all := load_of(w, i, true)
+static func escorted(w: Isles, i: int, share: float, says: Array, with_her := false) -> void:
+	var all := load_of(w, i, true, {}, with_her)
 	if all.is_empty():
 		return
 	var got := PackedStringArray()
@@ -410,6 +415,75 @@ static func escorted(w: Isles, i: int, share: float, says: Array) -> void:
 		if n > 0:
 			got.append("%d %s" % [n, what.to_upper()])
 	says.append(["%s REACHED %s" % [" AND ".join(got), w.title(all[0])] if not got.is_empty() else "NOTHING REACHED %s" % w.title(all[0]), "good" if not got.is_empty() else "bad"])
+
+
+# ---- GREAT AUK, the last battleship. She lies where the refinery is, burns fuel like nothing else, and what is broken on her stays broken until the dock has
+# mended it. Once she is sunk she is gone for this war.
+
+static func auk_port(w: Isles) -> int:
+	for i in Isles.MANY:
+		if isle(w, i).gives == "refinery":
+			return i
+	return -1
+
+
+## Is there any use in asking? (She is afloat, and her port is ours.)
+static func auk_here(w: Isles) -> bool:
+	return float(w.d.auk) > 0.0 and auk_port(w) >= 0 and w.ours(auk_port(w))
+
+
+static func all_fuel(w: Isles) -> int:
+	var n := 0
+	for i in Isles.MANY:
+		if w.ours(i):
+			n += int(isle(w, i).fuel)
+	return n
+
+
+## "" = she can put to sea today.
+static func why_no_auk(w: Isles) -> String:
+	if not auk_here(w):
+		return "WE DON'T HOLD HER PORT" if float(w.d.auk) > 0.0 else "SHE LIES ON THE BOTTOM"
+	if float(w.d.auk) < WORN:
+		var n := ceili((WORN - float(w.d.auk)) / DOCK)
+		return "SHE IS IN DOCK FOR %d MORE DAY%s" % [n, "S" if n > 1 else ""]
+	if all_fuel(w) < AUK:
+		return "SHE NEEDS %d FUEL, WE HAVE %d" % [AUK, all_fuel(w)]
+	return ""
+
+
+## She has been out: the fuel is burnt, and she looks the way she looks.
+static func auk_back(w: Isles, res: Dictionary, says: Array) -> void:
+	_burn(w)
+	w.d.auk = clampf(float(res.auk), 0.0, 1.0)
+	if float(w.d.auk) <= 0.0:
+		says.append(["GREAT AUK IS LOST", "bad"])
+	else:
+		says.append(["GREAT AUK IS BACK, HULL %d%%" % roundi(float(w.d.auk) * 100.0), "good" if float(w.d.auk) >= WORN else "plain"])
+	if res.get("sunk", false) and w.d.big:
+		w.d.big = false
+		w.d.anger = maxf(float(w.d.anger) - 0.5, 0.0)
+		if int(w.d.force) > 2:
+			w.d.force = int(w.d.force) - 1
+		says.append(["BEHEMOTH IS ON THE BOTTOM: THEIR LANDINGS HAVE ONE SHIP LESS NOW", "good"])
+
+
+## What would go with her from this island: the fuel she burns herself is not among it.
+static func auk_load(w: Isles, i: int) -> Array:
+	var after := Isles.new(w.d.duplicate(true))
+	_burn(after)
+	return load_of(after, i, true, {}, true)
+
+
+## Her fuel, from wherever most of it lies.
+static func _burn(w: Isles) -> void:
+	for n in AUK:
+		var best := -1
+		for i in Isles.MANY:
+			if w.ours(i) and int(isle(w, i).fuel) > 0 and (best < 0 or int(isle(w, i).fuel) > int(isle(w, best).fuel)):
+				best = i
+		if best >= 0:
+			isle(w, best).fuel = int(isle(w, best).fuel) - 1
 
 
 ## Everything leaves at the same time, so that nothing travels two legs in one night.

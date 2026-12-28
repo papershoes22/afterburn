@@ -2,9 +2,10 @@ AFTERBURN
 =========
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
-plane that goes to space, and a rocket whose boosters come home. Twenty-one
-planes, thirty-two missions, four towns you can take apart, and one long
-war for eight islands that change hands.
+plane that goes to space, a rocket whose boosters come home, and the last
+battleship. Twenty-four aircraft, two of them helicopters, thirty-three
+missions, four towns you can take apart, and one long war for eight islands
+that change hands.
 
 
 STARTING IT (Linux PC)
@@ -49,20 +50,36 @@ Binoculars                Hold V               Hold Y
   look round              Mouse                Right stick
   closer / further        Wheel                D-pad up / down
 Dodge missiles            Z                    A
-Bomb camera, after a drop C (hold)             B (hold)
-  look round the bomb     Mouse                Left stick (or right)
+Go with your last bomb,   C (hold)             B (hold)
+  missile or rocket
+  look round it           Mouse                Left stick (or right)
   nearer / further        Wheel                Left / right trigger
 Look at the target        C (hold)             B (hold)
 Change seats              N                    Press the left stick in
 Change the view           V                    Y
 Flaps down / up a step    F / R                D-pad down / up
-  (jump jet: the nozzles)
+Jump jet, OSPREY:         F / R                D-pad down / up
+  HOVER / FLY (FULL REAL: the nozzles, a step down / back)
 Wheels up / down          G                    View / Back
   (rolling after a landing: brake parachute)
 Air brake, wheel brakes   H                    Left bumper
 Rudder                    Q and E              Right stick, after pressing
                                                it in (ASSISTED, FULL REAL)
 Pause                     Esc or P             Menu / Start
+Helicopters: rockets      Left mouse button    Right trigger
+  guided missile          Space                Right bumper
+  gunners: hold fire,     T                    D-pad right
+  or fire at will
+  up / down               Shift / Ctrl         Left stick up, down
+  the tail                Q and E (ASSISTED,   Left stick sideways
+                          FULL REAL)
+  nose down: forward,     AIM: W S A D         Right stick
+  back, lean              ASSISTED, FULL REAL:
+                          S W A D (see OPTIONS, STICK UP)
+  stop, and stand there   H (not in            Left bumper (hold)
+                          FULL REAL)
+  take a gun yourself     N                    D-pad up (back: press the
+                                               left stick in)
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores
 the mouse and the keyboard for two seconds.
@@ -97,6 +114,8 @@ the green bar is the engine catching up. Keep pushing past 100 % for the
 afterburner.
 Flaps have three steps: combat (tighter turns at low speed), take-off and
 landing. Each has a top speed, shown in the hangar.
+The rudder turns the nose, and where you let go it stays: for the last bit
+on to a target. The path comes after it a moment later.
 Out of a spin: let go of the stick and wait. The opposite rudder makes it
 quicker.
 
@@ -158,10 +177,20 @@ Building and supplies take no day, and you don't have to: as long as you
 don't touch them, command does it by itself.
 
 BUILD DEFENSES    Pick an island of yours, then what to build, then where.
-                  The map shows what a gun reaches from there: mountains
-                  are in the way, high ground helps, gold is crossfire.
-                  Arrows: where ships can land, and for how many seconds
-                  your coast guns reach them. They like the red ones.
+                  The island lies before you as a model: tilt and turn it
+                  with the right stick (I J K L), go closer with R2 and
+                  L2 (the wheel). Arrows: where ships can land, and for
+                  how many seconds your coast guns reach them. They like
+                  the red ones.
+A GUN IN YOUR     Only where it can stand the land keeps its color. The
+HAND              card beside it: hilltop or valley, the land cut open
+                  along its line of sight, and what it changes on every
+                  side. Red water: it can't see that.
+CROSSFIRE         Two coast guns far apart hit both sides of a ship: half
+                  as much damage again. The water there is gold. Good
+                  places also help when command holds the island alone.
+REHEARSE THEIR    Watch their ships run into your guns, from every side in
+LANDING           turn, before they really come.
 POWER             Coast guns, launchers and radar need generators. Too
                   few, or one bombed, and all of them go dark at once.
 SEND SUPPLIES     Haven and the factories make crates, and crates pay for
@@ -189,8 +218,14 @@ SUBMARINES        They hunt your supply ships. A white streak on the water
                   to fire they have to come up.
 ATTACKS           Crates also buy one more landing ship, a destroyer, or
                   bombers that are there before you.
+GREAT AUK         ESCORT OUR SUPPLIES asks whether you fly or take the last
+                  battleship. She burns three fuel, and the convoy takes
+                  three times as much. What breaks on her stays broken for
+                  some days. Sunk, she is gone. Sink BEHEMOTH, and their
+                  landings have one ship less.
 MAKE A GUN        In BUILD DEFENSES. Two steps for every gun and launcher:
-BETTER            they load faster, aim better and take more hits.
+BETTER            they load faster, aim better, zoom closer and take
+                  more hits.
 HARD RUNWAY       It takes more bombs to break it.
 HANGARS           Four or five jets instead of three for every mission
                   from that island.
@@ -198,6 +233,15 @@ MAN THE GUNS      When they come: you sit at a gun. Aim and fire as in a
                   gunner's seat. L3 or N: another kind of gun. D-pad right
                   or T: the next one like it. If none of your big guns
                   sees their beach, the crews pull one there for you.
+FOLLOW YOUR       Hold B or C after a shot at a coast gun or launcher: the
+SHELL             camera flies along and stays to show what it did. Left
+                  stick or mouse: look round it. The gun loads meanwhile.
+CORRECT IT        The spotter calls out where a shell came down: SHORT
+                  40 M, BEHIND 60 M. A cross marks the place. Beside the
+                  sight: how far the ship is, and how long a shell needs.
+ZOOM CLOSER       While you zoom: D-pad up and down, or the wheel. A coast
+                  gun 5 and 10 times, the others 2 and 4. Better guns go
+                  up to 20 and 8 times.
 TRY THE GUNS      The same as practice, on any day. It takes no day and
                   costs nothing.
 THE BIG ROCKET    One island has the launch site, another one in every
@@ -214,7 +258,7 @@ their headquarters: bring something heavy.
 
 THE WAR
 -------
-Nineteen missions, all open from the start. The first eight take the
+Twenty missions, all open from the start. The first eight take the
 enemy's columns, runways, power stations and harbors apart. Then nobody
 answers from the city of Port Vesper anymore.
 
@@ -247,6 +291,34 @@ LAST PLANE OUT    Three transports on a strip at night, and robots coming
 
 Each of these lands has a runway of ours. When you need bombs there,
 that's where you land.
+
+
+THE LAST BATTLESHIP
+-------------------
+The last mission of THE WAR. Five transports have to get through, and a
+ninety-year-old museum ship, GREAT AUK, goes with them. You are her captain.
+Pick one of three ways through; no two trips are alike. At the end comes
+BEHEMOTH, who is bigger than you are. Half of the transports are enough.
+
+Press the left stick in (N) to go from the bridge to the big guns, to the
+flak, and back. Whatever you don't sit at, her crew works, less well. The
+left stick or the arrow keys steer her from everywhere.
+
+THE BIG GUNS      Aim at the gold ring. One barrel first (right bumper,
+                  Space): see where it comes down, and the ring closes.
+                  Then all that are loaded (right trigger, left mouse
+                  button). Your splashes are green.
+THEIR SHELLS      Each salvo falls closer. Turn hard, or make smoke (D-pad
+                  up, R), and they have to begin again. Shells that strike
+                  her at a slant bounce off.
+TORPEDOES         A white line in the water. Turn the bow towards it.
+                  D-pad left (Y): the whole convoy turns away.
+WHAT IS BROKEN    Turrets, engine, rudder, radar, fires, water. D-pad down
+                  (F): what the damage party does first.
+THE JUMP JET      D-pad right (T): fly it yourself, her crew runs the ship.
+                  Near her, the seat button brings you down. By hand onto
+                  the pad is worth points. There is only one.
+CHOICES           D-pad left or right. Say nothing, and the mate decides.
 
 
 FREE FIRE
@@ -309,7 +381,7 @@ rocket.
 
 TRIDENT HEAVY
 -------------
-The last mission of THE WAR: a big rocket on a platform in the sea.
+A mission of THE WAR: a big rocket on a platform in the sea.
 
 1. The countdown holds at three. Space (right bumper): light the engines.
 2. Arrow keys (left stick): bring the dot back into the ring.
@@ -349,6 +421,65 @@ under its belly: press again. The plane keeps flying by itself; the arrow
 keys or the left stick still turn it and make it climb. Aim at the gold
 ring in front of a fighter, not at the fighter. LONG WAY HOME is a whole
 mission from back there.
+
+
+THE HELICOPTERS, AND THE OSPREY
+-------------------------------
+COBRA and HERON hover. In every way of steering except FULL REAL they do it
+by themselves: let go of everything, and they keep their height. With BOTH
+STICKS, HELP, or in ASSISTED, they stop below about 50 km/h and fly on
+above it; SIMPLE always stops; in AIM the circle decides; with BOTH STICKS
+alone nobody holds them but you. They start lower and closer to the fight
+than a jet does.
+
+WITH A GAMEPAD a helicopter has sticks of its own, the way Battlefield has
+them, whatever you chose for the planes. Left stick: up, down, and the tail
+(sideways: the nose swings round, and the machine flies on as before).
+Right stick: away from you is nose down, and off you go; sideways it leans.
+OPTIONS, HELICOPTER: with help it levels itself and keeps its height when
+you let go; without, all that is yours; LIKE A PLANE is what stands below.
+OPTIONS, HELICOPTER LIFT: up and down on the triggers instead.
+To stop fast: nose up, or swing the tail until you fly sideways, or hold
+the left bumper. To circle a target: lean to one side, tail to the other.
+
+WITH MOUSE AND KEYBOARD, or LIKE A PLANE:
+
+AIM        It turns to the circle. Circle below the horizon: it flies
+           forward, the lower the faster. Circle level: it stops and
+           stands. A D slide it sideways, W S say how fast. Hold the zoom,
+           and it stays where it is, or keeps its speed.
+ASSISTED   Nose down is forward. Let go, and it keeps its speed, or
+           stands. The pedals turn it on the spot.
+FULL REAL  Shift and Ctrl set the blades, and the lever stays. You hold it
+           still yourself, with stick and pedals.
+SIMPLE     The stick turns it and makes it climb or sink. Hold Shift to go
+           forward; let go, and it stops.
+
+ROCKETS       go where the ring on the ground is. It turns red when
+              something of theirs will be there. Hold the trigger for a row.
+THE GUNNERS   look for targets by themselves, and take the one you picked
+              with X first. They shoot well, but you shoot better.
+A GUN FOR     N, or D-pad up (back: press the left stick in). COBRA: the
+YOU           turret under the nose, with a sight that zooms and shows the
+              distance; the guided missiles work from there, too. HERON: a
+              gun in each door. The helicopter hovers or flies on as you
+              left it.
+LANDING       No gates, no wheels. Fly to the ring beside the runway, stop,
+              and let it down slowly. They repair it and bring new rockets.
+SETTLING      Straight down and fast, a helicopter sinks into the air its
+              own blades push down, and more lift doesn't help. Fly forward
+              out of it. (Not with a gamepad's two sticks.)
+
+OSPREY is both. Rotors up: it hovers and lands like a helicopter. Rotors
+forward: a plane, and nearly twice as fast. F (D-pad down) once: HOVER. A
+computer turns them up, brakes, and keeps the height until it stands. R
+(D-pad up) once: FLY. Standing in the air it moves like the helicopters: a
+gamepad's two sticks, or by mouse: it turns to the circle, W S forward and
+back (ASSISTED: S W), A D to the side, Shift Ctrl up and down. SIMPLE turns
+the rotors all by itself. In FULL REAL you turn them yourself, a step at a
+time. Wheels down (G) before you land. The trigger tells its gunners, under
+the belly and in the tail, to hold their fire or to fire at will. It carries
+bombs, too.
 
 
 BOMBING
@@ -427,9 +558,15 @@ SHRIKE      An old one: no afterburner, an engine that takes its time,
             six guns, and the tightest turn of all once it gets slow.
 GANNET      Wings that swing: spread for turning and landing, swept back
             for speed. A computer does it.
-KINGFISHER  The jump jet. Turn the nozzles down (F, three times) and put
-            the throttle in the middle, and it stands still in the air.
-            More engine goes up, less goes down.
+KINGFISHER  The jump jet. F once (D-pad down): it brakes and stands still
+            in the air. R once (D-pad up): it flies on. In between it moves
+            like a helicopter. In FULL REAL you turn the nozzles yourself.
+COBRA       The helicopter gunship: narrow, two seats, 38 rockets, eight
+            guided missiles, a turret under the nose. 320 km/h.
+HERON       The big helicopter: a gunner in each door, 14 rockets, four
+            guided missiles, and it takes a lot of hits.
+OSPREY      Turns its two rotors up to land and forward to fly. 560 km/h,
+            six bombs, gunners under the belly and in the tail.
 
 Taken from the enemy, and earned:
 VIPER       As a CAPTAIN. Wings swept forward: it rolls like nothing else.

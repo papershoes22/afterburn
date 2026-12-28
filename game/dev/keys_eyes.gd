@@ -8,7 +8,11 @@ func _way_there() -> void:
 	s.show_isles()
 	await wait(0.4)
 	for again in 2:
-		Orders.give(m.isles, {"at": s.chart.likely(), "plan": "blind"})
+		var at: int = s.chart.likely()
+		for i in Isles.MANY:                          # (one of theirs: in some wars it suggests the island of ours that is about to be attacked)
+			if m.isles.ours(at) and not m.isles.ours(i) and m.isles.front(i):
+				at = i
+		Orders.give(m.isles, {"at": at, "plan": "blind"})
 		m.fly(Sorties.ISLE)
 		await wait(1.0)
 		var g := m.game
@@ -269,6 +273,67 @@ func _aimed() -> void:
 	m.save.plane = "merlin"
 	m.new_isles(1)
 	s.show_isles()
+
+
+## AIM: the nose gets to the circle, power doesn't stop the turn, and the look button shows whom he has picked.
+func _circle() -> void:
+	Snd.opt.steer = 3
+	m.save.plane = "merlin"
+	m.game.plane = Planes.find("merlin")
+	m.fly(-1)
+	await wait(1.8)
+	var g := m.game
+	var p := g.player
+	g.skill = 0.0
+	g.safe = 9999.0
+	alone = true
+	_put_up(p, 200.0)
+	p.position.y = maxf(World.solid_y(p.position.x, p.position.z), 0.0) + 1500.0
+	g.aim.reset()
+	await wait(0.3)
+	g.aim.pitch += deg_to_rad(5.0)
+	await wait(2.5)
+	check("AIM: the nose gets all the way to the circle (%.2f deg)" % rad_to_deg((-p.att.z).angle_to(g.aim.dir())), (-p.att.z).angle_to(g.aim.dir()) < deg_to_rad(0.3))
+	await shot("circle_there")
+	if pad:
+		_put_up(p, 200.0)
+		p.position.y = maxf(World.solid_y(p.position.x, p.position.z), 0.0) + 1500.0
+		g.aim.reset()
+		p.lever = 0.5
+		await wait(0.3)
+		g.aim.pitch = 0.05
+		g.aim.yaw -= deg_to_rad(80.0)
+		left_now = Vector2(sin(0.4), cos(0.4))        # for more power, and not quite straight
+		await wait(5.0)
+		left_now = Vector2.ZERO
+		check("more power with a slanted thumb: the turn goes on (%.1f deg left)" % rad_to_deg((-p.att.z).angle_to(g.aim.dir())), (-p.att.z).angle_to(g.aim.dir()) < deg_to_rad(4.0) and p.lever > 0.95)
+		await sight("right", 1.6)
+		check("the stick brings the circle no further than 35 degrees ahead", (-p.att.z).angle_to(g.aim.dir()) < deg_to_rad(38.0))
+		await wait(2.0)
+	alone = false                                     # (that would put him somewhere else at every picture)
+	var f := p.ahead()
+	var who := g.spawn("viper", p.position + f.rotated(Vector3.UP, 1.4) * 1300.0, f)
+	g.choice.take(who)
+	await wait(0.1)
+	put("look", true)
+	for i in 25:
+		who.position = p.position + f.rotated(Vector3.UP, 1.4) * 1300.0
+		await m.get_tree().process_frame
+	check("look held: he sees whom he has picked, 80 degrees to the side", g.choice.shown() and (-g.cam.global_basis.z).angle_to(who.position - g.cam.position) < 0.3)
+	await shot("circle_look")
+	if pad:
+		lean("right", true, LOOK)
+	else:
+		await shove(Vector2(500, 0), 0.4)
+	await wait(0.4)
+	check("and as soon as he moves the %s he looks round himself" % ("stick" if pad else "mouse"), not g.choice.shown())
+	if pad:
+		lean("right", false, LOOK)
+	put("look", false)
+	g.choice.who = null
+	await wait(0.3)
+	alone = false
+	Snd.opt.steer = 1
 
 
 ## What the picture of the world costs the graphics chip, in ms: the middle one of ninety.

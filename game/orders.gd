@@ -48,6 +48,8 @@ static func give(w: Isles, o: Dictionary) -> void:
 	data.isle["gear"] = Cover.gear(w, i)
 	if plan in ["sat", "lift"]:
 		_launch(plan)
+	elif plan == "escort" and o.get("auk", false):
+		_sail(w, i)
 	elif plan in ["hunt", "escort"]:
 		_run(w, plan, i, home)
 	elif plan == "intercept":
@@ -194,7 +196,7 @@ static func _defend(w: Isles, plan: String) -> void:
 	if plan in ["guns", "drill"]:
 		ships += 1                                    # (somebody who aims himself is worth a ship)
 		steps = [{"goal": "MAN THE GUNS" if plan == "guns" else "PRACTICE"}, {"ours": true}, {"man": true}, {"hint": "post"}, {"say": "i31" if plan == "guns" else "i45"}]
-	steps.append_array([{"invasion": ships, "far": 4300.0 if plan != "sea" else 6400.0, "bombers": 1 + int(ships > 3), "escort": 1 + int(ships > 4)}, {"say": "i20" if Supply.holds_out(w, int(isle.at)) == 2 else "i42"}])
+	steps.append_array([{"invasion": ships, "far": Cover.START if plan != "sea" else 6400.0, "bombers": 1 + int(ships > 3), "escort": 1 + int(ships > 4)}, {"say": "i20" if Supply.holds_out(w, int(isle.at)) == 2 else "i42"}])
 	if data.start == "runway":
 		steps.append({"air": true})
 	if plan == "drill":
@@ -240,6 +242,8 @@ static func _run(w: Isles, plan: String, i: int, home: int) -> void:
 	data["spot"] = [(lane[0].x + lane[1].x) * 0.5, (lane[0].z + lane[1].z) * 0.5]
 	data["name"] = "CONVOY TO %s" % w.title(to)
 	data["best"] = "condor" if not air else "peregrine"
+	if air:
+		data["no_rotors"] = "THOSE TRANSPORTS ARE FASTER THAN A HELICOPTER"
 	data["skill"] = clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.7)
 	data.isle["run"] = {"from": from, "to": to, "air": air, "lane": lane, "n": 4 if ours or guns > 0.45 else 3, "guns": guns}
 	if i != home:                                     # (from out there it is an island like the others)
@@ -249,6 +253,35 @@ static func _run(w: Isles, plan: String, i: int, home: int) -> void:
 		data.steps.append({"air": true})
 	data.steps.append_array([{"goal": "FLY TO THE CONVOY"}, {"trip": 4000.0}, {"run": "ours" if ours else "theirs"},
 		{"goal": "BRING THEM THROUGH" if ours else ("SHOOT DOWN THE TRANSPORTS" if air else "SINK THE SUPPLY SHIPS")}, {"through": true}, {"wait": 1.0}, {"say": "i53" if ours else "i49"}, {"land": true}, {"win": true}])
+
+
+## The same with GREAT AUK: the long way round, through the open sea next to that land. As long as BEHEMOTH is afloat it comes last.
+static func _sail(w: Isles, i: int) -> void:
+	var to := int(w.d.isles[i].route)
+	var lane: String = {"desert": "blue", "north": "ice", "jungle": "rain"}.get(w.area(i), "")
+	if lane == "":
+		lane = SeaFight.ORDER[posmod(hash([int(w.d.seed), int(w.d.day), i]), 3)]
+	var l: Dictionary = SeaFight.LANES[lane]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([int(w.d.seed), int(w.d.day), i, "sea"])
+	var deck: Array = (l.deck as Array).duplicate()
+	for k in range(deck.size() - 1, 0, -1):           # (a shuffle that belongs to the day)
+		var j := r.randi() % (k + 1)
+		var was: String = deck[k]
+		deck[k] = deck[j]
+		deck[j] = was
+	deck = deck.slice(0, 4)
+	if deck[0] == "cruiser":
+		deck.reverse()
+	if w.sky(i) != "clear":                           # (planes stay on the ground)
+		deck = deck.map(func(k: String) -> String: return {"skimmers": "subs", "divers": "destroyers"}.get(k, k))
+	data.merge({"name": "GREAT AUK TO %s" % w.title(to), "start": "air", "only": ["auk"], "best": "auk", "jets": 1, "wing": false, "par": 460, "sea": lane, "spot": [(l.mid as Vector2).x, (l.mid as Vector2).y],
+		"skill": clampf(0.30 + 0.03 * int(w.d.day) + 0.06 * (int(w.d.no) - 1), 0.3, 0.8), "brief": "GREAT AUK takes %d transports to %s, the long way round." % [5, w.title(to)]}, true)
+	data.erase("out")
+	data.isle["run"] = {"from": i, "to": to, "air": false, "n": 5, "auk": float(w.d.auk), "big": bool(w.d.big)}
+	SeaFight.plan = {"lane": lane, "sky": [data.day, data.murk, data.has("night"), {"clear": "CLEAR SKY", "storm": "STORM", "fog": "FOG"}[w.sky(i)]], "deck": deck}
+	data["steps"] = [{"s": "begin", "ships": 5, "deck": deck}, {"goal": "BRING THE CONVOY THROUGH"}, {"wait": 1.0}, {"say": "a02"}, {"wait": 2.0}, {"s": "help"}, {"s": "chosen"}, {"s": "through"},
+		{"goal": "THEY ARE THROUGH"}, {"s": "last"}, {"wait": 5.0}, {"win": true}]
 
 
 ## The big rocket, from the platforms off the shore of the launch island. In the war there is one try: whatever breaks is gone.

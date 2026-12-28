@@ -24,15 +24,14 @@ const EDGES := [Viewport.MSAA_DISABLED, Viewport.MSAA_4X, Viewport.MSAA_DISABLED
 ## The land's shader (terrain.gdshader) gets these numbers instead of its own: every tree and house by itself much further out, smoother
 ## edges, finer clouds, mountains in the water from further away.
 const LAND := {
-	"int STEPS": 420, "float NEAT": 0.45, "float HURRY": 240.0, "int PUFFS": 190, "float PUFF_HURRY": 110.0,
+	"int STEPS": 560, "float NEAT": 0.45, "float HURRY": 240.0, "int PUFFS": 190, "float PUFF_HURRY": 110.0,
 	"float TREE_T": 5200.0, "float HOUSE_T": 5600.0, "float WALL_T": 1200.0, "float SHADE_T": 3200.0, "int SHADE_STEPS": 8,
-	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0,
+	"int MIRROR_STEPS": 26, "float MIRROR_T": 12000.0, "float MIRROR_GROW": 1.18, "float FINE_W": 11.0, "int SHAFTS": 14,
 }
 
 ## The same for MEDIUM: trees and houses further out than on a Steam Deck, the rest nearly as cheap.
 const LAND_MEDIUM := {
-	"float SKIP": 0.9, "float PUFF_S": 2.0,      # (wider steps through the clouds: nobody sees it at this size, and they were a third of the land's time)
-	"int STEPS": 220, "float NEAT": 0.9, "float HURRY": 100.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
+	"int STEPS": 320, "float NEAT": 0.9, "float HURRY": 140.0, "float TREE_T": 2600.0, "float HOUSE_T": 2900.0, "float SHADE_T": 1700.0,
 	"int MIRROR_STEPS": 13, "float MIRROR_T": 7000.0, "float MIRROR_GROW": 1.45, "float FINE_W": 8.0,
 }
 
@@ -48,12 +47,19 @@ static func of(what: Array) -> Variant:
 	return what[level]
 
 
-static func land_shader(anew := false) -> Shader:
-	if not rich() and not anew:
+## walks: the version for an eye close to the ground (terrain.gdshader: WALKS).
+static func land_shader(anew := false, walks := false) -> Shader:
+	if not rich() and not anew and not walks:
 		return PLAIN
-	if not lands.has(level):
+	var key := level * 2 + int(walks)
+	if not lands.has(key):
 		var code := PLAIN.code
 		var with: Dictionary = ((LAND if heavy() else LAND_MEDIUM) if rich() else {}).merged(tried, true)
+		if walks:
+			with["float WALKS"] = 1.0
+		if heavy():
+			assert(code.contains("#define LEAPS\n"))
+			code = code.replace("#define LEAPS\n", "")      # (see there: the NVIDIA driver)
 		for k: String in with:
 			var at := code.find("const %s = " % k)
 			assert(at >= 0, "terrain.gdshader has no " + k)
@@ -61,8 +67,8 @@ static func land_shader(anew := false) -> Shader:
 			code = code.substr(0, at) + "const %s = %s;" % [k, str(v) if v is int else "%.4f" % v] + code.substr(code.find(";", at) + 1)
 		var land := Shader.new()
 		land.code = code
-		lands[level] = land
-	return lands[level]
+		lands[key] = land
+	return lands[key]
 
 
 ## MEDIUM and HEAVY: balls of fire, sunbeams, more smoke.

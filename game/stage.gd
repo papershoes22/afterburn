@@ -8,6 +8,7 @@ signal siege_asks(what: Dictionary)      # a wave is beaten: go on? (siege.gd)
 
 const GUN_FAST := 920.0
 const SHEDS := [[134, 90, 26, 28, 20], [134, 20, 26, 28, 20], [134, -50, 26, 28, 20], [128, -150, 13, 20, 12], [128, -186, 7, 7, 39], [136, 170, 8, 28, 15]]      # beside our runway: [east, south, half its size, its height]
+const DAYS_ON: Array[String] = ["dawn", "noon", "afternoon", "sunset", "night", "storm"]      # Endless goes through them
 const VIEWS: Array[String] = ["chase", "cockpit", "top"]
 const BIG_VIEWS: Array[String] = ["chase", "sight", "cockpit", "top"]
 
@@ -21,6 +22,7 @@ var spy: Spy                      # his binoculars
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
+var ship: Flagship                # the last battleship and the fight round her
 var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
 var war: War
@@ -40,6 +42,8 @@ var machines: Machines
 var siege: Siege                  # the waves of Free Fire
 var convoy: Convoy                # supply runs, ours and theirs
 var raiders: Raiders              # an air raid on an island of ours
+var crew: Crew                    # gunners of ours in a helicopter
+var pods: Pods                    # ... and its rockets
 var beach: Beach                  # the island war's landings
 var strike: Strike
 var hands: Hands
@@ -128,6 +132,9 @@ var over_k := 0.0
 var sun_here := 1.0               # how much sun falls on us
 var a_lag := Basis.IDENTITY       # the chase camera's two lags
 var b_lag := Basis.IDENTITY
+var looks_free := 0.0             # so long he has been looking round himself while he holds the look button
+var hop_k := 0.0                  # how far the camera has gone over to that of the hover, and that one
+var hop_eye := Basis.IDENTITY
 var orbit := 0.0
 var seat: Node3D
 var chute: Node3D
@@ -153,6 +160,7 @@ var wreck_way := Vector3.FORWARD
 var in_pieces := false
 var bits: Array = []              # wreckage in the air: [node, speed, tumble]
 var cut := 0.0                    # black between a crash and the next jet
+var launched := -9.0              # when the last missile left a helicopter
 var arm := "missile"              # what the release button lets go: missile or bomb
 var kind := "iron"                # which bomb is next
 var load_now := {}                # how many of each kind are left
@@ -213,6 +221,8 @@ func _ready() -> void:
 	add_child(xplane)
 	trident = Trident.new(self)
 	add_child(trident)
+	ship = Flagship.new(self)
+	add_child(ship)
 	player = _new_jet()
 	aim.reset()
 	sun_cam = SunCam.new(self)
@@ -597,21 +607,56 @@ func sight_dir() -> Vector3:
 		return -seats.look.z
 	if seats.at == "post":
 		return beach.post.dir()
+	if player.rotor and aim.on() and (-player.att.z).angle_to(aim.dir()) < 0.75:      # (it stands level in the air, and looks down at them)
+		return aim.dir()
+	if seats.at == "ship":
+		return ship.dir()
 	return player.ahead()
 
 
-## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera.
+## The camera that follows a big shell: that of our island's guns, or the battleship's.
+func shell_eye() -> ShellCam:
+	return ship.eye if ship.on else beach.post.eye
+
+
+## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera,
+## "both" = a helicopter with both sticks (rotor.gd), "hover" = the same for something that stands on its engine (Hands._hop).
 func grip() -> String:
 	if state != "fly" or trident.has():
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"
+	if Snd.both() and not from_above():
+		return "both"
+	if hovers():
+		return "hover"
 	return "point" if Snd.aims() and view in ["chase", "cockpit"] else "stick"
+
+
+## Standing on its engine, and both sticks are a helicopter's.
+func hovers() -> bool:
+	return stands_by_pad() and not from_above()
+
+
+## The same, whatever the view: from above the left stick points where to go, but the buttons stay where they are. (FLY ends it at once: from then on the
+## sticks are a plane's.)
+func stands_by_pad() -> bool:
+	return player.hop_in and player.hop == 1 and Main.by_pad and int(Snd.opt.heli) < 2 and not Snd.easy() and seats.at == "pilot" and not strike.watching and state == "fly"
+
+
+## A helicopter's pilot with both sticks: these are his buttons (Main._buttons), also in the overhead view.
+func has_both() -> bool:
+	return state == "fly" and Snd.both() and not trident.has() and not strike.watching and not seats.gunning()
+
+
+## Is it flown from above now? On its wheels that view is the one from behind (Game._camera), so the sticks are, too.
+func from_above() -> bool:
+	return view == "top" and not player.wheels
 
 
 ## The two that are made for bombing.
 func big_plane() -> bool:
-	return Planes.bombs(plane) > 6
+	return Planes.bombs(plane) > 6 and not plane.has("rotors")
 
 
 ## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.
@@ -694,3 +739,47 @@ func _talk(dt: float) -> void:
 		saying = {"who": l[0], "text": l[1], "long": Snd.voice(id, l[1])}
 		said_t = 0.0
 		quiet_t = 16.0
+
+
+## High enough to clear whatever lies on the first stretch of the way from here to there.
+func _clear_of(from: Vector3, to: Vector3, room: float) -> float:
+	var on := ((to - from) * Vector3(1, 0, 1)).normalized()
+	var top := World.solid_y(from.x, from.z)
+	for i in 14:
+		var q := from + on * i * 60.0
+		top = maxf(top, maxf(World.solid_y(q.x, q.z), town.roof_at(q.x, q.z, 12.0) if town else 0.0))
+	return maxf(top, 0.0) + room
+
+
+## One of our missiles leaves, for whatever is locked.
+func missile_away() -> void:
+	if rack < 1.0:
+		Snd.play("empty", -8.0)
+		return
+	if player.rotor:                                  # (its gunner guides one after the other)
+		if clock >= launched and clock < launched + 0.9:
+			return
+		launched = clock
+	used["missile"] = true
+	rack -= 1.0
+	var m := Missile.new()
+	m.position = player.position + player.body.global_basis.orthonormalized() * Vector3(4.0 * (1 if int(rack) % 2 else -1), -1.4, 0)
+	m.vel = player.ahead() * player.speed
+	m.speed = player.speed + 40.0
+	m.top = maxf(430.0, player.speed + 170.0)
+	m.turn = 2.7
+	m.punch = plane.get("punch", 0.0)
+	if player.rotor:                                  # from a standing start: it leaves the way he looks, and has to get up to speed
+		m.vel = player.vel + sight_dir() * 60.0
+		m.speed = 70.0
+		m.life = 9.0
+	if lock >= 1.0 and is_instance_valid(mark):
+		m.target = mark
+		if m.punch > 0.0 and mark.kind in ["air", "path", "drone"]:      # (made for tanks: a jet that turns gets away from it)
+			m.turn = 1.35
+	add_child(m)
+	rockets.append(m)
+	strike.sent(m, m.target as Foe, Vector3.INF)
+	player.doors_t = 1.3                              # (if it has a bay, they come out of it)
+	veil.noise(1.6)
+	Snd.play("missile", -3.0)

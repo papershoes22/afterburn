@@ -6,6 +6,7 @@ coast, the frozen north and the jungle (lands.py).
 Writes game/data/world.bin.zst  4096 x 4096 half floats: height (m)
        game/data/cover.pix      4096 x 4096: R = forest, G = rock, B = distance to the coast, A = ground of a kind of its own (salt, ice, lava)
        game/data/cones.pix      2048 x 2048: how steeply the land can rise from here
+       game/data/tops.pix       512 x 512: the highest thing in each square of 64, 256 and 1,024 m, and whether trees or houses stand there; alone with `world_gen.py tops`
        game/data/clouds.pix     4096 x 4096 (4 m each, half the world's side): R = how tall the cloud is here, G = how far the nearest cloud is
        game/data/shade_DAY.pix  2048 x 2048: up to what height (2 m steps) each spot lies in the shadow of the mountains
        game/data/sites.json     the airfields, the enemy's bases, the towns, places on land and at sea for the sorties
@@ -13,6 +14,7 @@ Writes game/data/world.bin.zst  4096 x 4096 half floats: height (m)
 import json
 import os
 import subprocess
+import sys
 
 import numpy as np
 from PIL import Image
@@ -254,6 +256,35 @@ def cones(h):
     Image.fromarray(im).save(os.path.join(OUT, 'cones.pix'), 'PNG', optimize=True)
 
 
+def tops(h, cover):
+    """The highest thing in each square of 64, 256 and 1,024 m (R, G, B; 2.5 m steps, rounded up), and what stands in the 64 m (A: 1 = trees, 2 = houses, 3 = both).
+    What is higher crosses the square in one step, and over open ground nobody has to look for trees."""
+    y, x = np.mgrid[0:B, 0:B].astype(np.float32) * 8 + 4
+    q = [np.mod(a - o, WW) - WW / 2 + 260 * np.sin(b * 2 * np.pi / WW * f + 1 + k) + 120 * np.sin(b * 2 * np.pi / WW * g)                      # (which land it is: `climate` in the shader)
+         for k, (a, b, o, f, g) in enumerate(((x, y, LEFT, 7, 23), (y, x, TOP, 6, 19)))]
+    e, n = [np.clip((np.minimum(a, WW / 2 - a) - 900) / 1400, 0, 1) for a in q]
+    e, n = e * e * (3 - 2 * e), n * n * (3 - 2 * n)
+    crown = np.where((1 - e) * n > .48, 13.7, 7.5)
+    crown = np.where(e * (1 - n) > .48, np.maximum(crown, 9.3), crown)
+    crown = np.where(e * n > .48, 18.8, crown)
+    noise = np.asarray(Image.open(os.path.join(OUT, 'noise.pix')))[..., 1].astype(np.float32) / 255
+    noise = np.tile(noise, (B // 256, B // 256))
+    trees = nd.maximum_filter((cover[..., 0] > 8) & (h > 4), 3, mode='wrap')
+    houses = nd.maximum_filter((h > 6) & (h < 64) & (cover[..., 0] < 72) & (cover[..., 1] < 84) & (noise > .57), 7, mode='wrap')
+    m = nd.maximum_filter(np.maximum(h, 0), 3, mode='wrap')
+    m = m + np.maximum(np.where(trees, crown + 1.5, 0), np.where(houses, 9.7, 0))
+    box = lambda a, k: a.reshape(a.shape[0] // k, k, a.shape[1] // k, k).max((1, 3))
+    wide = lambda a, k: a.repeat(k, 0).repeat(k, 1)
+    far = box(nd.maximum_filter(m, 17, mode='wrap'), 32)                                                          # (far off the heights are read a little blurred: 64 m round it count, too)
+    fine, mid, big = box(m, 8), wide(far, 4), wide(box(far, 4), 16)
+    what = box(trees, 8) * 1 + box(houses, 8) * 2
+    im = np.stack([np.ceil(fine / 2.5), np.ceil(np.maximum(mid, fine) / 2.5), np.ceil(np.maximum(big, fine) / 2.5), what * 80], -1)
+    assert im.max() < 256, im.max()
+    Image.fromarray(im.astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'tops.pix'), 'PNG', optimize=True)
+    land = fine > 0
+    print('squares of 64 m: %.0f %% sea; of the others %.0f %% with trees, %.0f %% with houses, %.0f %% open' % (100 * (~land).mean(), 100 * (what[land] & 1).mean(), 100 * (what[land] > 1).mean(), 100 * (what[land] == 0).mean()))
+
+
 def clouds():
     """Strings of puffs lying along the wind; the height is a pile of domes."""
     top = np.zeros((C, C), np.float32)
@@ -430,6 +461,7 @@ def main():
     Image.fromarray(np.clip(np.rint(cover), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'cover.pix'), 'PNG', optimize=True)
     print('world: land %.2f' % is_land.mean(), 'highest', h.max())
     cones(h)
+    tops(h, np.clip(np.rint(cover), 0, 255).astype(np.uint8))
     shades(h)
     # ---- the places, each in the copy that lies round Haven, or in its own land
     for name, q in sites.items():
@@ -469,4 +501,8 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['tops']:                                            # only this one, from the heights that are there already
+        raw = subprocess.run(['zstd', '-q', '-d', '-c', '--long=27', os.path.join(OUT, 'world.bin.zst')], check=True, capture_output=True).stdout
+        tops(np.frombuffer(raw, '<f2').reshape(B, B).astype(np.float32), np.asarray(Image.open(os.path.join(OUT, 'cover.pix'))))
+    else:
+        main()

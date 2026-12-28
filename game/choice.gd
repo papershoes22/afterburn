@@ -10,6 +10,7 @@ extends RefCounted
 const LOCK := 1900.0              # so near it has to be for a missile
 
 var g: Game
+var looked := false               # he holds the look button for the one he has picked
 var who: Foe                      # what he has picked (null: nothing, the sights choose)
 var spot: Foe                     # ... if that is a house or a place on the ground
 var house: Town.Block
@@ -47,6 +48,24 @@ func way() -> Vector3:
 
 func can(f: Foe) -> bool:
 	return f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and (g.arm == "bomb" or not f.t.has("flat"))
+
+
+## AIM, from outside: the look button shows him whom he has picked, until he moves the stick or the mouse: then he looks round himself, as ever.
+func shown() -> bool:
+	return Snd.aims() and is_instance_valid(who) and g.pad.look and g.looks_free < 0.12 and g.state == "fly" and not g.player.wheels and not g.strike.watching and g.seats.at == "pilot" and not g.spy.on
+
+
+## With a target picked the look button is for looking at it, so it can't skip anything as well; nor when that target has just gone and he still holds it.
+func takes_look() -> bool:
+	return looked or is_instance_valid(who) and not g.player.wheels and g.seats.at == "pilot" and g.view in ["chase", "cockpit"]
+
+
+## Both of us in the picture.
+func rig() -> Array:
+	var p := g.player.position
+	var there := (middle(who) - p).normalized()
+	var from := p - there * 46.0 + Vector3.UP * 14.0
+	return [from, Basis.looking_at(middle(who) - from, Vector3.UP if absf(there.y) < 0.95 else Vector3.BACK), 62.0]
 
 
 static func middle(f: Foe) -> Vector3:
@@ -206,6 +225,7 @@ func _new_spot(q: Town.Block, at: Vector3) -> void:
 
 func tick(dt: float) -> void:
 	since += dt
+	looked = g.pad.look and not g.strike.watching and takes_look()
 	if g.seats.at == "pilot" and g.state == "fly" and not g.strike.watching:
 		if g.pad.next:
 			g.pad.next = false
@@ -226,6 +246,8 @@ func locks(dt: float) -> void:
 	tick(dt)
 	var nose := g.sight_dir()
 	var wide := 0.955 if g.view != "top" else 0.80
+	if g.player.rotor and g.seats.at == "pilot" and not g.aim.on():      # (no circle, and what it hunts lies far below its nose)
+		wide = minf(wide, 0.88)
 	var at_launcher := g.beach.post.gun != null and g.beach.post.gun.type == "sam"      # (its missiles are for planes)
 	var reach := LOCK * (lerpf(1.0, g.veil.murk, 0.5) if not g.veil.dark else 1.0)      # (in fog and storm a missile has to be nearer, too)
 	var ok := func(f: Foe) -> bool:

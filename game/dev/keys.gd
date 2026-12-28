@@ -1,4 +1,4 @@
-extends "res://dev/keys_war.gd"
+extends "res://dev/keys_ship.gd"
 ## Presses every control the way the player does (--keys pad | --keys keys) and checks that it did its job. --shots DIR takes a
 ## picture of each screen.
 
@@ -94,6 +94,12 @@ func run() -> void:
 	await tap("right")
 	check("and again: gunners and cameras", s.sheet == 2)
 	await shot("controls_3")
+	await tap("right")
+	check("and once more: helicopters", s.sheet == 3)
+	await shot("controls_4")
+	await tap("right")
+	check("and the last: the battleship", s.sheet == 4)
+	await shot("controls_ship")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)
@@ -144,6 +150,16 @@ func run() -> void:
 	await tap("ok")
 	check("and round to assisted", int(Snd.opt.steer) == 1)
 	await tap("down")
+	for i in 3:
+		await tap("right")
+		check("helicopter: the next way", int(Snd.opt.heli) == [2, 0, 1][i])
+	await tap("down")
+	await tap("ok")
+	check("helicopter lift: the triggers", Snd.opt.pull == true)
+	await shot("options_heli")
+	await tap("ok")
+	check("and back to the left stick", Snd.opt.pull == false)
+	await tap("down")
 	await tap("ok")
 	check("stick switches", Snd.opt.invert == true)
 	await tap("ok")
@@ -188,7 +204,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	check("the hangar has every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
+	check("the hangar has every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
 		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
@@ -544,12 +560,17 @@ func run() -> void:
 	await _bomber()
 	await _seats()
 	await _hover()
+	await _rotors()
+	await _circle()
+	await _over()
+	await _held()
 	await _drogue()
 	alone = false
 	await _domes()
 	await _unseen()
 	await _rocket()
 	await _trident()
+	await _ship()
 	await _siege()
 	print("AB DONE %d bad, controls: %s" % [bad, "gamepad" if pad else "keyboard"])
 	m.get_tree().quit()
@@ -600,7 +621,7 @@ func _isles() -> void:
 	await tap("ok")
 	await wait(0.5)
 	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
-	check("with every plane but the two rockets", s.fleet.size() == Planes.LIST.size() - 2)
+	check("with every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
 	await shot("isle_hangar")
 	var mine: String = m.game.plane.id
 	await tap("right")
@@ -680,7 +701,7 @@ func _isles_built() -> void:
 	await _row("build")
 	await tap("ok")
 	var f := s.fort
-	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + Supply.FIELD.size() + 3)
+	check("BUILD DEFENSES: the island from close up", s.page == "fort" and f.visible and f.mode == "list" and f.rows().size() == Supply.ORDER.size() + Supply.FIELD.size() + 4)
 	await _row("coast")
 	await shot("fort")
 	await tap("ok")
@@ -721,6 +742,7 @@ func _isles_built() -> void:
 	await tap("ok")
 	check("here it can stand: three crates less, and it stands there", f.mode == "list" and int(home.crates) == 9 and home.posts.size() == 3 and home.posts[2][0] == "coast" and Vector2(home.posts[2][1], home.posts[2][2]).distance_to(from) < 2.0)
 	check("from now on he builds himself", not w.d.auto)
+	await _table(f)
 	await _row("radar")
 	await tap("ok")
 	await tap("no")
@@ -809,6 +831,7 @@ func _isles_built() -> void:
 	check("and back", s.page == "orders" and s.chart.sel == far)
 	await tap("no")
 	await _his_own_gun()
+	await _follow_the_shell()
 	await _way_there()
 	await _eyes()
 	await _aimed()
@@ -820,6 +843,52 @@ func _isles_built() -> void:
 	await _air_raid()
 	await _submarine()
 	await _ranks()
+	await _old_war()
+
+
+## The commander's table: tilting, turning, going closer, what the card says, and their landing played through on it.
+func _table(f: FortMap) -> void:
+	var tb := f.table
+	var was := [tb.tilt, tb.turn, tb.near]
+	lean("up", true, LOOK)
+	await wait(0.5)
+	lean("up", false, LOOK)
+	check("the right stick tilts the table: up looks more from above", tb.tilt < was[0] - 0.2)
+	lean("right", true, LOOK)
+	await wait(0.5)
+	lean("right", false, LOOK)
+	check("... and turns it", absf(wrapf(tb.turn - was[1], -PI, PI)) > 0.3)
+	put("fire" if pad else "boost", true)
+	await wait(0.6)
+	put("fire" if pad else "boost", false)
+	check("closer", tb.near > was[2] * 1.3)
+	var close := tb.near
+	put("boost" if pad else "less", true)
+	await wait(0.5)
+	put("boost" if pad else "less", false)
+	check("... and further away again", tb.near < close * 0.85)
+	await _row("coast")
+	await tap("ok")
+	await wait(0.6)
+	var card: Dictionary = f.known.get("card", {})
+	check("the card of the gun in his hand: what ground it is, and what it changes on every side", card.get("kind", "") == "coast" and card.rows.size() == f.ways.size() and card.cut.size() == FortCard.COLS)
+	var there := f.dot(f.spot)
+	f.spot += Vector2(300, 0)
+	await wait(0.4)
+	check("turned, the cursor is drawn where the place is", f.dot(f.spot).distance_to(there) > 8.0 or tb.near < 0.7)
+	await shot("fort_card")
+	await tap("no")
+	await _row("try")
+	await tap("ok")
+	check("REHEARSE THEIR LANDING", f.mode == "show" and f.show != null and f.show.ends.size() == f.ways.size())
+	var side := f.show.way
+	await wait(1.6)
+	await shot("fort_show")
+	check("the ships are on their way", f.show.t > 20.0)
+	await tap("ok")
+	check("the next side", f.show.way != side or f.ways.size() == 1)
+	await tap("no")
+	check("back to the list, the table as he had it", f.mode == "list" and f.show == null and is_equal_approx(tb.near, f.before[2]))
 
 
 ## MAN THE GUNS: every kind of gun, how it turns, zooms and fires, and what happens when it is shot from under him.
@@ -1127,8 +1196,11 @@ func _levers(g: Game) -> void:
 		await wait(1.0)
 		check("rudder left", p.slip > 0.05)
 		put("rud_left", false)
-	await wait(0.6)
-	check("pedals free: straight again", absf(p.slip) < 0.03)
+	var nose_at := atan2(p.att.z.x, p.att.z.z)
+	await wait(0.4)
+	check("pedals free: the nose stays where he has left it", absf(wrapf(atan2(p.att.z.x, p.att.z.z) - nose_at, -PI, PI)) < 0.035)
+	await wait(4.0)
+	check("and the path comes after it", absf(p.slip) < 0.03)
 	await tap("seat")
 	check("one seat only: it says so", g.seats.at == "pilot")
 	# ---- full real
@@ -1632,7 +1704,20 @@ func _trident() -> void:
 	await shot("trident_results")
 
 
-## The jump jet: nozzles down, standing still, up, down, and off again.
+## Up or down in the hover: the left stick, or the keys for more and less engine.
+func _lifts(up: bool, secs: float) -> void:
+	if pad:
+		lean("up" if up else "down", true)
+	else:
+		put("boost" if up else "less", true)
+	await wait(secs)
+	if pad:
+		lean("up" if up else "down", false)
+	else:
+		put("boost" if up else "less", false)
+
+
+## The jump jet: one button to the hover, standing still, up, down, to the side, and off again.
 func _hover() -> void:
 	m.save.plane = "kingfisher"
 	m.game.plane = Planes.find("kingfisher")
@@ -1645,45 +1730,74 @@ func _hover() -> void:
 	alone = true
 	_put_up(p, 120.0)
 	p.position.y = maxf(World.solid_y(p.position.x, p.position.z) + 350.0, 700.0)
-	for i in 3:
-		await tap("flap_down")
-	check("the nozzles go down in three steps", p.nozzle_to > 0.9)
-	p.lever = 0.5
+	await tap("flap_down")
+	check("one tap: to the hover", p.hop == 1)
 	for i in 400:
 		await wait(0.1)
-		if p.speed < 5.0:
+		if p.hop_in and p.speed < 1.0:
 			break
-	check("it comes to a stop in the air", p.speed < 6.0 and p.hover > 0.9)
-	await wait(3.0)
+	check("it comes to a stop in the air, and has kept its height (%.0f m)" % (p.position.y - p.hop_h), p.speed < 1.5 and p.hover > 0.9 and absf(p.position.y - p.hop_h) < 8.0)
+	check("and the sticks are a helicopter's now", g.hovers() == pad)
+	await wait(1.0)
 	var at := p.position
 	await wait(5.0)
-	check("and hangs there (%.1f m in 5 s)" % at.distance_to(p.position), at.distance_to(p.position) < 12.0 and not p.stalled)
+	check("and hangs there (%.1f m in 5 s)" % at.distance_to(p.position), at.distance_to(p.position) < 4.0 and not p.stalled)
 	await shot("hover")
 	var f := p.ahead()
-	lean("right", true)
-	await wait(1.5)
-	lean("right", false)
-	check("the stick turns it on the spot", f.cross(p.ahead()).y < -0.4)
-	put("boost", true)
-	await wait(1.2)
-	put("boost", false)
-	at = p.position
-	await wait(3.0)
-	check("more engine: straight up", p.position.y > at.y + 8.0)
-	put("less", true)
-	await wait(1.4)
-	put("less", false)
-	at = p.position
-	await wait(2.0)
-	check("less: down", p.position.y < at.y - 4.0)
-	put("boost", true)
+	if pad:
+		lean("right", true)
+	else:
+		put("rud_right", true)
 	await wait(1.0)
-	put("boost", false)
+	if pad:
+		lean("right", false)
+	else:
+		put("rud_right", false)
+	check("%s turns it on the spot (%.1f m)" % ["the left stick" if pad else "Q and E", at.distance_to(p.position)], f.cross(p.ahead()).y < -0.4 and p.speed < 3.0)
+	await _lifts(true, 2.0)
+	check("up", p.position.y > at.y + 5.0)
+	await wait(2.5)
+	var y := p.position.y
+	await wait(2.0)
+	check("let go: it keeps that height", absf(p.position.y - y) < 1.5)
+	await _lifts(false, 1.5)
+	check("down", p.position.y < y - 4.0)
+	at = p.position
+	var side := p.ahead().cross(Vector3.UP)
+	f = p.ahead()
+	lean("right", true, LOOK if pad else STICK)
+	await wait(2.0)
+	lean("right", false, LOOK if pad else STICK)
+	check("sideways, and its nose stays", (p.position - at).dot(side) > 5.0 and f.angle_to(p.ahead()) < 0.08)
+	await wait(4.0)
+	check("let go: it stands again", p.speed < 1.5)
+	lean("up", true, LOOK if pad else STICK)          # (by keys STICK UP says what up does: here it climbs, so it leans back)
+	await wait(2.5)
+	lean("up", false, LOOK if pad else STICK)
+	check("%s" % ["the right stick away: ahead" if pad else "the arrow: back"], p.vel.dot(p.ahead()) * (1.0 if pad else -1.0) > 5.0)
+	await wait(4.0)
+	y = p.position.y
+	await tap("flap_up")
+	check("one tap: off again", p.hop == 2)
+	for i in 200:
+		await wait(0.1)
+		if p.hop == 0:
+			break
+	check("on its wing again (%.0f km/h, %.0f m lower)" % [p.speed * 3.6, y - p.position.y], p.hop == 0 and p.nozzle < 0.05 and p.speed > 45.0 and p.position.y > y - 15.0 and g.state == "fly")
+	await tap("flap_down")
+	await wait(0.6)
+	await tap("flap_up")
+	await wait(1.0)
+	check("a change of mind costs nothing", p.position.y > y - 25.0)
+	Snd.opt.steer = 2
+	await wait(0.2)
 	for i in 3:
-		await wait(2.5)
+		await tap("flap_down")
+	check("full real: three steps, by hand", p.nozzle_to > 0.9 and p.hop == 0)
+	for i in 3:
 		await tap("flap_up")
-	await wait(5.0)
-	check("nozzles back: it flies on its wing again (%.0f m/s)" % p.speed, p.speed > 80.0 and p.nozzle < 0.05 and g.state == "fly")
+	check("and three back", p.nozzle_to < 0.01)
+	Snd.opt.steer = 1
 	# down on to the runway at Haven, standing on the engine, and up again
 	p.position = g.field + Vector3(8, 60, 60)
 	p.speed = 0.0
@@ -1700,28 +1814,30 @@ func _hover() -> void:
 	await wait(0.5)
 	await tap("gear")
 	await wait(2.0)
-	put("less", true)
-	await wait(0.32)
-	put("less", false)
-	await wait(5.0)
-	await shot("hover_low")
+	check("put there with its nozzles down: the computer has it", p.hop == 1 and p.hop_in)
+	if pad:
+		lean("down", true)
+	else:
+		put("less", true)
 	for i in 200:
 		await wait(0.1)
+		if i == 45:
+			await shot("hover_low")
 		if p.wheels:
 			break
+	if pad:
+		lean("down", false)
+	else:
+		put("less", false)
 	check("a landing without a runway (%.1f m/s down)" % g.touch_v, p.wheels and g.state == "fly" and g.touch_v < 4.0)
-	put("less", true)
-	await wait(1.0)
-	put("less", false)
-	await wait(4.5)
+	await wait(5.5)
 	check("the ground crew comes", g.hull > 90.0)
-	put("boost", true)
-	await wait(2.6)
-	put("boost", false)
+	await _lifts(true, 3.0)
 	await wait(1.5)
 	check("and straight up again", not p.wheels and p.low > 3.0 and p.speed < 25.0)
 	Snd.opt.steer = 0
-	var y := p.position.y
+	await wait(0.3)                                   # (the stick means something else now: what he held before wouldn't count)
+	y = p.position.y
 	lean("up", true)
 	await wait(2.5)
 	lean("up", false)

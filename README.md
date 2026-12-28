@@ -1,12 +1,12 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, and a rocket whose boosters come home. Twenty-one planes, thirty-two missions, four
+takeoffs and landings, a rocket plane that goes to space, a rocket whose boosters come home, and the last battleship. Twenty-four aircraft, two of them helicopters, thirty-three missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
-### [⬇ Download the game (73 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
+### [⬇ Download the game (77 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
 
-![The title screen](pictures/title.png)
+![The title screen](pictures/title.jpg)
 
 ## Starting it on a Linux PC
 
@@ -61,16 +61,24 @@ The game asks the first time, and you can change it any time under Options → *
 | Trident Heavy: light the engines, drop the side boosters | Space | Right bumper |
 | Trident Heavy: keep the dot in the ring, move over the platform | Arrow keys | Left stick |
 | Trident Heavy: landing engine | Space (hold) | Right bumper or left trigger (hold) |
-| Bomb camera after a drop; look at the target | C (hold) | B (hold) |
-| Bomb camera: look round the bomb | Mouse | Left stick (or the right one) |
-| Bomb camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
+| Go with your last bomb, missile or rocket; otherwise: look at the target | C (hold) | B (hold) |
+| That camera: look round it | Mouse | Left stick (or the right one) |
+| That camera: nearer, further | Wheel (zoom: right mouse button) | Left trigger, right trigger |
 | **Change seats:** pilot, a bomber's gunners, the gunship's guns | N | Press the left stick in |
 | Change the view | V | Y |
-| Flaps down / up a step (jump jet: turn the nozzles) | F / R | D-pad down / up |
+| Flaps down / up a step | F / R | D-pad down / up |
+| **Jump jet and Osprey:** HOVER / FLY (Full real: the nozzles a step down / back) | F / R | D-pad down / up |
 | Wheels up / down; rolling after a landing: brake parachute | G | View / Back |
 | Air brake; on the ground: wheel brakes | H | Left bumper |
 | Rudder | Q and E | Right stick, after pressing it in (Assisted, Full real) |
 | Pause | Esc or P | Menu / Start |
+| **Helicopters:** rockets, guided missile | Left mouse button, Space | Right trigger, right bumper |
+| Helicopters: tell the gunners to hold their fire, or to fire at will | T | D-pad right |
+| Helicopters: up, down | Shift, Ctrl | Left stick up, down |
+| Helicopters: the tail, to swing the nose round | Q and E (Assisted, Full real) | Left stick sideways |
+| Helicopters: nose down and forward, back, lean | Aim: W S, A D. Assisted, Full real: S W, A D (or the other way round: Options → **Stick up**) | Right stick |
+| Helicopters: stop, and stand there (not in Full real; in Simple, held on, it backs away slowly) | H | Left bumper (hold) |
+| Helicopters: take a gun yourself, and back | N | D-pad up, and back: press the left stick in |
 
 A gamepad and a mouse don't mix: while you use the pad, the game ignores the mouse and the keyboard for two seconds.
 
@@ -85,11 +93,12 @@ every tree and house much further out. If it's too much for your PC, the game no
 - **Throttle:** the lever stays where you put it. The white line is the lever, the green bar is the engine catching up. Keep pushing
   past 100 % for the afterburner.
 - **Flaps** have three steps: combat (tighter turns at low speed), take-off and landing. Each has a top speed, shown in the hangar.
+- **The rudder** (Assisted, Full real) turns the nose, and where you let go it stays: for the last bit on to a target. The path comes after it a moment later.
 - **Out of a spin** (Full real): let go of the stick and wait. The opposite rudder makes it quicker.
 
 ## Your first flight
 
-![On the runway](pictures/runway.png)
+![On the runway](pictures/runway.jpg)
 
 1. Choose **Air Campaign**, then **First Light**, then a plane. **Merlin** is the easiest one to learn.
 2. **Taking off:** hold Shift until the game tells you to raise the circle, then move the mouse up a little. Press G to put the
@@ -112,7 +121,7 @@ General, and three planes come with them: the enemy's own, captured (see [The pl
 **Island War** on the title screen: eight islands, seven of them theirs, and one long war for all of them. It takes an evening or two. The war
 stands still while the game is off.
 
-![The map of the war](pictures/islands.png)
+![The map of the war](pictures/islands.jpg)
 
 1. **Pick an island** on the map. Only those next to one of yours can be reached.
 2. **Pick a plan.** Blind their launchers first, cut the runway, or come in from the sea below their radar. If there's a factory, you can also just
@@ -125,17 +134,22 @@ stands still while the game is off.
 5. **They come back.** The radio warns you a day before. Meet their landing ships at sea, wait for them at the beach, or sit down at one of your own guns.
    If two of them get ashore, the island is lost, and they use your runway. Or leave it to command and do something else that day.
 
-![Landing ships on their way in](pictures/landing.png)
+![Landing ships on their way in](pictures/landing.jpg)
 
 ### Building, supplies, and the big rocket
 
 None of this takes a day, and all of it is up to you: as long as you don't touch it, command builds and sends by itself.
 
-![Placing a coast gun](pictures/defenses.png)
+![Placing a coast gun](pictures/defenses.jpg)
 
-- **Build defenses** on any island of yours: flak, coast guns, launchers with a radar, generators, tanks, a depot. You put each one where you want it. The
-  map shows what it reaches from there: mountains are in the way, high ground helps, and gold means crossfire. The arrows are the
-  beaches where ships can land, with the seconds your coast guns have them in their sights. The enemy likes the red ones.
+- **Build defenses** on any island of yours: flak, coast guns, launchers with a radar, generators, tanks, a depot. You put each one where you want it, on a
+  model of the island: colors and lines show how high the ground is, and you can tilt it, turn it and go closer (right stick and triggers; I J K L and
+  the wheel). The arrows are the sides from which ships can land, with the seconds your coast guns have them in their sights. The enemy likes the red ones.
+- **Read the ground before you build.** With a gun in your hand, only the land where it can stand keeps its color. Its card says whether that is a hilltop
+  or a valley, cuts the land open along its line of sight, and shows what it can't see (red) and what it changes on every side.
+- **Crossfire.** Two coast guns that stand far apart hit both sides of a ship: half as much damage again. The water where that happens is gold. Where you
+  put your guns also counts when command holds the island without you.
+- **Rehearse their landing.** Watch their ships run into your guns on the model, from every side in turn, before they really come.
 - **Power.** Coast guns, launchers and radar need generators. Too few, or one bombed, and all of them go dark at once.
 - **Supplies.** Haven and the factories make crates, and crates pay for everything. One route leaves every island: set it once, and it runs every night.
   Oil goes to Haven's refinery, fuel to the launch site. Convoys beside the enemy can be sunk.
@@ -149,24 +163,30 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
   island's flak and launchers; the map says how many they stop.
 - **Submarines** hunt your supply ships. Look for the white streak of a periscope. A bomb close by hurts them under water, but they have to come up to fire.
 - **Something on the way.** Crates also buy one more landing ship, a destroyer, or bombers that are there before you.
-- **Make it better.** Guns and launchers have two more steps: they load faster, aim better and take more hits. A hard runway takes more bombs to break,
+- **Make it better.** Guns and launchers have two more steps: they load faster, aim and zoom better and take more hits. A hard runway takes more bombs to break,
   and bigger hangars give you four or five jets instead of three for every mission from that island.
 - **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like. If none of your big guns sees the beach they come
   to, the crews pull one there for you. *Try the guns* is the same as practice, on any day: it takes no day and costs nothing.
+  - **Follow your shell.** Hold B (C on a keyboard) after a shot, and the camera flies along with it, or with the launcher's missile, and stays to show
+    what it did. The left stick or the mouse looks round it. The gun loads meanwhile; let go, and you are back at it.
+  - **Correct the next one.** The spotter calls out where a shell came down (SHORT 40 M, BEHIND 60 M), a cross marks the place, and the rangefinder
+    beside the sight says how far the ship is and how long a shell needs.
+  - **Zoom in steps.** While you zoom, D-pad up and down or the wheel go nearer and back: 5 and 10 times at a coast gun, 2 and 4 at the others. Every
+    step of *make it better* adds one, up to 20 and 8 times.
 - **The big rocket.** One island has the launch site, a different one in every war. For six fuel you launch a satellite (you see every gun they have, and hear
   of attacks a day earlier) or crates for an island in need. Land the booster, and the next rocket is ready in two days instead of three. If they hold
   the site, their satellite sees you: then nobody sneaks in below their radar, and they know where your guns are.
 
-![At a coast gun](pictures/coastgun.png)
+![At a coast gun](pictures/coastgun.jpg)
 
 An island of theirs that is cut off from its friends runs out of guns. One of yours gets no more supplies, except from above. The last
 island is their headquarters: bring something heavy.
 
 ## The war
 
-![A street in Port Vesper](pictures/robots.png)
+![A street in Port Vesper](pictures/robots.jpg)
 
-**The War** on the title screen: nineteen missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: twenty missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -184,19 +204,19 @@ The world is about 33 kilometers across. The islands are a quarter of it. Fly ea
   **Below the Rim** you hunt a convoy at the bottom of the canyon: as long as you fly lower than 200 meters above the ground, the
   launchers on the rim can't see you.
 
-![The canyon](pictures/canyon.png)
+![The canyon](pictures/canyon.jpg)
 
 - **The frozen north:** mountains, glaciers and ice on the sea. **Under the Ice** goes up a fjord to a submarine base. **Cold Launch** is
   six rocket silos, a snowstorm and seven minutes.
 
-![The fjord](pictures/fjord.png)
+![The fjord](pictures/fjord.jpg)
 
 - **The jungle:** a volcano, and a river with a dam. In **High Water** you break it, and the water takes the valley with it. In
   **Last Plane Out** you hold robots off three transports from the gunship, at night, in the rain.
 
-![The dam above Mokara](pictures/dam.png)
+![The dam above Mokara](pictures/dam.jpg)
 
-![... and the water on its way to the town](pictures/flood.png)
+![... and the water on its way to the town](pictures/flood.jpg)
 
 Each of them has a runway of ours. When you need bombs there, that's where you land.
 
@@ -232,7 +252,7 @@ Tents, trucks, fuel drums and oil tanks are not buildings: bullets will do.
 
 ### The gunship
 
-![The gunship's thermal camera](pictures/gunship.png)
+![The gunship's thermal camera](pictures/gunship.jpg)
 
 The **AC-130** circles its target by itself, and you sit at the guns.
 
@@ -252,12 +272,86 @@ concrete. It takes four seconds to load.
 
 ### The gunners
 
-![The tail gunner's seat](pictures/tailgunner.png)
+![The tail gunner's seat](pictures/tailgunner.jpg)
 
 In the **Albatross**, the **Vulture** and the **Pelican** press N (or the left stick) to climb into the tail. The Pelican has two more
 seats, on its back and under its belly, with guns that turn all the way round: press again. The plane keeps flying by itself; the arrow keys or the left
 stick still turn it and make it climb. Aim at the gold ring in front of a fighter, not at the fighter. **Long Way Home** is a whole
 mission from back there.
+
+## The helicopters, and the Osprey
+
+![Through the sight under the Cobra's nose](pictures/cobra.jpg)
+
+The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they keep their height.
+With *Both sticks, help*, or in Assisted, they stop below about 50 km/h and fly on above it; Simple always stops; in Aim the circle decides; with *Both sticks*
+alone nobody holds them but you. They start lower and closer to the fight than a jet does.
+
+**With a gamepad** a helicopter has sticks of its own, the way Battlefield has them, whatever you chose for the planes. The left stick is up and down, and
+the tail: push it sideways and the nose swings round while the machine flies on as before. The right stick tips the nose (away from you is down, and off you
+go) and leans it. Options → **Helicopter**: *Both sticks, help* levels it and keeps its height when you let go; *Both sticks* leaves all that to you;
+*Like a plane* is the table below. Options → **Helicopter lift** puts up and down on the triggers instead; the rockets and the zoom go to the bumpers then,
+the missile to Y, the view to R3, and holding L3 stops it.
+
+- **To stop fast,** pull the nose up, or swing the tail round until you fly sideways: broadside the air brakes hard. Or hold the left bumper.
+- **To circle a target,** lean to one side and push the tail to the other, so that the nose stays on it.
+
+**With mouse and keyboard,** or with *Like a plane*:
+
+| | |
+|---|---|
+| **Aim** | It turns to the circle. Put the circle below the horizon, and it flies forward, the lower the faster. Circle level: it stops and stands. A D slide it sideways, W S say how fast. Hold the zoom, and it stays where it is, or keeps its speed. |
+| **Assisted** | Lean it with the stick: nose down is forward. Let go, and it keeps its speed, or stands. The pedals turn it on the spot. |
+| **Full real** | Shift and Ctrl set the blades, and the lever stays. You hold it still yourself, with stick and pedals. |
+| **Simple** | The stick turns it and makes it climb or sink. Hold Shift to go forward; let go, and it stops. |
+
+- **Rockets** go where the ring on the ground is. The ring turns red when something of theirs will be there. Hold the trigger for a row of them.
+- **The gunners** look for targets by themselves and take the one you picked with X first. They shoot well, but you shoot better.
+- **Sit down at a gun yourself:** press N (on a gamepad: D-pad up, and to go back press the left stick in). In the Cobra you get the turret under the nose, with a sight that zooms and shows the distance, and you can
+  fire the guided missiles from there. In the Heron there is a gun in each door. The helicopter goes on hovering, or flies on, as you left it.
+
+![At the Heron's open door](pictures/heron.jpg)
+
+- **Landing:** no gates, no wheels. Fly to the ring beside the runway, stop, and let it down slowly. They repair it and bring new rockets.
+- **SETTLING:** straight down and fast, a helicopter sinks into the air its own blades push down, and more lift doesn't help. Fly forward out of it. (With a gamepad's two sticks nobody has to
+  mind that.)
+- High up the air gets too thin to stand in. It still flies there as long as it moves.
+
+The **Osprey** is both. With its rotors up it hovers and lands like a helicopter; with its rotors forward it is a plane, and nearly twice as fast. Press F (D-pad
+down) once: **HOVER**. A computer turns the rotors up, brakes, and keeps the height until it stands. Press R (D-pad up) once: **FLY**, and it goes forward again as fast
+as the wing takes over. Standing in the air it moves like the helicopters: on a gamepad with their two sticks, by mouse it turns to the circle, W S are forward and back,
+A D to the side, Shift and Ctrl up and down (in Assisted S W are forward and back). With Simple steering the Osprey turns its rotors all by itself. In Full real you turn the rotors yourself, a step at a time. Put the wheels down before you land. The trigger tells its
+gunners, under the belly and in the tail, to hold their fire or to fire at will, and it carries bombs.
+
+## The last battleship
+
+![GREAT AUK fires, her convoy beside her](pictures/battleship.jpg)
+
+**The Last Battleship**, under *The War*: five transports have to get through, and a ninety-year-old museum ship is all that is left to go with them.
+You are her captain. Pick one of three ways through (the page says what the weather is like there today, and most of what has been seen), and no two trips
+are alike: torpedo planes, dive bombers, torpedo boats, destroyers, submarines, a cruiser, and at the end BEHEMOTH, who is bigger than you are.
+You win if at least half of the transports get through.
+
+Press the left stick in (N on a keyboard) to go from the bridge to the big guns, to the flak, and back. Whatever you don't sit at, her crew works, less well.
+The left stick or the arrow keys steer her from everywhere.
+
+- **The big guns.** Nine barrels in three turrets that need time to turn. Aim at the gold ring. The range is only a guess at first: fire one barrel
+  (right bumper, Space), see where it comes down, and the ring closes. Then fire everything that is loaded (right trigger, left mouse button). Every ship
+  colors her own splashes: yours are green.
+- **Follow your shell,** hear the spotter, zoom in steps: all as at the coast guns.
+- **At night** the smaller guns keep a star shell burning over the ship you are after. In fog the ring still shows where the radar has her, and everybody fights
+  at close quarters.
+- **Don't let them find yours.** Their salvos come closer and closer. Turn hard, or make smoke (D-pad up, R), and they have to begin again.
+- **Show them the bow or a slant,** and most shells bounce off the armor. Your broadside has all nine guns, but it is a big target.
+- **Torpedoes** leave a white line. Turn the bow towards them, and they run past. D-pad left (Y) turns the whole convoy away.
+- **What is hit breaks:** turrets, engines, rudder, radar. Fires eat her up, water slows her down. D-pad down (F) says what the damage party does first.
+- **The jump jet on her stern** (D-pad right, T): fly it yourself while her crew runs the ship. Near her, the seat button brings you back down; landing on
+  the pad by hand is worth points. There is only one.
+- **Choices.** Wait for the one with engine trouble? Take the short cut with the old mines? D-pad left or right. Say nothing, and the mate decides.
+
+**In the island war** she lies at Haven, as long as the refinery is yours. *Escort our supplies* asks whether you fly or take her: she burns three fuel, half a
+rocket, but command loads three times as much. What breaks on her stays broken until the dock has mended it, and if she sinks, she is gone for that war. Sink
+BEHEMOTH, and every landing of theirs has one ship less.
 
 ## Finding your way, and your target
 
@@ -274,7 +368,7 @@ house in a street, or a spot on the ground.
 
 ## Bombing
 
-![Through the bomb sight](pictures/sight.png)
+![Through the bomb sight](pictures/sight.jpg)
 
 1. Press T until you have the bomb you want.
 2. Press V for the **bomb sight** (all bombers, Condor, Nightjar and Blackbird). The cross lies where a bomb dropped now would land. The plane keeps level and
@@ -285,7 +379,7 @@ house in a street, or a spot on the ground.
 
 Out of bombs? Land at Haven (or at the strip of the land you're in), stop on the runway, and the ground crew loads you up again.
 
-![The bomb camera](pictures/bombcam.png)
+![The bomb camera](pictures/bombcam.jpg)
 
 | Bomb | Good for |
 |---|---|
@@ -300,7 +394,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 
 ## The planes
 
-![The cockpit](pictures/cockpit.png)
+![The cockpit](pictures/cockpit.jpg)
 
 | Plane | |
 |---|---|
@@ -313,9 +407,17 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **AC-130** | The gunship: four propellers, three guns on its left side, and a thermal camera. |
 | **Shrike** | An old one: no afterburner, an engine that takes its time, six guns, and the tightest turn of all once it gets slow. It only breaks the sound barrier in a dive. |
 | **Gannet** | Wings that swing: spread for turning and landing, swept back for speed. A computer does it, as in the real ones. |
-| **Kingfisher** | The jump jet. Turn the nozzles down (F, three times) and put the throttle in the middle, and it stands still in the air. More engine goes up, less goes down. |
+| **Kingfisher** | The jump jet. Press F once (D-pad down), and it brakes and stands still in the air; R (D-pad up), and it flies on. In between it moves like a helicopter. In Full real you turn the nozzles yourself. |
 
-![The Kingfisher coming down on its engine](pictures/hover.png)
+![The Kingfisher coming down on its engine](pictures/hover.jpg)
+
+**Helicopters, and one that is half of each**
+
+| Aircraft | |
+|---|---|
+| **Cobra** | The gunship: narrow, two seats, 38 rockets, eight guided missiles, and a turret under the nose. 320 km/h. |
+| **Heron** | The big one: a gunner in each door, 14 rockets, four guided missiles, and it takes a lot of hits. |
+| **Osprey** | Turns its two rotors up to land and forward to fly. 560 km/h, six bombs, gunners under the belly and in the tail. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 
@@ -342,7 +444,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Nightjar** | Flat plates, no gun, two very heavy guided bombs. |
 | **Raven** | A flying wing with 21 bombs, more than half of them guided or bunker busters, and no gun. |
 
-![Raven on its way to the power station](pictures/raven.png)
+![Raven on its way to the power station](pictures/raven.jpg)
 
 A stealth plane is not invisible. Fighters, missile launchers and flak notice it much later than any other plane, and they aim worse at it.
 **SEEN** at the top left shows how much of it they see, and how many of them know where you are. Open bomb doors, firing, the
@@ -350,7 +452,7 @@ afterburner, wheels and the air brake give you away, and so does coming too clos
 
 ## To space
 
-![The Earth from the X-1B](pictures/space.png)
+![The Earth from the X-1B](pictures/space.jpg)
 
 **Edge of Space** is a mission of its own (The War, near the end of the list), and only the **X-1B** flies it. It is a real plane: Bell built it, it
 flew from 1954 to 1958 hanging under a bomber, and it was the first to try small jets for steering where the air is too thin. The real one never
@@ -366,9 +468,9 @@ reached space. This one has a stronger rocket.
 
 ## Trident Heavy
 
-![Two boosters, home again](pictures/trident.png)
+![One of the boosters on its way home](pictures/trident.jpg)
 
-The last mission of The War, and no plane at all: three boosters side by side on a platform in the sea, and twenty-seven engines.
+A mission of The War, and no plane at all: three boosters side by side on a platform in the sea, and twenty-seven engines.
 
 1. The countdown holds at three. Press Space to light the engines.
 2. The wind pushes the nose about. Bring the dot back into the ring with the arrow keys or the left stick.

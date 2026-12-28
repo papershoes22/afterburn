@@ -21,6 +21,10 @@ const DOMES := {
 	"tail": {"name": "TAIL GUNNER", "side": 1.25, "low": -0.75, "high": 1.05, "ahead": false},
 	"top": {"name": "TOP GUNNER", "side": 9.0, "low": -0.10, "high": 1.42, "ahead": true},
 	"belly": {"name": "BELLY GUNNER", "side": 9.0, "low": -1.42, "high": 0.12, "ahead": true},
+	# ---- the helicopters. mid: which way he looks (0 = ahead, to the left), otherwise backwards
+	"chin": {"name": "GUNNER", "side": 1.92, "low": -0.87, "high": 0.37, "ahead": true, "mid": 0.0, "wide": 44.0, "close": 9.5},
+	"left": {"name": "LEFT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": PI * 0.5},
+	"right": {"name": "RIGHT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": -PI * 0.5},
 }
 const BOUNCES := 70               # so many rounds that glance off fly about at the same time
 
@@ -33,6 +37,7 @@ var pitch := 0.0
 var hold := 0.0                   # the height and the way the plane keeps meanwhile
 var course := Vector3.FORWARD
 var view: MeshInstance3D          # the tail guns before his eyes
+var door: MeshInstance3D          # the open door round a door gunner
 var kick := 0.0
 var gap_t := 0.0
 var fired := 0
@@ -64,7 +69,7 @@ func gunning() -> bool:
 	return at != "pilot"
 
 
-## In one of the domes with two machine guns: tail, top or belly.
+## In one of the domes with two machine guns: tail, top or belly. Or at a helicopter's gun: chin, left or right.
 func dome() -> bool:
 	return DOMES.has(at)
 
@@ -83,20 +88,51 @@ func sit(where: String) -> void:
 		return
 	was = at
 	at = where
+	Snd.bladed = g.player.rotor != null and at == "pilot"      # (at once: whose sticks these are is asked before the next moment of the game)
 	since = 0.0
 	g.view_t = 0.0
 	g.view_was = g.view
-	hold = g.player.position.y
-	course = Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized()
+	let_go()
 	if dome():
 		yaw = atan2(-g.player.att.z.x, -g.player.att.z.z) + (PI if DOMES[at].ahead else 0.0)
-		pitch = {"tail": 0.0, "top": 0.25, "belly": -0.35}[at]
+		pitch = {"tail": 0.0, "top": 0.25, "belly": -0.35}.get(at, -0.12)
+		if DOMES[at].has("mid"):
+			yaw = _middle(DOMES[at])
+			if g.mark and is_instance_valid(g.mark) and Crew.in_arc(at, Crew.angles(g.player, g.mark.position - g.player.position)):      # he looks where the pilot looked
+				var to := g.mark.position - Crew.eye_of(g, at)
+				yaw = atan2(-to.x, -to.z)
+				pitch = asin(clampf(to.normalized().y, -0.9, 0.9))
 	elif at == "guns":
 		_find_hub()
 	else:
 		g.aim.reset()
+		take_over()
+	if view:                                          # (each seat has its own gun)
+		view.queue_free()
+		view = null
+	if door:
+		door.queue_free()
+		door = null
 	Snd.play("whoosh", -12.0, 1.2)
 	g.say_feed("PILOT'S SEAT" if at == "pilot" else ("GUNNER" if at == "guns" else str(DOMES[at].name)), Pix.PAPER)
+
+
+## Nobody has his hands on the sticks: it keeps its height, and a helicopter hovers or flies on, as he left it.
+func let_go() -> void:
+	hold = g.player.position.y
+	course = Vector3(g.player.ahead().x, 0, g.player.ahead().z).normalized()
+	if g.player.rotor:
+		g.player.rotor.go = g.player.rotor.flat_speed() if g.player.rotor.flat_speed() > 14.0 else 0.0
+
+
+## His hands are back on them.
+func take_over() -> void:
+	var r := g.player.rotor
+	if r == null:
+		return
+	r.keep = r.flat_speed() if r.flat_speed() > 14.0 else 0.0
+	r.go = INF
+	g.player.lever = Rotor.REST if not Snd.full() else r.level_lever()
 
 
 ## The next seat this plane has.
@@ -124,6 +160,11 @@ func fly(dt: float, s: Vector2) -> void:
 	if at == "guns":
 		_circle(dt, s)
 		return
+	if p.rotor or p.pods and p.nozzle_to > 0.3:
+		stand_by(dt, s)
+		return
+	if Snd.opt.invert:                                # (up is up: he isn't flying it)
+		s.y = -s.y
 	course = course.rotated(Vector3.UP, -s.x * 0.42 * dt).normalized()
 	if absf(s.x) < 0.1 and g.goal_of == "home" and not p.wheels:      # hands off: it goes home by itself
 		var to := Vector3(g.field.x - p.position.x, 0, g.field.z - p.position.z)
@@ -133,6 +174,33 @@ func fly(dt: float, s: Vector2) -> void:
 	var up := _slope(maxf(hold, _low_ahead() + 190.0), 300.0)
 	p.aim_at((course + Vector3.UP * up).normalized(), 2.0)
 	p.push = 0.75 if up > 0.3 else 0.0
+
+
+## A helicopter while its pilot is at a gun: it stays where it is, or flies on along its course. The left stick turns it, and lets it climb or sink.
+func stand_by(dt: float, s: Vector2) -> void:
+	var p := g.player
+	if Snd.opt.invert:                                # (that is for flying by hand; here up is up)
+		s.y = -s.y
+	var moves := p.speed > 14.0
+	if p.wheels:
+		p.want = Vector2.ZERO
+		p.push = 0.0
+		return
+	hold = clampf(hold + s.y * 12.0 * dt, 4.0, 4000.0)
+	var floor_here := World.floor_y(p.position.x, p.position.z)
+	var least := (maxf(_low_ahead(), floor_here) + 26.0) if moves else floor_here + 5.0
+	var turn := s.x * 0.8
+	if absf(s.x) > 0.1:
+		course = Vector3(p.ahead().x, 0, p.ahead().z).normalized()
+	elif moves:
+		turn = clampf(Vector2(p.ahead().x, p.ahead().z).angle_to(Vector2(course.x, course.z)) * 1.6, -0.6, 0.6)
+	p.want = Vector2(turn, clampf((maxf(hold, least) - p.position.y) * 0.09, -0.6, 1.0))
+	p.push = 0.0
+
+
+func _middle(k: Dictionary) -> float:
+	var d := g.player.att * -(Basis(Vector3.UP, float(k.mid))).z
+	return atan2(-d.x, -d.z)
 
 
 ## The highest ground on the way we are going.
@@ -193,7 +261,7 @@ func _circle(dt: float, s: Vector2) -> void:
 func tick(dt: float) -> void:
 	since += dt
 	kick = maxf(kick - dt * 6.0, 0.0)
-	if g.state != "fly" and at != "pilot":
+	if at != "pilot" and (g.state != "fly" or dome() and not (g.plane.get("seats", []) as Array).has(at)):      # (another plane, and no such seat in it)
 		at = "pilot"
 	_shells(dt)
 	for i in GUNS.size():
@@ -203,19 +271,22 @@ func tick(dt: float) -> void:
 				left[i] = GUNS[i].clip
 				if at == "guns" and i == gun:
 					Snd.play("loaded", -8.0)
-	if g.state == "fly" and g.pad.seat and at != "post":
+	if g.state == "fly" and g.pad.seat and not at in ["post", "ship"]:
 		g.pad.seat = false
 		if not g.strike.watching:
 			swap()
 	if dome():
-		_tail(dt)
+		if not g.strike.watching:
+			_tail(dt)
 	elif at == "guns":
 		_gunship(dt)
 	elif g.plane.has("gunship") and g.state == "fly" and not g.player.wheels:
 		_mate(dt)
 	if view:
-		view.visible = dome() and g.state == "fly" and since > 0.25
+		view.visible = dome() and g.state == "fly" and since > 0.25 and not g.strike.watching
 		view.position = Vector3(0, 0, kick * 0.05)
+	if door:
+		door.visible = view.visible
 	var hot := 1.0 if at == "guns" and white and since > 0.35 and g.state == "fly" and not g.strike.watching else 0.0
 	RenderingServer.global_shader_parameter_set("thermal", hot)
 
@@ -237,10 +308,13 @@ func _turn(dt: float, rate: Vector2, fine: float) -> Vector2:
 
 func _tail(dt: float) -> void:
 	var p := g.player
+	var k: Dictionary = DOMES[at]
+	if k.has("mid"):
+		_beside(dt, k)
+		return
 	var d := _turn(dt, Vector2(1.7, 1.2), lerpf(1.0, 0.45, g.aim.zoom))
 	yaw = wrapf(yaw - d.x, -PI, PI)
 	pitch = clampf(pitch + d.y, -1.1, 1.3)
-	var k: Dictionary = DOMES[at]
 	var back := atan2(-p.att.z.x, -p.att.z.z)         # he can turn his guns so far, and no further
 	yaw = wrapf(back + clampf(wrapf(yaw - back, -PI, PI), -float(k.side), float(k.side)), -PI, PI)
 	var flat := asin(clampf(p.att.z.y, -1.0, 1.0)) * cos(wrapf(yaw - back, -PI, PI))       # how the plane itself is tilted that way
@@ -284,6 +358,62 @@ func _tail(dt: float) -> void:
 	g.heat = maxf(g.heat - dt * (0.40 if not g.pad.fire or g.jammed else 0.0), 0.0)
 	if g.jammed and g.heat < 0.35:
 		g.jammed = false
+
+
+## A gunner in a helicopter: at the sight of the turret under the nose, or in a door. How far he can turn is counted from the machine as it lies
+## now; when it turns away under him, the gun stops at its end and comes along.
+func _beside(dt: float, k: Dictionary) -> void:
+	var p := g.player
+	var fine := lerpf(1.0, 0.45 if at != "chin" else 0.17, g.aim.zoom)
+	var d := _turn(dt, Vector2(1.7, 1.2) if at != "chin" else Vector2(1.35, 0.95), fine)
+	yaw = wrapf(yaw - d.x, -PI, PI)
+	pitch = clampf(pitch + d.y, -1.4, 1.3)
+	var a := Crew.angles(p, tail_dir())
+	var side := wrapf(a.x - float(k.mid), -PI, PI)
+	var b := Vector2(clampf(side, -float(k.side), float(k.side)), clampf(a.y, float(k.low), float(k.high)))
+	if absf(b.x - side) + absf(b.y - a.y) > 0.0001:
+		var out := p.att * -(Basis(Vector3.UP, float(k.mid) + b.x) * Basis(Vector3.RIGHT, b.y)).z
+		yaw = atan2(-out.x, -out.z)
+		pitch = asin(clampf(out.y, -0.99, 0.99))
+	if view == null and at != "chin":
+		view = Models.make("door_gun", 1.0, 0.0, false)
+		view.layers = 1
+		g.cam.add_child(view)
+		door = Models.make("door_frame", 1.0, 0.0, false)
+		door.layers = 1
+		g.cam.add_child(door)
+	if door:                                          # (it turns with the machine, not with his head)
+		door.basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)).inverse() * p.pose() * Basis(Vector3.UP, float(k.mid))
+	gap_t -= dt
+	var gun_of: Dictionary = (g.plane.crew as Dictionary)[at]
+	if g.pad.fire and not g.jammed and gap_t <= 0.0:
+		gap_t = float(gun_of.gap) * 0.85
+		fired += 1
+		g.used["tail"] = true
+		g.heat += 0.0092 if at == "chin" else 0.0068
+		if g.heat >= 1.0:
+			g.heat = 1.0
+			g.jammed = true
+			Snd.play("jam", -4.0)
+		g.fired += 1
+		var turned := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+		var dir := tail_dir()
+		var close := deg_to_rad(2.6 if at != "chin" else 1.7)      # a little help, as for every other gunner
+		for f in g.foes:
+			if f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and not f.t.has("flat"):
+				var to := g.lead_to(f)
+				if to.length() < float(gun_of.far) * 1.25 and dir.angle_to(to) < close:
+					close = dir.angle_to(to)
+					dir = to.normalized()
+		var from := Crew.eye_of(g, at) + turned * (Vector3(0.15, -0.9, -3.4) if at != "chin" else Vector3(0, -0.5, -2.2))
+		Crew.shoot(g, from, dir, float(gun_of.dmg) * 1.25, float(gun_of.far) * 1.25, at, true)
+		kick = 1.0
+		g.shake = maxf(g.shake, 0.12 if at != "chin" else 0.16)
+	g.heat = maxf(g.heat - dt * (0.40 if not g.pad.fire or g.jammed else 0.0), 0.0)
+	if g.jammed and g.heat < 0.35:
+		g.jammed = false
+	if at == "chin" and g.pad.rocket:                 # he has the missiles, too
+		g.missile_away()
 
 
 # ---------------------------------------------------------------- the gunship's guns
@@ -536,7 +666,13 @@ func _mate(dt: float) -> void:
 func rig() -> Array:
 	if at == "post":                                  # a gun on the ground: post.gd
 		return g.beach.post.rig()
+	if at == "ship":
+		return g.ship.rig()
 	var p := g.player
+	if dome() and DOMES[at].has("mid"):
+		var k: Dictionary = DOMES[at]
+		eye = Crew.eye_of(g, at)
+		return [eye, Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), lerpf(float(k.get("wide", 62.0)), float(k.get("close", 30.0)), g.aim.zoom)]
 	if dome():
 		var seat: Vector3 = g.plane[at + "_seat"]
 		eye = p.position + p.pose() * (seat * float(g.plane.size))

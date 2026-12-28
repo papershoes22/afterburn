@@ -16,6 +16,7 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
+		data = SeaFight.mission(data)                 # (the battleship's: through the waters he picked)
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -27,6 +28,8 @@ func begin(which: int) -> void:
 		steps = []
 		skill = 0.15
 	world.set_day(data.day)
+	for d: String in (data.get("days", []) if which >= 0 else DAYS_ON):      # (those it can become in the middle of a flight)
+		World.shade(d)
 	veil.murk = data.get("murk", 1.0)
 	veil.dark = data.get("night", false)
 	if data.has("clouds"):
@@ -69,12 +72,18 @@ func begin(which: int) -> void:
 			from = middle + (from - middle).limit_length(1900.0)
 			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + 900.0
 			player.position = from
+		if player.rotor and not data.has("back"):     # slow, and at home close to the ground: it starts nearer, and low
+			if not data.has("from") and not data.has("from_sea"):
+				from = middle + ((from - middle) * Vector3(1, 0, 1)).limit_length(2600.0 if data.has("out") else 1700.0)
+			from.y = _clear_of(from, middle, 60.0)
+			player.position = from
 		player.speed = player.cruise
 		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized() * (1.0 if not data.has("high") else -1.0))      # (an invasion comes from the sea)
 		if plane.has("gunship") and not data.has("back"):         # already on its circle
 			var out := ((from - middle) * Vector3(1, 0, 1)).normalized()
 			player.position = middle + out * 1150.0 + Vector3.UP * (from.y - middle.y)
 			player.face(out.rotated(Vector3.UP, PI * 0.5))
+		Snd.bladed = player.rotor != null
 		hands.fresh_in_the_air()
 	a_lag = player.frame
 	b_lag = player.frame
@@ -109,6 +118,8 @@ func _crew_in() -> void:
 	add_child(convoy)
 	raiders = Raiders.new(self)
 	add_child(raiders)
+	crew = Crew.new(self)
+	pods = Pods.new(self)
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -118,19 +129,25 @@ func show_plane(id: String) -> void:
 	if is_instance_valid(wing):
 		drop(wing)
 		wing = null
-	if p.id == plane.id and state == "demo" and shown_id == id:
+	if p.id == plane.id and state == "demo" and shown_id == id and not p.has("ship"):
 		return
 	shown_id = id
+	var plane_was := plane
 	plane = p
 	var old := player
+	if plane_was.has("ship"):                         # (she lies in the water, and in her own weather)
+		world.set_day(["dawn", "noon", "afternoon", "sunset"].pick_random())
 	player = _new_jet()
 	player.position = old.position
+	player.position.y = maxf(player.position.y, World.floor_y(player.position.x, player.position.z) + 300.0)
 	player.speed = player.cruise
 	player.face(old.ahead())
 	old.queue_free()
 	dress_shade()
 	player.gear_out = false
 	player.gear = 0.0
+	if p.has("ship"):                                 # she lies in the waters he is looking at, in the weather of today
+		ship.pose()
 
 
 ## A quiet flight behind the title.
@@ -156,6 +173,7 @@ func tick(dt: float) -> void:
 		slowmo -= dt
 		dt *= 0.35
 	state_t += dt
+	Snd.bladed = player.rotor != null and state != "demo" and seats.at == "pilot"
 	world.breathe(cam.position, dt)
 	if world.tick(dt):
 		Snd.play("thunder%d" % randi_range(1, 2), -4.0, randf_range(0.85, 1.1), randf_range(0.2, 1.4))
@@ -192,6 +210,7 @@ func tick(dt: float) -> void:
 	beach.tick(dt)
 	convoy.tick(dt)
 	raiders.tick(dt)
+	ship.tick(dt)
 	war.tick(dt)
 	if flood:
 		flood.tick(dt)
@@ -202,13 +221,15 @@ func tick(dt: float) -> void:
 	fx.show_lights(dt, cam.position)
 	sun_cam.tick()
 	_shadow()
-	_sounds(dt)
+	hands.sounds(dt)
 	var flyers: Array = [player] if player.visible else []
 	for f in foes:
 		if f.kind in ["air", "drone", "path"] and f.position.distance_squared_to(cam.position) < 2.2e6:
 			flyers.append(f)
 	fx.draw_trails(flyers)
-	fx.draw_tracers(shots, seats.shells + beach.post.shells, seats.bounces)
+	crew.tick(dt)
+	pods.tick(dt)
+	fx.draw_tracers(shots + pods.glow() if pods.has() else shots, seats.shells + beach.post.shells + ship.sea.rounds, seats.bounces)
 	for e: Array in feed:
 		e[2] += dt
 	while not feed.is_empty() and feed[0][2] > 3.0:
@@ -231,6 +252,8 @@ func _fly(dt: float) -> void:
 	if beach.post.on():
 		beach.post.work(dt)
 		return
+	if ship.flies(dt):
+		return
 	if not seats.gunning():
 		_view_keys()
 	var s: Vector2 = pad.steer
@@ -249,16 +272,21 @@ func _fly(dt: float) -> void:
 		strike.fly_on()
 	elif seats.gunning():
 		seats.fly(dt, s)
+	elif player.rotor:
+		hands.fly_rotor(s)
 	elif view == "sight" and not player.wheels:
 		strike.sight_stick(s, dt)
 	elif view == "top" and not player.wheels:
-		player.want = _top_stick(s)
+		player.want = _top_stick(s) if not player.hop_in else hands.from_above(s)
 	elif Snd.easy():
 		player.want = s.limit_length(1.0)
+	elif player.hop_in and player.hop == 1 and not player.wheels:      # standing on its engine, a computer along
+		player.auto = false
+		player.stick = hands.hop_stick(s)
 	elif Snd.aims():
 		player.auto = false
 		player.guided = not player.wheels and player.hover < 0.4
-		player.stick = aim.on_the_wheels(s) if player.wheels else (s if player.guided else _aim_hover(s))
+		player.stick = aim.on_the_wheels(s) if player.wheels else (s if player.guided else hands.aim_hover(s))
 	else:
 		player.auto = false
 		player.stick = s
@@ -268,7 +296,7 @@ func _fly(dt: float) -> void:
 	flare_t -= dt
 	if pad.roll and plane.has("flares"):
 		_flares()
-	elif pad.roll and player.spin <= 0.0 and not plane.has("rocket"):
+	elif pad.roll and player.spin <= 0.0 and not plane.has("rocket") and not player.wheels:
 		used["roll"] = true
 		var way := signf(s.x) if absf(s.x) > 0.1 else (1.0 if randf() > 0.5 else -1.0)
 		player.roll_over(way)
@@ -311,12 +339,6 @@ func _fly(dt: float) -> void:
 		if smoke_t <= 0.0:
 			smoke_t = 0.045
 			fx.puff(player.position + player.frame.z * 9.0, player.vel * 0.15 + Fx.anywhere() * 2.0, 1.4, 4.2, 1.1, Color(0.20, 0.19, 0.22), 0, 3.0, 1.4)
-
-
-## The jump jet standing on its engine: the circle turns it and leans it, the stick shifts it sideways.
-func _aim_hover(s: Vector2) -> Vector2:
-	var l := player.frame.inverse() * aim.dir()
-	return Vector2(clampf(s.x + atan2(l.x, -l.z) * 1.2, -1.0, 1.0), clampf(s.y + (aim.pitch + 0.05) * 1.4, -1.0, 1.0))
 
 
 func _view_keys() -> void:
@@ -375,10 +397,21 @@ func _look_ahead() -> void:
 		if q.y < World.solid_y(q.x, q.z) + 4.0 or town.inside(q) != null:
 			impact = t
 			break
+	if player.rotor:                                  # (it only has to stop sinking, or to turn away)
+		pull_up = impact < (2.4 if player.speed > 25.0 else 1.1) and (sink.y < -4.0 or player.speed > 25.0)
+		return
 	# what the jet needs to get out of it
 	var turn := minf(player.gmax * Craft.G, 0.6125 * Craft.air(p.y) * player.speed * player.speed * player.grip)
 	var down := asin(clampf(-player.vel.y / maxf(player.speed, 1.0), 0.0, 1.0))
-	pull_up = impact < 98.0 and impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0)
+	pull_up = impact < 98.0 and impact < 1.2 + (down + 0.15) * player.speed / maxf(turn, 5.0) and not _comes_down_softly(p + sink * impact)
+
+
+## Wheels out (or standing on its engine), slowly down, and level ground below: that is a landing, nobody has to shout.
+func _comes_down_softly(at: Vector3) -> bool:
+	if player.vel.y < -7.0 or not (player.gear_out or player.hover > 0.5):
+		return false
+	var on := at + Vector3(player.vel.x, 0, player.vel.z).limit_length(60.0)
+	return town.inside(at) == null and absf(World.solid_y(on.x, on.z) - World.solid_y(at.x, at.z)) < 3.0
 
 
 ## Crossing the speed of sound, and what the air does near it.
@@ -455,7 +488,7 @@ func _touch(dt: float) -> void:
 					if state != "fly":
 						return
 	for f in foes:
-		if not f.alive() or f.t.has("flat"):
+		if not f.alive() or f.t.has("flat") or (f == ship.foe and ship.jet.over_pad(p)):
 			continue
 		var d := f.position.distance_to(p)
 		if not f.big():
@@ -508,7 +541,11 @@ func _wheels_meet() -> bool:
 	var up := Vector3(World.floor_y(p.x - 12, p.z) - World.floor_y(p.x + 12, p.z), 24.0, World.floor_y(p.x, p.z - 12) - World.floor_y(p.x, p.z + 12)).normalized()
 	var into := -player.vel.dot(up)
 	var tilt := absf(atan2(player.att.x.y, player.att.y.y))
-	if wet or up.y < 0.965 or into > 17.0 or tilt > 0.55 or player.ahead().y < -0.26 or World.solid_y(p.x, p.z) > y + 3.0:
+	if player.pods and player.nozzle < 0.55:          # its blades are longer than its legs
+		_smash(p + Vector3.DOWN * player.leg, wet, "rotors")
+		return true
+	var most := 17.0 if not player.rotor else 10.5
+	if wet or up.y < 0.965 or into > most or tilt > 0.55 or player.ahead().y < -0.26 or World.solid_y(p.x, p.z) > y + 3.0 or player.rotor and player.speed > 32.0:
 		_smash(p + Vector3.DOWN * player.leg, wet)
 		return true
 	touch_v = maxf(into, 0.0)
@@ -522,11 +559,13 @@ func _wheels_meet() -> bool:
 	for side: float in [-1.0, 1.0]:
 		for i in 5:
 			fx.puff(p + player.frame.x * side * 4.0 + Vector3.DOWN * (player.leg - 0.6), player.vel * 0.25 + Fx.anywhere() * 3.0 + Vector3.UP * 2.0, 1.2, 6.0, randf_range(0.7, 1.3), Color(0.86, 0.86, 0.88), 0, 1.5, 1.8)
-	if into > 9.5:
-		hit_me(plane.hull * 0.04 * (into - 8.0), p + Vector3.DOWN * 10.0, true, "hard landing")
+	if into > most * 0.56:
+		hit_me(plane.hull * 0.04 * (into - most * 0.47), p + Vector3.DOWN * 10.0, true, "hard landing")
 		say_feed("HARD LANDING", Pix.RED)
 	elif on_strip(p):
 		say_feed("PERFECT LANDING" if into < 2.6 else "GOOD LANDING", Pix.GREEN)
+	elif player.rotor or player.pods:
+		say_feed("DOWN SAFELY", Pix.GREEN)
 	return true
 
 
@@ -572,7 +611,7 @@ func _ground_crew(dt: float) -> void:
 	var p := player.position
 	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
 	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing
-	var off := player.lever > 0.12 if player.by_lever else player.push > 0.0
+	var off := player.lever > (0.12 if not player.rotor else 0.60) if player.by_lever else player.push > 0.0
 	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
 		service = 0.0 if not home else service
 		return
@@ -696,7 +735,7 @@ func _crashed(dt: float) -> void:
 		fx.puff(wreck + o, Vector3.UP * 7.0, 3.5, 6.5, 0.7, Color.WHITE, 1, 7.0, 1.0)
 		fx.puff(wreck + o + Vector3.UP * 7.0, Vector3.UP * 11.0 + Vector3(2, 0, 1), 6.0, 24.0, 3.6, Color(0.13, 0.12, 0.14), 0, 11.0, 0.5)
 	var quick: bool = pad.fire or pad.rocket or pad.roll
-	if state == "crash" and state_t > (4.2 if not quick else 1.5):
+	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away:      # (the ship fishes him out: deck_jet.gd)
 		if jets <= 0:
 			lose("lost" if not trident.has() else "tm")
 		else:
@@ -710,12 +749,12 @@ func _fresh_jet() -> void:
 	if mark == null and to.length() < 900.0:
 		to = wreck_way
 	to = to.normalized()
-	var from := wreck - to * 1300.0
+	var from := wreck - to * (1300.0 if not player.rotor else 700.0)
 	var top := 0.0
 	for i in 26:
 		var q := from + to * i * 110.0
 		top = maxf(top, World.floor_y(q.x, q.z))
-	from.y = maxf(top + 330.0, 520.0)
+	from.y = maxf(top + 330.0, 520.0) if not player.rotor else top + 70.0
 	state = "fly"
 	state_t = 10.0
 	in_pieces = false
@@ -747,13 +786,18 @@ func _guns(dt: float) -> void:
 	heat = maxf(heat - dt * (0.42 if not pad.fire or jammed else 0.0), 0.0)
 	if jammed and heat < 0.35:
 		jammed = false
+	if plane.has("rotors"):
+		hands.arms()
+		return
 	if pad.fire and plane.has("gunship"):
 		if gun_t <= 0.0:
 			gun_t = 3.0
 			say_feed("ITS GUNS ARE ON THE LEFT.  %s: GUNNER" % Main.key("seat"), Pix.GOLD)
 	elif pad.fire and plane.gun.has("none"):
 		used["gun"] = true
-		if gun_t <= 0.0:
+		if plane.has("crew"):
+			hands.word()
+		elif gun_t <= 0.0:
 			gun_t = 3.0
 			say_feed("NO GUN FOR THE PILOT." + ("  %s: TAIL GUNNER" % Main.key("seat") if plane.has("seats") else "  MISSILES AND BOMBS ONLY"), Pix.GOLD)
 	elif pad.fire and not jammed and not player.wheels:
@@ -787,24 +831,7 @@ func _guns(dt: float) -> void:
 		pad.swap = false
 		pad.swap_back = false
 	if pad.rocket and arm == "missile" and not player.wheels:
-		if rack >= 1.0:
-			used["missile"] = true
-			rack -= 1.0
-			var m := Missile.new()
-			m.position = player.position + player.body.global_basis.orthonormalized() * Vector3(4.0 * (1 if int(rack) % 2 else -1), -1.4, 0)
-			m.vel = player.ahead() * player.speed
-			m.speed = player.speed + 40.0
-			m.top = maxf(430.0, player.speed + 170.0)
-			m.turn = 2.7
-			if lock >= 1.0 and is_instance_valid(mark):
-				m.target = mark
-			add_child(m)
-			rockets.append(m)
-			player.doors_t = 1.3                      # (if it has a bay, they come out of it)
-			veil.noise(1.6)
-			Snd.play("missile", -3.0)
-		else:
-			Snd.play("empty", -8.0)
+		missile_away()
 
 
 ## Where bullets really go: straight ahead, bent a little towards a target that is nearly in the sights.
@@ -1018,6 +1045,7 @@ func _rockets(dt: float) -> void:
 		var was := m.position
 		var done := m.step(dt, fx)
 		var at := m.position
+		var who: Foe = null
 		if m.mine:
 			for f in foes:
 				if f == boss and is_instance_valid(m.target) and m.target is Foe and (m.target as Foe).hull_part == f:
@@ -1029,8 +1057,11 @@ func _rockets(dt: float) -> void:
 					if hit != null:
 						done = true
 						at = hit
-						if not f.shut and f.kind != "boss":
-							harm(f, 62.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
+						who = f
+						if not f.shut and f.kind != "boss" and m.punch > 0.0 and f.kind in Foe.GROUND:      # made against tanks: thick walls count for little
+							strike.blast(at, m.punch, m.punch * 1.9, 15.0, false, 0.4)
+						elif not f.shut and f.kind != "boss":
+							harm(f, (62.0 if m.punch <= 0.0 else 40.0) * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
 						break
 		elif is_instance_valid(m.target) and not m.lost and at.distance_to(m.target.position) < (13.0 if m.target == player else 26.0):
 			done = true
@@ -1044,13 +1075,14 @@ func _rockets(dt: float) -> void:
 			if not wall.is_empty():
 				at = wall[1]
 			if m.mine:
-				strike.blast(at, 70.0, 20.0, 16.0, false, 0.4)
+				strike.blast(at, maxf(70.0, m.punch), maxf(20.0, m.punch * 1.9), 16.0, false, 0.4)
 			else:
 				town.blast(at, 60.0, 14.0, 0.2, false)
 			done = true
 		if done:
 			fx.boom(at, 7.0, m.vel * 0.1)
 			bang(at, 0.6)
+			strike.arrived(m, at, who)
 			rockets.erase(m)
 			m.queue_free()
 
@@ -1070,6 +1102,9 @@ func gun_harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 
 func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 	if not f.alive() or f.type == "bishop":
+		return
+	if f == ship.foe:                                 # she has her own way of being hurt
+		ship.hit(dmg * 0.02 if dmg < 12.0 else dmg * 0.06, at, "bullet" if dmg < 12.0 else "shell")
 		return
 	f.hp -= dmg
 	f.blink = 1.0
@@ -1202,7 +1237,7 @@ func shelter_gone() -> void:
 
 
 func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
-	if state != "fly" or safe > 0.0:
+	if state != "fly" or safe > 0.0 or ship.struck(dmg):
 		return
 	if not crash:
 		dmg *= 0.8                                    # it takes a little more than it used to
@@ -1326,14 +1361,14 @@ func _chute(dt: float) -> void:
 	seat.position += seat_vel * dt
 	seat.rotation.z = sin(state_t * 1.7) * 0.13
 	var quick: bool = pad.fire or pad.rocket or pad.roll
-	if state_t > (3.4 if not quick else 1.0):
+	if state_t > (3.4 if not quick else 1.0) and not ship.away:
 		if jets <= 0:
 			lose("lost")
 			return
 		state = "pickup"
 		state_t = 0.0
 		player.visible = true
-		player.speed = 165.0
+		player.speed = minf(165.0, float(plane.top) * 0.95)
 		player.face(pick_dir)
 		player.spin = 0.0
 		player.steer = Vector2.ZERO
@@ -1350,16 +1385,17 @@ func _pickup(dt: float) -> void:
 	var drop_k := clampf((state_t - (T - 0.75)) / 0.75, 0.0, 1.0)
 	seat.position += Vector3(2.0, -7.0, 1.0) * dt * (1.0 - drop_k)
 	var meet := seat.position + Vector3.DOWN * 11.0
-	player.position = meet - pick_dir * 165.0 * (T - state_t) + Vector3.DOWN * 34.0 * pow(1.0 - minf(k, 1.0), 2.0)
-	player.vel = pick_dir * 165.0
-	player.boost = k < 0.7
+	var v := minf(165.0, float(plane.top) * 0.95)
+	player.position = meet - pick_dir * v * (T - state_t) + Vector3.DOWN * 34.0 * pow(1.0 - minf(k, 1.0), 2.0)
+	player.vel = pick_dir * v
+	player.boost = k < 0.7 and player.burner
 	if drop_k > 0.0:                                  # out of the straps and into the seat
 		var man := seat.get_node("man") as Node3D
 		man.position.y = -9.0 * drop_k * drop_k
 		chute.position.y += 9.0 * dt
 		chute.scale = chute.scale.lerp(Vector3(0.7, 1.7, 0.7), 1.0 - exp(-3.0 * dt))
 	if state_t >= T:
-		player.speed = 165.0
+		player.speed = v
 		player.face(pick_dir)
 		hands.fresh_in_the_air()
 		state = "fly"
@@ -1383,6 +1419,8 @@ func _pickup(dt: float) -> void:
 
 
 func _drift(dt: float) -> void:
+	if ship.ended(dt):
+		return
 	if in_pieces:
 		_crashed(dt)
 	elif is_instance_valid(seat):
@@ -1396,6 +1434,8 @@ func _drift(dt: float) -> void:
 
 
 func _cruise(dt: float) -> void:
+	if ship.ended(dt) or plane.has("ship"):           # (in the hangar she lies on the water)
+		return
 	player.by_lever = false
 	player.notch = 0
 	if beach and beach.post.gun:                      # we won at one of the guns
@@ -1470,12 +1510,15 @@ func result(won: bool) -> Dictionary:
 		g += 5.0
 	if trident.has():
 		g -= trident.faults()
+	if ship.on:
+		g = ship.grade()
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
 	if data.has("isle"):
 		out["isle"] = beach.report(won)
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
+	out.ship = ship.tally() if ship.on else []
 	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []
 	return out
 
@@ -1488,7 +1531,7 @@ func _refill(dt: float) -> void:
 	refill_t = 2.5
 	for k: String in load_now:
 		load_now[k] = maxi(int(load_now[k]), int(ceilf(float(plane.load[k]) * 0.5)))
-	say_feed("BOMBS RELOADED", Pix.GREEN)
+	say_feed("BOMBS RELOADED" if not pods.has() else "ROCKETS RELOADED", Pix.GREEN)
 
 
 func bombs_away(f: Foe) -> void:
@@ -1572,8 +1615,8 @@ func _step(s: Dictionary) -> bool:
 		strike.build(s)
 	elif s.has("x"):
 		return xplane.step(s)
-	elif s.has("t"):
-		return trident.step(s)
+	elif s.has("t") or s.has("s"):
+		return trident.step(s) if s.has("t") else ship.step(s)
 	elif s.keys()[0] in WAR_STEPS:
 		return _war_step(s)
 	elif s.keys()[0] in ISLE_STEPS:
@@ -1594,13 +1637,14 @@ func _step(s: Dictionary) -> bool:
 			hint = "gear"
 			hint_t = 12.0
 			service = 0.0
+			choice.release(false)                     # (whatever he hunted, it is over now)
 		if state != "fly":
 			return false
 		var d := Vector2(player.position.x - field.x, player.position.z - field.z).length()
 		if d < 4200.0 and not used.has("land1") and not player.wheels:
 			used["land1"] = true
 			say("land1" if home_at == "field" else "land3")
-		skip_t = skip_t + step_dt if pad.look and not strike.watching else 0.0
+		skip_t = skip_t + step_dt if pad.look and not strike.watching and not choice.takes_look() else 0.0
 		if landed_ok:
 			say("land2")
 		if landed_ok or skip_t > 1.1:
@@ -1616,7 +1660,7 @@ func _step(s: Dictionary) -> bool:
 		return step_t > s.wait
 	elif s.has("air"):
 		if player.wheels:
-			hint = "boost" if player.speed < 52.0 else "pull"
+			hint = ("boost" if player.speed < 52.0 else "pull") if not (player.rotor or player.pods) else "lift"
 			hint_t = 1.0
 		return state == "fly" and not player.wheels and player.air_t > 2.6
 	elif s.has("near"):
@@ -1685,7 +1729,7 @@ func _war_step(s: Dictionary) -> bool:
 			seats.sit(s.seat)
 	elif s.has("raze"):                               # so much of the city has to come down
 		goal_of = "raze"
-		goal_share = float(s.raze) * (0.3 if plane.has("gunship") else 1.0)      # (shells take a building apart piece by piece, bombs all at once)
+		goal_share = float(s.raze) * (0.3 if plane.has("gunship") or plane.has("rotors") else 1.0)      # (shells and rockets take a building apart piece by piece, bombs all at once)
 		return town.share() >= goal_share and state == "fly"
 	elif s.has("hold"):                               # stay alive, or keep somebody else alive, for so long
 		if state == "fly" or state == "crash" or state == "eject" or state == "chute" or state == "pickup":
@@ -1722,7 +1766,7 @@ func _endless() -> void:
 			jets += 1
 			say_feed("SPARE JET", Pix.GREEN)
 	if wave % 3 == 1 and wave > 1:                    # the day moves on
-		var days := ["dawn", "noon", "afternoon", "sunset", "night", "storm"]
+		var days := DAYS_ON.duplicate()
 		days.erase(world.day)
 		world.set_day(days.pick_random())
 		world.flash = 0.5
@@ -1759,6 +1803,8 @@ func rig(which: String) -> Array:
 	var p := player.position
 	if trident.has() and state in ["fly", "won"]:
 		return trident.rig()
+	if ship.aboard():
+		return ship.rig()
 	match which:
 		"cockpit":
 			var b := player.pose()
@@ -1796,19 +1842,22 @@ func rig(which: String) -> Array:
 			q.y = maxf(q.y, World.solid_y(q.x, q.z) + 9.0)
 			return [q, Basis.looking_at(wreck + Vector3.UP * 12.0 - q, Vector3.UP), 60.0]
 	var back := 41.0 + 10.0 * player.thrust + 6.0 * smoothstep(0.9, 1.1, player.mach)
-	var far_k: float = float(plane.nose) / 9.6
+	var far_k: float = float(plane.get("look", plane.nose)) / 9.6
 	var turn := Basis(Vector3.UP, -head.x * 1.15) * Basis(Vector3.RIGHT, clampf(head.y, -0.9, 0.9))      # look around the jet
 	var over := over_k                                # with the bomb sight on, look over the plane at the ground
+	if choice.shown():
+		return choice.rig()
 	if Snd.aims() and state == "fly" and not player.wheels:                     # AIM: the camera looks at the circle, the jet turns in front of it
-		var e := aim.eye * turn * Basis(Vector3.RIGHT, -0.13 * over)
+		var e := aim.eye.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k)) * turn * Basis(Vector3.RIGHT, -0.13 * over)
 		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
-	var at := p + a_lag * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
+	var behind := a_lag if hop_k <= 0.0 else a_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))
+	var at := p + behind * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
 	turn = turn * Basis(Vector3.RIGHT, -0.20 * over)
 	if pad.look and is_instance_valid(mark) and not strike.watching:          # keep both of us in the picture
 		var to := (mark.position - p).normalized()
 		var from := p - to * 46.0 + Vector3.UP * 14.0
 		return [from, Basis.looking_at(mark.position - from, Vector3.UP if absf(to.y) < 0.95 else Vector3.BACK), 62.0]
-	return [at, b_lag * turn, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
+	return [at, (b_lag if hop_k <= 0.0 else b_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))) * turn, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
 
 
 func head_turn() -> Basis:
@@ -1818,6 +1867,7 @@ func head_turn() -> Basis:
 ## The pilot turns his head: with the right stick, or to the target while the look button is held.
 func _look_around(dt: float) -> void:
 	var s: Vector2 = pad.head if not spy.on else Vector2.ZERO
+	looks_free = (looks_free + dt if s.length() > 0.25 or looks_free >= 0.12 else 0.0) if pad.look else 0.0
 	var to := Vector2(s.x * 2.35, s.y * (1.25 if s.y > 0.0 else 0.75))
 	if view == "cockpit" and aim.on() and not player.wheels and not pad.look:      # he looks at the circle
 		var c := player.pose().inverse() * aim.dir()
@@ -1834,8 +1884,16 @@ func _camera(dt: float) -> void:
 	orbit += dt
 	_look_around(dt)
 	var body := player.frame if player.auto else player.att       # flown by hand, the camera banks along
+	if player.rotor:                                  # (a helicopter nods and leans all the time: the camera stays level behind it)
+		body = Basis.looking_at(Vector3(player.ahead().x, player.ahead().y * 0.3, player.ahead().z).normalized(), Vector3.UP)
 	a_lag = a_lag.slerp(body, 1.0 - exp(-4.6 * dt)).orthonormalized()
 	b_lag = b_lag.slerp(body, 1.0 - exp(-6.5 * dt)).orthonormalized()
+	if player.rotor and player.rotor.own and state == "fly":
+		a_lag = aim.behind(dt)
+		b_lag = a_lag
+	hop_k = move_toward(hop_k, 1.0 if hovers() else 0.0, dt / 0.85)
+	if hop_k > 0.0:                                   # over to a helicopter's camera, and back
+		hop_eye = aim.behind(dt)
 	var which := view
 	match state:
 		"eject": which = "eject"
@@ -1863,6 +1921,10 @@ func _camera(dt: float) -> void:
 		r = strike.rig()
 		if strike.watch_t < 0.1:                      # a cut, not a flight
 			cam.fov = r[2]
+	elif shell_eye().on:
+		r = shell_eye().rig()
+		if shell_eye().since < 0.1:
+			cam.fov = r[2]
 	elif spy.on:
 		r = spy.rig()
 		if spy.since < 0.1:
@@ -1873,12 +1935,12 @@ func _camera(dt: float) -> void:
 		var wall := town.inside(at)
 		if wall != null and wall.kind != "c_trees":
 			at.y = maxf(at.y, wall.at.y + wall.tall + 3.0)
-	var jolt := shake * shake * (0.30 if seats.at == "guns" else 1.0) * (0.5 / spy.power if spy.on else 1.0)
+	var jolt := shake * shake * (0.30 if seats.at == "guns" else 1.0) * (0.5 / spy.power if spy.on else 1.0) * (beach.post.jolt() if not ship.on else ship.jolt())
 	var b: Basis = r[1]
 	b = b * Basis(Vector3.RIGHT, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.UP, randf_range(-1, 1) * 0.026 * jolt) * Basis(Vector3.BACK, randf_range(-1, 1) * 0.03 * jolt)
 	cam.transform = Transform3D(b.orthonormalized(), at + Fx.anywhere() * jolt * 0.5)
 	cam.fov = lerpf(cam.fov, r[2], 1.0 - exp(-6.0 * dt))
-	world.view(cam.fov, tall_px)
+	world.view(cam.fov, tall_px, cam.position)
 	_see_from_inside(inside())
 	mist = lerpf(mist, 1.0 if world.in_cloud(at + b * Vector3(0, 0, -6)) else 0.0, 1.0 - exp(-9.0 * dt))
 
@@ -1934,43 +1996,3 @@ func _shadow() -> void:
 	(shade.material_override as ShaderMaterial).set_shader_parameter("ground", y + (0.8 if wet else 3.0))
 	var dark := Vector3(0.04, 0.16, 0.42) if wet else Vector3(0.10, 0.24, 0.10)
 	(shade.material_override as ShaderMaterial).set_shader_parameter("ink", dark * (0.45 if world.day == "night" else 1.0))
-
-
-func _sounds(dt: float) -> void:
-	var near: bool = player.visible and state != "demo" and not strike.watching
-	var push := clampf((player.speed - 60.0) / 260.0, 0.0, 1.0)
-	if player.mach > 1.0 and view != "cockpit":       # faster than our own noise: it stays behind
-		near = false
-	if beach and beach.post.gun:
-		near = false
-	var turns := 0.62 + 0.42 * player.rpm + 0.32 * push if player.by_lever else 0.75 + push * 0.55      # by the engine first, then by the speed
-	Snd.loop("engine", (-13.0 if near else (-24.0 if state in ["demo", "fly"] and not (beach and beach.post.gun) else -60.0)) + push * 2.0 + player.rpm * 2.5 - 1.0, turns + absf(player.steer.x) * 0.05)
-	if plane.has("props"):
-		Snd.loop("props", -11.0 if near else (-20.0 if state == "fly" else -60.0), 0.85 + 0.25 * player.rpm)
-	Snd.loop("burner", -9.0 if near and player.boost else -60.0, 0.9 + push * 0.2)
-	var rush := clampf(0.6125 * Craft.air(player.position.y) * player.speed * player.speed / 60000.0, 0.0, 1.0)
-	if plane.has("rocket"):
-		xplane.sounds()
-	if trident.has():
-		trident.sounds()
-	Snd.loop("wind", -30.0 + rush * 14.0 + mist * 12.0 + (8.0 if state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
-	var falling_one: bool = strike.watching and strike.eye != null and strike.eye.fuse < 0.0
-	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)
-	Snd.loop("rain", -14.0 if World.DAYS[world.day].has("rain") else -60.0, 1.0)
-	Snd.loop("warn", -13.0 if rockets_at_me() > 0 and state == "fly" else -60.0, 1.0)
-	Snd.loop("pull", -13.0 if pull_up and state == "fly" and not player.wheels else -60.0, 1.0)
-	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, player.gee) if state == "fly" and player.gee > 5.0 else -60.0, 1.0)
-	Snd.loop("tyres", -30.0 + 18.0 * clampf(player.speed / 80.0, 0.0, 1.0) if player.wheels and player.speed > 2.0 else -60.0, 0.6 + player.speed / 130.0)
-	Snd.loop("alarm", -19.0 if state == "fly" and hull < plane.hull * 0.25 else -60.0, 1.0)
-	Snd.loop("seek", -26.0 if state == "fly" and choice.ready and lock < 1.0 else -60.0, 1.0)
-	# spray when we skim the sea
-	spray_t -= dt
-	var p := player.position
-	if player.visible and p.y < 34.0 and spray_t <= 0.0 and World.land(p.x, p.z) < 0.0:
-		spray_t = 0.03
-		for side: float in [-1.0, 1.0]:
-			fx.puff(Vector3(p.x, 0.5, p.z) + player.frame.x * side * 5.0 + player.frame.z * 12.0, player.frame.x * side * 9.0 + Vector3.UP * randf_range(5, 12), 1.4, 6.0, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -6.0, 1.2)
-	if (player.boost or shake > 0.5) and state == "fly":
-		Snd.rumble(0.12, 0.05, 0.08)
-	if pad.fire and not jammed and state == "fly":
-		Snd.rumble(0.0, 0.28, 0.06)

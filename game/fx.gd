@@ -4,6 +4,7 @@ extends Node3D
 
 const TRACERS := Havoc.TRACERS
 
+static var dice: ImageTexture
 var most := 0                     # puffs of smoke, fire and sparks (look.gd)
 var most_shards := 0
 
@@ -53,6 +54,19 @@ static func _turned(rings: Array, n: int, long: float) -> ArrayMesh:
 	return m
 
 
+## 256 x 256 random numbers for the smoke's lumps (puff.gdshader).
+static func _dice() -> ImageTexture:
+	if dice == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1226
+		var all := PackedByteArray()
+		all.resize(65536)
+		for i in 65536:
+			all[i] = rng.randi() & 255
+		dice = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_R8, all))
+	return dice
+
+
 func _ready() -> void:
 	var arr := []                                     # one triangle round the circle: two would leave a seam across big clouds
 	arr.resize(Mesh.ARRAY_MAX)
@@ -66,6 +80,7 @@ func _ready() -> void:
 	puffs.mesh = quad
 	var pm := ShaderMaterial.new()
 	pm.shader = preload("res://puff.gdshader")
+	pm.set_shader_parameter("dice", _dice())
 	_add_multi(puffs, pm)
 	var strip := QuadMesh.new()
 	strip.size = Vector2.ONE
@@ -118,6 +133,7 @@ func make_room() -> void:
 func _add_multi(mm: MultiMesh, m: Material) -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mm.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)      # (or it is measured anew, all of them, whenever one appears)
 	mi.material_override = m
 	mi.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

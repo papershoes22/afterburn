@@ -1,5 +1,5 @@
 class_name Models
-## The machines' meshes, read once from data/models.bin.gz, trident.bin.gz and forts.bin.gz (tools/models.py makes them all).
+## The machines' meshes, read once from data/models.bin.gz, trident.bin.gz, forts.bin.gz, rotors.bin.gz and dread.bin.gz (tools/models.py makes them all).
 
 static var meshes := {}
 static var _open := {}            # a shader -> the same one with OPEN
@@ -27,6 +27,7 @@ static func _load(from := "models") -> void:
 static func moving(part: String) -> Array:
 	if moves.is_empty():
 		moves = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves.json"))
+		moves.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/rotors_moves.json")) as Dictionary)
 	return moves.get(part, [])
 
 
@@ -35,6 +36,8 @@ static func mesh(part: String) -> ArrayMesh:
 		_load()
 		_load("trident")
 		_load("forts")
+		_load("rotors")
+		_load("dread")
 	return meshes[part]
 
 

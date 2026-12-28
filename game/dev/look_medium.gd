@@ -12,7 +12,7 @@ const VIEWS := [                                  # name, day, [place, east, sou
 	["storm", "storm", "field", 0, 2500, 400, 0, -5],
 ]
 const TRIES := [
-	["as it is", {}], ["skip 0.5", {"float SKIP": 0.5}], ["skip 0.9", {"float SKIP": 0.9}], ["steps of 2 px", {"float PUFF_S": 2.0}], ["steps of 3 px", {"float PUFF_S": 3.0}],
+	["as it is", {}], ["no beams", {"int SHAFTS": 1}], ["beams 14", {"int SHAFTS": 14}],
 	["one bump", {"int BUMPS": 1}], ["two bumps", {"int BUMPS": 2}], ["puffs 30", {"int PUFFS": 30, "float PUFF_HURRY": 20.0}], ["puffs 12", {"int PUFFS": 12, "float PUFF_HURRY": 8.0}],
 	["puffs 4", {"int PUFFS": 4, "float PUFF_HURRY": 2.0}], ["no clouds", {"int PUFFS": 0}], ["as it is", {}],
 ]

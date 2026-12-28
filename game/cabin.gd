@@ -37,6 +37,7 @@ func _init(game: Game, h: Hud) -> void:
 func _ready() -> void:
 	if plans.is_empty():
 		plans = JSON.parse_string(FileAccess.get_file_as_string("res://data/cabins.json"))
+		plans.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/rotors_cabins.json")) as Dictionary)
 	plan = plans[g.plane.get("cabin", g.plane.id)]          # (the big rocket has none: nobody ever sees this one)
 	sv = SubViewport.new()
 	sv.own_world_3d = true
@@ -52,7 +53,7 @@ func _ready() -> void:
 	sv.add_child(room)
 	_part("cab_" + str(g.plane.get("cabin", g.plane.id)))
 	big = plan.get("deck", false)
-	yoke = g.plane.id in ["albatross", "vulture8", "pelican", "ac130"]
+	yoke = g.plane.id in ["albatross", "vulture8", "pelican", "ac130"]      # (a helicopter has a stick between the knees, and so has the OSPREY)
 	hand = _part("cab_yoke" if yoke else "cab_stick")
 	power = _part("cab_throttle")
 	if g.player.rocket:
@@ -248,6 +249,10 @@ func _state(c: Control) -> void:
 	var z: float = 27.0 / maxf(g.plane.nose, (g.plane.tips as Vector3).x)
 	var w: Vector3 = g.plane.tips
 	var pts := PackedVector2Array()
+	if g.plane.has("rotors"):
+		_from_above(c, o, z, col)
+		_stores_left(c, share, col)
+		return
 	var half := [Vector2(0.15, -g.plane.nose), Vector2(1.0, -g.plane.nose * 0.55), Vector2(1.3, -g.plane.nose * 0.22), Vector2(w.x, w.z - 1.4), Vector2(w.x, w.z + 0.4), Vector2(1.7, w.z * 0.75 + 0.6), Vector2(1.5, g.plane.tail * 0.72), Vector2(w.x * 0.40, g.plane.tail * 0.98), Vector2(0.9, g.plane.tail)]
 	for q: Vector2 in half:
 		pts.append(o + q * z)
@@ -273,6 +278,37 @@ func _state(c: Control) -> void:
 	var most := maxi(int(g.data.get("jets", 3)), 3)   # (up to five, from an island with bigger hangars)
 	for i in most:
 		c.draw_rect(Rect2(x + i * (9 if most == 3 else 6), 62, 6 if most == 3 else 4, 9), Pix.FIRE if i < g.jets else Color(0.05, 0.20, 0.14))
+
+
+## A helicopter from above, with its blades going round.
+func _from_above(c: Control, o: Vector2, z: float, col: Color) -> void:
+	var w: float = (g.plane.tips as Vector3).x
+	var body := [Vector2(0.2, -g.plane.nose), Vector2(0.75, -g.plane.nose * 0.7), Vector2(0.95, -1.0), Vector2(0.8, 1.8), Vector2(0.28, 3.4), Vector2(0.18, g.plane.tail - 1.0), Vector2(1.6, g.plane.tail - 0.9), Vector2(1.6, g.plane.tail)]
+	var pts := PackedVector2Array()
+	for q: Vector2 in body:
+		pts.append(o + q * z)
+	body.reverse()
+	for q: Vector2 in body:
+		pts.append(o + Vector2(-q.x, q.y) * z)
+	c.draw_colored_polygon(pts, Color(col, 0.45))
+	for i in 2 if g.plane.id == "cobra" else 4:
+		var e := Vector2.from_angle(tick_t * 9.0 + i * (PI if g.plane.id == "cobra" else PI * 0.5)) * w * z * 0.95
+		c.draw_line(o, o + e, Color(col, 0.8), 1.0)
+	c.draw_arc(o, w * z * 0.95, 0.0, TAU, 26, Color(col, 0.35), 1.0)
+
+
+func _stores_left(c: Control, share: float, col: Color) -> void:
+	Pix.text(c, Vector2(4, 69), "%d%%" % int(ceilf(share * 100.0)), col, 1, 0, false)
+	var x := 49.0
+	for i in int(g.plane.rack):
+		var full := clampf(g.rack - i, 0.0, 1.0)
+		var q := Vector2(x + (i % 4) * 8, 12 + (i / 4) * 13)
+		c.draw_rect(Rect2(q, Vector2(5, 11)), Color(0.05, 0.20, 0.14))
+		c.draw_rect(Rect2(q + Vector2(0, roundf(11.0 * (1.0 - full))), Vector2(5, roundf(11.0 * full))), LED if full >= 1.0 else Color(0.2, 0.55, 0.32))
+	Pix.text(c, Vector2(x, 40), "R %d" % g.pods.left(), LED if g.pods.left() > 0 else Pix.RED, 1, 0, false)
+	Pix.text(c, Vector2(x, 51), "HOLD" if g.crew.hold else "GUN", Pix.RED if g.crew.hold else (Pix.FIRE if g.crew.busy() else LED), 1, 0, false)
+	for i in 3:
+		c.draw_rect(Rect2(x + i * 9, 64, 6, 8), Pix.FIRE if i < g.jets else Color(0.05, 0.20, 0.14))
 
 
 func _ball(c: Control) -> void:
@@ -302,7 +338,7 @@ func _ball(c: Control) -> void:
 
 func _engines(c: Control) -> void:
 	_back(c, "ENGINES")
-	var n := maxi((g.plane.flames as Array).size(), 4)
+	var n := maxi((g.plane.flames as Array).size(), 4) if not g.plane.has("pods") else 2
 	var wide := 13.0 if n <= 4 else 7.0
 	for i in n:
 		var x := roundf(6.0 + i * 76.0 / n)
@@ -357,8 +393,12 @@ func _dial(c: Control, which: int) -> void:
 	c.draw_circle(o, 23.5, Color(0.02, 0.02, 0.025))
 	var quick := g.plane.has("looks")                 # (Mach 3 has to fit on its dials)
 	var name_of: String = ["KM/H", "KM", "MACH", "G", "FT/S", "THR" if not p.rocket else "SKIN"][which]
+	if g.plane.has("rotors"):                         # slow and low: its dials end sooner
+		name_of = ["KM/H", "M UP", "PITCH", "G", "M/S", "BLADE"][which]
 	var most: Array = [6000.0, 150000.0, 6.0, 3000.0] if p.rocket else ([4000.0, 32000.0, 4.0, 500.0] if quick else [2600.0, 24000.0, 3.0, 500.0])
 	var share: float = clampf([p.speed * 3.6 / most[0], p.position.y / most[1], p.mach / most[2], (p.gee + 4.0) / 20.0, 0.5 + p.vel.y / most[3], p.thrust if not p.rocket else g.xplane.skin / 800.0][which], 0.0, 1.0)
+	if g.plane.has("rotors"):
+		share = clampf([p.speed * 3.6 / 400.0, p.low / 500.0, p.thrust, (p.gee + 1.0) / 5.0, 0.5 + p.vel.y / 40.0, p.spun * 0.86][which], 0.0, 1.0)
 	for t in 11:
 		var a := deg_to_rad(-225.0 + 27.0 * t)
 		var e := Vector2.from_angle(a)

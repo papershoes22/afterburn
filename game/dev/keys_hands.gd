@@ -144,6 +144,8 @@ func shot(what: String) -> void:
 	var img := m.get_viewport().get_texture().get_image()
 	img.save_png("%s/s%02d_%s.png" % [out, n, what])
 	n += 1
+	for i in 2:                                       # (saving takes a moment, and the next `wait` would count it as waited; the game doesn't: Main._process)
+		await m.get_tree().process_frame
 
 
 func check(what: String, ok: bool) -> void:

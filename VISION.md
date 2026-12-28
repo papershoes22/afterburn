@@ -24,7 +24,7 @@ comes, pushes us off and uses it himself. It can be won, and it can be lost. It 
 |---|---|---|
 | 1 | The war itself: islands that change hands, the front line, landings, invasions, repairs, factories | **built** (1.4) |
 | 2 | Building defenses: place guns, buildings and units on an island you hold; attack plans; the big rocket's launch site | **built** (1.5) |
-| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines | **built** |
+| 2, more of it | Practice at the guns, every own runway repairs, supply runs to escort and to hunt, better guns, runways and hangars, the pilot's rank, weather and night, air raids, submarines, following your own shells, rangefinder and better sights at the guns, GREAT AUK (the last battleship) to take a convoy through | **built** |
 | 3 | Two players in one war | next, not started |
 | 4 | One shared war on a server | last |
 
@@ -33,7 +33,8 @@ The missions, Free Fire and Endless stay beside it as they are.
 ### Step 2, as it was decided and built
 
 - Placing defenses feels like a tower defense game on a real map: high ground and lines of crossfire count, mountains really block guns and
-  radar, the map shows what a gun covers while you place it, and the enemy looks for the gap.
+  radar, the map shows what a gun covers while you place it, and the enemy looks for the gap. The player is the commander here: the ground has to be readable at a
+  glance (a model of the island, heights, dead ground), every gun says what it changes before it is built, and what is planned can be rehearsed.
 - You can sit down at any gun and fire it yourself.
 - Supplies from the islands you hold pay for it. Only three things: **supply routes** you set once and that repeat, **a power grid** that goes dark
   when it's overloaded or bombed, and **short chains** such as oil field, refinery, fuel.
@@ -64,7 +65,22 @@ Then the owner asked for more of it, "make this a full game":
   something to plan with, never bad luck.
 - What hunts the player's side can be seen coming: air raids are announced the evening before, submarines leave a streak on the water.
 - One free flight each morning: a supply run, theirs or ours, or stopping an air raid. So there is always something to give up.
+- GREAT AUK, the last battleship, is a third way to bring a convoy through, beside flying with it and leaving it to command. Her port is where the refinery
+  is; a trip costs three fuel, half a rocket, so it is one or the other. What breaks on her stays broken for days, and sunk she is gone for that war.
+  BEHEMOTH, their biggest ship, exists once: whoever sinks it has one ship less in every landing. She also has a mission of her own in The War.
 - Ranks come from every part of the game, and nothing is ever taken away. Planes that everybody had stay everybody's; only new ones are earned.
+
+### Helicopters, and one that is half of each (built)
+
+The owner asked for one or two helicopters and the Osprey, one of them a Cobra with a turret under its nose "that we can swap to or have a gunner man".
+
+- **COBRA, HERON and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
+- Their guns have gunners of their own. Alone they shoot well enough; the player at the same gun hits more. That is rule 3 for a single aircraft.
+- They hover by themselves unless somebody wants it otherwise. Nobody has to learn hovering before the fun starts.
+- How a helicopter feels is measured against Battlefield: the same two sticks, a tail with weight, no rails in the air. With a gamepad that is how it
+  flies, whatever somebody has chosen for the planes; a computer helps unless he switches it off. The jump jet and the Osprey hover with one button and the same two sticks.
+- They are made for what stands and drives on the ground. Against fighters their missiles do two thirds of what a fighter's do: a volley of eight had beaten the enemy's best pilot in two seconds.
+- What they can't do, the hangar says before the flight: SHEPHERD and supply runs by air, where the transports are faster than they are.
 
 ### Ideas, not decided
 
