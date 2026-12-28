@@ -235,6 +235,9 @@ MAN THE GUNS      When they come: you sit at a gun. Aim and fire as in a
                   gunner's seat. L3 or N: another kind of gun. D-pad right
                   or T: the next one like it. If none of your big guns
                   sees their beach, the crews pull one there for you.
+PLANES, TOO       A coast gun's shell bursts within 12 m of a plane, and one
+                  is enough for a fighter. The small white ring: there it
+                  will be, if it flies straight on. Aim there, and time it.
 FOLLOW YOUR       Hold B or C after a shot at a coast gun or launcher: the
 SHELL             camera flies along and stays to show what it did. Left
                   stick or mouse: look round it. The gun loads meanwhile.

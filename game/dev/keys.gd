@@ -951,9 +951,7 @@ func _his_own_gun() -> void:
 	for r in g.rockets.duplicate():
 		g.rockets.erase(r)
 		r.queue_free()
-	var by: Vector3 = g.cam.global_position - g.cam.global_basis.z * 900.0
-	q._lands([by, -g.cam.global_basis.z * Post.FAST, 0.0, 0.0, true, 0.0, Post.HIS], jet.position - Vector3(0, 0, 30), jet.position + Vector3(0, 0, 30))
-	check("one of its shells brings a fighter down, if it hits it (%d left)" % int(maxf(jet.hp, 0.0)), not jet.alive())
+	await _shells_and_planes(g, q, jet)
 	var f := g.fired
 	put("fire", true)
 	await wait(0.4)

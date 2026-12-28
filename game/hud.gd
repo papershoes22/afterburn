@@ -1058,6 +1058,10 @@ func _post_sight(c: Control, w: float, h: float) -> void:
 				if q.z > 0.0:
 					_ring(c, Vector2(q.x + 1, q.y + 1).round(), 5.0, Color(0.03, 0.03, 0.06, 0.75))
 					_ring(c, Vector2(q.x, q.y).round(), 5.0, Pix.GOLD)
+			elif f.side == 1 and f.alive() and f.kind in ["air", "path", "drone"] and f.position.distance_to(g.player.position) < 2600.0:      # ... and a plane, if it flies straight on
+				var q := _see(Post.lead(g.player.position, f))
+				if q.z > 0.0:
+					_ring(c, Vector2(q.x, q.y).round(), 3.0, Color(Pix.PAPER, 0.8))
 		_range(c, p, mid)
 	elif p.gun.type == "sam" and g.lock >= 1.0 and ready:
 		Pix.text(c, mid + Vector2(0, 40), "LOCKED", Pix.RED, 1, 1)

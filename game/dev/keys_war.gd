@@ -642,3 +642,45 @@ func _find_plane(id: String) -> void:
 		if s.fleet[s.sel].id == id:
 			return
 		await tap("right")
+
+
+## A coast gun against planes: a hit, a burst close by, and real shots from the barrel at one that flies straight on.
+func _shells_and_planes(g: Game, q: Post, jet: Foe) -> void:
+	var by: Vector3 = g.cam.global_position - g.cam.global_basis.z * 900.0
+	q._lands([by, -g.cam.global_basis.z * Post.FAST, 0.0, 0.0, true, 0.0, Post.HIS], jet.position - Vector3(0, 0, 30), jet.position + Vector3(0, 0, 30))
+	check("one of its shells brings a fighter down, if it hits it (%d left)" % int(maxf(jet.hp, 0.0)), not jet.alive())
+	for beside: Array in [[9.0, true], [40.0, false]]:      # so far beside its hull
+		jet = g.spawn("viper", g.player.position + Vector3(0, 300, 0) - g.cam.global_basis.z * 1500.0, g.cam.global_basis.z)
+		var off := Vector3(0, q._wide(jet) + float(beside[0]), 0)
+		var went: bool = q._lands([jet.position, Vector3(0, 0, Post.FAST), 0.0, 0.0, false, 0.0, Post.HIS], jet.position + off - Vector3(0, 0, 30), jet.position + off + Vector3(0, 0, 30))
+		check("%d m past it: %s" % [int(beside[0]), "it bursts, and that is enough" if went else "nothing"], went == bool(beside[1]) and jet.alive() != bool(beside[1]))
+		if jet.alive():
+			g.drop(jet)
+	var hits := 0
+	for far: float in [700.0, 1100.0, 1600.0]:
+		for way: float in [-1.0, 1.0]:
+			for f in g.foes.duplicate():
+				if f.kind == "air" and f.side == 1:
+					g.drop(f)
+			var out := Vector3(q.dir().x, 0, q.dir().z).normalized()
+			jet = g.spawn("viper", g.player.position + out * far + Vector3(0, 0.18 * far, 0) - out.cross(Vector3.UP) * way * 170.0, out.cross(Vector3.UP) * way)
+			jet.mode = "led"
+			jet.vel = out.cross(Vector3.UP) * way * 170.0
+			var to := Post.lead(g.player.position, jet) - g.player.position
+			q.yaw = atan2(-to.x, -to.z)
+			q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+			q.wait = 0.0
+			put("fire", true)
+			var t := 0.0
+			while t < 4.0 and jet.alive():
+				jet.position += jet.vel * m.get_process_delta_time()
+				await m.get_tree().process_frame
+				t += m.get_process_delta_time()
+				if t > 0.1:
+					put("fire", false)
+				if not jet.alive() and hits == 0:
+					await wait(0.06)
+					await shot("gun_burst")
+			put("fire", false)
+			hits += int(not jet.alive())
+	check("real shots at planes that fly straight on, aimed at the ring: %d of 6 down" % hits, hits >= 5)

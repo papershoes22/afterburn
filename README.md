@@ -171,6 +171,8 @@ None of this takes a day, and all of it is up to you: as long as you don't touch
   and bigger hangars give you four or five jets instead of three for every mission from that island.
 - **Man the guns.** Take a coast gun, a flak gun or a launcher yourself, and change whenever you like. If none of your big guns sees the beach they come
   to, the crews pull one there for you. *Try the guns* is the same as practice, on any day: it takes no day and costs nothing.
+  - **Planes, too.** A coast gun's shell bursts when it passes within 12 meters of a plane, and one is enough for a fighter. The small white ring is where a plane will be if it flies straight on: aim there, and
+    time it.
   - **Follow your shell.** Hold B (C on a keyboard) after a shot, and the camera flies along with it, or with the launcher's missile, and stays to show
     what it did. The left stick or the mouse looks round it. The gun loads meanwhile; let go, and you are back at it.
   - **Correct the next one.** The spotter calls out where a shell came down (SHORT 40 M, BEHIND 60 M), a cross marks the place, and the rangefinder
