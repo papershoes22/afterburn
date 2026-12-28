@@ -233,7 +233,8 @@ func _aimed() -> void:
 		g.kind = "smart"
 		var dropped := false
 		var full := house.hp
-		for i in 6000:
+		var t0 := g.clock                             # (seconds, not pictures: a Deck draws 90 of them)
+		while g.clock - t0 < 100.0:
 			await m.get_tree().process_frame
 			g.player.position.x = house.at.x + 180.0      # (we fly past it on one side: the bomb has to steer)
 			g.player.position.y = float(q[1])
@@ -262,7 +263,8 @@ func _aimed() -> void:
 	await wait(0.1)
 	g.arm = "missile"
 	g.choice.take(far)
-	for i in 60:
+	var t1 := g.clock
+	while g.clock - t1 < 1.1:
 		far.position = g.player.position + g.player.ahead() * 1100.0 + side * 230.0
 		near.position = g.player.position + g.player.ahead() * 900.0
 		await m.get_tree().process_frame
