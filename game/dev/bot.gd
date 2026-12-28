@@ -122,6 +122,8 @@ func _one_isle(a: PackedStringArray) -> void:
 		q.crates = 9
 	if o.has("seen"):
 		war.d.sky_ours = 2
+	if o.has("theirs"):                               # --theirs: their satellite is up there (for the order "shuttle")
+		war.d.sky_theirs = 2
 	war.d.raid_in = 1
 	war.d.raid = at if a[1] in ["sea", "beach", "guns"] else -1
 	war.d.force = int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 3

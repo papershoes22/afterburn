@@ -682,7 +682,7 @@ const LIST := [
 		],
 	},
 	{
-		"id": "shuttle", "music": "night", "name": "ONCE ROUND THE EARTH", "day": "dawn", "start": "air", "clouds": 1500.0, "par": 600, "near": "field", "skill": 0.10, "wing": false, "only": ["x37b"],
+		"id": "shuttle", "music": "night", "name": "ONCE ROUND THE EARTH", "day": "dawn", "start": "air", "clouds": 1500.0, "par": 720, "near": "field", "skill": 0.10, "wing": false, "only": ["x37b"],
 		"brief": "The small shuttle goes up on top of Trident, leaves a satellite in orbit, flies once round the Earth and comes home glowing, without an engine. Nobody is aboard: you fly it from a desk at Haven.",
 		"steps": [
 			{"k": "ride"}, {"t": "base"}, {"goal": "THE SMALL SHUTTLE"}, {"wait": 1.5}, {"say": "ka"}, {"say": "kb"}, {"wait": 2.0}, {"t": "ready"}, {"goal": "LIGHT THE ENGINES"}, {"hint": "ignite"}, {"t": "lit"}, {"goal": "LIFTOFF"}, {"t": "off"},

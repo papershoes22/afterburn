@@ -303,7 +303,7 @@ static func _launch(plan: String) -> void:
 ## satellite, and ours brings a little engine that pushes it down; otherwise it leaves one of ours. One try, as with the rocket.
 static func _shuttle(theirs: bool) -> void:
 	var its: Dictionary = Sorties.LIST.filter(func(s: Dictionary) -> bool: return s.id == "shuttle")[0]
-	data.merge({"start": "air", "home": data.near, "day": its.day, "clouds": its.clouds, "wing": false, "only": ["x37b"], "best": "x37b", "par": 540, "jets": 1, "skill": 0.1}, true)
+	data.merge({"start": "air", "home": data.near, "day": its.day, "clouds": its.clouds, "wing": false, "only": ["x37b"], "best": "x37b", "par": 660, "jets": 1, "skill": 0.1}, true)
 	data.erase("out")
 	data.isle["theirs"] = theirs
 	var all: Array = its.steps

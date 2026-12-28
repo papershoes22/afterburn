@@ -57,6 +57,10 @@ func _launch() -> void:
 	k.check("the bomb button lights the rocket", r.lit_t >= 0.0)
 	await k.wait(3.6)
 	k.check("three seconds later it flies", r.act == "climb" and g.player.vel.y > 0.0)
+	Snd.deaf = false                                  # (nobody hears it here either: how loud would it be?)
+	await k.wait(1.2)
+	k.check("one hears it (%d dB)" % int(_loud("burner")), _loud("burner") > -14.0)
+	Snd.deaf = true
 	r.t = 20.0
 	r.off = Vector2.ZERO
 	k.lean("right", true)
@@ -72,6 +76,10 @@ func _launch() -> void:
 	await k.shot("boosters_off")
 	g.step_t = 60.0
 	await k.wait(0.5)
+
+
+func _loud(what: String) -> float:
+	return (Snd.me.loops[what] as AudioStreamPlayer).volume_db if Snd.me.loops.has(what) else -99.0
 
 
 func _up_there() -> void:
@@ -91,7 +99,24 @@ func _up_there() -> void:
 	k.check("open it is (%d%%), and the panel unfolds" % int(p.doors * 100.0), p.doors > 0.95 and s.sail > 0.05)
 	await k.wait(3.0)
 	await k.shot("bay_open")
+	Snd.opt.steer = 3
+	await k.wait(0.2)
+	k.check("no circle out there, also for those who fly by it", not g.aim.on() and g.grip() == "stick")
+	Snd.opt.steer = 1
+	await k.tap("gear" if k.pad else "map", 0.6)
+	await k.wait(0.3)
+	k.check("the big map opens", k.m.screens.page == "map" and k.m.screens.up)
+	await k.shot("map")
+	await k.tap("no")
+	await k.wait(0.4)
+	k.check("and shuts, and it flies on", not k.m.screens.up and s.act == "orbit")
+	s.open = false
+	p.doors = 0.0
 	_to("drop")
+	await k.tap("rocket")
+	k.check("with the bay shut nothing gets out", s.gone_t < 0.0)
+	s.open = true
+	p.doors = 1.0
 	await k.tap("rocket")
 	k.check("the bomb button lets the satellite go", s.gone_t >= 0.0 and s.sent)
 	await k.wait(4.0)
@@ -235,6 +260,10 @@ func _down() -> void:
 		k.check("up lifts the nose and the dot (%.1f km, %.0f degrees)" % [s.dev, s.nose], s.dev > 0.6 and s.nose > s.NOSE + 4.0)
 		if way == 1:
 			await k.shot("coming_down")
+			Snd.deaf = false
+			await k.wait(0.8)
+			k.check("the air roars (%d dB)" % int(_loud("burner")), _loud("burner") > -25.0)
+			Snd.deaf = true
 	var hull := g.hull
 	s.v = 6000.0
 	s.dev = -9.0
@@ -394,6 +423,9 @@ func _in_the_war() -> void:
 	await k.wait(9.0)
 	k.check("it takes hold, and theirs goes down", s.caught > 0.0 and s.sent)
 	await k.shot("theirs_goes_down")
+	s.caught = 60.0
+	await k.wait(2.0)
+	k.check("until nobody sees it any more", not s.spy.visible and (not is_instance_valid(s.cargo) or s.cargo.is_queued_for_deletion()))
 	var res: Dictionary = g.beach.report(false)
 	k.check("lost on the way home, that has been done all the same", res.up and res.did and not res.won)
 	s.home = true

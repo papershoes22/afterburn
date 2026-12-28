@@ -1,6 +1,6 @@
 extends Node
 ## The small shuttle's way home, flown by the test pilot in every way of steering, without a picture and as fast as it goes. What comes of it, one line each:
-## tools/run.sh 300 640 400 --headless res://dev/look_shuttle.tscn -- [--from fire] [--ways 0,1,2,3] [--misses -700,0,400] [--times 2] [--lazy] [--log]
+## tools/run.sh 300 640 400 --headless res://dev/look_shuttle.tscn -- [--from fire] [--ways 0,1,2,3] [--misses -700,0,400] [--times 2] [--lazy] [--clumsy] [--log]
 ## --from: glide (only the last twenty kilometers), fire (from the edge of the air), turn (from before the engine), orbit, ride (all of it, on top of TRIDENT).
 
 const DT := 1.0 / 60.0
@@ -35,7 +35,7 @@ func _fly(from: String, way: int, miss: float, n: int) -> void:
 	Snd.opt.steer = way                               # (he has chosen the circle for himself)
 	Main.by_pad = true
 	b.o["miss"] = str(miss)
-	for k: String in ["lazy", "log"]:
+	for k: String in ["lazy", "clumsy", "log"]:
 		if a.has("--" + k):
 			b.o[k] = "1"
 	if from != "ride":

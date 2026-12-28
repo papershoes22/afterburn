@@ -2,10 +2,13 @@ extends RefCounted
 ## The test pilot in the small shuttle (kit_x37b.gd): lets go, opens and shuts the bay, flies up to their satellite, brakes when the mark is on Haven, keeps the
 ## dot in the ring and follows the gates. TRIDENT and the last straight way in are bot.gd's own (_trident, _glide_in).
 ## --miss 900: he lights the engine so many km too late (or, with a minus, too early). --lazy: on the way down he does nothing.
+## --clumsy: there he looks at the ring only every 0.9 s, and never quite gets it.
 ## --at orbit, meet, turn, fire or glide: the mission begins there.
 
 var b: RefCounted                 # bot.gd
 var jumped := false
+var slow_t := 0.0
+var slow := Vector2.ZERO
 var log_t := 0.0
 
 
@@ -49,6 +52,12 @@ func play(g: Game, dt: float) -> void:
 				p.steer = Vector2(off.x * 3.0, off.y * 4.0).limit_length(1.0)
 			else:
 				p.steer = Vector2(clampf(k.ask.x / 66.0, -1.0, 1.0), clampf(off.y * 4.0, -1.0, 1.0))
+			if b.o.has("clumsy"):
+				slow_t -= dt
+				if slow_t <= 0.0:
+					slow_t = 0.9
+					slow = (p.steer * randf_range(0.6, 1.3) + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))).limit_length(1.0)
+				p.steer = slow
 		"glide":
 			if me.wheels:
 				p.brake = true
@@ -74,7 +83,7 @@ func _up_there(g: Game) -> void:
 			var to: Vector3 = k.spy_at - k.off
 			var on: Vector3 = to.normalized()
 			var speed: float = k.drift.dot(on)
-			var want := clampf((to.length() - 36.0) * 0.10, -3.0, 20.0)
+			var want := clampf((to.length() - 31.0) * 0.10, -3.0, 20.0)
 			p.more = clampf((want - speed) * 0.8, 0.0, 1.0)
 			p.less = clampf((speed - want) * 0.8, 0.0, 1.0)
 			var r := on.cross(Vector3.UP).normalized()

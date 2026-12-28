@@ -209,7 +209,9 @@ static func has_shuttle(w: Isles) -> bool:
 
 ## What a launch costs: [fuel, crates].
 static func price(w: Isles, what: String) -> Array[int]:
-	return [LAUNCH, 0] if what != "shuttle" else [LIGHT, 0 if has_shuttle(w) else NEW_ONE]
+	if what == "shuttle":
+		return [LIGHT, 0 if has_shuttle(w) else NEW_ONE]
+	return [LAUNCH, 0]
 
 
 ## Why this can't be launched today (one of CARRIES); "" = it can.

@@ -26,7 +26,8 @@ const FAST := 7650.0              # from here (m/s) ...
 const LOW := 650.0                # ... to here, where it is a glider
 const ROWS := 140
 const THIN_S := 8.0               # seconds until the air is there
-const NOSE := 40.0                # degrees: belly first
+const NOSE := 40.0                # degrees: belly first ...
+const NOSE_END := -7.0            # ... and at the end, when it lies in the wind like a plane
 const TURNS := [6700.0, 2600.0]   # between these the wide turns
 const SPARE := 400.0              # km it has too many for those turns
 const HOT := 1600.0               # C: from here on the skin gives way
@@ -77,6 +78,7 @@ var drift := Vector3.ZERO         # and how fast
 var goal := Basis.IDENTITY        # how the computer wants it to lie
 var spun := Vector2.ZERO
 var puff_t := 0.0
+var crackle_t := 0.0
 var at := 0.0                     # how much of the way round is done (1 = over Haven again)
 var pace := 1.0                   # how fast the time runs
 var quick := false
@@ -237,6 +239,7 @@ func step(s: Dictionary) -> bool:
 			return not held
 		"open": return g.player.doors > 0.95 and open
 		"drop":                                       # he lets go of what he has brought, or it goes by itself after a while
+			_shut_in()
 			if gone_t < 0.0 and g.player.doors > 0.9 and (pushed or g.step_t > 30.0):
 				_leave_it(false)
 			return gone_t > 5.0
@@ -252,7 +255,8 @@ func step(s: Dictionary) -> bool:
 				return false
 			g.say("kh" if pictures >= PICTURES else "kr")
 		"bring":                                      # our little engine on to it, and down it goes
-			if not brought and gone_t < 0.0 and pushed:
+			_shut_in()
+			if not brought and gone_t < 0.0 and pushed and g.player.doors > 0.9:
 				if _by_it():
 					_leave_it(true)
 				else:
@@ -277,6 +281,13 @@ func step(s: Dictionary) -> bool:
 		"glide": return act == "glide"
 		"home": return _is_home()
 	return true
+
+
+## He wants to let something go, and the bay is shut.
+func _shut_in() -> void:
+	if pushed and gone_t < 0.0 and g.player.doors < 0.9:
+		g.hands.say("THE BAY OPENS" if open else "THE BAY IS SHUT.  %s" % _key("seat"), Pix.GOLD)
+		Snd.play("empty", -8.0)
 
 
 func _on_to(what: String) -> void:
@@ -377,6 +388,8 @@ func _start_orbit() -> void:
 	stage_fire = Trident.Stick.new("", false)         # (only its fire)
 	stage_fire.position.z = -11.6
 	stage.add_child(stage_fire)
+	if is_instance_valid(cargo):
+		cargo.queue_free()
 	cargo = Node3D.new()
 	p.body.add_child(cargo)
 	cargo.position = Vector3(0, 0.76, -0.55)
@@ -593,7 +606,7 @@ func _cargo_flies(dt: float) -> void:
 	cargo_at += cargo_v * dt
 	cargo.position = mid + cargo_at
 	cargo.rotate(Vector3.UP, 0.10 * dt)
-	if cargo_at.distance_to(off) > 1500.0:
+	if cargo_at.distance_to(off) > 1500.0 and not brought:
 		cargo.queue_free()
 
 
@@ -631,6 +644,8 @@ func _spy_flies(dt: float) -> void:
 	spy.position = mid + spy_at
 	if spy_at.distance_to(off) > 2500.0:
 		spy.visible = false
+		if brought and is_instance_valid(cargo):
+			cargo.queue_free()
 
 
 # ---------------------------------------------------------------- the engine
@@ -760,7 +775,7 @@ func _down(dt: float) -> void:
 		lean = clampf(lean + s.x * 60.0 * dt, -80.0, 80.0)
 	else:
 		lean += clampf(s.x * 66.0 - lean, -48.0 * dt, 48.0 * dt)
-	var level := lerpf(12.0, NOSE, smoothstep(700.0, 2600.0, v))
+	var level := lerpf(NOSE_END, NOSE, smoothstep(700.0, 2600.0, v))
 	nose = lerpf(nose, level + s.y * 12.0, 1.0 - exp(-3.0 * dt))
 	var gust := 0.25 * sin(t * 0.7) + 0.20 * sin(t * 1.3 + 1.0)
 	var pulls := (ask.y - dev) * 0.25 if easy else (-dev * 0.03 if not Snd.full() else dev * 0.04)
@@ -876,7 +891,7 @@ func _start_glide(afresh: bool) -> void:
 		dev = 0.0
 		beside = 0.0
 		course = 0.0
-		nose = 12.0
+		nose = NOSE_END
 		lean = 0.0
 		g.cut = 1.0
 		t = 99.0                                      # (the thin air is long behind it)
@@ -905,7 +920,7 @@ func _start_glide(afresh: bool) -> void:
 	_lay_path()
 
 
-## The gates: straight on, once round, and down to where the runway's own gates begin. How high each is: what it needs to get there, and not much more.
+## The gates: straight on, once round, and down to where the runway's own gates begin. (It can glide further than that, so there is something to spare.)
 func _lay_path() -> void:
 	path.clear()
 	ahead_of = 0
@@ -932,7 +947,7 @@ func _lay_path() -> void:
 	var left := long
 	for i in flat.size():
 		left -= each[i]
-		path.append(flat[i] + Vector3.UP * (end.y + (p.y - end.y) * pow(maxf(left, 0.0) / long, 1.12)))
+		path.append(flat[i] + Vector3.UP * lerpf(end.y, p.y, maxf(left, 0.0) / long))
 
 
 ## Meters above (or below) the gates, here.
@@ -995,15 +1010,17 @@ func rig(which: String) -> Array:
 		return []
 	var p := g.player.position
 	var about := Basis(Vector3.UP, -g.head.x * 1.2) * Basis(Vector3.RIGHT, clampf(g.head.y, -0.9, 0.9))
-	if which == "top":                                # the Earth under it
-		return [p + Vector3.UP * 46.0, Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), 60.0]
+	var meets := is_instance_valid(spy) and not _far_from_it(0.0)
+	if which == "top":                                # the Earth under it, and theirs in the picture as well
+		var aside := (spy_at - off).limit_length(140.0) * 0.5 if meets else Vector3.ZERO
+		return [p + Vector3(aside.x, 46.0 + aside.length() * 1.7, aside.z), Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), 60.0]
 	if act == "down" or which == HANDED_OVER:
 		var on := Basis(Vector3.UP, -PI * 0.5 - course) * about
 		return _look(p + on * Vector3(13.0 * sin(g.clock * 0.045), 1.5, 34.0), p + on * Vector3(0, 2.0, -5.0), 60.0)
 	if act == "brake":
 		var on := Basis(Vector3.UP, 0.55 + t * 0.004) * about
 		return _look(p + on * Vector3(0, 6.0, 38.0), p + Vector3(0, 1.0, 0), 58.0)
-	if is_instance_valid(spy) and not _far_from_it(0.0):
+	if meets:
 		var to := (spy_at - off).normalized()
 		var on := Basis.looking_at(Vector3(to.x, to.y * 0.5, to.z), Vector3.UP) * about
 		var k := smoothstep(NEAR, 170.0, (spy_at - off).length())
@@ -1016,13 +1033,16 @@ static func _look(from: Vector3, to: Vector3, fov: float) -> Array:
 	return [from, Basis.looking_at(to - from, Vector3.UP), fov]
 
 
-func sounds(_dt: float) -> void:
+func sounds(dt: float) -> void:
 	if act == "" or act == "ride":
 		return
 	var on := g.state == "fly"
 	Snd.loop("engine", -60.0, 1.0)                    # (it has none that runs)
 	Snd.loop("burner", -13.0 if on and burns else (-32.0 + 22.0 * minf(g.xplane.fire, 1.0) if on and g.xplane.fire > 0.05 else -60.0), 0.8 if burns else 0.5)
-	Snd.loop("rain", -20.0 if on and silent() else -60.0, 1.7)      # what is left of the radio
+	crackle_t -= dt
+	if on and silent() and crackle_t <= 0.0:          # what is left of the radio
+		crackle_t = randf_range(0.03, 0.22)
+		Snd.play(["click", "zip", "tick"].pick_random(), randf_range(-27.0, -16.0), randf_range(0.5, 2.4))
 
 
 ## No radio: the fire round it lets nothing through.
@@ -1079,7 +1099,7 @@ func draw(c: Control, w: float, h: float) -> void:
 			hud.dot_in_ring(c, h, dot(), ring(), RING, v > TURNS[0] and hot_t <= 0.0)
 			var by := too_far()
 			var hot := skin > HOT * 0.94
-			_rows_of(c, w, h, [["HEIGHT", "%.1f KM" % (g.player.position.y / 1000.0), Pix.PAPER], ["SPEED", "%d KM/H" % int(v * 3.6), Pix.PAPER], [_home(), "%d KM" % int(maxf(to_go, 0.0) + (STRAIGHT + FINAL) / 1000.0), Pix.PAPER],
+			_rows_of(c, w, h, ([["HEIGHT", "%.1f KM" % (g.player.position.y / 1000.0), Pix.PAPER], ["SPEED", "%d KM/H" % int(v * 3.6), Pix.PAPER]] if not seat else []) + [[_home(), "%d KM" % int(maxf(to_go, 0.0) + (STRAIGHT + FINAL) / 1000.0), Pix.PAPER],
 				["SKIN", "%d C" % int(skin), Pix.RED if hot else Pix.GOLD], ["TOO FAR" if by > 0.0 else "TOO SHORT", "%d KM" % int(absf(by)), Pix.GREEN if absf(by) < MISSED * 0.6 else Pix.GOLD]])
 			var say := ""
 			if hot and fmod(hud.seen, 0.4) < 0.26:
@@ -1089,14 +1109,14 @@ func draw(c: Control, w: float, h: float) -> void:
 			elif silent():
 				say = "NO RADIO"
 			if say != "":
-				hud._call_out(c, roundf(w * 0.5), h * 0.74, say, Color(0.75, 0.08, 0.06, 0.88) if hot else BACK)
+				hud._call_out(c, roundf(w * 0.5), h * (0.74 if not seat else 0.57), say, Color(0.75, 0.08, 0.06, 0.88) if hot else BACK)
 		"glide":
 			_gates(hud, c)
 			if not seat and not g.player.wheels:
 				var high := over_path()
 				var last := ahead_of >= path.size()
 				_rows_of(c, w, h, [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y), Pix.PAPER], [_home(), "%.1f KM" % (Vector2(g.player.position.x - g.field.x, g.player.position.z - g.field.z).length() / 1000.0), Pix.PAPER],
-					["ABOVE THE GATES" if high > 0.0 else "UNDER THE GATES", "%d M" % int(absf(high)), Pix.GREEN if absf(high) < 500.0 else Pix.GOLD]] if not last else [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y - g.field.y), Pix.PAPER]])
+					["OVER GATES" if high > 0.0 else "UNDER GATES", "%d M" % int(absf(high)), Pix.GREEN if absf(high) < 500.0 else Pix.GOLD]] if not last else [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y - g.field.y), Pix.PAPER]])
 
 
 ## A small panel: [what, how much, colour] in each line.
@@ -1173,7 +1193,7 @@ func _theirs(hud: Hud, c: Control, w: float, h: float) -> void:
 		say = "SLOWER"
 	elif near:
 		say = ("%s: LET THE ENGINE GO" % _key("rocket")) if g.data.has("isle") else "HOLD STILL.  %d OF %d PICTURES" % [pictures, PICTURES]
-	hud._call_out(c, roundf(w * 0.5), h * 0.74, say, Color(0.10, 0.45, 0.20, 0.88) if near and drift.length() < SLOW else BACK)
+	hud._call_out(c, roundf(w * 0.5), h * (0.74 if g.seated() < 0.5 else 0.57), say, Color(0.10, 0.45, 0.20, 0.88) if near and drift.length() < SLOW else BACK)
 
 
 func _gates(hud: Hud, c: Control) -> void:
@@ -1197,7 +1217,7 @@ func _nose_camera(c: Control, w: float, h: float) -> void:
 	for y in range(0, int(h * 0.62), 3):
 		c.draw_rect(Rect2(0, y, w, 1), Color(0, 0, 0, 0.10))
 	hud._bracket(c, Vector2(w * 0.5, h * 0.31).round(), h * 0.20, Color(1, 1, 1, 0.35), 9.0)
-	Pix.text(c, Vector2(w * 0.5, 24), "NOSE CAMERA" if blind < 0.5 else "NOSE CAMERA: NO PICTURE", Color(1, 1, 1, 0.75) if blind < 0.5 else Pix.RED, 1, 1)
+	Pix.text(c, Vector2(8, 7), "NOSE CAMERA" if blind < 0.5 else "NOSE CAMERA: NO PICTURE", Color(1, 1, 1, 0.75) if blind < 0.5 else Pix.RED)
 
 
 # ---- the screens on that desk

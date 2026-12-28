@@ -1,7 +1,7 @@
 extends Kit
 ## MAGPIE, the radar thief. The trick button, tapped: its pods fill the air with noise, and whatever needs a radar near it is blind; every fighter knows then
 ## where it is. Held: the missile nearest to it turns round and flies back to whoever has fired it. Its own missiles fly to any radar that is switched on,
-## however far to the side; a launcher that it has blinded is switched off, and no target for them.
+## however far to the side; what it has blinded is switched off, and no target for them.
 
 const FAR := 2500.0               # so far its noise reaches (m)
 const LASTS := 26.0               # seconds the pods can keep it up ...
@@ -10,12 +10,13 @@ const AGAIN := 0.30               # run dry, they need so much before it goes on
 const TURNS := 0.22               # what turning a missile round takes
 const WAITS := 6.0                # seconds until the next one
 const CATCHES := 1700.0           # so near a missile has to be for that
-const REACH := 9000.0             # so far away one of its own finds a radar
 const PUNCH := 200.0              # what it does there: a mast takes one, a radar dome two
 const DIVES := 1300.0             # up to here it flies high, then it goes down on it
 const LAUNCHERS: Array[String] = ["sam", "roof_sam"]                        # blind without a radar
 const GUNS: Array[String] = ["flak", "roof_gun", "destroyer", "cruiser"]      # they shoot on by eye, and badly
-const RADARS: Array[String] = ["mast", "radome", "sam", "roof_sam", "destroyer", "cruiser"]
+const SWITCHED_OFF: Array[String] = ["sam", "roof_sam", "flak", "roof_gun"]      # in the noise these switch their radar off: no target
+## Everything that has a radar, and how far away (m) one of its own missiles hears that. The guns' are small.
+const RADARS := {"mast": 9000.0, "radome": 9000.0, "cruiser": 9000.0, "destroyer": 7000.0, "sam": 7000.0, "roof_sam": 5000.0, "flak": 3400.0, "roof_gun": 2600.0}
 
 var on := false
 var power := 1.0
@@ -25,6 +26,8 @@ var aim_t := 0.0
 var next: Foe                     # the radar its next missile would fly to
 var asked: Foe                    # ... and to which one has just been let go
 var out: Array[Missile] = []      # those that are on their way
+var turned: Missile               # the last one he has turned round, and for how long it is still turning
+var turning := 0.0
 var hum := 0.0
 
 
@@ -126,6 +129,8 @@ func _turn_one() -> void:
 	m.credit = true
 	m.target = who
 	m.life = 10.0
+	turned = m
+	turning = 1.6
 	m.turn = 4.5
 	m.vel = m.vel.rotated(Vector3.UP, 0.4 * signf(randf() - 0.5))      # (straight away from him it would not know which way round)
 	if who and who.kind in ["site", "bot"]:           # it comes back with everything it had for us
@@ -154,7 +159,11 @@ func _next_to(type: String, at: Vector3) -> Foe:
 # ---------------------------------------------------------------- and its own
 
 func _is_on(f: Foe) -> bool:
-	return f.side == 1 and f.type in RADARS and f.alive() and not f.shut and not f.dark and not blinds(f)
+	return f.side == 1 and f.type in RADARS and f.alive() and not f.shut and not f.dark and not _silenced(f)
+
+
+func _silenced(f: Foe) -> bool:
+	return on and f.type in SWITCHED_OFF and f.position.distance_to(g.player.position) < FAR
 
 
 ## The radar it hears best: near, and not too far to the side. The one he has picked himself comes first. One missile for each.
@@ -167,8 +176,8 @@ func _find() -> Foe:
 		if not _is_on(f) or out.any(func(m: Missile) -> bool: return is_instance_valid(m) and m.target == f):
 			continue
 		var to := f.position - g.player.position
-		var worth := to.length() * (1.0 + 0.6 * g.player.ahead().angle_to(to))
-		if to.length() < REACH and worth < least:
+		var worth := to.length() * (1.0 + 0.6 * g.player.ahead().angle_to(to)) + (4000.0 if f.type in GUNS and f.kind != "sea" else 0.0)      # (launchers first)
+		if to.length() < float(RADARS[f.type]) and worth < least:
 			least = worth
 			best = f
 	return best
@@ -180,7 +189,7 @@ func release() -> bool:
 		return false
 	next = _find()
 	if next == null:
-		var off := is_instance_valid(g.mark) and blinds(g.mark)
+		var off := is_instance_valid(g.mark) and _silenced(g.mark)
 		g.hands.say("IT IS SWITCHED OFF WHILE YOU JAM" if off else "NO RADAR IS SWITCHED ON", Pix.GOLD)
 		Snd.play("empty", -7.0)
 		return true
@@ -203,6 +212,9 @@ func always(dt: float) -> void:
 			var who := _next_to(m.by, m.position)
 			m.set_meta("from", who.get_instance_id() if who else 0)
 	asked = null
+	turning -= dt
+	if turning > 0.0 and is_instance_valid(turned):   # (close to its target and pointing away from it a missile gives up: not this one)
+		turned.lost = false
 	for i in range(out.size() - 1, -1, -1):
 		if not is_instance_valid(out[i]) or not out[i] in g.rockets:
 			out.remove_at(i)
@@ -250,8 +262,8 @@ func draw(c: Control, w: float, h: float) -> void:
 		return
 	if _nearest() and turn_t <= 0.0 and power >= TURNS:
 		Pix.text(c, Vector2(w * 0.5, h * 0.36 + 9.0), "HOLD %s: IT TURNS ROUND" % Main.key("seat"), Pix.GREEN, 1, 1)
-	for f in g.foes:                                  # every radar he hears, also behind the hills
-		if not f.type in RADARS or f.side == 0 or not f.alive() or f.position.distance_to(g.player.position) > REACH:
+	for f in g.foes:                                  # every radar he hears, also behind the hills (the guns' only when one of them is next: they are many)
+		if not f.type in RADARS or f.side == 0 or not f.alive() or f.position.distance_to(g.player.position) > float(RADARS[f.type]) or f != next and f.type in GUNS and f.kind != "sea":
 			continue
 		var q := hud._see(Choice.middle(f))
 		if q.z < 0.0 or f == g.mark and g.arm == "missile" and f != next:

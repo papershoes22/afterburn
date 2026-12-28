@@ -26,6 +26,7 @@ func _take() -> void:
 	await k._take("magpie", 700.0)
 	g = k.m.game
 	s = g.kit
+	k.alone = false                                   # (whom we put there stays there)
 	g.step_t = -9999.0                                # (no wave of Endless comes)
 	for f in g.foes.duplicate():
 		g.drop(f)
@@ -100,10 +101,11 @@ func _missiles() -> void:
 	await _take()
 	var p := g.player
 	var mast := _put("mast", 3300.0, 900.0)
+	var flak := _put("flak", 1700.0, -600.0)
 	var sam := _put("sam", 1900.0, 300.0)
 	g.safe = 9999.0
 	await k.wait(0.3)
-	k.check("the nearest radar comes first", s.next == sam)
+	k.check("a launcher comes first, also with a gun nearer to it", s.next == sam and s._is_on(flak))
 	await k.tap("seat")
 	await k.wait(0.3)
 	k.check("jamming, that one is switched off: the mast behind it", s.next == mast)
@@ -122,14 +124,19 @@ func _missiles() -> void:
 		await k.wait(0.1)
 	k.check("and brings the mast down, 3.4 km away (after %.1f s, last seen %s from it)" % [went, (was - mast.position).round() if is_instance_valid(mast) else "right"], not is_instance_valid(mast) or not mast.alive())
 	rack = g.rack
+	p.position = (flak.position + sam.position) * 0.5 + Vector3(0, 800, 0)
+	await k.wait(0.3)
+	k.check("the gun has switched off as well", s.on and not s._is_on(flak) and s.next == null)
 	await k.tap("rocket")
 	k.check("no radar left that is switched on: the missile stays", g.rack >= rack and s.out.is_empty())
+	g.drop(flak)
 	await k.tap("seat")
 	await k.wait(0.3)
 	await k.tap("rocket")
 	k.check("quiet: the launcher is on again, and gets one", s.out.size() == 1)
 	await k.wait(0.5)
-	_put_away()
+	await _take()
+	p = g.player
 	var jet := _put("viper", 700.0)
 	jet.hp = 9999.0
 	for i in 40:
@@ -139,7 +146,7 @@ func _missiles() -> void:
 			break
 	rack = g.rack
 	await k.tap("rocket")
-	k.check("a fighter in the lock gets one like from any plane", g.rack < rack - 0.5 and s.out.is_empty())
+	k.check("a fighter in the lock gets one like from any plane (lock %.1f, %d missiles before, %.1f now, %d on their way to a radar)" % [g.lock, int(rack), g.rack, s.out.size()], g.rack < rack - 0.5 and s.out.is_empty())
 	_put_away()
 
 
@@ -155,11 +162,7 @@ func _put_away() -> void:
 func _turned() -> void:
 	g.safe = 9999.0
 	for type: String in ["sam", "hornet"]:
-		_put_away()
-		var free: Vector3 = k._sea()
-		g.player.position = Vector3(free.x, 500.0, free.z)
-		s.power = 1.0
-		s.turn_t = 0.0
+		await _take()
 		var who := _put(type, 1300.0, 300.0)
 		var hp := who.hp
 		g.foe_rocket(who, g.player, who.position + Vector3.UP * 20.0, (g.player.position - who.position).normalized())
@@ -169,13 +172,15 @@ func _turned() -> void:
 		await k.tap("seat", 0.5)
 		k.check("held, it turns round and is ours", g.rockets_at_me() == 0 and g.rockets.size() == 1 and g.rockets[0].mine and g.rockets[0].target == who)
 		k.check("and nothing is switched on by that", not s.on and s.power < 0.85)
-		var was := Vector3.ZERO
-		for i in 50:
-			if not is_instance_valid(who) or who.hp < hp or g.rockets.is_empty():
+		var m := g.rockets[0]
+		var way := PackedInt32Array()                 # (how far it still had to go, five times a second)
+		for i in 60:
+			if not is_instance_valid(who) or who.hp < hp or not is_instance_valid(m):
 				break
-			was = g.rockets[0].position - who.position
+			if i % 2 == 0:
+				way.append(int(m.position.distance_to(who.position)))
 			await k.wait(0.1)
-		k.check("it hits whoever has fired it (last seen %s from it)" % was.round(), not is_instance_valid(who) or who.hp < hp)
+		k.check("it hits whoever has fired it (%s m)" % way, not is_instance_valid(who) or who.hp < hp)
 		s.turn_t = 3.0
 		if is_instance_valid(who):
 			g.foe_rocket(who, g.player, g.player.position + Vector3(900, 100, 0), Vector3.LEFT)
