@@ -16,10 +16,15 @@ func run(test: RefCounted) -> void:
 	await _hangs()
 	await _round()
 	await _top()
+	_quiet()
 	await _early()
+	_quiet()
 	await _shoots()
+	_quiet()
 	await _hides()
+	_quiet()
 	await _off_again()
+	_quiet()
 	await _hills()
 	await _lost()
 	Snd.opt.heli = 1
@@ -35,6 +40,16 @@ func _take() -> void:
 	for f in g.foes.duplicate():
 		g.drop(f)
 	await k.wait(0.3)
+
+
+## Nobody else up there: the waves go on coming, and they shoot at whatever hangs still.
+func _quiet() -> void:
+	for f in g.foes.duplicate():
+		if f.side == 1:
+			g.drop(f)
+	g.step_t = -9999.0
+	g.hull = float(g.plane.hull)
+	g.safe = 30.0
 
 
 func _side_on() -> float:

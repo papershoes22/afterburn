@@ -50,6 +50,7 @@ var heading := Vector3.FORWARD
 var shell_t := 0.0
 var behind_t := 0.0                # so long a hill has stood before POTOO's sight
 var hurt_t := 0.0
+var block_t := 0.0
 var idle_t := 0.0                  # so long nobody has been near enough for its guns
 var hull_was := 0.0
 var prey: Foe
@@ -79,7 +80,7 @@ func _init(main: Main) -> void:
 	for i in Sorties.LIST.size():
 		if o.get("sortie", "") == Sorties.LIST[i].id:
 			o.sortie = str(i)
-	if ResourceLoader.exists("res://dev/bot_%s.gd" % m.save.plane):
+	if ResourceLoader.exists("res://dev/bot_%s.gd" % m.save.plane) and not o.has("lose"):
 		own = (load("res://dev/bot_%s.gd" % m.save.plane) as GDScript).new(self)
 	var given: Array = Sorties.LIST[int(o.sortie)].get("only", []) if o.has("sortie") and int(o.sortie) >= 0 else []
 	if not given.is_empty() and not m.save.plane in given:      # (what only one plane is made for can't be flown with another: the rocket's sortie even crashes)
@@ -815,7 +816,7 @@ func _worth_it(g: Game, from: Vector3) -> Foe:
 	var best := 1e9
 	var it: Foe = null
 	for f in g.foes:
-		if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and not f.t.has("flat"):
+		if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and (not f.t.has("flat") or f.meant(g.goal_of)):
 			var d := f.position.distance_to(from) * (0.4 if f.meant(g.goal_of) else 1.0)
 			if d < best:
 				best = d
@@ -838,7 +839,7 @@ func _gunner(g: Game, dt: float) -> void:
 		prey = null
 		var best := 1e9
 		for f in g.foes:
-			if f.side == 1 and f.alive() and (f.kind in Foe.GROUND or f.type == "heli") and not f.t.has("flat"):
+			if f.side == 1 and f.alive() and (f.kind in Foe.GROUND or f.type == "heli") and (not f.t.has("flat") or f.meant(g.goal_of)):
 				var d: float = f.position.distance_to(s.spot) * (0.5 if f.meant(g.goal_of) else 1.0) * (0.6 if f.type in ["strider", "hive"] else 1.0)
 				if d < best:
 					best = d
@@ -855,11 +856,15 @@ func _gunner(g: Game, dt: float) -> void:
 			return
 	if prey == null:
 		if g.goal_of == "raze":                       # houses, then: the tallest near the sight
-			if block == null or block.hp <= 0.0:
+			block_t += dt
+			if block == null or block.hp <= 0.0 or block_t > 20.0:      # (it may stand behind another one, and POTOO hangs still)
+				var last := block if block and block.hp > 0.0 else null
+				block_t = 0.0
+				block = null
 				var best := INF
 				for q in g.town.around(s.spot, 420.0):  # small ones first: the 40 mm is enough for those
 					var d := q.at.distance_to(s.spot) + (0.0 if q.full <= 200.0 else 900.0)
-					if d < best and not q.ours and q.kind != "c_trees":
+					if d < best and not q.ours and q.kind != "c_trees" and q != last and q.hp > 0.0:
 						best = d
 						block = q
 				if block == null or block.hp <= 0.0:
@@ -867,7 +872,7 @@ func _gunner(g: Game, dt: float) -> void:
 			_lay(g, block.at + Vector3.UP * minf(block.tall * 0.3, 20.0), 2 if s.left[2] > 0 else 1)
 		return
 	var gun := 1
-	if prey.type in ["hive", "strider", "colossus", "crawler"] or prey.kind == "sea" or float(prey.t.get("armor", 1.0)) < 0.5:
+	if prey.type in ["hive", "strider", "colossus", "crawler"] or prey.t.has("flat") or prey.kind == "sea" or float(prey.t.get("armor", 1.0)) < 0.5:
 		gun = 2 if s.left[2] > 0 or s.wait[2] < 0.8 else 1
 	elif prey.type == "heli" or (prey.type == "marcher" and s.left[1] == 0):
 		gun = 0
@@ -978,6 +983,9 @@ func _kind_for(g: Game, who: Foe) -> String:
 func _land(g: Game, dt: float) -> void:
 	var me := g.player
 	var p := g.pad
+	if g.seats.at == "guns":                          # (up from the guns first, or it goes on flying its circle)
+		p.seat = g.seats.since > 1.0
+		return
 	if me.wheels:
 		want_brake = true
 		p.steer = Vector2(clampf((g.field.x - me.position.x) * 0.05 * -signf(me.ahead().z) - me.ahead().x * -signf(me.ahead().z) * 2.0, -0.5, 0.5), 0)

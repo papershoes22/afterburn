@@ -386,4 +386,7 @@ The battleship's fight, same chip, flat out: 0.18 to 0.20 ms at 1280 x 800, at 3
 Not measured on a Deck.
 The ten new planes on a Steam Deck, eleven flights of 50 s at 1280 x 800, NORMAL: 88 to 90 frames a second in every single second, graphics 2.8 to 4.3 ms a frame (MERLIN beside them 3.6). MEDIUM, four
 of them: 88 to 90, graphics 9.6 to 9.7 ms (MERLIN 9.4); GOSHAWK over an air base got one step coarser by itself.
+HORNBILL and POTOO, same chip, flat out, 28 s of the same mission, with HERON, OSPREY and the AC-130 beside them: NORMAL at 1280 x 800 0.24 and 0.21 ms a frame (0.19, 0.22, 0.19), MEDIUM 0.68
+and 0.52 (0.52, 0.58, 0.57), HEAVY at 3440 x 1440 3.6 and 3.0 (2.6, 2.5, 2.8). HORNBILL's model costs nothing extra: flown the same way as HERON it needs the same (2.5 and 2.5, 0.52 and 0.52). It hangs lower,
+and its camera looks down at the claw, so there is more land in the picture. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

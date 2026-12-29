@@ -52,6 +52,7 @@ var hop_stop := false             # and the button that only says stop
 var hop_by := Vector3.ZERO        # it stands still against this (a ship that sails)
 var wing_now := 0.0               # what the wing carries at this moment (m/s2)
 var hop_way := 0.0                # off again by the circle: how steeply he wants up or down (Aim.tick)
+var hop_wish := 0.0               # ... in m/s. Sinking because he wants to is no reason to wait with the nozzles
 var hop_free := false             # ... and whether he wants something else meanwhile (Game._fly)
 var hop_t := 0.0                  # off again: how long it has been on its wing alone
 var dry := 0.0                    # what the engine gives without water in it
@@ -283,8 +284,10 @@ func _air_step(dt: float) -> void:
 			if hop == 2:
 				hop_h = maxf(hop_h, h - (5.0 if low > 25.0 else 0.0))      # (what the engine has gained the wing never takes back: they would pull against each other)
 				var wish := want.y * 10.0 if auto and absf(want.y) > 0.12 else (speed * hop_way if guided and absf(hop_way) > 0.03 else 0.0)
+				hop_wish = 0.0
 				if wish > 0.0 or wish < 0.0 and low > 25.0:      # he, or whoever flies for him, wants up or down: so fast
 					hop_h = h + wish * 3.0
+					hop_wish = wish
 			if not auto and not guided and absf(stick.y) > 0.02:      # he pulls: then that is the height from now on
 				hop_h = h
 			else:
@@ -426,6 +429,7 @@ func to_wing() -> void:
 	hop_t = 0.0
 	hop_free = false
 	hop_way = 0.0
+	hop_wish = 0.0
 	brake = false
 
 
@@ -475,7 +479,7 @@ func _nozzles_by_button(dt: float) -> float:
 			lever = lever_for(maxf(speed, cruise))
 		return 0.0
 	var carries := clampf(wing_now * att.y.y, 0.0, G * 1.05)
-	if hold_now * _leads() > 1.12 and (hop_free or (carries > G * 0.62 or hold_now * _leads() > 1.5) and vel.y > -1.5):      # (it can, and its nose is up already: the last bit it takes over while they swing back)
+	if hold_now * _leads() > 1.12 and (hop_free or (carries > G * 0.62 or hold_now * _leads() > 1.5) and vel.y > -1.5 + minf(hop_wish, 0.0) * 1.2):      # (it can, and its nose is up already: the last bit it takes over while they swing back)
 		return 0.0
 	var up := 2.0 if low < 25.0 or position.y < hop_h + 5.0 else 0.0
 	if not auto and not guided and stick.y < -0.15 and low > 25.0:      # he holds the nose down: not up, then
@@ -502,7 +506,8 @@ func _stands(s: Vector2, by: float) -> Vector3:
 	var ahead_by := clampf((-s.y * (float(GOES[0]) if s.y < 0.0 else float(GOES[1])) - on) * 0.9, -STOPS, STOPS) if hop == 1 else 0.0      # (off again: nothing holds it back)
 	var side_by := clampf((s.x * float(GOES[2]) - aside) * 0.9, -STOPS, STOPS)
 	var backs := G * tan(clampf(nozzle * NOZZLE - PI * 0.5, 0.0, 0.2)) if hop == 1 else 0.0      # (what the nozzles brake)
-	var nose_to := clampf(-atan((ahead_by + backs) / G), -most, most)
+	var leans := most * (1.0 - 0.65 * clampf(hop_up / 7.0, 0.0, 1.0))      # (he wants up as well: with its nose far down it sank instead)
+	var nose_to := clampf(-atan((ahead_by + backs) / G), -leans, most)
 	if hop == 2:                                      # (the wing's angle, over the way it flies)
 		nose_to = asin(clampf(vel.y / maxf(speed, 25.0), -0.10, 0.10)) + minf(_leads(), 1.0 / maxf(hold_now, 0.05)) * STALL
 	var bank_to := clampf(atan(side_by / G), -most, most)
