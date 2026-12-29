@@ -24,11 +24,11 @@ func _ready() -> void:
 	Snd.opt.steer = 1
 	_slow()
 	_why()
-	for high: float in [120.0, 200.0, 400.0]:
+	for high: float in [120.0, 200.0, 400.0, 1700.0]:
 		_stick(high, false)
 	_stick(200.0, true)
 	_boxes()
-	for q: Array in [[1, 130.0], [1, 400.0], [3, 130.0], [3, 400.0], [5, 130.0]]:
+	for q: Array in [[1, 130.0], [1, 400.0], [3, 130.0], [3, 400.0], [5, 130.0], [3, 1600.0]]:
 		_under_fire(q[0], q[1])
 	for q: Array in [["flak", 10], ["flak", 4], ["sam", 10], ["mast", 10], ["hq", 20], ["works", 10], ["radome", 10], ["parked", 10]]:
 		_storms(q[0], q[1])
@@ -161,7 +161,7 @@ func _why() -> void:
 		for i in 60 * 7:
 			g.foes.clear()
 			g.tick(DT)
-		_is("%d km/h at %d m: %s (%d jumped)" % [int(q[0]), int(q[1]), k.why_not_now() if q[2] != "" else "they jump", 60 - int(g.load_now.men)], int(g.load_now.men) == (60 if q[2] != "" else 50))
+		_is("%d km/h at %d m: %s (%d jumped)" % [int(q[0]), int(q[1]), k.why_not_now() if q[2] != "" else "they jump", 100 - int(g.load_now.men)], int(g.load_now.men) == (100 if q[2] != "" else 80))
 
 
 # ---------------------------------------------------------------- jumping
@@ -206,7 +206,7 @@ func _stick(high: float, gusts: bool) -> void:
 	var far := 0.0
 	for o: RefCounted in k.ones:
 		far = maxf(far, Vector2(o.at.x - mid.x, o.at.z - mid.z).length())
-	_is("%d m%s: %d of 10 stand there after %.0f s (the ring said %.0f), the middle %.0f m beside the ring, the outermost %.0f m from it" % [int(high), " in a storm" if gusts else "", n, t, secs, Vector2(mid.x - ring.x, mid.z - ring.z).length(), far], n >= 9 and Vector2(mid.x - ring.x, mid.z - ring.z).length() < 40.0)
+	_is("%d m%s: %d of 20 stand there after %.0f s (the ring said %.0f), the middle %.0f m beside the ring, the outermost %.0f m from it" % [int(high), " in a storm" if gusts else "", n, t, secs, Vector2(mid.x - ring.x, mid.z - ring.z).length(), far], n >= 18 and Vector2(mid.x - ring.x, mid.z - ring.z).length() < 40.0)
 	g.data.erase("gusts")
 
 
@@ -247,8 +247,8 @@ func _under_fire(guns: int, high: float) -> void:
 			g.hull = g.plane.hull
 			g.tick(DT)
 			t += DT
-		down += 10 - k.lost
-	print("AB    %d gun%s, from %d m: %d of 60 get down" % [guns, "" if guns == 1 else "s", int(high), down])
+		down += 20 - k.lost
+	print("AB    %d gun%s, from %d m: %d of 120 get down" % [guns, "" if guns == 1 else "s", int(high), down])
 
 
 ## A stick that has come down beside one of these.

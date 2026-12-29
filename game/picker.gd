@@ -10,6 +10,7 @@ const SIX := 6                    # pictures side by side
 var s: Screens
 var rows := []                    # the shelves: [title, [numbers in the fleet]], a long one goes on below
 var how := false                  # the other side: how to use it, and what it stands
+var dry := false                  # only measuring
 var low := 0.0                    # so far down its words went (a check asks: nothing may run into the last line)
 
 
@@ -103,10 +104,15 @@ func _state(p: Dictionary) -> Array:
 func draw(w: float, h: float) -> void:
 	var p: Dictionary = s.fleet[s.sel]
 	var one := s.fleet.size() < 2
-	var top := h - (142.0 if not how or not p.has("how") else 168.0)
+	var x0 := roundf(maxf(w * 0.5 - 205.0, 8.0)) if one else LEFT + 8.0
+	var wide := minf(w - 16.0, 410.0) if one else w - LEFT - 12.0
+	dry = true                                        # (first without drawing: the page is as tall as its words need it)
+	_info(p, x0, 0.0, wide)
+	dry = false
+	var top := minf(h - 142.0, h - 14.0 - low - 5.0)
 	if one:                                           # nothing to choose: the plane has the picture for itself
 		s.draw_rect(Rect2(0, top, w, h - 14.0 - top), DARK)
-		_info(p, roundf(maxf(w * 0.5 - 205.0, 8.0)), top + 3.0, minf(w - 16.0, 410.0))
+		_info(p, x0, top + 3.0, wide)
 	else:
 		s.draw_rect(Rect2(0, 17, LEFT, h - 31), DARK)
 		var y := 20.0
@@ -120,7 +126,7 @@ func draw(w: float, h: float) -> void:
 			if rows.find(r) + 1 < rows.size() and rows[rows.find(r) + 1][0] != "":
 				y += 1.0
 		s.draw_rect(Rect2(LEFT, top, w - LEFT, h - 14.0 - top), DARK)
-		_info(p, LEFT + 8.0, top + 3.0, w - LEFT - 12.0)
+		_info(p, x0, top + 3.0, wide)
 	s.draw_rect(Rect2(0, 0, w, 17), DARK)
 	Pix.text(s, Vector2(8, 5), "CHOOSE YOUR PLANE" if not one else "YOUR PLANE FOR THIS ONE", Pix.PAPER)
 	var what: String = s._about().get("name", "ENDLESS")
@@ -167,14 +173,19 @@ func _card(i: int, x: float, y: float) -> void:
 		s.draw_rect(Rect2(x - 1, y - 1, Album.W + 2, Album.H + 2), Pix.FIRE if fmod(s.t, 0.7) < 0.5 else Pix.GOLD, false)
 
 
+func _text(at: Vector2, words: String, col: Color, big := 1) -> void:
+	if not dry:
+		Pix.text(s, at, words, col, big)
+
+
 ## Everything there is to know about it, in a column.
 func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
-	Pix.text(s, Vector2(x, y), p.name, Pix.PAPER, 2)
+	_text(Vector2(x, y), p.name, Pix.PAPER, 2)
 	if Pix.wide(p.name, 2) + 8 + Pix.wide(p.role) <= wide:
-		Pix.text(s, Vector2(x + Pix.wide(p.name, 2) + 8, y + 8), p.role, Pix.FIRE)
+		_text(Vector2(x + Pix.wide(p.name, 2) + 8, y + 8), p.role, Pix.FIRE)
 		y += 20.0
 	else:
-		Pix.text(s, Vector2(x, y + 18), p.role, Pix.FIRE)
+		_text(Vector2(x, y + 18), p.role, Pix.FIRE)
 		y += 30.0
 	var chars := int(wide / 6.0)
 	if how:
@@ -184,18 +195,17 @@ func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 	var lines := Pix.wrap(p.text, chars)
 	if not st.is_empty():
 		for l in Pix.wrap(st[2], chars):
-			Pix.text(s, Vector2(x, y), l, st[1])
+			_text(Vector2(x, y), l, st[1])
 			y += 10.0
-	var rest := 4 if not p.has("trident") and not p.has("shuttle") else 0      # (below the words: numbers, what hangs under it, and what only this one can do)
-	var most := int((s.size.y - 17.0 - y - rest * 9.0 - 33.0) / 10.0)
-	for i in mini(lines.size(), maxi(most, 1)):
-		Pix.text(s, Vector2(x, y), lines[i], Color(0.82, 0.85, 0.92))
+	for i in lines.size():
+		_text(Vector2(x, y), lines[i], Color(0.82, 0.85, 0.92))
 		y += 10.0
 	y += 2.0
-	if rest == 0:
+	if p.has("trident") or p.has("shuttle"):
 		var steps := ["1. LAUNCH, KEEP THE NOSE STEADY", "2. DROP THE SIDE BOOSTERS", "3. LAND THE RIGHT ONE"] if p.has("trident") else ["1. UP ON TOP OF TRIDENT", "2. LEAVE A SATELLITE UP THERE", "3. BRAKE AT THE RIGHT MOMENT", "4. LAND WITHOUT AN ENGINE"]
 		for i in steps.size():
-			Pix.text(s, Vector2(x, y + i * 11.0), steps[i], Pix.GOLD)
+			_text(Vector2(x, y + i * 11.0), steps[i], Pix.GOLD)
+		low = y + steps.size() * 11.0
 		return
 	var bars := Planes.bars(p)
 	var half := floorf(wide * 0.5)
@@ -203,8 +213,9 @@ func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 	for i in bars.size():
 		var at := Vector2(x + (i % 2) * half, y + (i / 2) * 9.0)
 		var full := clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") else 0.0
-		Pix.text(s, at, bars[i][0], Pix.DIM)
-		Pix.bar(s, at + Vector2(51, 1), cells, full * clampf(s.t * 3.0, 0.0, 1.0), Pix.GOLD)
+		_text(at, bars[i][0], Pix.DIM)
+		if not dry:
+			Pix.bar(s, at + Vector2(51, 1), cells, full * clampf(s.t * 3.0, 0.0, 1.0), Pix.GOLD)
 	y += ceilf(bars.size() / 2.0) * 9.0 + 2.0
 	var under := []                                   # what hangs under it
 	for k: String in p.load:
@@ -218,19 +229,18 @@ func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 		if lx > x and lx + Pix.wide(u[0]) > x + wide:
 			lx = x
 			y += 9.0
-		Pix.text(s, Vector2(lx, y), u[0], u[1])
+		_text(Vector2(lx, y), u[0], u[1])
 		lx += Pix.wide(u[0]) + 12.0
 	y += 10.0 if not under.is_empty() else 0.0
-	if y > s.size.y - 23.0:
-		return
+	low = y + 8.0
 	if p.has("card"):                                 # (what only this one can do, in one line: planes.gd)
-		Pix.text(s, Vector2(x, y), p.card, Pix.GREEN)
+		_text(Vector2(x, y), p.card, Pix.GREEN)
 	elif p.has("stealth"):
-		Pix.text(s, Vector2(x, y), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
+		_text(Vector2(x, y), "THEY SEE %d%% OF IT" % int(roundf(float(p.stealth) * 100.0)), Pix.GREEN)
 	elif p.has("rotors"):
-		Pix.text(s, Vector2(x, y), "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100), Pix.DIM)
+		_text(Vector2(x, y), "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100), Pix.DIM)
 	else:
-		Pix.text(s, Vector2(x, y), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
+		_text(Vector2(x, y), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
 
 
 ## What it stands: how fast is too fast for what, who sits in it.
@@ -273,13 +283,13 @@ func _how(p: Dictionary, x: float, y: float, wide: float) -> void:
 		var b := str(l[0])
 		for a: String in ["seat", "next", "rocket", "brake", "look", "boost", "swap", "roll"]:
 			b = b.replace("{%s}" % a, Main.key(a))
-		Pix.text(s, Vector2(x, y), b, Pix.GOLD)
+		_text(Vector2(x, y), b, Pix.GOLD)
 		var tx := x + (Pix.wide(b) + 6.0 if b != "" else 0.0)
 		for q in str(l[1]).split(" "):
 			if tx > x and tx + Pix.wide(q) > x + wide:
 				tx = x
 				y += 9.0
-			Pix.text(s, Vector2(tx, y), q, Color(0.82, 0.85, 0.92))
+			_text(Vector2(tx, y), q, Color(0.82, 0.85, 0.92))
 			tx += Pix.wide(q) + 6.0
 		y += 11.0 if b != "" or l[1].length() > 40 else 10.0
 	low = y - 2.0

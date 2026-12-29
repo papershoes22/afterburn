@@ -92,7 +92,7 @@ Picked by the owner from finished models; all of them free from the start. Each 
 | **KITE**, dive bomber | dive nearly straight down; its siren sends gun crews into cover for some seconds | the slowest of the ten |
 | **SWALLOW**, acrobat | throw its nose round in flight and shoot backwards | every flip costs nearly all its speed |
 | **PETREL**, rides on the air above the water | below every radar, six missiles that each sink a destroyer | climb: hills are walls |
-| **STORK**, transport | paratroopers and crates: an island taken from the air, once its flak is silent | shoot |
+| **STORK**, transport | paratroopers and crates: takes an island all by itself, from the air | shoot |
 | **PUFFIN**, flying boat | land on the water and start again from there; depth charges; five gunners | land in a storm, or guard itself from below |
 | **MAGPIE**, radar thief | blind launchers, turn missiles round that are already flying | hide: fighters find it at once |
 | **GOSHAWK**, drone leader | two drones that take orders | turn well by itself |

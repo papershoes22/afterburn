@@ -53,6 +53,11 @@ func berth() -> Vector3:
 	return Vector3.INF
 
 
+## Do men of his stand on their runway? Then nobody takes off from it (strike.gd).
+func sits_there() -> bool:
+	return false
+
+
 ## Are its missiles made for this one? (choice.gd: whom the sights lock on to.)
 func hunts(_f: Foe) -> bool:
 	return true

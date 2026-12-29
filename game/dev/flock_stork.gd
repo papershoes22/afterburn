@@ -18,6 +18,8 @@ func run(test: RefCounted) -> void:
 	await _boxes()
 	await _storm()
 	await _home()
+	await _from_high_up()
+	await _march_on()
 	await _takes_an_island()
 	await _brings()
 	Snd.opt.steer = 1
@@ -34,7 +36,7 @@ func _hangar() -> void:
 	for plan: String in ["blind", "cut", "low"]:
 		Orders.give(w, {"at": at, "plan": plan})
 		says.append(Planes.why_not(stork, Orders.data))
-	k.check("an island: yes, but not by cutting its runway (%s)" % says[1], says[0] == "" and says[1] != "" and says[2] == "")
+	k.check("an island: yes, whatever the order %s" % str(says), says == ["", "", ""])
 
 
 ## Over level ground beside our runway.
@@ -69,16 +71,16 @@ func _down() -> int:
 
 func _jumps() -> void:
 	await _take(1)
-	k.check("sixty men and eight crates, the men are in hand", g.arm == "bomb" and g.kind == "men" and _men() == 60 and int(g.load_now.crate) == 8 and "sight" in g.views())
+	k.check("a hundred men and eight crates, the men are in hand", g.arm == "bomb" and g.kind == "men" and _men() == 100 and int(g.load_now.crate) == 8 and "sight" in g.views())
 	k.check("the ramp is shut, and there is a ring on the ground", p.doors < 0.05 and not it.spot.is_empty())
 	await k.wait(0.6)
 	await k.shot("stork_ring")
 	await k.tap("rocket")
-	k.check("the ramp opens (%.1f)" % p.doors, p.doors > 0.1 and _men() == 60)
+	k.check("the ramp opens (%.1f)" % p.doors, p.doors > 0.1 and _men() == 100)
 	await k.wait(1.9)
 	await k.shot("stork_jump")
 	await k.wait(3.6)
-	k.check("ten have jumped, one after another (%d left, %d in the air)" % [_men(), it.hang], _men() == 50 and it.hang == 10 and g.strike.drops.is_empty())
+	k.check("twenty have jumped, one after another (%d left, %d in the air)" % [_men(), it.hang], _men() == 80 and it.hang == 20 and g.strike.drops.is_empty())
 	await k.shot("stork_chutes")
 	await k.wait(4.5)
 	k.check("the ramp shuts again (%.1f)" % p.doors, p.doors < 0.3)
@@ -87,7 +89,7 @@ func _jumps() -> void:
 		_put(270.0, 170.0)
 		if it.hang == 0:
 			break
-	k.check("they stand down there (%d)" % _down(), _down() >= 9)
+	k.check("they stand down there (%d)" % _down(), _down() >= 18)
 	p.position = g.field + Vector3(0, 40, 620)
 	p.face(Vector3.FORWARD)
 	p.speed = 60.0
@@ -96,16 +98,16 @@ func _jumps() -> void:
 	_put(420.0, 170.0)
 	await k.tap("rocket")
 	await k.wait(2.0)
-	k.check("too fast: nobody jumps, and it says so (%s)" % it.why_not_now(), _men() == 50 and it.why_not_now().begins_with("TOO FAST"))
+	k.check("too fast: nobody jumps, and it says so (%s)" % it.why_not_now(), _men() == 80 and it.why_not_now().begins_with("TOO FAST"))
 	_put(270.0, 70.0)
 	await k.tap("rocket")
-	k.check("too low: nobody jumps (%s)" % it.why_not_now(), _men() == 50 and it.queue == 0 and it.why_not_now().begins_with("TOO LOW"))
+	k.check("too low: nobody jumps (%s)" % it.why_not_now(), _men() == 80 and it.queue == 0 and it.why_not_now().begins_with("TOO LOW"))
 	_put(270.0, 170.0)
 	await k.tap("rocket")
 	await k.wait(2.6)
 	_put(420.0, 170.0)
 	await k.wait(1.0)
-	k.check("too fast in the middle of it: the rest stays aboard (%d)" % _men(), _men() > 40 and _men() < 50 and it.queue == 0)
+	k.check("too fast in the middle of it: the rest stays aboard (%d)" % _men(), _men() > 60 and _men() < 80 and it.queue == 0)
 	var n := g.fired                                   # (his own rounds: others may be shooting)
 	k.put("fire", true)
 	await k.wait(0.3)
@@ -127,7 +129,7 @@ func _ways() -> void:
 		await k.wait(5.0)
 		if how == 0:
 			k.put("less", false)
-		k.check("%s: ten jump at %.0f km/h, %.0f m up" % [way, p.speed * 3.6, it._height_now()], _men() == 50 and p.position.y > g.field.y + 150.0 and not p.stalled)
+		k.check("%s: twenty jump at %.0f km/h, %.0f m up" % [way, p.speed * 3.6, it._height_now()], _men() == 80 and p.position.y > g.field.y + 150.0 and not p.stalled)
 	await _take(3)
 	for i in 4:
 		await k.tap("view")
@@ -136,7 +138,7 @@ func _ways() -> void:
 		if g.view == "sight":                         # and they jump from there, too
 			await k.tap("rocket")
 			await k.wait(2.5)
-			k.check("... and the button does the same there (%d left)" % _men(), _men() < 60)
+			k.check("... and the button does the same there (%d left)" % _men(), _men() < 100)
 		await k.shot("stork_" + g.view)
 
 
@@ -148,7 +150,7 @@ func _boxes() -> void:
 	await k.wait(1.2)
 	await k.tap("rocket")
 	await k.wait(1.6)
-	k.check("two crates are out (%d left)" % int(g.load_now.crate), int(g.load_now.crate) == 6 and _men() == 60)
+	k.check("two crates are out (%d left)" % int(g.load_now.crate), int(g.load_now.crate) == 6 and _men() == 100)
 	await k.shot("stork_crates")
 	await k.tap("swap_back")
 	k.check("and back to the men", g.kind == "men")
@@ -181,6 +183,62 @@ func _storm() -> void:
 	k.check("eight men storm a gun: it is gone after %.0f s, %d of them left" % [t, _down()], t < 60.0 and _down() >= 3)
 
 
+## From above the reach of any flak: they fall freely, and hang on their parachutes only for the last bit.
+func _from_high_up() -> void:
+	await _take(1)
+	_put(270.0, 1700.0)
+	await k.wait(0.3)
+	k.check("1700 m up: there is a ring, %.0f s from now" % (it.spot[1] if not it.spot.is_empty() else -1.0), not it.spot.is_empty() and float(it.spot[1]) < 60.0)
+	await k.tap("rocket")
+	await k.wait(6.0)
+	await k.shot("stork_high")
+	k.check("they fall, and no parachute is open yet (%d in the air)" % it.hang, it.hang > 15 and it.ones.all(func(o: RefCounted) -> bool: return o.open <= 0.0))
+	var opened := 0.0
+	for i in 700:
+		_put(270.0, 1700.0)
+		await k.wait(0.1)
+		opened += 0.1 if it.ones.any(func(o: RefCounted) -> bool: return o.open > 0.0 and not o.down) else 0.0
+		if it.hang == 0:
+			break
+	k.check("they hang for %.0f s, and %d of them stand there" % [opened, _down()], opened > 4.0 and opened < 26.0 and _down() >= 18)
+
+
+## On an island that has to be taken: a stick beside one gun goes on to the next one by itself, some stay at the runway, and nobody takes off from it.
+func _march_on() -> void:
+	m.isles = Isles.fresh(1, 5)
+	var w := m.isles
+	var at: int = w.beside(0)[0]
+	w.d.isles[at].guns = 0.3
+	Snd.opt.steer = 1
+	await _fly_order({"at": at, "plan": "cut"})
+	k.check("the order CUT THE RUNWAY: they sit down on it instead %s" % str(g.steps.filter(func(s: Dictionary) -> bool: return s.has("goal")).map(func(s: Dictionary) -> String: return s.goal)),
+		g.steps.any(func(s: Dictionary) -> bool: return s.get("goal", "") == "SEIZE THE RUNWAY") and not g.steps.any(func(s: Dictionary) -> bool: return s.get("of", "") == "runway"))
+	p.wheels = false
+	for i in 900:
+		p.position = g.middle + Vector3(0, 1700, 2500)
+		p.speed = 75.0
+		p.face(Vector3.FORWARD)
+		await k.wait(0.1)
+		if g.goal_text == "SEIZE THE RUNWAY" and it.need > 0:
+			break
+	k.check("over the island: %s, %d of them" % [g.goal_text, it.need], it.need == it.SEIZE)
+	_set_down(50)
+	var held := false
+	var guns: int = g.count("flak")
+	for i in 1500:
+		p.position = g.middle + Vector3(0, 1700, 2500)
+		p.speed = 75.0
+		p.face(Vector3.FORWARD)
+		g.hull = g.plane.hull
+		await k.wait(0.1)
+		held = held or it.sits_there()
+		if g.goal_text.ends_with("MEN TO THE RUNWAY") or g.beach.taken:
+			break
+	k.check("they hold the runway: nobody takes off from it", held)
+	k.check("and from there they silence the guns by themselves (%d of %d left)" % [g.count("flak"), guns], g.count("flak") < guns and (g.goal_text.ends_with("MEN TO THE RUNWAY") or g.beach.taken))
+	await k.shot("stork_march")
+
+
 func _home() -> void:
 	g.load_now["men"] = 0
 	g.load_now["crate"] = 0
@@ -199,7 +257,7 @@ func _home() -> void:
 		await k.wait(0.1)
 		if g.service < 0.0:
 			break
-	k.check("at home sixty more climb in (%d men, %d crates)" % [_men(), int(g.load_now.crate)], _men() == 60 and int(g.load_now.crate) == 8 and g.kind == "men" and g.arm == "bomb")
+	k.check("at home a hundred more climb in (%d men, %d crates)" % [_men(), int(g.load_now.crate)], _men() == 100 and int(g.load_now.crate) == 8 and g.kind == "men" and g.arm == "bomb")
 	_put(270.0, 170.0)
 	g.load_now["men"] = 20
 	g.jets = 3
@@ -211,7 +269,7 @@ func _home() -> void:
 		await k.wait(0.1)
 		if g.state == "fly":
 			break
-	k.check("a new one after a crash is full again", g.state == "fly" and _men() == 60 and g.arm == "bomb")
+	k.check("a new one after a crash is full again", g.state == "fly" and _men() == 100 and g.arm == "bomb")
 
 
 func _fly_order(o: Dictionary) -> void:

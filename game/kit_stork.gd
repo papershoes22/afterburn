@@ -1,29 +1,33 @@
 extends Kit
-## STORK, a transport: sixty paratroopers in sticks of ten, and eight crates. The bomb button opens the ramp under its tail and lets go of whatever is in hand (Bomb.KINDS
-## "men", "crate"); the next-weapon buttons change over. Each hangs on a parachute, drifts with the wind (the one that carries the smoke), and stands there afterwards.
-## Too low, too fast or lying on its side nobody jumps.
-## On the ground paratroopers go for whatever of theirs stands near (_fight): a gun, a mast, a headquarters. Flak shoots at them while they hang in the air (_flak): the longer
-## they hang, the fewer get down. In the island war that takes an island without a ship: `mission` writes the order anew, `step` counts who stands at the runway, `report`
-## says it to the rules. And it brings crates to an island of ours that nobody else reaches (the order "bring").
+## STORK, a transport: a hundred paratroopers in sticks of twenty, and eight crates. The bomb button opens the ramp under its tail and lets go of whatever is in hand (Bomb.KINDS
+## "men", "crate"); the next-weapon buttons change over. Each falls freely, however high he jumps, opens his parachute close to the ground (OPEN_AT), drifts with the wind (the one that
+## carries the smoke), and stands there afterwards. Too low, too fast or lying on its side nobody jumps.
+## On the ground paratroopers go for whatever of theirs stands near (_fight): a gun, a mast, a headquarters. Flak shoots at them while they hang in the air (_flak). In the island war
+## that takes an island without a ship: they go on by themselves from one gun to the next (_next_job), GUARD of them hold the runway, and while they do no fighter takes off from it (`sits_there`).
+## `mission` writes the order anew, `step` counts who stands at the runway, `report` says it to the rules. And it brings crates to an island of ours that nobody else reaches (the order "bring").
 
-const STICK := 10
-const GAP := 0.28                 # seconds between two who jump ...
+const STICK := 20
+const GAP := 0.14                 # seconds between two who jump ...
 const GAP_BOX := 0.9              # ... and two crates
 const FAST := 88.9                # faster than this nobody jumps (m/s: 320 km/h)
 const LEAST := 110.0              # ... nor lower (metres over the ground)
 const RAMP := 1.4                 # seconds until it is open
 const OPENS := 1.0                # until a parachute opens
-const SINKS := {"men": 6.2, "crate": 8.5}
+const OPEN_AT := 150.0             # ... and no sooner than so high over the ground (m)
+const SINKS := {"men": 8.0, "crate": 9.0}
 const SIZE := {"men": 0.80, "crate": 1.25}
 const WIND := Vector3(1.9, 0, 3.1)      # (as on the smoke over the chimneys: Foe._steam)
-const RUNS := 5.5
+const RUNS := 7.5
 const SEES := 260.0               # so far from where they land they look for something to storm
+const MARCHES := 1700.0           # where an island has to be taken: so far they go for the next one
+const GUARD := 12                 # so many of them stay at the runway
 const BITES := 2.6                # what one of them does in a second to what they storm
 const FLAK_FAR := 1300.0
-const FLAK_BITES := 0.018         # the chance in a second that one gun hits one who hangs in the air ...
-const STANDS := {"flak": 10.0, "hq": 9.0, "sam": 14.0}      # seconds in which such a place shoots down one of those who storm it; everything else: DEFENDS
-const DEFENDS := 18.0
+const FLAK_BITES := 0.008         # the chance in a second that one gun hits one who hangs in the air ...
+const STANDS := {"flak": 14.0, "hq": 12.0, "sam": 18.0}      # seconds in which such a place shoots down one of those who storm it; everything else: DEFENDS
+const DEFENDS := 22.0
 const STRIP := Vector2(300.0, 600.0)      # standing so near the middle of the runway they hold it
+const SEIZE := 15                 # so many are enough to stop whoever wants to take off
 const HOLD_S := 8.0               # ... for so long, and it is ours
 const ROOM := 260                 # so many figures at the most
 const NO_GUN := "NO GUN, AND THERE ARE FIGHTERS TO SHOOT DOWN"
@@ -32,7 +36,7 @@ const NO_SHIPS := "NOBODY JUMPS ON TO A SHIP"
 const NOT_THERE := {
 	"first": NO_GUN, "patrol": NO_GUN, "bombers": NO_GUN, "shepherd": NO_GUN, "sable": NO_GUN, "thunder": NO_GUN, "leviathan": NO_GUN, "depot": NO_GUN, "night": NO_GUN,
 	"arsenal": NO_GUN, "rockets": NO_GUN, "fjord": NO_GUN, "silos": NO_GUN, "canyon": NO_GUN, "gunboats": NO_SHIPS, "fleet": NO_SHIPS, "runway": "THEY CAN'T BREAK A RUNWAY",
-	"supply": "THE COLUMN DRIVES FASTER THAN THEY CAN RUN", "streets": "SIXTY MEN AGAINST MACHINES: NO", "colossus": "SIXTY MEN AGAINST MACHINES: NO", "free": "SIXTY MEN AGAINST MACHINES: NO",
+	"supply": "THE COLUMN DRIVES FASTER THAN THEY CAN RUN", "streets": "RIFLES AGAINST MACHINES: NO", "colossus": "RIFLES AGAINST MACHINES: NO", "free": "RIFLES AGAINST MACHINES: NO",
 	"dam": "THEY CAN'T BREAK A DAM",
 }
 
@@ -50,6 +54,8 @@ class One:
 	var goal: Foe                 # what he storms ...
 	var to := Vector3.INF         # ... or where he goes and stands
 	var ask_t := 0.0
+	var walk := 0.0               # so long he has been on his way to it
+	var shuns := 0                # what he can't get to (water is in the way)
 	var chute := Transform3D.IDENTITY
 
 
@@ -64,6 +70,7 @@ var spot_t := 0.0
 var strikes := {}                 # what is being stormed: [Foe, how many, seconds until one of them is hit]
 var bite_t := 0.0
 var flak_t := 0.0
+var guard := 0                    # so many stand at the runway and have nothing else to do
 var need := 0                     # so many have to stand at the runway, or so many crates come down there
 var hold_t := 0.0
 var landed_box := 0               # crates that came down where they should
@@ -88,20 +95,23 @@ static func no_use(about: Dictionary) -> String:
 	if not about.has("isle"):
 		return NOT_THERE.get(about.get("id", ""), "")
 	match str(about.isle.plan):
-		"cut": return "THEY CAN'T BREAK A RUNWAY" if about.isle.strip else ""
 		"hunt", "escort", "sea", "beach": return NO_SHIPS
 		"intercept": return NO_GUN
 	return ""
 
 
-## An order to take an island, the way it goes without a ship: the guns by hand, and then enough of them at the runway.
+## An order to take an island, the way it goes without a ship: the guns by hand, and then enough of them at the runway. Where the runway should be cut first they sit down on it.
 func mission(data: Dictionary) -> Dictionary:
 	if not data.has("isle") or not data.isle.plan in ["blind", "cut", "low"]:
 		return data
 	var out := data.duplicate()
 	var steps := []
 	for s: Dictionary in data.steps:
-		if s.has("landing"):
+		if s.get("goal", "") == "CUT THE RUNWAY":
+			steps.append_array([{"goal": "SEIZE THE RUNWAY"}, {"k": "hold", "men": SEIZE, "first": true}])
+		elif s.get("of", "") == "runway" or s.get("hint", "") == "bomb":
+			continue
+		elif s.has("landing"):
 			var men := 20 + roundi(float(data.isle.guns) * 12.0)
 			steps.append_array([{"goal": "%d MEN TO THE RUNWAY" % men}, {"k": "hold", "men": men}])
 		elif s.get("goal", "") == "COVER THE LANDING":
@@ -109,7 +119,7 @@ func mission(data: Dictionary) -> Dictionary:
 		elif s.get("goal", "") == "BOMB THE HEADQUARTERS":
 			steps.append({"goal": "STORM THE HEADQUARTERS"})
 		else:
-			steps.append({"i7": {"say": "st1"}, "i8": {"say": "st2"}, "i9": {"say": "st3"}}.get(s.get("say", ""), s))
+			steps.append({"i7": {"say": "st1"}, "i8": {"say": "st2"}, "i9": {"say": "st3"}, "i5": {"say": "st8"}}.get(s.get("say", ""), s))
 	out["steps"] = steps
 	return out
 
@@ -199,9 +209,9 @@ func _next_one() -> void:
 
 
 ## One moment of its fall: at first as fast as the plane, then the parachute takes over.
-func _falls(one: One, dt: float) -> void:
+func _falls(one: One, dt: float, low: float) -> void:
 	one.age += dt
-	if one.hit or one.age < OPENS:
+	if one.hit or one.age < OPENS or one.open <= 0.0 and one.at.y - low > OPEN_AT:
 		one.vel += (Vector3.DOWN * Craft.G - one.vel * one.vel.length() * 0.0024) * dt
 	else:
 		one.open = minf(one.open + dt * 1.6, 1.0)
@@ -225,12 +235,14 @@ func _where() -> void:
 	one.at = p.position + p.vel * wait
 	one.vel = p.vel * 0.94
 	var t := 0.0
+	var low := World.floor_y(one.at.x, one.at.z)
 	while t < 150.0:
-		var step := 0.05 if t < 5.0 else 0.4
-		_falls(one, step)
+		var step := 0.05 if t < 1.5 or one.open > 0.0 and one.open < 1.0 else 0.2
+		_falls(one, step, low)
 		t += step
-		if one.at.y < World.floor_y(one.at.x, one.at.z):
-			spot = [Vector3(one.at.x, World.floor_y(one.at.x, one.at.z), one.at.z), t + wait, World.wet(one.at.x, one.at.z)]
+		low = World.floor_y(one.at.x, one.at.z)
+		if one.at.y < low:
+			spot = [Vector3(one.at.x, low, one.at.z), t + wait, World.wet(one.at.x, one.at.z)]
 			return
 
 
@@ -258,10 +270,10 @@ func always(dt: float) -> void:
 
 func _in_the_air(one: One, dt: float) -> void:
 	var shut := one.open <= 0.0
-	_falls(one, dt)
+	var low := World.floor_y(one.at.x, one.at.z)
+	_falls(one, dt, low)
 	if shut and one.open > 0.0:
 		Snd.at("chute", one.at, g.cam, -9.0)
-	var low := World.floor_y(one.at.x, one.at.z)
 	var roof := g.town.roof_at(one.at.x, one.at.z)
 	low = maxf(low, roof if one.at.y > roof - 6.0 else 0.0)
 	if one.at.y > low:
@@ -299,7 +311,7 @@ func at_hand() -> int:
 	return n
 
 
-## Their guns see parachutes very well. In fog and at night not so well.
+## Their guns see parachutes very well (whoever still falls freely they don't). In fog and at night not so well.
 func _flak(dt: float) -> void:
 	flak_t -= dt
 	if flak_t > 0.0 or hang == 0:
@@ -308,7 +320,7 @@ func _flak(dt: float) -> void:
 	for f in g.foes:
 		if f.side == 0 or not f.alive() or not f.type in ["flak", "roof_gun"]:
 			continue
-		var near: Array[One] = ones.filter(func(o: One) -> bool: return not o.down and not o.hit and o.kind == "men" and o.at.distance_to(f.position) < FLAK_FAR * g.veil.murk)
+		var near: Array[One] = ones.filter(func(o: One) -> bool: return o.open > 0.0 and not o.down and not o.hit and o.kind == "men" and o.at.distance_to(f.position) < FLAK_FAR * g.veil.murk)
 		if near.is_empty():
 			continue
 		var at_one: One = near.pick_random()
@@ -333,6 +345,9 @@ func _fight(dt: float) -> void:
 				strikes.erase(id)
 			else:
 				strikes[id][1] = 0
+		guard = 0
+		for one in ones:
+			guard += int(one.kind == "men" and one.down and one.goal == null and at_the_runway(one.at))
 	for one in ones:
 		if not one.down or one.kind != "men":
 			continue
@@ -358,7 +373,7 @@ func _fight(dt: float) -> void:
 			_bite(strikes[id])
 
 
-## Whom he goes for: what they were sent for first, then whatever shoots. Where an island has to be taken nobody bothers with sheds: they are wanted at the runway.
+## Whom he goes for: what they were sent for first, then whatever shoots. Where an island has to be taken nobody bothers with sheds: they go on to the next gun, or to the runway.
 func _orders(one: One) -> void:
 	if one.goal:
 		return
@@ -368,21 +383,55 @@ func _orders(one: One) -> void:
 		if f.side == 0 or not f.alive() or f.shut or f.t.has("flat") or not (f.kind == "site" or f.type == "dock"):
 			continue
 		var its: bool = f.meant(g.goal_of)
-		if isle and not its and f.type != "flak":
+		if isle and not its and f.type != "flak" or f.get_instance_id() == one.shuns:
 			continue
 		var d := f.gap_to(one.at) * (0.4 if its else (1.0 if f.type in ["flak", "sam"] else 1.9))
 		if d < least:
 			least = d
 			one.goal = f
-	if one.goal == null and one.to == Vector3.INF and g.data.has("isle") and one.at.distance_to(g.middle) < 1500.0:
+	if one.goal == null and isle and need == 0 and (guard > GUARD or not at_the_runway(one.at)):
+		one.goal = _next_job(one)
+		one.walk = 0.0
+		guard -= int(one.goal != null and at_the_runway(one.at))
+	if one.goal == null and one.to == Vector3.INF and isle and one.at.distance_to(g.middle) < MARCHES:
 		one.to = g.middle + Vector3(randf_range(18.0, 34.0) * [-1.0, 1.0].pick_random(), 0, clampf(one.at.z - g.middle.z, -380.0, 380.0) + randf_range(-20.0, 20.0))
+
+
+## Nothing near him: what they were sent for, or the next gun, however far (MARCHES). Those with few on their way to them come first.
+func _next_job(one: One) -> Foe:
+	var best: Foe = null
+	var least := MARCHES
+	for f in g.foes:
+		if f.side == 0 or not f.alive() or f.shut or f.t.has("flat") or f.kind != "site" or not (f.meant(g.goal_of) or f.type in ["flak", "sam"]) or f.get_instance_id() == one.shuns:
+			continue
+		var there := 0
+		for o in ones:
+			there += int(o.goal == f)
+		var d := f.gap_to(one.at) * (0.6 if f.meant(g.goal_of) else 1.0) + there * 25.0
+		if d < least:
+			least = d
+			best = f
+	if best and not told.has(best.get_instance_id()):
+		told[best.get_instance_id()] = true
+		g.say_feed("OUR MEN GO FOR THE %s" % best.t.title, Pix.BLUE)
+	return best
 
 
 func _run(one: One, to: Vector3, dt: float) -> void:
 	var way := Vector3(to.x - one.at.x, 0, to.z - one.at.z).normalized()
 	var on := one.at + way * RUNS * dt
-	if World.wet(on.x, on.z):
-		one.to = one.at
+	if World.wet(on.x, on.z):                         # along the shore, if that is possible
+		for side: float in [0.7, -0.7, 1.4, -1.4]:
+			on = one.at + way.rotated(Vector3.UP, side) * RUNS * dt
+			if not World.wet(on.x, on.z):
+				break
+	one.walk += dt
+	if World.wet(on.x, on.z) or one.goal and one.walk > MARCHES / RUNS * 1.4:
+		if one.goal:
+			one.shuns = one.goal.get_instance_id()
+			one.goal = null
+		else:
+			one.to = one.at
 		return
 	one.at = Vector3(on.x, World.floor_y(on.x, on.z) + absf(sin(one.age * 9.0)) * 0.25, on.z)
 	one.yaw = atan2(-way.x, -way.z)
@@ -430,15 +479,15 @@ func _bite(q: Array) -> void:
 ## {"k": "hold", "men": n}: so many of them at the runway, for a moment. {"k": "crates", "of": n}: those crates down there, or landed with.
 func step(s: Dictionary) -> bool:
 	if s.k == "hold":
-		return _hold(int(s.men))
+		return _hold(int(s.men), s.has("first"))
 	return _bring(int(s.of))
 
 
-func _hold(men: int) -> bool:
+func _hold(men: int, seize := false) -> bool:
 	need = men
 	g.goal_of = "men"
 	var n := at_hand()
-	var quiet: bool = g.count("flak") <= int(int(g.data.isle.defences) * 0.25)
+	var quiet: bool = seize or g.count("flak") <= int(int(g.data.isle.defences) * 0.25)
 	hold_t = hold_t + g.step_dt if n >= men and quiet else 0.0
 	if n < men and g.load_now.get("men", 0) == 0 and hang == 0 and queue == 0:
 		_once("st4")
@@ -446,7 +495,15 @@ func _hold(men: int) -> bool:
 		return false
 	g.goal_of = ""
 	need = 0
+	hold_t = 0.0
+	if seize:
+		g.say_feed("THE RUNWAY IS OURS. NOBODY TAKES OFF", Pix.GREEN)
 	return true
+
+
+## Do enough of them stand on their runway? Then no fighter takes off from it (Strike._take_offs).
+func sits_there() -> bool:
+	return guard >= GUARD - 4
 
 
 func _bring(of: int) -> bool:
@@ -537,12 +594,12 @@ func hunts(_f: Foe) -> bool:
 
 
 func tips() -> Array:
-	var jump := "BELOW %d KM/H, THEN %s: TEN JUMP" % [roundi(FAST * 3.6), Main.key("rocket")]
+	var jump := "BELOW %d KM/H, THEN %s: TWENTY JUMP" % [roundi(FAST * 3.6), Main.key("rocket")]
 	if Snd.easy():                                    # (let go of, it goes back to its cruising speed)
-		jump = "HOLD %s: SLOWER.  THEN %s: TEN JUMP" % [Main.key("less"), Main.key("rocket")]
+		jump = "HOLD %s: SLOWER.  THEN %s: 20 JUMP" % [Main.key("less"), Main.key("rocket")]
 	return [["kit_stork_jump", 6.0, jump],
 		["kit_stork_box", 18.0, "%s: MEN OR CRATES" % Main.key("swap")],
-		["kit_stork_storm", 30.0, "FLAK SHOOTS AT THEM: DROP LOW"],
+		["kit_stork_storm", 30.0, "FROM 1500 M UP NO FLAK REACHES YOU"],
 		["bomb", 1e9, jump],
 		["gun", 1e9, "NO GUN. %s: FLARES" % Main.key("roll")], ["missile", 1e9, "NO MISSILES. %s: FLARES" % Main.key("roll")]]
 

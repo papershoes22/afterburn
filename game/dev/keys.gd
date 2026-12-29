@@ -1282,6 +1282,9 @@ func _levers(g: Game) -> void:
 			break
 	lean("up", false)
 	check("very long and very fast: it comes apart, piece by piece or both wings at once (%s, %d gone)" % [g.state, g.wounds.lost()], g.state == "crash" or g.wounds.lost() >= 2)
+	if g.state == "fly":                              # (it flew on without some of its pieces: now without both wings, for what comes next)
+		g.wounds.lose("wing_l")
+		g.wounds.lose("wing_r")
 	await wait(0.8)
 	await shot("wings_off")
 	g.jets = 3

@@ -9,9 +9,10 @@ const LAZY := 0.07                # ... and takes away from how fast it rolls
 const POINTS := 11.0              # so near to where he points somebody has to be (degrees), and so near to him (m)
 const FAR := 6500.0
 const NEAR := 1100.0              # beside him they go for whoever comes nearer than this
+const ON := 4200.0                # one down, they take the next one, as far from him as this
 const DRAW_S := 14.0              # so long they draw missiles away, and so long they need until they can do it again
 const DRAW_AGAIN := 12.0
-const WIDE := 152.0               # their panel
+const WIDE := 164.0               # their panel
 const COLOURS := {"wing": Pix.PAPER, "place": Pix.BLUE, "strike": Pix.GOLD, "draw": Pix.FIRE, "lost": Pix.DIM}
 const WORDS := {"wing": "ON WINGS", "place": "WITH YOU", "strike": "ATTACKING", "draw": "DECOYS", "lost": "LOST"}
 
@@ -168,7 +169,7 @@ func tick(dt: float) -> void:
 	if after_him and (not is_instance_valid(target) or not can(target)):
 		target = null
 		after_him = false
-		if draw_t <= 0.0:
+		if draw_t <= 0.0 and not _goes_on():
 			say("DRONES: DONE, COMING BACK", Pix.BLUE)
 	elif after_him and here() > 0 and team.all(func(w: Wingman) -> bool: return w == null or w.job == "place"):      # (hills all round it: they have tried)
 		_forget_him()
@@ -177,6 +178,28 @@ func tick(dt: float) -> void:
 		_draws(dt)
 	elif not p.wheels and not after_him:
 		_guard(dt, NEAR, 2)
+
+
+## One down: they take the next one by themselves, whoever in the air is nearest to them, as long as he is not too far from their leader. (The button calls them back.)
+func _goes_on() -> bool:
+	var best: Foe = null
+	var least := INF
+	for f in g.foes:
+		if not f.kind in ["air", "path"] or not can(f) or not hurtable(f) or f.position.distance_to(g.player.position) > ON:
+			continue
+		for w in team:
+			if w and w.position.distance_to(f.position) < least:
+				least = w.position.distance_to(f.position)
+				best = f
+	if best == null:
+		return false
+	target = best
+	after_him = true
+	for w in team:
+		if w:
+			w.strike(best)
+	say("DRONES: NEXT ONE, %s" % best.t.title, Pix.GOLD)
+	return true
 
 
 ## Whatever flies at him goes for the nearest of them, as soon as that one is far enough out.
@@ -239,7 +262,7 @@ func draw(c: Control, w: float, _h: float) -> void:
 	var word := ""
 	for i: int in [1, 0]:                             # the left one on the left
 		var s := _state(i)
-		var x := at.x + 46.0 + 22.0 * (1 - i)
+		var x := at.x + 46.0 + 27.0 * (1 - i)
 		_mark(c, Vector2(x, at.y + 4.0), s, COLOURS[s])
 		var left := int(Foe.TYPES.chick.darts) if team[i] == null else team[i].darts
 		for n in int(Foe.TYPES.chick.darts) if s != "lost" else 0:

@@ -92,7 +92,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
   - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `kit_stork.gd` = paratroopers and crates; an
-    island from the air goes through the same orders (`Kit.mission` changes the steps, `report` says what came of it), the order `bring` is new. `look_petrel.tscn`, `look_stork.tscn`, `bot_petrel.gd`, `bot_stork.gd`.
+    island from the air goes through the same orders (`Kit.mission` changes the steps, `report` says what came of it), the order `bring` is new.
+    STORK has to take an island alone: `bot_stork.gd` flies it (`play.sh ... --isle seal+island,blind,0.9 --plane stork --high 1600 --fast 4`, `--wide 350` = a pilot who can't aim); before the men opened their parachutes
+    low and went on from gun to gun by themselves it won two of six. `look_petrel.tscn`, `look_stork.tscn`, `bot_petrel.gd`, `bot_stork.gd`.
   - Slow planes need numbers of their own in `planes.gd`: `firm_at` (how much air the tail needs: without it nothing flies level below about 250 km/h), `sag`, `off_at`, `lands`.
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
@@ -106,7 +108,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   `Wounds.warm_up` drew that shader once at the start of a flight: whatever has a shader of its own and turns up in the middle of a fight needs that).
 - `picker.gd` = THE BOARD, the page where a plane is picked: shelves (`KINDS` in `planes.gd`: a new plane has to stand on one of them), details on X (`how` in `planes.gd` = how to use it, line by line, `{seat}` = the button).
   `album.gd` = its small pictures, taken from the models while the game starts and the screen is still black: nothing to paint. `turntable.gd` = the camera round the plane there. Checks: `--part board`.
-- GOSHAWK's drones have small missiles (`darts`, `mini` in `Foe.TYPES`, `Missile.small`) that load again beside him; their panel says what the button would do now (`kit_goshawk.gd: _would`). After a change: `look_wing.tscn -- --only goshawk --fights`.
+- GOSHAWK's drones have small missiles (`darts`, `mini` in `Foe.TYPES`, `Missile.small`) that load again beside him; their panel says what the button would do now (`kit_goshawk.gd: _would`). One down, they take the next one (`_goes_on`). Measure for its strength: its two drones alone are as good as OWL's four fighters
+  (four enemies at once, nearly all of them down in a minute). After a change: `look_wing.tscn -- --only goshawk --fights`, and `owl` beside it.
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
   `STRIKES` on they are THE WAR (all open from the start), the last one (`FREE`) is free fire. `only` = the planes a sortie can be flown with.

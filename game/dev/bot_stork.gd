@@ -1,6 +1,6 @@
 extends RefCounted
 ## The test pilot in STORK. Taking off, the way there and landing the pilot of all planes does (bot.gd); here: slow and low over whatever has to go or be held, ten men or a
-## crate when the ring lies on it, and round again. --high 300: drops from there.
+## crate when the ring lies on it, and round again. --high 300: drops from there. --wide 300: puts them down so far beside it (somebody who can't aim).
 
 var throttles := false
 var b: RefCounted
@@ -65,6 +65,8 @@ func play(game: Game, dt: float) -> bool:
 	var job := _job()
 	if job.is_empty():
 		return false
+	if b.o.has("wide"):
+		job[0] += Vector3.FORWARD.rotated(Vector3.UP, sticks * 2.4) * float(b.o.wide)
 	if int(g.load_now[job[2]]) <= 0:
 		if k.hang == 0 and k.queue == 0:
 			if g.goal_of == "men" and k.at_hand() >= k.need or g.goal_of == "crates":

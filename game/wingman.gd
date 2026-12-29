@@ -14,7 +14,7 @@ const HITS := 0.45                # so many of its missiles get there
 const AIM_S := 5.0                # so long it takes until a missile has found its target
 const MINI_S := 3.0               # small ones find theirs sooner ...
 const MINI_HITS := 0.50           # ... and more of them get there
-const AGAIN_S := 11.0             # so long beside him until one more is ready
+const AGAIN_S := 7.0              # so long beside him until one more is ready; while it fights twice as long
 const DROP_H := 430.0             # ... let go from this high above the target
 const OUT := Vector3(340, 45, -430)      # drawing their missiles away: so far out to the side and ahead, where he can see them do it
 
@@ -88,8 +88,8 @@ func think(g: Game, dt: float) -> void:
 	rocket_t -= dt
 	flare_t -= dt
 	eye_t -= dt
-	if t.has("mini") and darts < int(t.darts):       # (while it fights nothing gets loaded)
-		again_t += dt if job == "place" else 0.0
+	if t.has("mini") and darts < int(t.darts):
+		again_t += dt if job == "place" else dt * 0.5
 		if again_t >= AGAIN_S:
 			again_t = 0.0
 			darts += 1

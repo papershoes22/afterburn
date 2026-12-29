@@ -453,7 +453,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 430 km/h: take somebody along. |
 | **Swallow** | The acrobat: throws its nose round and shoots at whoever is behind it. |
 | **Petrel** | A ship that flies: it rides on the air a few meters above the water, below every radar. Six missiles, and each sinks a destroyer. It turns like a ferry, and land is a wall. |
-| **Stork** | The transport: 60 paratroopers or eight crates, and it stops on any short runway. It takes an island without a ship, once the flak is silent. No gun. |
+| **Stork** | The transport: 100 paratroopers and eight crates, and it stops on any short runway. It takes an island all by itself, without a ship. No gun. |
 | **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges, and five gunners. In a storm it needs a runway. |
 | **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
 | **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
@@ -498,8 +498,8 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   costs more than half its speed, and below about 400 km/h it won't do it.
 - **Magpie, the jammer.** Tap: on, and off again. Launchers near you go blind, guns aim badly, and every fighter knows where you are. Hold: the nearest missile that is coming for you turns round and
   flies to whoever fired it. The bar shows how long you can go on. Its own four missiles find any radar that is switched on, so don't jam the one you want to hit.
-- **Goshawk, the drones.** Point at an enemy, or pick one (X). Whoever the drones would go for wears the button. Tap: both attack it, with guns and two small missiles each. Tap again: they come back,
-  load new missiles and guard you. Hold: they fly out to the sides and draw missiles away for 14 seconds. The panel at the top right says what they are doing, how many missiles they have, and what the
+- **Goshawk, the drones.** Point at an enemy, or pick one (X). Whoever the drones would go for wears the button. Tap: both attack it, with guns and three small missiles each, and then the next
+  enemy near you, until you tap again: they come back, load new missiles and guard you. Hold: they fly out to the sides and draw missiles away for 14 seconds. The panel at the top right says what they are doing, how many missiles they have, and what the
   button would do now. They can't hurt thick concrete and heavy tanks. Lost ones are back after a landing.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.
@@ -516,9 +516,10 @@ will be. Bring the line on to the ring, and when it turns red, press again. Hold
 the word LAND AHEAD comes in time to turn. Its sights lock on to ships far to the side. To come home, lie still in the ring near our runway: there it is repaired and reloaded, and a tug turns it round. New
 missiles are only there. The hangar says where it can't be flown.
 
-**Paratroopers and crates (Stork).** Fly slower than 320 km/h (Simple: hold the brake) and higher than 110 meters, and press the bomb button: ten men jump, or one crate. T changes between the two. The ring shows
-where they come down; the lower you drop them, the more get past the guns. **An island from the air:** order an attack and fly it with Stork. First a group beside each gun, then the rest over the runway.
-When enough of them stand there the island is ours, without a ship. And an island of ours that no ship reaches can be given crates: **Bring them crates**.
+**Paratroopers and crates (Stork).** Fly slower than 320 km/h (Simple: hold the brake) and higher than 110 meters, and press the bomb button: twenty men jump, or one crate. T changes between the two. The ring shows
+where they come down. They open their parachutes low, so let them jump from as high as you like: from 1,500 meters up no flak reaches you. **An island from the air:** order any attack and fly it with Stork.
+Put them down near a gun or on the runway. They go on to the next gun by themselves, and while they sit on the runway no fighter takes off from it. When the guns are silent and enough of them stand at the
+runway, the island is ours, without a ship. And an island of ours that no ship reaches can be given crates: **Bring them crates**.
 
 **Landing on water (Puffin).** Wheels up, flaps down, slower than 260 km/h, and let it sink slowly. Stand still, and it is repaired and reloaded. To start: full throttle, and pull. When one of ours is shot
 down over the sea, there is orange smoke: stand beside it for a moment, and he climbs in.

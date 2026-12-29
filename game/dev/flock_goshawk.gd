@@ -131,21 +131,19 @@ func _missiles() -> void:
 	await k.tap("seat")
 	await k.wait(0.3)
 	k.check("they are off, and it says how to call them back", kit.after_him and kit._would()[0] == "%s: BACK TO ME" % Main.key("seat"))
-	var fired := 0
-	var seen := 0
+	var fired := {}                                   # (counted one by one: they load new ones meanwhile)
 	for i in 160:
 		await k.wait(0.1)
 		for r: Missile in g.rockets:
 			if r.by == "chick":
-				if seen == 0:
+				if fired.is_empty():
+					fired[r.get_instance_id()] = true
 					await k.shot("goshawk_missile")
-				seen += 1
-		fired = 0
-		for w: Wingman in kit.team:
-			fired += 2 - w.darts if w else 0
-		if fired >= 2 or not is_instance_valid(who):
+					break
+				fired[r.get_instance_id()] = true
+		if fired.size() >= 2 or not is_instance_valid(who):
 			break
-	k.check("they fire small missiles (%d gone)" % fired, fired >= 2 and seen > 0)
+	k.check("they fire small missiles (%d so far)" % fired.size(), fired.size() >= 2)
 	if is_instance_valid(who):
 		g.drop(who)
 	await k.wait(0.6)
@@ -157,6 +155,23 @@ func _missiles() -> void:
 	for w: Wingman in kit.team:
 		now += w.darts if w else 0
 	k.check("beside him they get new ones (%d, then %d)" % [left, now], now > left)
+	var one: Foe = g.spawn("viper", g.player.position + g.player.ahead() * 1500.0, g.player.ahead())
+	var two: Foe = g.spawn("viper", g.player.position + g.player.ahead() * 2200.0 + g.player.att.x * 500.0, g.player.ahead())
+	await k.wait(0.3)
+	g.choice.take(one)
+	await k.tap("seat")
+	await k.wait(0.2)
+	k.check("two of them: off to the one he has picked", kit.target == one)
+	one.hp = 0.1
+	g.harm(one, 5.0, one.position)
+	await k.wait(0.4)
+	k.check("that one down, they take the next one by themselves", kit.after_him and kit.target == two)
+	await k.shot("goshawk_next")
+	await k.tap("seat")
+	await k.wait(0.2)
+	k.check("and the button calls them back", not kit.after_him)
+	if is_instance_valid(two):
+		g.drop(two)
 
 
 func _hold() -> void:

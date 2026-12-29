@@ -281,7 +281,7 @@ func _follow_the_missile(g: Game, q: Post) -> void:
 			await tap("seat")
 	var plane := g.spawn("bomber", q.gun.position + q.dir() * 1500.0 + Vector3.UP * 160.0, Vector3.RIGHT)
 	plane.goal = plane.position + Vector3.RIGHT * 9000.0
-	for i in 60:
+	for i in 140:
 		if g.mark == plane and g.lock >= 1.0:
 			break
 		var to := plane.position - g.player.position

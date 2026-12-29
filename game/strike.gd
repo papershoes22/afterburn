@@ -737,6 +737,8 @@ func _take_offs(dt: float) -> void:
 		launch = {}
 		g.say_feed("THE RUNWAY IS CUT", Pix.GREEN)
 		return
+	if g.kit.sits_there():                            # (our men stand on it)
+		launch.t = maxf(launch.t, 6.0)
 	if launch.t > 0.0:
 		return
 	launch.t = float(launch.every)

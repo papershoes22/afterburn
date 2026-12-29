@@ -102,6 +102,13 @@ func _rocket() -> void:
 	await shot("space_results")
 
 
+func war_of(id: String) -> int:
+	var n := 0
+	while Sorties.LIST[n].id != id:
+		n += 1
+	return n
+
+
 ## The page where a plane is picked (picker.gd): --part board.
 func _board() -> void:
 	var s := m.screens
@@ -159,13 +166,18 @@ func _board() -> void:
 			if "  " in l[1] or l[1].strip_edges() == "" or "%" in l[1]:
 				bad_ones.append(q.id)
 	var over := []
-	for i in s.fleet.size():
-		s.sel = i
-		s.picker.how = true
+	for mission: int in [0, 5, war_of("harbor"), war_of("streets"), Sorties.FREE, -1]:      # (what stands in the way or for it takes lines, too)
+		s.show_hangar(mission)
 		await m.get_tree().process_frame
-		await m.get_tree().process_frame
-		if s.picker.low > s.size.y - 14.0:
-			over.append("%s %d" % [s.fleet[i].id, int(s.picker.low - s.size.y + 14.0)])
+		for i in s.fleet.size():
+			for side in 2:
+				s.sel = i
+				s.picker.how = side == 1
+				await m.get_tree().process_frame
+				await m.get_tree().process_frame
+				if s.picker.low > s.size.y - 14.0 or s.picker.low < s.size.y - 160.0:
+					over.append("%s %d" % [s.fleet[i].id, int(s.picker.low - s.size.y + 14.0)])
+	s.picker.how = true
 	s.sel = 0
 	check("nobody's words run into the last line (%s)" % ", ".join(over), over.is_empty() or s.size.x < 400.0)      # (without a picture the page has no size)
 	check("every plane has its details in words (%s)" % ", ".join(bad_ones), bad_ones.is_empty())
@@ -254,14 +266,14 @@ func _turning() -> void:
 ## A look at the details of some of them: --part details (pictures).
 func _details() -> void:
 	var s := m.screens
-	s.show_hangar(-1)
+	s.show_hangar(war_of("harbor"))
 	await wait(0.6)
-	for id: String in ["cormorant", "kite", "swallow", "petrel", "stork", "puffin", "magpie", "owl"]:
+	for id: String in ["vulture8", "goshawk", "raven", "ac130", "cobra", "condor", "stork", "pelican"]:
 		for i in s.fleet.size():
 			if s.fleet[i].id == id:
 				s.sel = i
 		m.game.show_plane(id)
-		s.picker.how = true
+		s.picker.how = false
 		await wait(0.7)
 		await shot("details_%s" % id)
 	var which := 0
