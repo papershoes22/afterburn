@@ -1,7 +1,8 @@
 extends Kit
 ## ROC, the flying carrier: an airship with guns all round, and in its claws WREN, a small fighter. The trick button, tapped: he drops out in the fighter, and the ship's crew flies on by
 ## itself (slowly after him) and shoots for itself. Tapped again near her: they talk him back into the claw; by hand he can do that, too. Then the little one is mended and loaded again.
-## Held: the next of her five guns.
+## Held: the next of her seven guns. Two of them hang under her belly: a pair of light ones behind the claws, and below the cabin the heavy one (105 mm, seats.gd: shell_to), for whatever stands on
+## the ground, thick walls too. Her captain's trigger is a broadside: every gun that can turn there, at his target (crew.gd: eager).
 ## Nothing of the ship goes through craft.gd: `flies` moves her by a model of its own (_float): she hangs in the air, turns like a ship, climbs like a lift. While he is out she is not
 ## `game.player`: that is WREN (Stage.change_over), an ordinary plane. The ship is `big` then, a Craft that this file moves, and `stand_in`, a Foe of our side that can be shot at.
 ## She never lands. At home she lies still over the runway (berth), and is mended there. Whoever loses a WREN is fished out and is back aboard, as long as she is there: three of them.
@@ -9,21 +10,24 @@ extends Kit
 const TOP := 92.0                 # m/s
 const GAINS := 3.4                # ... and so many more of them in a second
 const TURNS := 10.5               # degrees in a second
-const CLIMBS := 15.0              # m/s
+const CLIMBS := 18.0              # m/s
 const LEAST := 75.0               # so high over everything ahead her crew keeps her, whatever he does (m)
 const CEILING := 7000.0
 const BERTH := 135.0              # so high over the runway she lies at home
 const NEAR := 420.0
 const CLAW := Vector3(0, -10.55, 6.8)
 const YOUNG := 3
-const AGAIN_S := 9.0              # a WREN that has come back needs this long
+const AGAIN_S := 6.0              # a WREN that has come back needs this long
 const DROP_S := 2.3
 const REACH := 2600.0             # from here they can talk him in
 const HOOKS := 17.0               # by hand: so near the claw ...
 const SOFTLY := 48.0              # ... and no faster than this past it (m/s)
-const GUNS := 720.0               # her crews, while he is out: so far they shoot,
-const EACH := 0.13                # and so often
-const HURTS := 1.5                # what a bullet of theirs does to her
+const GUNS := 900.0               # her crews, while he is out: so far they shoot,
+const EACH := 0.08                # so often,
+const HEAVY := 2                  # and the heavy one below her: which of Seats.GUNS,
+const HEAVY_FAR := 1600.0
+const HEAVY_S := 9.0              # and seconds between two of its shells
+const HURTS := 1.1                # what a bullet of theirs does to her
 const FOLLOWS := 1300.0
 
 var act := ""                     # "" = he is aboard, "drop", "out", "hook"
@@ -47,6 +51,7 @@ var fast := Vector3.ZERO
 var long := 5.0
 var out_t := 0.0
 var gun_t := 0.0
+var heavy_t := 0.0
 var stir_t := 0.0
 var wants_y := 900.0
 var jets_were := 3
@@ -57,15 +62,9 @@ var trips := 0
 
 # ---------------------------------------------------------------- what the game asks
 
-## Where walls or a runway have to go it is no use: the little one has a gun and two missiles. And nobody hides an airship.
+## Nobody hides an airship.
 static func no_use(about: Dictionary) -> String:
-	if about.has("low"):
-		return "NOBODY HIDES AN AIRSHIP"
-	for s: Dictionary in about.get("steps", []):
-		var what := String(s.get("half", s.get("of", "") if s.has("clear") else ""))
-		if what == "runway" or what in Foe.BUILDINGS:
-			return "IT CARRIES NO BOMBS"
-	return ""
+	return "NOBODY HIDES AN AIRSHIP" if about.has("low") else ""
 
 
 func aboard() -> bool:
@@ -131,14 +130,22 @@ func stick(s: Vector2) -> Vector2:
 func trigger(_dt: float) -> bool:
 	if not aboard():
 		return false
-	if g.gun_t <= 0.0:
-		g.gun_t = 3.0
-		g.say_feed("%s: DROP OUT IN THE FIGHTER.  HOLD IT: HER GUNS" % Main.key("seat"), Pix.GOLD)
+	g.crew.fire()
+	g.used["kit_roc_broadside"] = true
 	return true
 
 
 func release() -> bool:
-	return trigger(0.0)
+	if not aboard():
+		return false
+	if g.gun_t <= 0.0:
+		g.gun_t = 3.0
+		g.say_feed("NO MISSILES.  %s: DROP OUT IN THE FIGHTER" % Main.key("seat"), Pix.GOLD)
+	return true
+
+
+func cuts_runways() -> bool:
+	return aboard()
 
 
 ## A crash of the little one is none: they fish him out (_fished_out), as long as she is there.
@@ -635,13 +642,28 @@ func _under_fire(dt: float) -> void:
 			g.harm(stand_in, s.dmg * HURTS, hit, false)
 
 
-## Her five guns, as well as their crews can.
+## Her guns, as well as their crews can.
 func _shoots(dt: float) -> void:
+	heavy_t -= dt
+	if heavy_t <= 0.0:
+		heavy_t = 0.5
+		var best: Foe = null
+		var least := HEAVY_FAR
+		for f in g.foes:
+			if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and f.position.y < at.y - 40.0 and (not f.t.has("flat") or f.meant(g.goal_of)):
+				var d := f.position.distance_to(at)
+				if d < HEAVY_FAR and d * (0.4 if f == g.choice.who or f.meant(g.goal_of) else 1.0) < least:
+					least = d * (0.4 if f == g.choice.who or f.meant(g.goal_of) else 1.0)
+					best = f
+		if best:
+			heavy_t = HEAVY_S
+			var gun := at + _basis() * Vector3(0, -11.2, -9.0) * float(Planes.find("roc").size)
+			g.seats.shell_to(gun + (best.position - gun).normalized() * 6.0, Choice.middle(best) + best.vel * (best.position.distance_to(gun) / float(Seats.GUNS[HEAVY].fast)), HEAVY, true, _her_speed(), 0.004)
 	gun_t -= dt
 	if gun_t > 0.0:
 		return
 	gun_t = EACH
-	var near := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and not f.shut and f.kind in ["air", "path", "drone", "sea"] and f.position.distance_to(at) < GUNS)
+	var near := g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and not f.shut and f.position.distance_to(at) < GUNS and (f.kind in ["air", "path", "drone", "sea", "bot"] or f.kind == "site" and float(f.t.get("armor", 1.0)) >= 0.5 and not f.type in Foe.BUILDINGS))
 	if near.is_empty():
 		return
 	for i in mini(near.size(), 2):
@@ -650,9 +672,9 @@ func _shoots(dt: float) -> void:
 		var lead := f.position + (f.vel - stand_in.vel) * (f.position.distance_to(muzzle) / Stage.GUN_FAST) - muzzle
 		var s := Shot.new()
 		s.pos = muzzle
-		s.vel = (lead.normalized() + Fx.anywhere() * 0.016).normalized() * Stage.GUN_FAST + stand_in.vel
+		s.vel = (lead.normalized() + Fx.anywhere() * 0.014).normalized() * Stage.GUN_FAST + stand_in.vel
 		s.life = GUNS / Stage.GUN_FAST
-		s.dmg = 1.4
+		s.dmg = 1.1
 		s.fat = 0.5
 		s.col = Color(1.0, 0.80, 0.42)
 		s.counts = false
@@ -764,8 +786,9 @@ func tips() -> Array:
 		return [["kit_roc_home", 6.0, "%s: BACK TO ROC, AND MENDED" % Main.key("seat")]]
 	return [
 		["kit_roc_drop", 4.0, "%s: DROP OUT IN THE FIGHTER" % Main.key("seat")],
-		["kit_roc_guns", 22.0, "HOLD %s: HER FIVE GUNS" % Main.key("seat")],
-		["missile", 1e9, "NO MISSILES. %s: DROP OUT" % Main.key("seat")], ["bomb", 1e9, "NO BOMBS"], ["gun", 1e9, "%s: DROP OUT IN THE FIGHTER" % Main.key("seat")],
+		["kit_roc_broadside", 13.0, "HOLD %s: ALL HER GUNS AT YOUR TARGET.  %s: PICK ONE" % [Main.key("fire"), Main.key("next")]],
+		["kit_roc_guns", 26.0, "HOLD %s: MAN HER GUNS.  TWO LOOK DOWN" % Main.key("seat")],
+		["missile", 1e9, "NO MISSILES. %s: DROP OUT" % Main.key("seat")], ["bomb", 1e9, "HER HEAVY GUN BREAKS WALLS: HOLD %s" % Main.key("fire")], ["gun", 1e9, "HOLD %s: ALL HER GUNS" % Main.key("fire")],
 	]
 
 

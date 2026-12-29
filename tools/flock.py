@@ -204,12 +204,13 @@ def puffin():
     raft()
 
 
-def gun_dome(p, at, r, mid, nr, col):
-    """A gunner's glass dome, and in it two barrels that turn with him: mid = which way they look at rest (0 = ahead, counted to the left), nr = his number (craft.gd: aims)."""
+def gun_dome(p, at, r, mid, nr, col, under=False, big=False):
+    """A gunner's glass dome, and in it two barrels that turn with him: mid = which way they look at rest (0 = ahead, counted to the left), nr = his number (craft.gd: aims).
+    under: it hangs below a belly. big: a steel one with one thick gun."""
     x, y, z = at
     n, m = 12, 4
-    lies = abs(math.sin(mid)) > .5 or mid > 3                                                           # (at its sides and its tail the dome lies on its side)
-    way = Vector((-math.sin(mid), math.cos(mid), 0)) if lies else Vector((0, 0, 1))
+    lies = not under and (abs(math.sin(mid)) > .5 or mid > 3)                                                           # (at its sides and its tail the dome lies on its side)
+    way = Vector((-math.sin(mid), math.cos(mid), 0)) if lies else Vector((0, 0, -1 if under else 1))
     u = way.orthogonal().normalized()
     v = way.cross(u)
     c = Vector(at)
@@ -219,17 +220,24 @@ def gun_dome(p, at, r, mid, nr, col):
         for k in range(n):
             four = [ring(k, a), ring(k + 1, a), ring(k + 1, b), ring(k, b)]
             rib = k % 3 == 0 and j < m - 1
-            p.solid([tuple(q) for q in (four if j < m - 1 else four[:3])], [[0, 1, 2, 3] if j < m - 1 else [0, 1, 2]], col if rib else GLASS, .75 if rib else .5)
+            p.solid([tuple(q) for q in (four if j < m - 1 else four[:3])], [[0, 1, 2, 3] if j < m - 1 else [0, 1, 2]], col if rib or big else GLASS, .75 if rib or big else .5)
     for k in range(n):                                  # its rim
         bar(p, tuple(ring(k, 0) * 1.0), tuple(ring(k + 1, 0)), .035, col)
     ahead = Vector((-math.sin(mid), math.cos(mid), 0))
     side = Vector((math.cos(mid), math.sin(mid), 0))
-    lift = Vector((0, 0, r * .35 if not lies else 0))
+    lift = Vector((0, 0, r * (-.35 if under else .35) if not lies else 0))
     with p.moving('mount', ((x, y, z), (x, y, z + 1)), way=nr):
+        if big:
+            a = c + lift
+            bar(p, tuple(a), tuple(a + ahead * (r + 1.3)), r * .27, STEEL)
+            bar(p, tuple(a + ahead * (r + 1.1)), tuple(a + ahead * (r + 4.6)), r * .15, SMOKE)
+            bar(p, tuple(a + ahead * (r + 4.4)), tuple(a + ahead * (r + 5.4)), r * .23, STEEL)
+            return
         for s in (-1, 1):
             a = c + lift + side * s * r * .30
-            bar(p, tuple(a + ahead * r * .2), tuple(a + ahead * (r + .55)), .045, SMOKE)
-            bar(p, tuple(a + ahead * (r + .50)), tuple(a + ahead * (r + .95)), .026, STEEL)
+            thick = max(r / .95, 1) ** 1.6 if under else 1
+            bar(p, tuple(a + ahead * r * .2), tuple(a + ahead * (r + .55 * thick)), .045 * thick, SMOKE)
+            bar(p, tuple(a + ahead * (r + .50 * thick)), tuple(a + ahead * (r + .95 * thick)), .026 * thick, STEEL)
 
 
 def drum(p, x, y, z):
@@ -302,9 +310,15 @@ def petrel():
     fin_rudder(p, [(0, -18.4, 1.7, .78), (0, -18.6, 6.6, .56), (0, -20.2, 6.6, .10), (0, -20.4, 1.9, .14)], IRONB)
     p.pair([(.0, -14.6, 7.95, .66), (9.4, -19.6, 8.60, .26), (9.4, -21.6, 8.60, .22), (.0, -19.0, 7.95, .56)], FOG)
     p.hinged('elev', [([(.4, -18.9, 7.97, .50), (9.2, -21.4, 8.58, .20), (9.2, -22.5, 8.56, .05), (.4, -20.6, 7.95, .10)], IRONB)])
-    p.post(0, -8.6, 1.5, 2.35, .52, .44, IRONB, .75, 12)                                                 # a gun turret, and what looks round for it
-    for x in (-.14, .14):
-        bar(p, (x, -9.0, 2.12), (x, -11.0, 2.45), .06, SMOKE)
+    p.post(0, 17.25, .75, 1.22, .56, .50, IRONB, .75, 12)                                                # two gun turrets (kit_petrel.gd), and what looks round for them
+    gun_dome(p, (0, 17.25, 1.20), .50, 0, 1, IRONB)
+    p.post(0, -9.4, 1.2, 2.30, .74, .64, IRONB, .75, 12)
+    gun_dome(p, (0, -9.4, 2.28), .64, 0, 2, IRONB)
+    for s in (-1, 1):                                                                                    # small missiles for planes, two on each side
+        p.solid([(s * 2.55 + sx * .62, yy, zz) for sx in (-1, 1) for yy, zz in ((1.6, .55), (-1.3, .55), (-1.3, 1.46), (1.6, 1.98))], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [0, 3, 7, 4], [1, 2, 6, 5]], IRONB, .75)
+        for x in (-.32, .32):
+            swung(p, lambda q, x=x: q.loft([(1.75, .25, .25, .25, x, 0), (1.70, .28, .28, .28, x, 0), (-1.45, .28, .28, .28, x, 0), (-1.5, .20, .20, .20, x, 0)], PALE, .75, 10, cols=[ORANGE, PALE, IRONB]), Matrix.Translation((s * 2.55, .1, 1.93)) @ Matrix.Rotation(math.radians(10), 4, 'X'))
+            swung(p, lambda q, x=x: q.loft([(2.05, .03, .03, .03, x, 0), (1.72, .16, .16, .16, x, 0)], WHITE, .75, 8), Matrix.Translation((s * 2.55, .1, 1.93)) @ Matrix.Rotation(math.radians(10), 4, 'X'))
     p.post(0, 9.9, 1.6, 3.6, .16, .10, STEEL, .75, 8)
     p.box(0, 9.9, 3.75, 1.5, .22, .30, PALE)
     lamps(p, 11.1, 2.0, 1.0)
@@ -1004,12 +1018,16 @@ def roc():
     p.post(0, -6.8, -9.4, -8.6, .16, .16, STEEL, .75, 8)
     with p.moving('young', ((-1, -6.8, -10.55), (1, -6.8, -10.55))):
         wren(p, (0, -6.8, -10.55))
-    # ---- five gunners, in the order of its seats
+    # ---- seven gunners, in the order of its seats
     gun_dome(p, (0, 16.2, 6.62), .95, 0, 1, DARK)
     gun_dome(p, (0, -8.6, 7.02), .95, 0, 2, DARK)
     for s in (-1, 1):
         gun_dome(p, (s * 6.72, -11.2, -.6), .95, -s * math.pi / 2, 3 if s < 0 else 4, DARK)
     gun_dome(p, (0, -31.0, .5), .60, math.pi, 5, DARK)
+    p.post(0, 9.0, -10.1, -9.0, 1.95, 2.15, GOLD, .75, 18)                                               # two under her: the heavy one below the cabin, a pair of light ones behind the claws
+    gun_dome(p, (0, 9.0, -10.05), 1.80, 0, 6, IVORY, True, True)
+    p.post(0, -16.0, -6.9, -5.2, 1.60, 2.10, GOLD, .75, 18)
+    gun_dome(p, (0, -16.0, -6.85), 1.50, math.pi, 7, DARK, True)
     lamps(p, 22.4, -.8, 3.95)
 
 

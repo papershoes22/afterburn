@@ -28,7 +28,7 @@ func run(test: RefCounted) -> void:
 func _hangar() -> void:
 	var petrel := Planes.find("petrel")
 	var no := func(id: String) -> String: return Planes.why_not(petrel, Sorties.LIST.filter(func(s: Dictionary) -> bool: return s.id == id)[0])
-	k.check("the hangar: not against planes, not over land, but at ships and whatever stands near the shore", no.call("patrol") != "" and no.call("dam") != "" and no.call("gunboats") == "" and no.call("fleet") == "" and no.call("harbor") == "" and Planes.why_not(petrel, {}) != "")
+	k.check("the hangar: planes, ships, bases, a runway: everything but the city, COLOSSUS, the canyon and the dam", ["patrol", "bombers", "gunboats", "fleet", "harbor", "runway", "supply"].all(func(id: String) -> bool: return no.call(id) == "") and no.call("canyon") != "" and no.call("streets") != "" and no.call("dam") != "" and Planes.why_not(petrel, {}) == "")
 	k.check("and it says nothing of the kind about other planes", Planes.why_not(Planes.find("merlin"), Sorties.LIST[1]) == "" and Planes.why_not(Planes.find("cobra"), Sorties.LIST[1]) == "")
 	var w := Isles.fresh(1, 5)
 	w.d.raid = 0
@@ -36,7 +36,7 @@ func _hangar() -> void:
 	k.check("the island war: ships that want to land, yes", Planes.why_not(petrel, Orders.data) == "")
 	var at: int = w.beside(0)[0]
 	Orders.give(w, {"at": at, "plan": "cut"})
-	k.check("a runway, no: %s" % Planes.why_not(petrel, Orders.data), Planes.why_not(petrel, Orders.data) != "")
+	k.check("and a runway, too", Planes.why_not(petrel, Orders.data) == "")
 
 
 ## In the air over open water, nobody about, the way a sortie in the air begins.
@@ -65,7 +65,8 @@ func _put(v: float, at := Vector3.INF, up := true) -> void:
 	it.path = 0.0
 	it.rise = 0.0
 	it.spin = 0.0
-	it.hop = 1.0
+	it.lift = 0.0
+	it.lifts = false
 	it.leak = 0.0
 	it.at.y = it.KEEL + (it._rides() if up else -it.DRAFT)
 	p.position = it.at
@@ -86,7 +87,7 @@ func _steers() -> void:
 		await k.wait(3.0)
 		k.lean("right", false)
 		var turned := rad_to_deg(wrapf(yaw - it.yaw, -PI, PI))
-		k.check("... right is right: %.0f deg in 3 s, leaning %.0f" % [turned, rad_to_deg(it.lean)], turned > 8.0 and turned < 30.0 and it.lean > 0.05)
+		k.check("... right is right: %.0f deg in 3 s, leaning %.0f" % [turned, rad_to_deg(it.lean)], turned > (25.0 if how != 3 else 8.0) and turned < 70.0 and it.lean > 0.05)      # (AIM: the circle holds against it)
 		if how == 3:
 			g.aim.reset()
 			await k.sight("left", 0.6)
@@ -108,11 +109,18 @@ func _steers() -> void:
 			await k.wait(2.8)
 			k.lean("up", false)
 		var top: float = it.clear
-		k.check("... up: a hop, from %.0f m to %.0f" % [was, top], top > was + 6.0 and top < 36.0)
-		if how == 3:
+		k.check("... up: off the water, from %.0f m to %.0f" % [was, top], top > was + 15.0 and top < 140.0)
+		if how == 3:                                  # (by the circle: back to the horizon)
 			g.aim.reset()
-		await k.wait(7.0)
-		k.check("... and it sinks back by itself (%.0f m)" % it.clear, it.clear < 15.0 and it.up and g.state == "fly")
+			g.aim.pitch = 0.0
+		it.at.x = sea.x
+		it.at.z = sea.z
+		p.position = it.at
+		for i in 200:
+			await k.wait(0.1)
+			if it.clear < 13.0:
+				break
+		k.check("... and it sinks back by itself (%.0f m)" % it.clear, it.clear < 13.0 and it.up and g.state == "fly")
 	await k.shot("petrel_rides")
 
 
@@ -172,18 +180,101 @@ func _shoots() -> void:
 	k.check("meanwhile PETREL has kept low by itself (%.1f m)" % it.clear, it.clear < 14.0 and it.up)
 	k.put("look", false)
 	await k.wait(0.4)
-	var n := g.fired                                   # (his own rounds: others may be shooting)
+	_put(125.0)
+	g.shots.clear()
 	k.put("fire", true)
-	await k.wait(0.4)
+	await k.wait(0.5)
 	k.put("fire", false)
-	k.check("the trigger: it has no gun", g.fired == n)
-	for i in 5:
-		await k.wait(1.2)
-		await k.tap("rocket")
-	k.check("five more without a target (%.0f left)" % g.rack, g.rack < 0.5)
+	k.check("the trigger: its turrets shoot (%d rounds)" % g.shots.size(), g.shots.any(func(q: Shot) -> bool: return q.mine))
+	await k.wait(1.0)
+	var had := g.rack
+	await k.tap("rocket")
+	k.check("nobody there: no missile is wasted (%.0f)" % g.rack, absf(g.rack - had) < 0.2)
+	# somebody he has picked, far off its nose and far out of a lock's reach, and somebody else right ahead
+	_put(125.0)
+	var there: Foe = g.spawn("destroyer", it.at + Vector3(2600, 0, 600), Vector3.RIGHT)
+	var other: Foe = g.spawn("gunboat", it.at + Vector3(0, 0, -1900), Vector3.RIGHT)
+	there.position.y = 0.0
+	other.position.y = 0.0
+	g.choice.take(there)
+	await k.tap("rocket")
+	k.check("picked, right beside it: the missile is for him", absf(g.rack - had + 1.0) < 0.2 and g.strike.dart is Missile and (g.strike.dart as Missile).target == there)
+	for i in 160:
+		await k.wait(0.1)
+		if not is_instance_valid(there) or there.hp <= 0.0:
+			break
+	k.check("and finds him, not the one ahead", (not is_instance_valid(there) or there.hp <= 0.0) and is_instance_valid(other) and other.hp > 0.0)
+	# a plane: the same button, a small one
+	k.alone = false
+	_put(125.0)
+	var jet: Foe = g.spawn("viper", it.at + Vector3(400, 500, -1500), Vector3.RIGHT)
+	g.choice.take(jet)
+	had = g.rack
 	await k.wait(1.4)
 	await k.tap("rocket")
-	k.check("then there are none, and none grow back", g.rack < 0.5 and g.kit.needs())
+	k.check("a plane gets a small one (%.0f big ones left, %.1f small)" % [g.rack, it.darts], absf(g.rack - had) < 0.2 and it.darts < 1.5)
+	await k.shot("petrel_small")
+	for i in 70:
+		await k.wait(0.1)
+		if not is_instance_valid(jet) or jet.hp <= 0.0:
+			break
+	k.check("and it hits", not is_instance_valid(jet) or jet.hp < jet.full)
+	if is_instance_valid(jet):
+		g.drop(jet)
+	k.alone = true
+	for i in 7:
+		var last: Foe = g.spawn("cruiser", it.at + Vector3(500, 0, -2500), Vector3.RIGHT) if not is_instance_valid(there) or there.hp <= 0.0 else there
+		last.position.y = 0.0
+		last.hp = 9000.0
+		there = last
+		g.choice.take(last)
+		await k.wait(1.3)
+		await k.tap("rocket")
+	k.check("six in all, then the crew has to load (%.2f)" % g.rack, g.rack < 1.0 and g.kit.needs())
+	had = g.rack
+	await k.wait(2.0)
+	k.check("... and does: %.3f more in 2 s" % (g.rack - had), g.rack - had > 0.03)
+	g.drop(there)
+	await _over_land()
+
+
+## Straight at an island, nobody at the stick: up, over it, and down again behind it.
+func _over_land() -> void:
+	for q: Array in World.sites.sea:
+		for i in 12:
+			var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0)
+			var c := Vector3(q[0], 0, q[1])
+			var on: float = it._open(c, d, 3000.0)
+			if on < 900.0 or on >= 3000.0:
+				continue
+			var top := 0.0
+			var wide := 0.0
+			for n in 60:
+				var y := World.solid_y(c.x + d.x * (on + n * 40.0), c.z + d.z * (on + n * 40.0))
+				top = maxf(top, y)
+				wide = n * 40.0 if y > 0.5 else wide
+			if top < 60.0 or top > 220.0 or wide > 1500.0 or it._open(c + d * (on + wide + 120.0), d, 1500.0) < 1500.0:
+				continue
+			_put(125.0, c + d * (on - 800.0))
+			it.yaw = atan2(-d.x, -d.z)
+			it.path = it.yaw
+			it._show(0.0, Vector2.ZERO)
+			g.aim.reset()
+			g.a_lag = p.frame
+			g.b_lag = p.frame
+			var most := 0.0
+			var shot := false
+			for n in 260:
+				await k.wait(0.1)
+				most = maxf(most, it.at.y)
+				if not shot and it.lifts and it.at.y > 50.0:
+					shot = true
+					await k.shot("petrel_over")
+				if most > 40.0 and it.clear < 13.0 and World.land(it.at.x, it.at.z) < 0.0:
+					break
+			k.check("straight at an island %.0f m high, nobody at the stick: over it (%.0f m), and down again behind it (%.0f m, hull %d)" % [top, most, it.clear, int(g.hull)], g.state == "fly" and most > top * 0.8 and it.clear < 13.0 and g.hull > 850.0)
+			return
+	k.check("an island to fly over", false)
 
 
 func _buttons() -> void:
@@ -192,8 +283,19 @@ func _buttons() -> void:
 	k.check("no wheels", not p.gear_out and p.gear == 0.0)
 	await k.tap("flap_down")
 	k.check("no flaps to move", p.notch == 0)
-	await k.tap("seat")
-	k.check("no other seat", g.seats.at == "pilot" and it.up)
+	var seats := []
+	for i in 3:
+		await k.tap("seat")
+		await k.wait(0.4)
+		seats.append(g.seats.at)
+		if i == 0:
+			g.shots.clear()
+			k.put("fire", true)
+			await k.wait(0.4)
+			k.put("fire", false)
+			k.check("he sits at the turret on its bow, and it shoots", g.seats.at == "bow" and g.shots.any(func(q: Shot) -> bool: return q.mine) and it.up)
+			await k.shot("petrel_gun")
+	k.check("its two turrets, and back to the wheel: %s" % str(seats), seats == ["bow", "back", "pilot"] and it.up)
 	await k.tap("roll")
 	k.check("flares, and it does not roll over", g.flare_t > 2.0 and p.spin <= 0.0)
 	var f: Foe = g.spawn("viper", it.at + Vector3(0, 700, -2500), Vector3.BACK)
@@ -206,7 +308,7 @@ func _buttons() -> void:
 			break
 	k.check("a fighter that can't find it flies home", f.fled)
 	k.alone = true
-	# a bay it can't get out of by itself, and he is looking at something else
+	# a bay with land all round it, and he is looking at something else
 	for what in ["binoculars", "missile camera"]:
 		g.rack = 6.0
 		it.fresh()
@@ -215,22 +317,22 @@ func _buttons() -> void:
 		it.path = it.yaw
 		it._show(0.0, Vector2.ZERO)
 		var saw := false
+		var shore: Foe = g.spawn("shed", it.at + p.ahead() * 3000.0, Vector3.RIGHT)
+		shore.hp = 9000.0
+		g.choice.take(shore)
 		if what == "binoculars":
 			k.put("view", true)
 		else:
 			await k.tap("rocket")
 			await k.wait(0.3)
 			k.put("look", true)
-		for i in 40:
-			await k.wait(0.05)
+		for i in 100:
+			await k.wait(0.1)
 			saw = saw or g.spy.on or g.strike.watching
-			if saw and not g.spy.on and not g.strike.watching:
-				break
-		k.check("%s: no way out, and he has the wheel again" % what, saw and g.state == "fly" and not g.spy.on and not g.strike.watching)
-		await k.wait(0.4)
-		k.check("... and keeps it while he still holds that button (%s)" % what, g.state == "fly" and not g.spy.on and not g.strike.watching)
+		k.check("%s, and a bay with land all round it: it looks after itself for 10 s (%.0f m up, hull %d)" % [what, it.at.y, int(g.hull)], saw and g.state == "fly" and g.hull > 899.0)
 		k.put("view", false)
 		k.put("look", false)
+		g.drop(shore)
 		await k.wait(0.3)
 	await _take(1)
 
@@ -240,14 +342,14 @@ func _again() -> void:
 	await _take(1)
 	g.jets = 3
 	g.safe = 0.0
-	_put(125.0, Vector3(g.field.x - 900.0, 0, g.field.z))
+	_put(45.0, Vector3(g.field.x - 900.0, 0, g.field.z))      # (too slow to fly)
 	it.at.y = World.floor_y(it.at.x, it.at.z) + 1.0
 	p.position = it.at
 	for i in 40:
 		await k.wait(0.1)
 		if g.state == "crash":
 			break
-	k.check("over land it is over (%s)" % g.state, g.state == "crash" and g.jets == 2)
+	k.check("over land and too slow: it is over (%s)" % g.state, g.state == "crash" and g.jets == 2)
 	await k.wait(2.2)
 	await k.tap("fire")
 	for i in 60:
@@ -294,7 +396,7 @@ func _from_home() -> void:
 			t += 0.25
 			if absf(t - 14.0) < 0.1:
 				await k.shot("petrel_run")
-		k.check("full power: it comes up after %.0f s" % t, it.up and t > 15.0 and t < 50.0)
+		k.check("full power: it comes up after %.0f s" % t, it.up and t > 12.0 and t < 40.0)
 		await k.wait(4.0)
 		if how == 3 and k.pad:
 			k.lean("up", false)

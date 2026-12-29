@@ -1,6 +1,6 @@
 extends RefCounted
-## The test pilot in PETREL: out of the water, round the islands (he looks for a way on a grid of what is water), at a ship or something near the shore from far
-## enough out, away again before the land comes, one hop on the way, and back into the ring for more missiles. In all four ways of steering.
+## The test pilot in PETREL: out of the water, round the islands (he looks for a way on a grid of what is water), a big missile from far off for whatever is strong, both turrets
+## for the rest, small missiles for planes, once up and down again on the way. In all four ways of steering.
 
 const CELL := 128.0
 const WIDE := 230                 # so many of them each way
@@ -20,7 +20,6 @@ var aside := 0.0                  # seconds left of getting away from the shore,
 var hopped := false
 var hop_t := 0.0
 var log_t := 0.0
-var empty := false
 var run_for: Foe
 var run_from := Vector3.ZERO
 var runs := false
@@ -60,16 +59,11 @@ func play(game: Game, dt: float) -> bool:
 	if absf(turned) > PI * 1.7:                       # (what he goes for lies inside the circle he turns in: round and round it for ever. A bit straight on, then he can reach it)
 		turned = 0.0
 		straight = 10.0
-	if g.rack < 1.0 and not empty:
-		empty = true
-		print("AB %6.1f no missiles left, going home" % g.clock)
-	elif g.rack >= 6.0:
-		empty = false
 	if g.goal_of == "trip":
 		p.look = not b.o.has("walk") and g.player.air_t > 4.0
 	if g.landing and g.data.has("isle") and (g.step_t > 240.0 or b.o.has("hurry") and not g.player.wheels):
 		p.look = fmod(g.step_t, 5.0) > 2.0
-	if g.landing or empty or g.hull < float(g.plane.hull) * 0.22 or g.goal_of == "home":
+	if g.landing or g.hull < float(g.plane.hull) * 0.22 or g.goal_of == "home":
 		_home()
 		return true
 	_hunt(dt)
@@ -161,6 +155,9 @@ func _go_to(to: Vector3) -> float:
 		way_t = 2.0
 		way = grid.get_point_path(_beside(k.at), _beside(to))
 	var far := Vector2(to.x - k.at.x, to.z - k.at.z).length()
+	if k.up and k.at.y > 25.0:                        # (over land just now: straight on)
+		_direct(to - k.at)
+		return far
 	var aim := Vector3(to.x, 0, to.z)
 	if k._open(k.at, Vector3(to.x - k.at.x, 0, to.z - k.at.z).normalized(), far) < far - 60.0:
 		aim = _next_on_way(k.at)
@@ -303,6 +300,9 @@ func _home() -> void:
 	elif Vector2(out.x - k.at.x, out.z - k.at.z).length() < 700.0:
 		_steer(off)
 		_speed(66.0)
+	elif k.up and far > 2600.0:                       # (right over the islands: that is what it can do now)
+		_direct(out - k.at)
+		_speed(135.0)
 	else:
 		_go_to(out)
 		_speed(105.0)
@@ -312,11 +312,13 @@ func _pick() -> Foe:
 	var best: Foe = null
 	var least := INF
 	for f in g.foes:
-		if f.side == 0 or not f.alive() or f.shut or f.t.has("flat") or not k.hunts(f):
+		if f.side == 0 or not f.alive() or f.shut or f.t.has("flat") and not f.meant(g.goal_of) or not k.hunts(f):
 			continue
 		var d := f.position.distance_to(k.at)
 		if f.meant(g.goal_of):
 			d *= 0.4
+		elif f.kind in k.FLYING:
+			d += 1500.0 if f.hunt else 6000.0
 		elif f.kind != "sea":
 			d += 9000.0
 		if f == prey:
@@ -342,7 +344,7 @@ func _hunt(dt: float) -> void:
 		hop_t += dt
 		if hop_t > 4.0:
 			hopped = true
-			print("AB %6.1f a hop, %.0f m high" % [g.clock, k.clear])
+			print("AB %6.1f up, %.0f m high" % [g.clock, k.clear])
 		_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw), 1.0)
 		_speed(150.0)
 		return
@@ -358,13 +360,28 @@ func _hunt(dt: float) -> void:
 	var to: Vector3 = prey.position - k.at
 	to.y = 0.0
 	var far := to.length()
-	if g.lock >= 1.0 and g.mark == prey and far > 500.0 and k.next_t <= 0.0 and (k.away_ones.is_empty() or prey.type in ["hq", "works", "pens", "cruiser", "turbines"]):
+	if far < 7500.0 and g.choice.who != prey:
+		g.choice.take(prey)
+	if prey.kind in k.FLYING:
+		_fight(to, far)
+		return
+	if not _strong(prey):
+		_strafe(to, far)
+		return
+	if g.choice.who == prey and g.rack >= 1.0 and k.next_t <= 0.0 and far > 450.0 and (k.away_ones.is_empty() or prey.type in ["hq", "works", "pens", "cruiser", "turbines", "dam", "hive"] and k.away_ones.size() < 4):
 		p.rocket = true
-	elif far < 2300.0 and g.mark != prey and g.player.ahead().angle_to(to) < 0.7 and fmod(g.clock, 0.6) < dt:
-		p.next = true
 	if aside > 0.0:
 		_turn_away()
 		_speed(105.0 if k.wall == INF else 82.0)
+		return
+	p.fire = far < 1250.0
+	if far < 5500.0:                                  # (near enough: round and round out here, while the missiles do it)
+		if aside <= 0.0 and k.wall == INF and heed_x == INF:
+			_steer(to.rotated(Vector3.UP, 1.45))
+			_speed(105.0)
+		else:
+			_turn_away()
+			_speed(100.0)
 		return
 	if prey.kind != "sea":                            # something on land: straight in from far out, where the water reaches nearest to it, one shot, and away again
 		if run_for != prey:
@@ -397,6 +414,52 @@ func _hunt(dt: float) -> void:
 	_speed(120.0)
 
 
+## Is that worth one of the big ones, or do the turrets do it?
+func _strong(f: Foe) -> bool:
+	if f.kind == "bot":
+		return float(f.t.get("armor", 1.0)) < 0.4 or f.full > 250.0
+	return f.kind in Foe.GROUND and (float(f.t.get("armor", 1.0)) < 0.5 or f.full > 210.0 or f.type in Foe.BUILDINGS or f.t.has("flat"))
+
+
+## Straight there, over low land too; round what is too high.
+func _direct(to: Vector3, high := 0.0) -> void:
+	heed_x = INF
+	stops = true                                      # (no looking for water: he flies)
+	if k.wall < k.v * float(k.TURNS_IN) * 1.2 and k.side != 0.0:
+		_steer(Vector3.FORWARD.rotated(Vector3.UP, k.yaw - k.side * 1.2), 1.0 if k.wall < k.v * 5.0 else high)
+	else:
+		_steer(to, high)
+	stops = false
+
+
+## A plane: a small missile as soon as it is near enough, both turrets when it is nearer still, and always towards it.
+func _fight(to: Vector3, far3: float) -> void:
+	var far := prey.position.distance_to(k.at)
+	var on_its_way := g.rockets.any(func(m: Missile) -> bool: return m.mine and m.target == prey)
+	if g.choice.who == prey and far < float(k.DART_FAR) * 0.92 and k.darts >= 1.0 and k.next_t <= 0.0 and not on_its_way:
+		p.rocket = true
+	p.fire = far < 1300.0
+	if far3 < 900.0 and prey.kind != "path":
+		_direct(Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
+	else:
+		_direct(to + prey.vel * Vector3(1, 0, 1) * minf(far3 / 200.0, 8.0))
+	_speed(150.0 if far > 2500.0 else 115.0)
+
+
+## Something soft: past it with both turrets, away, and past it again.
+func _strafe(to: Vector3, far: float) -> void:
+	p.fire = far < 1300.0
+	if far < 420.0 or aside > 0.0 and far < 2200.0:
+		aside = maxf(aside, 0.5) if far >= 420.0 else 9.0
+		_direct(Vector3.FORWARD.rotated(Vector3.UP, k.yaw))
+	else:
+		aside = 0.0
+		_direct(to)
+	_speed(120.0 if far > 2000.0 else 92.0)
+	if g.rack >= 1.0 and k.next_t <= 0.0 and far > 900.0 and far < 3500.0 and k.away_ones.is_empty() and g.foes.filter(func(f: Foe) -> bool: return f.side == 1 and f.alive() and _strong(f)).is_empty():
+		p.rocket = true                               # (nobody left who needs a big one)
+
+
 ## Where a run at something on land begins: 3.4 km out, in the direction from which the water comes nearest to it.
 func _way_in(at: Vector3) -> Vector3:
 	var best := Vector3.FORWARD
@@ -427,7 +490,7 @@ func _rams(x: float) -> float:
 	var path: float = k.path
 	var turn: float = k.spin
 	for n in range(1, 11):
-		turn = lerpf(turn, x * deg_to_rad(8.0), 0.35)
+		turn = lerpf(turn, x * k._most(k.v), 0.55)
 		path -= turn * 0.5
 		q += Vector3.FORWARD.rotated(Vector3.UP, path) * float(k.v) * 0.5
 		for f: Foe in ships:

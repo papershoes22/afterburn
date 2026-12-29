@@ -133,7 +133,7 @@ var spun := 1.0                   # how fast the blades of a rotor go round: 0 .
 var spun_at := 0.0
 var gun_yaw := 0.0                # the turret under the chin: to the left, and up
 var gun_pitch := 0.0
-var aims := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])      # where PUFFIN's five gunners point: to the left, up, and which way they look at rest
+var aims := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])      # where PUFFIN's five gunners point (ROC has seven): to the left, up, and which way they look at rest
 var low := 999.0                  # the air under our wheels, in metres
 var hold_now := 0.0               # what the wing could pull right now, in G
 

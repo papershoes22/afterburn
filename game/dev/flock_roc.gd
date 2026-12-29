@@ -35,7 +35,7 @@ func run(test: RefCounted) -> void:
 func _where() -> void:
 	var it := Planes.find("roc")
 	var no := Sorties.LIST.filter(func(q: Dictionary) -> bool: return Planes.why_not(it, q) != "").map(func(q: Dictionary) -> String: return q.id)
-	k.check("no use where walls have to go, or where he has to hide: %s" % str(no), "runway" in no and "dam" in no and "canyon" in no and not "patrol" in no and not "gunboats" in no and not "leviathan" in no)
+	k.check("no use only where he has to hide: %s" % str(no), "canyon" in no and not ["patrol", "gunboats", "leviathan", "runway", "arsenal", "power", "command"].any(func(id: String) -> bool: return id in no))
 	k.check("the small one is in no hangar by itself", not Planes.fleet([]).any(func(p: Dictionary) -> bool: return p.id == "wren"))
 
 
@@ -154,11 +154,23 @@ func _her_guns() -> void:
 	k.put("fire", false)
 	k.check("and it shoots", g.shots.any(func(q: Shot) -> bool: return q.mine))
 	var seen := [g.seats.at]
-	for i in 5:
+	for i in 7:
 		await k.tap("seat")
 		await k.wait(0.4)
 		seen.append(g.seats.at)
-	k.check("tapped, from gun to gun, and back to the bridge: %s" % str(seen), seen == ["bow", "back", "port", "starboard", "stern", "pilot"])
+		if g.seats.at in ["keel", "under"]:           # the two below: they look down, and shoot
+			g.shots.clear()
+			g.seats.shells.clear()
+			var had := 0
+			if g.seats.at == "keel":
+				g.seats.pitch = -0.7
+				await k.wait(0.3)
+				await k.shot("roc_belly")
+			k.put("fire", true)
+			await k.wait(0.3)
+			k.put("fire", false)
+			k.check("%s: it looks down (%.1f), and shoots" % [Seats.DOMES[g.seats.at].name, g.seats.pitch], g.shots.size() + g.seats.shells.size() > had and (g.seats.at != "keel" or not g.seats.shells.is_empty()))
+	k.check("tapped, from gun to gun, and back to the bridge: %s" % str(seen), seen == ["bow", "back", "port", "starboard", "stern", "keel", "under", "pilot"])
 	var f := g.spawn("viper", s.at + Vector3(260, 30, 60), Vector3.FORWARD)
 	f.hp = 400.0
 	f.full = 400.0
@@ -169,6 +181,30 @@ func _her_guns() -> void:
 		await k.wait(0.1)
 	k.check("her crews shoot by themselves (%d of 400 left)" % int(f.hp), f.hp < 380.0)
 	g.drop(f)
+	# a bunker below her: only the heavy one can do anything about that
+	var at := g.field + Vector3(300, 0, -900)
+	at.y = World.floor_y(at.x, at.z)
+	var walls: Foe = g.spawn("bunker", at, Vector3.FORWARD)
+	s.at = at + Vector3(150, 600, 500)
+	s.yaw = 0.0
+	s.v = 20.0
+	g.player.position = s.at
+	g.player.lever = 0.0
+	s._show(g.player, 0.0)
+	g.choice.take(walls)
+	k.put("fire", true)
+	await k.wait(1.2)
+	await k.shot("roc_broadside")
+	for i in 60:
+		await k.wait(0.1)
+		if not is_instance_valid(walls) or walls.hp <= 0.0:
+			break
+	k.put("fire", false)
+	k.check("the captain's trigger: her heavy gun breaks a bunker (%d of %d left)" % [int(maxf(walls.hp, 0.0)) if is_instance_valid(walls) else 0, 520], not is_instance_valid(walls) or walls.hp < walls.full * 0.4)
+	if is_instance_valid(walls):
+		g.drop(walls)
+	g.choice.release(false)
+	_fresh_air()
 
 
 func _out_and_home(way: String) -> void:
@@ -188,7 +224,7 @@ func _out_and_home(way: String) -> void:
 	k.put("fire", true)
 	await k.wait(0.3)
 	k.put("fire", false)
-	k.check("%s: his gun shoots, two missiles hang under him" % way, g.fired > 0 and g.rack >= 2.0)
+	k.check("%s: his gun shoots, three missiles hang under him" % way, g.fired > 0 and g.rack >= 3.0)
 	for i in 3:
 		await k.tap("view")
 		await k.wait(1.0)
@@ -207,7 +243,7 @@ func _out_and_home(way: String) -> void:
 		t += 0.1
 		if way == "assisted" and absf(t - s.long - 0.5) < 0.06:
 			await k.shot("roc_hook")
-	k.check("%s: %.0f s later he is aboard, and she is as she was (%d of 900)" % [way, t, int(g.hull)], s.aboard() and g.plane.id == "roc" and g.player == her and absf(g.hull - 700.0) < 30.0 and s.stand_in == null)
+	k.check("%s: %.0f s later he is aboard, and she is as she was (%d of %d)" % [way, t, int(g.hull), int(g.plane.hull)], s.aboard() and g.plane.id == "roc" and g.player == her and absf(g.hull - 700.0) < 30.0 and s.stand_in == null)
 	await k.wait(0.4)
 	await k.tap("seat")
 	k.check("%s: the small one is not ready yet" % way, s.aboard() and s.wait > 0.0)
@@ -298,7 +334,7 @@ func _she_falls() -> void:
 			break
 	await k.wait(0.5)
 	k.check("and the air is still air (%s)" % str(g.world.air), g.world.air.is_finite())
-	k.check("a new one comes, with three WRENs and a whole hull", g.state == "fly" and s.aboard() and s.young == 3 and g.hull == 900.0 and g.player.visible)
+	k.check("a new one comes, with three WRENs and a whole hull", g.state == "fly" and s.aboard() and s.young == 3 and g.hull == float(g.plane.hull) and g.player.visible)
 
 
 ## Home: she lies still over the runway.
@@ -322,7 +358,7 @@ func _moors() -> void:
 			break
 	k.put("less", false)
 	await k.shot("roc_moored")
-	k.check("she lies still over the runway: landed, mended, three WRENs again (%d, %d)" % [int(g.hull), s.young], g.landed_ok and g.hull == 900.0 and s.young == 3)
+	k.check("she lies still over the runway: landed, mended, three WRENs again (%d, %d)" % [int(g.hull), s.young], g.landed_ok and g.hull == float(g.plane.hull) and s.young == 3)
 	g.landing = false
 	k.put("boost", true)
 	await k.wait(3.0)

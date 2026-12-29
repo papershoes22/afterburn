@@ -562,9 +562,10 @@ CUCKOO      At every take-off another prototype lies in the egg under its
             belly, and 25 seconds after one is empty as well. The panel
             at the top says which, and R1 (SPACE) works it. Grey is
             common, green uncommon, blue rare, gold very rare.
-            HORNETS' NEST: hold, tiny rockets, each finds somebody.
-            BLUNDERBUSS: go close. RUBBER BALLS: they bounce from one to
-            the next. LIGHTNING: it jumps from plane to plane.
+            HORNETS' NEST: hold, small rockets, each finds somebody.
+            BLUNDERBUSS: a cloud of iron, up to 1400 m, and it kicks.
+            RUBBER BALLS: they bounce from one to the next.
+            LIGHTNING: it jumps from plane to plane.
             BIG BERTHA: a huge shell, and it throws you back.
             BOOMERANG: cuts through everybody and comes back.
             BLACK HOLE: eats everybody near it, you too.
@@ -574,10 +575,12 @@ ROC         An airship. Tap L3 (N): you drop out in WREN, a small fighter,
             and her crew flies on and shoots by itself. Tap again, less
             than 2.6 km away: they talk you back into the claw. By hand it
             is worth 500: slowly in from behind, under the claw. There you
-            are mended and reloaded. Hold L3: her five guns. Three WRENs;
-            shot down in one, you are back aboard. If ROC falls, a jet is
-            lost. She never lands: lie still in the green ring over the
-            runway.
+            are mended and reloaded. Aboard, hold the trigger: all her guns
+            at your target (X picks one). The heavy gun under the cabin
+            breaks bunkers, runways and houses. Hold L3: man her seven guns,
+            two of them look down. Three WRENs; shot down in one, you are
+            back aboard. If ROC falls, a jet is lost. She never lands: lie
+            still in the green ring over the runway.
 HORNBILL    The claw: tap L3 (N; DPAD UP with both sticks), and it goes
             down on its cable, and up again. What it touches it holds:
             trucks, tanks, small robots, flak guns, launchers,
@@ -614,10 +617,16 @@ TORPEDOES   (CORMORANT, PUFFIN) Space takes it in hand. Fly under 60 m and
             250 mph. The line is the way it will run, the gold ring is
             where the ship will be. Line on the ring, red: Space again.
             Hold C (B) to go with it.
-PETREL      Lies in the water at first: all engines, and after half a minute
-            it comes up. Pull: a hop over a sandbank. Hills are walls. Its
-            sights lock on far to the side. Home: lie still in the ring near
-            our runway. Repairs and new missiles are only there.
+PETREL      Lies in the water at first: all engines, and after 20 seconds
+            it comes up. Down there no radar sees you. Pull: up, over the
+            islands, as high as 440 m, and everybody sees you. Let go: down
+            again. If you do nothing it climbs over land by itself. LAND
+            AHEAD means too steep for that: turn, and brake to turn tighter.
+            Pick a target (X), then R1 (SPACE): a big missile goes there,
+            whichever way you face, up to 9.5 km. For a plane the same
+            button sends a small one. A new big one every 40 seconds. Hold
+            the trigger: both turrets at your target. L3 (N): sit at one.
+            Home: lie still in the ring near our runway.
 STORK       Below 200 mph (SIMPLE: hold the brake) and above 110 m the bomb
             button lets twenty men jump, or one crate (T changes). They open
             their parachutes low, so jump from as high as you like: from
@@ -729,7 +738,8 @@ KITE        Dive bomber: one big bomb, four small ones, a siren, a gunner
             behind you. 265 mph.
 SWALLOW     The acrobat: shoots at whoever is behind it.
 PETREL      A ship that flies, a few meters above the water and below every
-            radar. Six missiles, each sinks a destroyer.
+            radar, or over the islands. Six big missiles, two small ones
+            for planes, two gun turrets.
 STORK       The transport: 100 paratroopers and eight crates, stops on any
             short runway. No gun.
 PUFFIN      Flying boat: lands on calm water and is at home there. Two
@@ -741,8 +751,8 @@ OWL         The flying radar: no gun, sees everybody, and four fighters do
 SUNBIRD     The laser plane: what it points at burns, at once. Slow, and
             it gets hot. No missiles, no bombs.
 CUCKOO      The test plane: a gun, and an egg with a surprise in it.
-ROC         The flying carrier: an airship with five guns, and a small
-            fighter in its claws.
+ROC         The flying carrier: an airship with seven guns, a heavy one
+            under her belly, and a small fighter in her claws.
 X-37B       The small shuttle. Only for ONCE ROUND THE EARTH and the island
             war's rocket.
 

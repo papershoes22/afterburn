@@ -75,7 +75,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   nose on to the circle (`near_by`, `yaw_to`): `look_circle.tscn`.
 - `Strike.sent` / `arrived` / `with_dart` = the bomb camera goes with a missile or a rocket, too. Whoever fires something he may want to follow has to call `sent`.
 - OSPREY is KINGFISHER with other engines: `jump` plus `pods`. `nozzle` 0 to .918 turns the pods, near the ground never further forward than the rotors have room.
-- `crew.gd` (`game.crew`) = gunners who shoot by themselves (`crew` in `planes.gd`: how fast, how hard, how far), each in the arc of his seat in `Seats.DOMES`.
+- `crew.gd` (`game.crew`) = gunners who shoot by themselves (`crew` in `planes.gd`: how fast, how hard, how far), each in the arc of his seat in `Seats.DOMES`. `fire()` = the pilot's own trigger (PETREL, ROC): all who
+  can turn there, at his target, without a pause. A gun with `shell` fires one of `Seats.GUNS` (`Seats.shell_to`): ROC's heavy one, for walls, and for houses when houses have to go.
   `pods.gd` (`game.pods`) = rockets without guidance: `load.rocket` counts them, `ring` = where one would land and whether something is there by then.
   Trigger = rockets, release button = missile, next weapon = a word to the gunners (`Hands.arms`).
 - Their models: `tools/rotors.py`, alone with `-- rotors`, in `data/rotors.bin.gz` with `rotors_moves.json` and `rotors_cabins.json`. A rotor is a hub, blades (seen when it
@@ -92,7 +93,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
     (ground, wall, cloud), `NEAR_NOSE` = how far to the side its mirror turns. With 7 degrees it needed six times as long for BLUE PATROL as MERLIN: a slow plane gets nobody before its nose.
     Its bill is the moving part `bill` (`Craft.doors`), the glowing gills are `hot`. `look_sunbird.tscn` = big pictures.
   - `kit_cuckoo.gd` = eight prototype weapons (`EGGS`: how rare, how many shots, how often one does what it likes; `fire(what, odd)`), another at every take-off. Their things fly in `always`. `pit.gdshader` = the
-    black hole. After a change `look_eggs.tscn`: how often each comes, and what it does to four enemies in 40 seconds (3 to 4 of them, all eight).
+    black hole. After a change `look_eggs.tscn`: how often each comes, and what it does to four enemies in 40 seconds (3 to 4 of them, all eight); `--far` = what each does at six distances
+    (the BLUNDERBUSS did nothing beyond 800 m), `--shots` = every single shot in real fights.
   - `kit_roc.gd` = the airship and WREN, the small fighter in its claws. `Stage.change_over` puts him into another plane in the middle of a flight and back; the kit stays (`g.kit` is ROC's while he flies WREN), the
     cockpit is built anew (`new_seat`, main.gd). While he is out the ship is `big` (a Craft the kit moves) and `stand_in` (a Foe of our side that can be shot at). `fishes` = a crash of the small one is none.
     `bot_roc.gd` flies it. Its model alone: `look_sunbird.tscn -- --plane roc`.
@@ -103,7 +105,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
-  - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `kit_stork.gd` = paratroopers and crates; an
+  - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `_over` = the computer that lifts it over
+    land, towers and ships when nobody does (as late as it can: up there it is seen), `_wall` = what is too steep for that. `look_petrel.tscn` flies it 176 times straight at a coast: 3 lost with nobody at the stick,
+    2 with somebody who heeds the warning (170 and 95 before that computer). Its big missile (`Skimmer`) takes what he has picked, without a lock.
+  - `kit_stork.gd` = paratroopers and crates; an
     island from the air goes through the same orders (`Kit.mission` changes the steps, `report` says what came of it), the order `bring` is new.
     STORK has to take an island alone: `bot_stork.gd` flies it (`play.sh ... --isle seal+island,blind,0.9 --plane stork --high 1600 --fast 4`, `--wide 350` = a pilot who can't aim); before the men opened their parachutes
     low and went on from gun to gun by themselves it won two of six. `look_petrel.tscn`, `look_stork.tscn`, `bot_petrel.gd`, `bot_stork.gd`.
@@ -341,6 +346,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - Whoever stands in the air can't get out of the way: fighters broke off their attack a moment before him in any direction, and one pass in forty ended inside him (a HERON lost a whole mission to it, a
   hovering AC-130 pilot three planes). `Foe._not_into` turns them away in time; `look_ram.tscn -- --craft cobra --secs 600` counts passes, hits and how near they came. New enemies that attack by flying at him need it, too.
+- Never smooth what is already limited: PETREL's missile turned by so many degrees a frame, and then only a fourteenth of that went into its flight. It flew past everything that did not lie right ahead, and the check with a
+  ship straight before it said ok. Whoever checks a missile has to let it turn, too.
+- A guided bomb comes down somewhere else than one that only falls: ask `Bomb.way_free` whether a hill stands in its way.
 - A missile that bursts "near enough" does what the last picture before it left of the way: one made for tanks took between a third and two thirds of one, by luck. It bursts on what it was meant for (`Game._rockets`).
 - In the control test "AB lost" says when, where and by what a plane was lost. A row of bad checks that make no sense begins with such a line.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.

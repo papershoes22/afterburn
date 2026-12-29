@@ -93,7 +93,7 @@ Picked by the owner from finished models; all of them free from the start. Each 
 | **CORMORANT**, propeller fighter | a torpedo that runs through the water by itself | half as fast as a jet |
 | **KITE**, dive bomber | dive nearly straight down; its siren sends gun crews into cover for some seconds | the slowest of the ten |
 | **SWALLOW**, acrobat | throw its nose round in flight and shoot backwards | every flip costs nearly all its speed |
-| **PETREL**, rides on the air above the water | below every radar, six missiles that each sink a destroyer | climb: hills are walls |
+| **PETREL**, rides on the air above the water | below every radar, six missiles that each sink a destroyer and find what he has picked anywhere round it; over the islands, too, if it has to | hide up there, turn like a plane |
 | **STORK**, transport | paratroopers and crates: takes an island all by itself, from the air | shoot |
 | **PUFFIN**, flying boat | land on the water and start again from there; depth charges; five gunners | land in a storm, or guard itself from below |
 | **MAGPIE**, radar thief | blind launchers, turn missiles round that are already flying | hide: fighters find it at once |
@@ -107,7 +107,7 @@ Three more, picked by the owner from ideas in one line each ("all 3, let's do it
 |---|---|---|
 | **SUNBIRD**, laser plane | hit at once, without aiming ahead; burn missiles on their way; cut wings off | shoot through a cloud, shoot for long, turn like a fighter, bring a house down |
 | **CUCKOO**, prototype | another weapon at every take-off, common to very rare | choose |
-| **ROC**, airship | carry a fighter: drop out, fight, hook on again in the air, repaired and reloaded | hide, or hurry |
+| **ROC**, airship | carry a fighter: drop out, fight, hook on again in the air, repaired and reloaded; a broadside of seven guns, one of them for walls below | hide, or hurry |
 
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.

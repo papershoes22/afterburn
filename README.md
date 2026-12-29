@@ -454,7 +454,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Cormorant** | The propeller fighter: six guns and a torpedo. Half as fast as a jet, and it turns inside every one of them. |
 | **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 265 mph: take somebody along. |
 | **Swallow** | The acrobat: throws its nose round and shoots at whoever is behind it. |
-| **Petrel** | A ship that flies: it rides on the air a few meters above the water, below every radar. Six missiles, and each sinks a destroyer. It turns like a ferry, and land is a wall. |
+| **Petrel** | A ship that flies: it rides on the air a few meters above the water, below every radar. Six big missiles that go for what you have picked, two small ones for planes, two gun turrets. With all engines it climbs over the islands, but up there everybody sees it. |
 | **Stork** | The transport: 100 paratroopers and eight crates, and it stops on any short runway. It takes an island all by itself, without a ship. No gun. |
 | **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges, and five gunners. In a storm it needs a runway. |
 | **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
@@ -462,7 +462,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Owl** | The flying radar: no gun, no bombs. It sees everybody through fog and night, and four fighters do what you say. They hunt it. |
 | **Sunbird** | The laser plane: its bill opens, and whatever it points at burns, at once. It is slow and gets hot, clouds stop the light, and walls stay up: the hangar says where it is no use. No missiles, no bombs. |
 | **Cuckoo** | The test plane: under its belly hangs an egg, and what is in it is another prototype weapon at every take-off, from common to very rare. |
-| **Roc** | The flying carrier: an airship with an eagle's head, five guns all round, and in its claws Wren, a small fighter. Drop out, fight, and hook on again in the air. It hides from nobody, and it carries no bombs. |
+| **Roc** | The flying carrier: an airship with an eagle's head, seven guns, two of them under its belly (one is a 105 mm, for bunkers and houses), and in its claws Wren, a small fighter. Drop out, fight, and hook on again in the air. It hides from nobody. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 
@@ -510,11 +510,12 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   Tap L3 (N): from then on it guards you by itself. The bill burns missiles from the front, the two long tail feathers those from behind and whoever sits on your tail. Hold: everything at once, and then it has to cool. After about five seconds it is too hot and needs a rest; the gills on
   its sides glow. Clouds stop the light, haze and rain shorten it, and it can't bring a house down.
 - **Cuckoo, the egg.** When it leaves the ground the egg makes up its mind; 25 seconds after one is empty there is another. The panel at the top says what it is, and Space (R1) works it. The gun is a gun.
-  Grey, common: **Hornets' Nest** (hold: tiny rockets, and each finds somebody), **Blunderbuss** (go close), **Rubber Balls** (they bounce from one to the next). Green, uncommon: **Lightning** (it jumps from plane
+  Grey, common: **Hornets' Nest** (hold: small rockets, and each finds somebody), **Blunderbuss** (a cloud of iron, up to 1,400 meters, and it kicks), **Rubber Balls** (they bounce from one to the next). Green, uncommon: **Lightning** (it jumps from plane
   to plane), **Big Bertha** (a shell as big as a car, and it throws you back). Blue, rare: **Boomerang** (through everybody and back to you), **Black Hole** (eats everybody near it, you too). Gold, very rare:
   the **Golden Egg** (every shot is another one). They are prototypes: now and then one does what it likes.
-- **Roc, the carrier.** Tap: you drop out in Wren, the small fighter (a gun and two missiles), and Roc's crew flies on and shoots by itself. Tap again, less than 2.6 kilometers away: they talk you back into
-  the claw, where Wren is mended and reloaded. By hand it is worth 500 points: come in from behind, slowly, under the claw. Hold: Roc's five guns. There are three Wrens; shot down in one, you are fished out and
+- **Roc, the carrier.** Tap: you drop out in Wren, the small fighter (a gun and three missiles), and Roc's crew flies on and shoots by itself. Tap again, less than 2.6 kilometers away: they talk you back into
+  the claw, where Wren is mended and reloaded. By hand it is worth 500 points: come in from behind, slowly, under the claw. Aboard, hold the trigger: every gun that can turn there fires at your target (X picks one), and the
+  heavy gun under the cabin breaks bunkers, runways and houses. Hold L3: man Roc's seven guns yourself, one after another; the last two look down. There are three Wrens; shot down in one, you are fished out and
   back aboard. If Roc itself is shot down, a jet is lost, wherever you are. It never lands: stop in the green ring over the runway and lie still.
 - **Hornbill, the claw.** Tap: the claw goes down on 17 meters of cable, and up again. What it touches it holds: trucks, tanks, small robots, flak guns, launchers, parked fighters, small boats, and
   the boulders that lie about near the target and at home. The trigger lets go: the load flies on the way you were flying and hits as hard as it is heavy. A load that swings hits things, too. Lower it until it
@@ -534,9 +535,11 @@ cover for a few seconds. Let the bomb go above 500 meters; when you let go of th
 **Torpedoes (Cormorant, Puffin).** Press the bomb button to take it in hand. Fly lower than 60 meters and slower than 250 mph. The line on the water is the way it will run, the gold ring is where the ship
 will be. Bring the line on to the ring, and when it turns red, press again. Hold the look button to go with it.
 
-**The ship that flies (Petrel).** It starts lying in the water: all engines, and after half a minute it comes up. The faster, the higher, up to 12 meters; pull, and it hops over a sandbank. Hills are walls, and
-the word LAND AHEAD comes in time to turn. Its sights lock on to ships far to the side. To come home, lie still in the ring near our runway: there it is repaired and reloaded, and a tug turns it round. New
-missiles are only there. The hangar says where it can't be flown.
+**The ship that flies (Petrel).** It starts lying in the water: all engines, and after twenty seconds it comes up. The faster, the higher, up to 12 meters, and down there no radar sees you. Pull, and with all its
+engines it climbs, up to 440 meters; let go, and it sinks back to the water. If there is land ahead and you do nothing, it climbs over it by itself in the last moment there is, and comes down again behind it. Only
+what is too steep for that is a wall: then the words LAND AHEAD tell you which way to turn, and the brake makes it turn tighter. Pick a target (X), and Space (R1) sends one of the six big missiles there, up to 9.5
+kilometers away and whichever way you are facing; for a plane the same button sends a small one. The crew loads a big one every 40 seconds. Hold the trigger: both turrets fire at your target; left alone they look after
+themselves. L3 (N): sit down at one of them. Whoever shoots is seen. To come home, lie still in the ring near our runway: there it is repaired and reloaded, and a tug turns it round.
 
 **Paratroopers and crates (Stork).** Fly slower than 200 mph (Simple: hold the brake) and higher than 110 meters, and press the bomb button: twenty men jump, or one crate. T changes between the two. The ring shows
 where they come down. They open their parachutes low, so let them jump from as high as you like: from 1,500 meters up no flak reaches you. **An island from the air:** order any attack and fly it with Stork.

@@ -4,13 +4,13 @@ extends Kit
 ## A new one: a line in EGGS and a function _NAME(odd). Checks: flock_cuckoo.gd; how often, how strong: look_eggs.tscn.
 
 const EGGS := {
-	"nest": {"name": "HORNETS' NEST", "rare": 0, "of": 17.0, "shots": 44, "again": 0.20, "held": true, "odd": 0.045, "say": "HOLD: TINY ROCKETS, AND EACH FINDS SOMEBODY"},
-	"blunder": {"name": "BLUNDERBUSS", "rare": 0, "of": 17.0, "shots": 16, "again": 0.85, "odd": 0.09, "say": "GO CLOSE. IT KICKS"},
+	"nest": {"name": "HORNETS' NEST", "rare": 0, "of": 17.0, "shots": 44, "again": 0.20, "held": true, "odd": 0.035, "say": "HOLD: SMALL ROCKETS, AND EACH FINDS SOMEBODY"},
+	"blunder": {"name": "BLUNDERBUSS", "rare": 0, "of": 17.0, "shots": 16, "again": 0.85, "odd": 0.09, "say": "A CLOUD OF IRON, UP TO 1400 M. IT KICKS"},
 	"ball": {"name": "RUBBER BALLS", "rare": 0, "of": 17.0, "shots": 10, "again": 1.2, "odd": 0.10, "say": "THEY BOUNCE FROM ONE TO THE NEXT"},
 	"bolt": {"name": "LIGHTNING", "rare": 1, "of": 14.0, "shots": 12, "again": 3.0, "odd": 0.12, "say": "IT JUMPS FROM PLANE TO PLANE"},
 	"bertha": {"name": "BIG BERTHA", "rare": 1, "of": 14.0, "shots": 6, "again": 3.6, "odd": 0.12, "say": "A SHELL AS BIG AS A CAR. HOLD ON"},
 	"blade": {"name": "BOOMERANG", "rare": 2, "of": 8.0, "shots": -1, "again": 2.0, "odd": 0.10, "say": "IT COMES BACK. MOSTLY"},
-	"pit": {"name": "BLACK HOLE", "rare": 2, "of": 8.0, "shots": 3, "again": 8.0, "odd": 0.14, "say": "IT EATS EVERYBODY NEAR IT. STAY AWAY"},
+	"pit": {"name": "BLACK HOLE", "rare": 2, "of": 8.0, "shots": 4, "again": 7.0, "odd": 0.12, "say": "IT EATS EVERYBODY NEAR IT. STAY AWAY"},
 	"gold": {"name": "GOLDEN EGG", "rare": 3, "of": 5.0, "shots": 12, "again": 1.4, "odd": 0.0, "say": "EVERY SHOT IS ANOTHER ONE"},
 }
 const COLS := [Color(0.72, 0.78, 0.82), Color(0.48, 0.92, 0.50), Color(0.50, 0.68, 1.0), Color(1.0, 0.82, 0.24)]
@@ -20,9 +20,11 @@ const HATCH := 25.0               # an empty one: so long until there is another
 const MOUTH := Vector3(0, -1.66, -2.9)
 const SIGHT := 13.0               # so many degrees off the nose it finds somebody by itself
 const BALL_R := 13.0
-const PIT_S := 4.6                # so long it eats,
-const PIT_PULLS := 950.0          # from so far away,
-const PIT_BITES := 150.0          # and whoever is this near in the end is gone
+const BLAST_R := 17.0             # metres: so wide the BLUNDERBUSS' cloud is where it meets somebody
+const PIT_S := 3.8                # so long it eats,
+const PIT_PULLS := 1300.0         # from so far away,
+const PIT_MINE := 520.0           # (him it pulls only when he is this near)
+const PIT_BITES := 210.0          # and whoever is this near in the end is gone
 
 var id := ""                      # what is in it; "" = not known yet
 var last := ""
@@ -234,7 +236,7 @@ func _kick(by: float, shakes: float) -> void:
 
 # ---------------------------------------------------------------- grey
 
-## Tiny rockets, each for somebody else. (One in thirty likes him best.)
+## Small rockets, each for somebody else. (One in thirty likes him best.)
 func _nest(odd: bool) -> void:
 	var m := Missile.new()
 	var p := g.player
@@ -242,11 +244,11 @@ func _nest(odd: bool) -> void:
 	m.vel = (nose() + Fx.anywhere() * 0.30).normalized() * (p.speed + 60.0)
 	m.speed = p.speed + 60.0
 	m.top = maxf(430.0, p.speed + 190.0)
-	m.small = 0.13
-	m.turn = 3.0
-	m.life = 4.2
+	m.small = 0.24
+	m.turn = 3.4
+	m.life = 6.0
 	m.by = "nest"
-	var near := g.foes.filter(func(f: Foe) -> bool: return _fair(f) and f.position.distance_to(p.position) < 2300.0 and nose().angle_to(f.position - p.position) < 1.05)
+	var near := g.foes.filter(func(f: Foe) -> bool: return _fair(f) and f.position.distance_to(p.position) < 2800.0 and nose().angle_to(f.position - p.position) < 1.05)
 	if not near.is_empty():
 		m.target = near.pick_random() if next == null or randf() < 0.55 else next
 	if odd:
@@ -261,7 +263,8 @@ func _nest(odd: bool) -> void:
 	g.fx.puff(m.position, p.vel + Fx.anywhere() * 5.0, 0.6, 2.4, 0.3, Color(0.92, 0.92, 0.95), 0, 0.0, 0.0)
 
 
-## Everything that lay about in the workshop, in one shot.
+## Everything that lay about in the workshop, in one shot. Its muzzle closes the further off he is: the cloud is as wide as a plane and a half where it meets him, and it gets there up to 1400 m.
+## (Before, it opened by the same 5 degrees whatever it was for: nothing at 800 m.)
 func _blunder(odd: bool) -> void:
 	var p := g.player
 	var way := _way(Game.GUN_FAST)
@@ -272,13 +275,15 @@ func _blunder(odd: bool) -> void:
 		g.say_feed("IT WENT OFF BACKWARDS", Pix.RED)
 		Snd.play("boom2", -4.0, 1.3)
 		return
-	for i in 34:
+	var off := next.position.distance_to(p.position) if next else 700.0
+	var wide := clampf(BLAST_R / maxf(off, 1.0), 0.010, 0.085)
+	for i in 40:
 		var s := Shot.new()
 		s.pos = _mouth()
-		s.vel = (way + Fx.anywhere() * randf_range(0.0, 0.085)).normalized() * Game.GUN_FAST * randf_range(0.82, 1.05) + p.vel
-		s.life = 0.85
-		s.dmg = 5.5
-		s.fat = 1.1
+		s.vel = (way + Fx.anywhere() * randf_range(0.0, wide)).normalized() * Game.GUN_FAST * randf_range(0.94, 1.04) + p.vel
+		s.life = 1.5
+		s.dmg = 6.5
+		s.fat = 1.3
 		g.shots.append(s)
 	g.fx.boom(_mouth() + way * 5.0, 3.2, p.vel)
 	Snd.play("gun105", -3.0, 1.5)
@@ -374,11 +379,11 @@ func _bolt(odd: bool) -> void:
 		_kick(0.0, 0.6)
 		return
 	var hits: Array[Foe] = []
-	var to := next if next and next.position.distance_to(at) < 1500.0 else null
+	var to := next if next and next.position.distance_to(at) < 2200.0 else null
 	if to == null:
 		for i in 3:
 			_spark(at, at + (nose() + Fx.anywhere() * 0.25).normalized() * randf_range(350, 700))
-	var dmg := 45.0
+	var dmg := 52.0
 	while to and hits.size() < 6:
 		var there := to.position + Vector3.UP * (to.box.size.y * 0.4 if to.kind in ["sea", "site"] else 0.0)
 		_spark(at, there)
@@ -387,8 +392,8 @@ func _bolt(odd: bool) -> void:
 		hits.append(to)
 		at = there
 		g.gun_harm(to, dmg * lerpf(float(to.t.get("armor", 1.0)), 1.0, 0.35), there)
-		dmg *= 0.82
-		to = _nearest(at, 850.0, hits)
+		dmg *= 0.80
+		to = _nearest(at, 1100.0, hits)
 	g.world.flash = maxf(g.world.flash, 0.35)
 	Snd.play("thunder1", 1.0, randf_range(1.2, 1.5))
 	_kick(0.0, 0.35)
@@ -501,10 +506,10 @@ func _blade(dt: float) -> void:
 	var v: Vector3 = blade[2]
 	blade[3] = float(blade[3]) + dt
 	var t: float = blade[3]
-	const OUT := 3.0
-	var fast := maxf(p.speed + 270.0, 420.0)
+	const OUT := 4.2
+	var fast := maxf(p.speed + 330.0, 480.0)
 	if t < OUT:                                       # from one to the next, as long as it goes out
-		var to := _nearest(at, 1300.0, blade[5])
+		var to := _nearest(at, 2000.0, blade[5])
 		if to:
 			v = v.slerp((to.position + to.vel * 0.15 - at).normalized() * fast, 1.0 - exp(-5.0 * dt))
 	elif bool(blade[4]):
@@ -524,7 +529,7 @@ func _blade(dt: float) -> void:
 			Snd.at("rip", at, g.cam, 2.0)
 			if f.kind == "air" and not f.has_meta("torn"):
 				Wounds.rip(g, f, true)
-			g.harm(f, 47.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.3), at)
+			g.harm(f, 95.0 * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.3), at)
 	for m: Missile in g.rockets.duplicate():          # and missiles, too
 		if not m.mine and m.position.distance_to(at) < 26.0:
 			g.fx.boom(m.position, 4.0)
@@ -632,9 +637,9 @@ func _pits(dt: float) -> void:
 				m.lost = m.lost or not m.mine
 		var me := g.player
 		var mine := at - me.position
-		if g.state == "fly" and mine.length() < PIT_PULLS * 0.55 and not me.wheels:
-			me.position += mine.normalized() * 60.0 * (1.0 - mine.length() / (PIT_PULLS * 0.55)) * big * dt
-			g.shake = maxf(g.shake, 0.25 * (1.0 - mine.length() / (PIT_PULLS * 0.55)))
+		if g.state == "fly" and mine.length() < PIT_MINE and not me.wheels:
+			me.position += mine.normalized() * 60.0 * (1.0 - mine.length() / PIT_MINE) * big * dt
+			g.shake = maxf(g.shake, 0.25 * (1.0 - mine.length() / PIT_MINE))
 			if mine.length() < 34.0:
 				g.hit_me(120.0 * dt, at, false, "his own black hole")
 		if t >= PIT_S:

@@ -7,6 +7,7 @@ extends Node3D
 var g: Game
 var lock_wide := 1.0              # its sights lock on to what lies this far off the nose (the cosine of it), if that is more than others can
 var lock_far := 1.0               # ... and so many times as far (choice.gd: locks)
+var lock_round := false           # what he has picked himself they lock on to wherever it is, also behind him
 
 
 func _init(game: Game) -> void:
@@ -61,6 +62,16 @@ func sits_there() -> bool:
 ## Are its missiles made for this one? (choice.gd: whom the sights lock on to.)
 func hunts(_f: Foe) -> bool:
 	return true
+
+
+## ... and how many times as far as others' (lock_far is for all of them).
+func lock_reach(_f: Foe) -> float:
+	return lock_far
+
+
+## Are they good against a runway? Then he can pick a piece of one (choice.gd).
+func cuts_runways() -> bool:
+	return false
 
 
 ## Has it something for the trick button?

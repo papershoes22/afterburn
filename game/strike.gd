@@ -593,10 +593,11 @@ func wreck(f: Foe) -> void:
 	if crowd > 3.0:                                   # many at once: fewer bangs for each
 		many = 2
 	crowd += 1.0
+	var boom := float(f.t.boom) * 0.45                # (asked now: by the time of the last bang it may be gone)
 	for i in many:                                    # one bang after another, all over it
 		var q := at + b * Vector3(randf_range(-0.4, 0.4) * size.x, randf_range(0.1, 0.6) * size.y, randf_range(-0.4, 0.4) * size.z)
 		_later(i * randf_range(0.06, 0.16), func() -> void:
-			g.fx.boom(q, float(f.t.boom) * 0.45)
+			g.fx.boom(q, boom)
 			g.bang(q, 0.8))
 	var ruin: String = f.t.get("ruin", "")
 	if ruin != "":

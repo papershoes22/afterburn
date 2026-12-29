@@ -47,7 +47,7 @@ func way() -> Vector3:
 
 
 func can(f: Foe) -> bool:
-	return f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and (g.arm == "bomb" or not f.t.has("flat"))
+	return f.side == 1 and f.alive() and not f.shut and f.kind != "boss" and (g.arm == "bomb" or not f.t.has("flat") or g.kit.cuts_runways())
 
 
 ## AIM, from outside: the look button shows him whom he has picked, until he moves the stick or the mouse: then he looks round himself, as ever.
@@ -250,15 +250,15 @@ func locks(dt: float) -> void:
 		wide = minf(wide, 0.88)
 	wide = minf(wide, g.kit.lock_wide)
 	var at_launcher := g.beach.post.gun != null and g.beach.post.gun.type == "sam"      # (its missiles are for planes)
-	var reach := LOCK * g.kit.lock_far * (lerpf(1.0, g.veil.murk, 0.5) if not g.veil.dark else 1.0)      # (in fog and storm a missile has to be nearer, too)
+	var reach := LOCK * (lerpf(1.0, g.veil.murk, 0.5) if not g.veil.dark else 1.0)      # (in fog and storm a missile has to be nearer, too)
+	var by_himself: bool = who != null and g.seats.at == "pilot"
 	var ok := func(f: Foe) -> bool:
-		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat") or not g.kit.hunts(f):
+		if not is_instance_valid(f) or f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat") and not (g.kit.cuts_runways() and f.meant(g.goal_of)) or not g.kit.hunts(f):
 			return false
 		if at_launcher and not f.kind in ["air", "path", "drone"]:
 			return false
 		var to := f.position - g.player.position
-		return to.length() < reach and nose.dot(to.normalized()) > wide
-	var by_himself: bool = who != null and g.seats.at == "pilot"
+		return to.length() < reach * g.kit.lock_reach(f) and (nose.dot(to.normalized()) > wide or by_himself and f == who and g.kit.lock_round)
 	var choose := g.pad.next as bool                  # (a gunner: the next one near his sight)
 	if by_himself:
 		if g.mark != who:

@@ -24,6 +24,9 @@ func _is(what: String, ok: bool) -> void:
 
 func _ready() -> void:
 	a = OS.get_cmdline_user_args()
+	if a.has("--heights"):
+		_heights()
+		return
 	m = (load("res://main.tscn") as PackedScene).instantiate()
 	add_child(m)
 	m.set_process(false)
@@ -50,9 +53,26 @@ func _ready() -> void:
 		_stop()
 		await get_tree().process_frame
 	Snd.opt.steer = 1
-	_sand()
+	if not a.has("--arms"):
+		_sand()
 	_missiles()
 	print("AB ==== %d not as they should be" % bad)
+	get_tree().quit()
+
+
+## How high the land is, all over the world: so much of it stands higher than ... (for CEIL).
+func _heights() -> void:
+	add_child(World.new())
+	var all: Array[float] = []
+	for i in 512:
+		for j in 512:
+			var y := World.solid_y(i * 64.0, j * 64.0)
+			if y > 0.5:
+				all.append(y)
+	all.sort()
+	for m_high: float in [50.0, 100.0, 200.0, 300.0, 340.0, 400.0, 450.0, 500.0, 600.0, 800.0]:
+		print("AB    %.1f %% of the land is higher than %d m" % [100.0 * (all.size() - all.bsearch(m_high)) / all.size(), int(m_high)])
+	print("AB    the highest: %d m" % int(all.back()))
 	get_tree().quit()
 
 
@@ -75,10 +95,8 @@ func _places() -> void:
 		var no: String = OURS.no_use(s)
 		var most: float = far.values().max() if not far.is_empty() else 0.0
 		print("AB    %-10s %-46s %s" % [s.id, no if no != "" else "yes", far])
-		if no == "":
-			_is("%s: everything it needs is less than %d m from the water (%d m)" % [s.id, int(OURS.REACH), int(most)], most <= float(OURS.REACH))
-		elif no.contains("TOO FAR"):
-			_is("%s really is too far inland (%d m)" % [s.id, int(minf(most, 9999.0))], most > float(OURS.REACH))
+		if no == "" and most > 0.0:
+			_is("%s: its missiles get there from the water (%d m)" % [s.id, int(minf(most, 9999.0))], most < 9000.0 or s.id == "dam")
 	for q: Dictionary in World.sites.grounds:
 		var c := Vector3(q.x, q.height, q.z)
 		var t := Time.get_ticks_msec()
@@ -146,7 +164,8 @@ func _put(v: float, up := true, yaw := 0.0, at := Vector3.INF) -> void:
 	k.rise = 0.0
 	k.spin = 0.0
 	k.lean = 0.0
-	k.hop = 1.0
+	k.lift = 0.0
+	k.lifts = false
 	k.leak = 0.0
 	k.moved = 0.0
 	k.at.y = k.KEEL + (k._rides() if up else -k.DRAFT)
@@ -217,7 +236,8 @@ func _fly() -> void:
 			_tick()
 		_is("at %.0f km/h it rides %.1f m high" % [want * 3.6, k.clear], k.clear > 2.6 and k.clear < 12.4 and absf(k.rise) < 0.4)
 	_put(125.0)
-	for i in 60 * 60:
+	k.v = 145.0
+	for i in 60 * 18:
 		_tick(0.0, 0.0, 1.0)
 	_is("all engines: %.0f km/h" % (k.v * 3.6), absf(k.v - float(g.plane.top)) < 6.0)
 	_put(125.0)
@@ -242,7 +262,7 @@ func _fly() -> void:
 				wide = maxf(wide, Vector2(k.at.x - x0.x, k.at.z - x0.z).length())
 				least = minf(least, k.clear)
 				t += DT
-			_is("round to the %s from %.0f km/h: %.0f s, %.0f m across, leaning %.0f deg, %.0f km/h at the end, never below %.1f m" % ["right" if s > 0.0 else "left", v * 3.6, t, wide, rad_to_deg(absf(k.lean)), k.v * 3.6, least], t < 40.0 and t > 14.0 and absf(k.lean) < 0.3 and least > 0.2 and wrapf(k.yaw, -PI, PI) != 0.0)
+			_is("round to the %s from %.0f km/h: %.0f s, %.0f m across, leaning %.0f deg, %.0f km/h at the end, never below %.1f m" % ["right" if s > 0.0 else "left", v * 3.6, t, wide, rad_to_deg(absf(k.lean)), k.v * 3.6, least], t < 16.0 and wide < 1150.0 and absf(k.lean) < 0.6 and least > 0.2 and wrapf(k.yaw, -PI, PI) != 0.0)
 
 
 func _hop() -> void:
@@ -259,7 +279,26 @@ func _hop() -> void:
 		top = maxf(top, k.clear)
 		if i > 60 * 6:
 			low = minf(low, k.clear)
-	_is("pulling for 9 s: a hop up to %.0f m, %.1f s above 15 m, back at %.1f m, %.0f km/h" % [top, over, k.clear, k.v * 3.6], top > 24.0 and top < 34.0 and over > 2.0 and over < 8.0 and k.clear < 13.0 and k.up)
+	_is("pulling for 9 s: up to %.0f m, and on its way down again (%.0f m, %.0f km/h)" % [top, k.clear, k.v * 3.6], top > 110.0 and k.clear < top - 5.0 and k.up)
+	for i in 60 * 40:
+		_tick(0.6, 0.0, -1.0)                         # (in a circle: there is land all round this sea)
+	_is("... and back on its cushion, unhurt (%.1f m, %.0f km/h, hull %d)" % [k.clear, k.v * 3.6, int(g.hull)], k.clear < 13.0 and k.up and g.hull >= float(g.plane.hull))
+	_put(130.0)
+	top = 0.0
+	for i in 60 * 60:
+		_tick(0.6, 1.0, 1.0)
+		top = maxf(top, k.clear)
+	_is("pulling for a minute: %.0f m and no higher, %.0f km/h" % [top, k.v * 3.6], top > float(k.CEIL) * 0.85 and top < float(k.CEIL) + 10.0 and k.v > 75.0)
+	if Snd.easy():                                    # (no lever there: pulled up, its engines help by themselves)
+		return
+	_put(130.0)
+	top = 0.0
+	for i in 60 * 20:
+		_tick(0.0, 1.0, 0.0)
+		top = maxf(top, k.clear)
+	for i in 60 * 30:
+		_tick(0.6, 0.0, 0.0)
+	_is("pulling with the engines off: it gets nowhere (%.0f m), and comes down in one piece (hull %d)" % [top, int(g.hull)], top < 260.0 and g.hull >= float(g.plane.hull) * 0.8)
 	_put(130.0)
 	var least := 99.0
 	for i in 60 * 8:
@@ -292,6 +331,32 @@ func _stop() -> void:
 	_is("it lies still (%.1f m/s, lever %.2f, engines %.2f)" % [k.v, p.lever, p.rpm], absf(k.v) < 0.5)
 
 
+## What its two turrets do on one way past somebody, 500 m to the side: by themselves, and with his finger on the trigger.
+func _guns() -> void:
+	for what: String in ["gunboat", "destroyer", "flak", "lorry", "viper"]:
+		for his: bool in [false, true]:
+			var left := 0.0
+			for turn in 3:
+				seed(turn)
+				_put(125.0)
+				var f := g.spawn(what, sea, Vector3.RIGHT)
+				f.position = k.at + Vector3(500, 0 if what != "viper" else 250, -1500)
+				g.choice.who = f if his else null
+				var t := 0.0
+				while is_instance_valid(f) and f.hp > 0.0 and t < 24.0:
+					_ask(0.0, 0.0, -1.0)
+					g.pad.fire = his
+					g.step_t = 0.0
+					g.tick(DT)
+					t += DT
+				g.pad.fire = false
+				left += maxf(f.hp, 0.0) / f.full / 3.0 if is_instance_valid(f) else 0.0
+				g.choice.release(false)
+			print("AB       past a %s, %s: %.0f %% of it left" % [what, "his finger on the trigger" if his else "the crew alone", left * 100.0])
+			if his and what != "destroyer":
+				_is("... that is enough", left < 0.4)
+
+
 ## Low sand is passed, a coast is not, and by itself it keeps off the land.
 func _sand() -> void:
 	print("AB ==== LAND")
@@ -315,11 +380,12 @@ func _sand() -> void:
 			found += 1
 			_put(130.0, true, atan2(-d.x, -d.z), c + d * (on - 700.0))
 			for n in 60 * 12:
-				_tick(0.0, 1.0 if n > 110 else 0.0, 1.0)
+				_tick(0.0, 0.0, 1.0)
 				if g.state != "fly":
 					break
 			over += int(g.state == "fly")
-	_is("sandbanks: %d of %d hopped over" % [over, found], over == found)
+	_is("sandbanks: over %d of %d, and nobody touched the stick" % [over, found], over == found)
+	_islands()
 	var tried := 0
 	var back := 0
 	var least := INF
@@ -334,31 +400,58 @@ func _sand() -> void:
 			for n in 60 * 60:
 				g.strike.watching = true
 				p.by_lever = false
-				k._ride(DT, k._by_itself(), k._power(), false)
+				k._over(DT)
+				k._ride(DT, k._by_itself(), maxf(k._power(), 1.0 if k.lifts else 0.0), false)
 				k._show(DT, Vector2.ZERO)
+				k._warn(DT)
 				k.touch()
 				g.clock += DT
 				if g.state != "fly":
 					hit += 1
 					break
-				if k.runs_out < k.GIVES_BACK:         # (then it is his again: _hands_back)
+				if k.runs_out < k.GIVES_BACK and k.wall < INF:         # (then it is his again: _hands_back)
 					back += 1
 					least = minf(least, k.runs_out)
 					break
 	g.strike.watching = false
 	print("AB       %d times it saw no way out and gave him the wheel, %.1f s before the land at the latest" % [back, least if back > 0 else 0.0])
 	_is("nobody at the wheel for a minute: %d of %d runs end on land without a word" % [hit, tried], hit == 0)
-	var c := Vector3(World.sites.sea[0][0], 0, World.sites.sea[0][1])
-	for i in 12:
-		var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0)
-		if k._open(c, d, 6000.0) < 6000.0:
-			_put(125.0, true, atan2(-d.x, -d.z), c)
-			for n in 60 * 60:
-				_tick(0.0, 0.0, 1.0)
-				if g.state != "fly":
-					break
-			_is("straight at an island: that is the end of it (%s, %.0f m from the water)" % [g.state, k.to_water(k.at)], g.state == "crash")
-			break
+
+
+## Straight at every coast there is: with nobody at the stick, and with somebody who turns hard to the side the warning says, once it is red.
+func _islands() -> void:
+	for turns: bool in [false, true]:
+		var n := 0
+		var gone := 0
+		var up_there := 0.0
+		var secs := 0.0
+		for q: Array in World.sites.sea:
+			for i in 8:
+				var yaw := i * TAU / 8.0
+				var c := Vector3(q[0], 0, q[1])
+				var on: float = k._open(c, Vector3.FORWARD.rotated(Vector3.UP, yaw), 5000.0)
+				if on >= 5000.0 or on < 1300.0:
+					continue
+				n += 1
+				_put(125.0, true, yaw, c + Vector3.FORWARD.rotated(Vector3.UP, yaw) * (on - 1300.0))
+				var way := 0.0
+				for step in 60 * 40:
+					if turns and k.wall < k.v * k.TURNS_IN:
+						way = k.side
+					elif k.wall == INF:
+						way = 0.0
+					_tick(way, 0.0, 1.0)
+					secs += DT
+					up_there += DT if k.at.y > 20.0 else 0.0
+					if g.state != "fly":
+						gone += 1
+						if a.has("--lost"):
+							print("AB       lost at %d %d, %.0f m over the sea, %.0f km/h, climbing %.0f of %.0f m/s, wall %.0f" % [int(k.at.x), int(k.at.z), k.at.y, k.v * 3.6, k.rise, k.lift, k.wall])
+						break
+		if turns:
+			_is("%d times straight at a coast, and turning away when the warning is red: %d lost, %.0f %% of the time so high that they see it" % [n, gone, 100.0 * up_there / secs], gone <= n * 0.03)
+		else:
+			print("AB       %d times straight at a coast, and nobody at the stick for 40 s: %d lost" % [n, gone])
 
 
 func _missiles() -> void:
@@ -382,17 +475,60 @@ func _missiles() -> void:
 					g.tick(DT)
 					t += DT
 			_is("%s, %d m away: gone after %d missile%s, %.1f s" % [type, int(far), n, "" if n == 1 else "s", t], f.hp <= 0.0 and n <= (3 if type == "cruiser" else 1))
-	_put(125.0)
-	var f := g.spawn("destroyer", sea + Vector3(200, 0, -2200), Vector3.RIGHT)
-	f.position.y = 0.0
-	g.mark = null
-	g.lock = 0.0
-	k.next_t = 0.0
-	k.release()
-	for i in 60 * 14:
-		g.tick(DT)
-	_is("without a lock it takes the first ship it meets", f.hp <= 0.0)
-	for q: Array in [[40.0, 2200.0, "viper", false], [40.0, 2200.0, "gunboat", true], [55.0, 1200.0, "gunboat", false]]:      # its sights: wide, and only for what its missiles are made for
+	for q: Array in [["destroyer", 200.0, -2200.0, "ahead of it, nothing picked and no lock", false], ["destroyer", 0.0, 0.0, "far away, picked", true], ["gunboat", 1800.0, 1500.0, "behind it, picked", true], ["gunboat", 2600.0, 0.0, "right beside it, picked", true],
+			["flak", 5200.0, -200.0, "a flak gun on land, picked", true], ["lorry", 700.0, -2500.0, "a truck, picked", true]]:
+		_put(125.0)
+		var there := sea + Vector3(q[1], 0, q[2])
+		if q[1] == 0.0:                               # (on some other sea, with islands between)
+			for s: Array in World.sites.sea:
+				var d := sea.distance_to(Vector3(s[0], 0, s[1]))
+				if d > 5500.0 and d < 9000.0 and World.land(s[0], s[1]) < -3.0:
+					there = Vector3(s[0], 0, s[1])
+					q[3] = "%.1f km away, picked" % (d / 1000.0)
+		var f := g.spawn(q[0], there, Vector3.RIGHT)
+		f.position = there
+		f.position.y = maxf(World.floor_y(f.position.x, f.position.z), 0.0)
+		var other: Foe = g.spawn("gunboat", sea + Vector3(0, 0, -1500), Vector3.RIGHT) if q[4] else null      # (somebody else right before its nose: it must not go for him)
+		if other:
+			other.position = sea + Vector3(0, 0, -1500)
+		g.mark = null
+		g.lock = 0.0
+		g.choice.who = f if q[4] else null
+		k.next_t = 0.0
+		k.release()
+		var t := 0.0
+		while not g.rockets.is_empty() and t < 40.0:
+			_put_back(125.0)
+			g.tick(DT)
+			t += DT
+			if a.has("--trace") and fmod(t, 1.0) < DT and not g.rockets.is_empty():
+				var r: Missile = g.rockets[0]
+				print("AB       t %.0f  %.0f m from it, %.0f m high, for %s, %.0f m/s" % [t, r.position.distance_to(f.position), r.position.y, "it" if r.target == f else str(r.target), r.speed])
+		_is("%s: hit after %.1f s%s" % [q[3], t, "" if not is_instance_valid(f) or f.hp <= 0.0 else " (%d left)" % int(f.hp)], (not is_instance_valid(f) or f.hp <= 0.0) and (other == null or other.hp >= other.full))
+		g.choice.release(false)
+	var small := 0
+	var downed := 0
+	for far: float in [900.0, 1700.0, 2300.0]:      # planes: the same button, a small one
+		for high: float in [200.0, 1200.0]:
+			_put(125.0)
+			var f := g.spawn("viper", sea, Vector3.RIGHT)
+			f.position = sea + Vector3(far * 0.5, high, -far * 0.8)
+			f.hp = 30.0
+			g.choice.who = f
+			k.next_t = 0.0
+			var had := int(g.rack)
+			k.release()
+			small += int(int(g.rack) == had and k.darts < float(k.DARTS))
+			var t := 0.0
+			while not g.rockets.is_empty() and t < 12.0:
+				_put_back(125.0)
+				f.speed = 170.0
+				g.tick(DT)
+				t += DT
+			downed += int(not is_instance_valid(f) or f.hp <= 0.0)
+			g.choice.release(false)
+	_is("6 fighters, 900 to 2300 m away: %d times a small one, %d of them hit" % [small, downed], small == 6 and downed >= 4)
+	for q: Array in [[40.0, 2200.0, "viper", true], [50.0, 5000.0, "gunboat", true], [75.0, 1200.0, "gunboat", false]]:      # its sights
 		_put(125.0)
 		var w := g.spawn(q[2], sea, Vector3.RIGHT)
 		g.lock = 0.0
@@ -404,6 +540,7 @@ func _missiles() -> void:
 			g.choice.locks(DT)
 		_is("%s %d degrees to the side, %d m away: %s" % [q[2], int(q[0]), int(q[1]), "locked" if q[3] else "no lock"], (g.lock >= 1.0) == bool(q[3]))
 		g.drop(w)
+	_guns()
 	# who sees it
 	_put(125.0)
 	for q: Array in [["viper", 900.0, false], ["viper", 380.0, true], ["flak", 900.0, false], ["destroyer", 900.0, false], ["destroyer", 500.0, true]]:

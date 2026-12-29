@@ -326,7 +326,7 @@ func _front() -> void:
 		_bomb_camera(c, w, h)
 	elif g.seats.at == "guns" and g.state == "fly":
 		_gunner_picture(c, w, h)
-	elif g.seats.at == "chin" and g.state == "fly":
+	elif g.seats.through_glass() and g.state == "fly":
 		_marks(c)
 		_turret_sight(c, w, h)
 	elif g.seats.dome() and g.state == "fly":
@@ -731,7 +731,7 @@ func _turret_sight(c: Control, w: float, h: float) -> void:
 	var bar := Rect2(o.x - 40, 26, 80, 3)
 	c.draw_rect(bar, Color(0.05, 0.06, 0.08, 0.6))
 	c.draw_rect(Rect2(o.x, 25, 1, 5), Color(ink, 0.7))
-	c.draw_rect(Rect2(roundf(o.x - a.x / float(k.side) * 39.0) - 1.0, 24, 3, 7), Pix.GOLD)
+	c.draw_rect(Rect2(roundf(o.x - a.x / minf(float(k.side), PI) * 39.0) - 1.0, 24, 3, 7), Pix.GOLD)
 	blips(c, map.position + map.size * 0.5, map.size)
 	Pix.panel(c, Rect2(map.position - Vector2(2, 2), map.size + Vector2(4, 4)), Color(0, 0, 0, 0))
 	var x := w - 78.0
@@ -740,7 +740,17 @@ func _turret_sight(c: Control, w: float, h: float) -> void:
 	Pix.text(c, Vector2(x, y), "SPD", Pix.DIM)
 	Pix.text(c, Vector2(x + 69, y), "%d MPH" % Pix.mph(g.player.speed), Pix.PAPER, 1, 2)
 	Pix.text(c, Vector2(x, y + 9), "UP", Pix.DIM)
-	Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(maxf(g.player.low, 0.0)), Pix.PAPER, 1, 2)
+	var p := g.player.position
+	Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(maxf(p.y - World.floor_y(p.x, p.z), 0.0)), Pix.PAPER, 1, 2)
+	var gun: Dictionary = (g.plane.crew as Dictionary)[s.at]
+	if gun.has("shell"):                              # one shell at a time
+		Pix.text(c, Vector2(x, y + 18), Seats.GUNS[gun.shell].name, Pix.DIM)
+		Pix.text(c, Vector2(x, y + 28), "LOADED" if s.gap_t <= 0.0 else "LOADING", Pix.GREEN if s.gap_t <= 0.0 else Pix.GOLD)
+		Pix.text(c, Vector2(x + 69, y + 28), "" if s.gap_t <= 0.0 else "%d S" % ceili(s.gap_t), Pix.GOLD, 1, 2)
+		var list := s.all()
+		var after: String = list[(list.find(s.at) + 1) % list.size()]
+		_seat_line(c, w, h, "%s: %s  %s: ZOOM" % [Main.key("seat"), Seats.DOMES[after].name if after != "pilot" else "PILOT", Main.key("zoom")])
+		return
 	Pix.text(c, Vector2(x, y + 18), "20 MM", Pix.DIM)
 	Pix.bar(c, Vector2(x + 34, y + 19), 7, g.heat, Pix.RED if g.jammed else Pix.GOLD)
 	Pix.text(c, Vector2(x, y + 28), "MSL", Pix.DIM)
@@ -1898,7 +1908,7 @@ func _hint(c: Control, w: float, h: float) -> void:
 		"quick": "SEEN ENOUGH?  %s: TIME RUNS FASTER" % Main.key("roll"),
 		"chamber": "%s: ONE MORE CHAMBER  %s: ONE LESS" % [Main.key("rocket"), Main.key("less")],
 		"smalljets": "NO AIR LEFT.  %s: THE SMALL JETS TURN YOU" % (Main.key("aim") if Snd.aims() else Main.key("steer")),
-		"rudder": "PRESS THE RIGHT STICK IN: IT WORKS THE RUDDER",
+		"rudder": "PRESS THE RIGHT STICK IN: RUDDER",
 		"hop": "%s: HOVER.  %s: FLY ON" % [Main.key("flap_down"), Main.key("flap_up")],
 		"hopin": (("L STICK: UP, DOWN, TURN.  R STICK: MOVE" if not Snd.opt.pull else "R2 L2: UP, DOWN.  L STICK: TURN.  R: MOVE")) if g.hovers() else ("%s: HOW FAST.  %s: TURN, UP AND DOWN" % [Main.key("boost"), Main.key("steer")] if Snd.easy() else "%s: UP  %s: DOWN.  LET GO: IT STANDS" % [Main.key("boost"), Main.key("less")]),
 		"jump": ("%s: NOZZLES DOWN.  HALF THROTTLE: IT HOVERS" if not g.player.pods else "%s: ROTORS UP.  HALF THROTTLE: IT HOVERS") % Main.key("flap_down"),

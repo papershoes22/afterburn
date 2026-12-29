@@ -1,39 +1,47 @@
 extends Kit
 ## PETREL, a ship that flies: a hundred tonnes on the cushion of air between its wings and the water. Nothing of it goes through craft.gd: `flies` moves it by a model
 ## of its own (_ride), nearly the same in all four ways of steering, because there is not much to choose: left and right, and a few metres up and down.
-## It lies in the water like a ship, comes up with all its engines after a long run, rides 3 to 12 m high, the faster the higher, and can hop over a sandbank. Then it
-## sinks back. Over land the cushion leaks away. Hills, cliffs and houses are walls.
+## It lies in the water like a ship, comes up with all its engines after a long run, and rides 3 to 12 m high, the faster the higher. Pulled up with all engines it leaves the cushion
+## and climbs, up to CEIL, slower and seen by everybody; let go, it sinks back. Land it gets over by itself (_over): the computer pulls it up in the last moment there is, and keeps
+## it off the ground until there is water again. What is too steep for that is a wall, and that is what LAND AHEAD means.
 ## Its place in the world is `at`, `yaw`, `v`, `rise`; the player is only told where that is (_show). Whoever puts the player somewhere else (a new jet, the way
 ## there skipped) has put this one there, too: it looks for the nearest water with room (_put_down).
-## Every radar looks over it (seen). Six missiles for ships, in tubes on its back; more of them only where it is at home (berth).
+## Every radar looks over it (seen). Six big missiles for whatever stands or floats, in tubes on its back; its crew loads a new one every 40 seconds, and at home (berth) it gets all of them. They go for what he has picked,
+## however far off its nose that is. Two small ones for planes, which load again by themselves; two turrets (crew.gd), and his trigger turns both on his target.
 
 const KEEL := 2.6                 # so far its keel lies below its middle (metres, as big as it is drawn)
 const DRAFT := 1.7                # ... and that deep in the water when it lies still
 const RISES := 58.0               # fast enough for the cushion to carry it (m/s)
 const LOW := 3.0                  # so high over the water it rides then, and at full speed (metres under the keel)
 const HIGH := 12.0
-const HOP := 35.0                 # ... and at the top of a hop, if there were nothing to it (it gets to 28)
+const CEIL := 440.0               # so high over the sea all its engines carry it,
+const OVER_ALL := 630.0           # (the computer goes higher if there is land ahead: over every mountain it can still get up to in time)
+const CLIMBS := 28.0              # so fast it gets there (m/s),
+const PULLS := 9.0                # ... and so hard it is pulled up (m/s2)
+const CARRIES := 66.0             # and slower than this nothing does without the cushion
+const OVER := 26.0                # so far it keeps from hills it flies over (over flat sand 8 m are enough)
 const FULL := 150.0
-const TURNS_IN := 8.5             # seconds: closer to a coast than that it has hardly room to turn away
+const TURNS := Vector2(21.0, 14.5)      # degrees in a second: slow, and at full speed
+const TURNS_IN := 7.5             # seconds: closer to a coast than that it has hardly room to turn away
 const REVERSE := 3.0              # backwards, to get off a beach
 const GIVES_BACK := 12.0          # ... and with less than this he gets his hands back, whatever he is looking at
 const SAFE_S := 28.0              # the autopilot is content with a way that stays on the water so many seconds
-const LEAN := 0.23                # how far it leans into a turn (radians)
+const LEAN := 0.42                # how far it leans into a turn (radians)
 const NEAR := 420.0               # so near its berth it is at home
-const REACH := 1000.0             # a target further from the water than this is out of reach: before the shore it has to turn away
 const GAP := 1.3                  # seconds between two missiles
+const FLYING: Array[String] = ["air", "drone", "path", "part"]
+const FLIES := 9500.0             # so far one of the big ones gets
+const DARTS := 2                  # the small ones, for planes,
+const DART_S := 20.0              # and so long until there is another
+const DART_FAR := 2600.0
 const SHOWS := 6.0                # so long a missile that has left gives it away
 const GIVES_UP := 25.0            # a fighter that has not seen it for so long flies home
-const NO_GUN := "IT HAS NOTHING AGAINST PLANES"
-## The sorties it is no use in. (Everywhere else everything that has to go stands less than REACH from the water: dev/look_petrel.tscn.)
+## The sorties it is no use in: tried by the test pilot (dev/bot_petrel.gd), who won all the others.
 const NOT_THERE := {
-	"first": NO_GUN, "patrol": NO_GUN, "bombers": NO_GUN, "shepherd": NO_GUN, "sable": NO_GUN, "thunder": NO_GUN, "leviathan": NO_GUN,
-	"supply": "FOURTEEN TRUCKS, AND IT HAS SIX MISSILES", "runway": "IT HAS NO BOMBS FOR A RUNWAY", "streets": "ITS MISSILES ARE NO USE IN THE STREETS", "free": "ITS MISSILES ARE NO USE IN THE STREETS",
-	"colossus": "SIX MISSILES ARE NOT ENOUGH FOR COLOSSUS", "canyon": "THERE IS NO WATER IN THE CANYON", "silos": "THE SILOS ARE TOO FAR FROM THE WATER", "dam": "THE DAM IS TOO FAR FROM THE WATER",
+	"dam": "IT BREAKS THE DAM, BUT IT CAN'T BURN A TOWN", "streets": "SIX MISSILES ARE NOT ENOUGH FOR A CITY", "free": "SIX MISSILES ARE NOT ENOUGH FOR A CITY", "colossus": "SIX MISSILES ARE NOT ENOUGH FOR COLOSSUS", "canyon": "THE CANYON IS TOO NARROW FOR IT",
 }
 
 static var _berths := {}          # an airfield -> where it lies there
-static var _asked := []           # the last order the hangar has asked about, and the answer
 
 var at := Vector3.ZERO
 var yaw := 0.0
@@ -44,15 +52,18 @@ var spin := 0.0                   # so fast it turns, to the right (radians a se
 var lean := 0.0
 var tip := 0.0
 var up := false                   # it is out of the water
-var hop := 1.0                    # what is left for a hop
 var leak := 0.0                   # how much of the cushion the land has taken
+var lift := 0.0                   # so fast it has to climb now for what lies ahead (m/s; 0: only water)
+var lift_t := 0.0
+var lifts := false                # the computer has pulled it up
+var darts := float(DARTS)
 var moved := 0.0                  # full real: so far from its own height he has put it
 var clear := 0.0                  # metres of air under its keel now
 var flown := -9.0
 var shows := 0.0
 var next_t := 0.0
 var wall := INF                   # metres to the land ahead
-var side := 1.0                   # ... and to which side there is more water
+var side := 0.0                   # ... and to which side there is more room
 var look_t := 0.0
 var wash_t := 0.0
 var horn_t := 0.0
@@ -73,48 +84,15 @@ var tight := false                # little water round it: slower then, it needs
 
 func _init(game: Game) -> void:
 	super(game)
-	lock_wide = 0.70                                       # (it turns like a ferry: its missiles do that for it, 45 degrees to either side)
-	lock_far = 1.25
+	lock_wide = 0.50                                       # (it turns like a ship: its missiles do that for it, 60 degrees to either side, and all round for what he has picked)
+	lock_far = 3.4
+	lock_round = true
 
 
 # ---------------------------------------------------------------- where it can go
 
 static func no_use(about: Dictionary) -> String:
-	if about.is_empty():                              # Endless
-		return NO_GUN
-	if not about.has("isle"):
-		return NOT_THERE.get(about.get("id", ""), "")
-	if _asked.is_empty() or not is_same(_asked[0], about):
-		_asked = [about, _in_the_war(about)]
-	return _asked[1]
-
-
-## An order of the island war: can what it is about be reached from the water?
-static func _in_the_war(about: Dictionary) -> String:
-	var isle: Dictionary = about.isle
-	if isle.plan == "intercept":
-		return NO_GUN
-	if isle.has("run"):
-		return "THAT CONVOY FLIES, AND IT CAN'T" if isle.run.air else ""
-	if not isle.plan in ["blind", "cut", "low", "raid"]:
-		return ""
-	if isle.plan == "cut" and isle.strip:
-		return "IT HAS NO BOMBS FOR A RUNWAY"
-	var c := Stage.site_at(about.near)
-	var dry := {}                                     # what stands too far inland, and how many there are of it
-	var all := {}
-	for s: Dictionary in about.steps:
-		for q: Array in s.get("targets", []):
-			all[q[0]] = int(all.get(q[0], 0)) + 1
-			if q[0] in ["mast", "flak", "hq", "works"] and to_water(Vector3(c.x + q[1], 0, c.z + q[2])) > REACH:
-				dry[q[0]] = int(dry.get(q[0], 0)) + 1
-	if isle.plan == "raid":
-		return "THE FACTORY STANDS TOO FAR INLAND" if dry.has("works") else ""
-	if isle.plan == "blind" and dry.has("mast"):
-		return "THEIR RADAR STANDS TOO FAR INLAND"
-	if isle.head and dry.has("hq"):
-		return "THEIR HEADQUARTERS STAND TOO FAR INLAND"
-	return "THEIR FLAK STANDS TOO FAR INLAND" if int(dry.get("flak", 0)) > int(int(all.get("flak", 0)) * 0.25) else ""
+	return NOT_THERE.get(about.get("id", ""), "") if not about.has("isle") else ""
 
 
 ## Water that is deep and wide enough for it.
@@ -140,10 +118,10 @@ static func _open(from: Vector3, d: Vector3, far: float) -> float:
 	return far
 
 
-## How far it is from here to water it can use (INF: further than twice its reach). A pond doesn't count.
+## How far it is from here to water it can use (INF: further than 2 km). A pond doesn't count.
 static func to_water(p: Vector3) -> float:
 	var r := 0.0
-	while r <= REACH * 2.0:
+	while r <= 2000.0:
 		for i in maxi(int(r / 14.0), 1):
 			var q := p + Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / maxi(int(r / 14.0), 1))
 			if _wet(q.x, q.z) and range(12).any(func(k: int) -> bool: return _open(q, Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 12.0), 1200.0) >= 1200.0):
@@ -200,7 +178,8 @@ func flies(dt: float) -> bool:
 	flown = g.clock
 	at = p.position                                   # (a storm may have pushed it)
 	var hand := _hand()
-	_ride(dt, hand, _power(), p.brake)
+	_over(dt)
+	_ride(dt, hand, maxf(_power(), 1.0 if lifts and lift > -4.0 else 0.0), p.brake and not lifts)
 	_tug(dt)
 	_show(dt, hand)
 	if up:
@@ -249,7 +228,8 @@ func _put_down() -> void:
 	tip = 0.0
 	leak = 0.0
 	moved = 0.0
-	hop = 1.0
+	lift = 0.0
+	lifts = false
 	up = not p.wheels
 	v = maxf(p.speed, 110.0) if up else 0.0
 	at.y = KEEL + (_rides() if up else -DRAFT)
@@ -324,20 +304,26 @@ func _dry_after(x: float) -> float:
 	return _run_on(at, path, spin, x, 30.4, 0.0)[0]
 
 
+## So fast it turns at most (radians a second).
+func _most(fast: float) -> float:
+	return deg_to_rad(lerpf(TURNS.x, TURNS.y, clampf((fast - 60.0) / 90.0, 0.0, 1.0)))
+
+
 ## From there, turning like this for `secs` seconds: [how long it stays on the water, where it is then, its path, its turn]. t0: how far ahead of now that is.
 func _run_on(q: Vector3, way: float, turn: float, x: float, secs: float, t0: float) -> Array:
-	var most := deg_to_rad(7.5)
+	var most := _most(v) * 0.92
+	var high := maxf(at.y - KEEL - 1.0, 0.2)
 	var sand := 0.0
 	var t := 0.0
 	while t < secs:
-		turn = lerpf(turn, x * most, 0.5)
+		turn = lerpf(turn, x * most, 0.7)
 		way -= turn * 0.8
 		var d := Vector3.FORWARD.rotated(Vector3.UP, way)
 		q += d * v * 0.8
 		var far := minf(18.0 + (t0 + t) * 6.0, 70.0)      # (close to the shore already it still has to find the way that leads off it)
 		var y := World.solid_y(q.x, q.z)
-		sand = sand + 0.8 if y > 0.05 else 0.0
-		if sand > 1.7 or maxf(y, maxf(World.solid_y(q.x + d.z * far, q.z - d.x * far), World.solid_y(q.x - d.z * far, q.z + d.x * far))) > maxf(clear - 1.0, 0.2):      # (a little low sand it rides over)
+		sand = sand + 0.8 if y > 0.05 and high < HIGH + 4.0 else 0.0
+		if sand > 1.7 or maxf(y, maxf(World.solid_y(q.x + d.z * far, q.z - d.x * far), World.solid_y(q.x - d.z * far, q.z + d.x * far))) > high:      # (a little low sand it rides over)
 			break
 		t += 0.8
 	return [minf(t, secs), q, way, turn]
@@ -367,9 +353,9 @@ func _ride(dt: float, hand: Vector2, power: float, brake: bool) -> void:
 	# ---- the engines against air and water
 	var push := float(g.plane.mil) * p.thrust
 	var wet := (1.0 - smoothstep(20.0, RISES, absf(v))) * clampf(-clear / 0.5, 0.0, 1.0)
-	push -= float(g.plane.mil) * pow(v / float(g.plane.top), 2.0) * signf(v) + 0.12 * maxf(clear - HIGH, 0.0) + (3.2 if brake and up else 0.0)
-	push -= wet * (0.105 * v + 3.0 * exp(-pow((v - 27.0) / 10.0, 2.0)))      # (the hill of water it pushes up before it: only all of its engines get it over that)
-	push -= 1.1 * absf(hand.x) * smoothstep(20.0, 90.0, v) + Craft.G * rise / maxf(v, 40.0)
+	push -= float(g.plane.mil) * pow(v / float(g.plane.top), 2.0) * signf(v) + 1.3 * smoothstep(HIGH, HIGH + 25.0, at.y - KEEL) + (4.2 if brake and up else 0.0)      # (out of the cushion it has to carry itself)
+	push -= wet * (0.080 * v + 3.0 * exp(-pow((v - 27.0) / 10.0, 2.0)))      # (the hill of water it pushes up before it: only all of its engines get it over that)
+	push -= 1.4 * absf(hand.x) * smoothstep(20.0, 90.0, v) + Craft.G * rise / maxf(v, 40.0)
 	if brake and not up:
 		push = -3.6 if v > -REVERSE else 0.0
 	elif v < 0.0:
@@ -388,10 +374,10 @@ func _ride(dt: float, hand: Vector2, power: float, brake: bool) -> void:
 		up = false
 	_height(dt, hand.y)
 	# ---- the nose first, the path after it
-	var most := deg_to_rad(lerpf(9.5, 7.2, clampf((v - 60.0) / 90.0, 0.0, 1.0))) if up else deg_to_rad(6.0 + 3.0 * smoothstep(0.0, 25.0, v)) * clampf(p.rpm * 6.0 + absf(v) * 0.15, 0.3, 1.0)
-	spin = lerpf(spin, hand.x * most, 1.0 - exp(-dt / (1.0 if up else 1.4)))
+	var most := _most(v) * (1.25 if brake else 1.0) if up else deg_to_rad(9.0 + 5.0 * smoothstep(0.0, 25.0, v)) * clampf(p.rpm * 6.0 + absf(v) * 0.15, 0.3, 1.0)      # (its flaps down on one side only: with the brake it goes round tighter still)
+	spin = lerpf(spin, hand.x * most, 1.0 - exp(-dt / (0.6 if up else 1.2)))
 	yaw = wrapf(yaw - spin * dt, -PI, PI)
-	path = yaw - wrapf(yaw - path, -PI, PI) * exp(-1.5 * dt)
+	path = yaw - wrapf(yaw - path, -PI, PI) * exp(-2.4 * dt)
 	var far := LEAN * clampf(spin / most, -1.0, 1.0) if up else -0.03 * clampf(spin / most, -1.0, 1.0)
 	if not p.bare:                                    # (a computer keeps the wingtips out of the water)
 		far = clampf(far, -maxf(clear + 1.0, 0.5) / 17.0, maxf(clear + 1.0, 0.5) / 17.0)
@@ -399,13 +385,61 @@ func _ride(dt: float, hand: Vector2, power: float, brake: bool) -> void:
 		v -= 5.0 * dt
 		g.shake = maxf(g.shake, 0.3)
 		_foam(Vector3(signf(far) * 11.0, 0, 2.0), 7.0)
-	lean = lerpf(lean, far, 1.0 - exp(-1.6 * dt))
+	lean = lerpf(lean, far, 1.0 - exp(-2.2 * dt))
 	ahead = Vector3.FORWARD.rotated(Vector3.UP, path)
 	at += ahead * v * dt
 	at.y += rise * dt
 
 
-## Up and down: a cushion that gets harder the more it is pressed. In a hop it has only what it has saved up.
+## What lies ahead on the way it is turning now, for 15 seconds: how fast it has to climb to get over it. It waits as long as it can: he may want to turn away, and up there everybody
+## sees him. Once it is over land it stays over it.
+func _over(dt: float) -> void:
+	lift_t -= dt
+	if not up or lift_t > 0.0:
+		lifts = lifts and up
+		return
+	lift_t = 0.1
+	lift = -INF
+	var need := 0.0                                   # ... as a share of the most it could climb until then
+	var alt := at.y - KEEL
+	var way := path
+	var turn := spin
+	var q := at
+	var last := 0.0
+	var soon := false
+	var gets_there := maxf(CLIMBS - rise, 0.0) / PULLS      # (so long until it climbs as fast as it can)
+	var tall := g.foes.filter(func(f: Foe) -> bool: return f.kind in ["site", "sea"] and f.dying < 0.0 and not f.t.has("flat") and f.position.distance_squared_to(at) < 3.2e6)      # (towers, tanks and ships, ours too)
+	for i in 26:
+		var t := i * i * 0.025                        # (close steps first: 0 to 15 s)
+		way -= turn * (t - last)
+		var d := Vector3.FORWARD.rotated(Vector3.UP, way)
+		q += d * v * (t - last)
+		last = t
+		var top := maxf(g.solid(q.x, q.z), maxf(g.solid(q.x + d.z * 20.0, q.z - d.x * 20.0), g.solid(q.x - d.z * 20.0, q.z + d.x * 20.0)))
+		for f: Foe in tall:
+			var to := Vector2(f.position.x + f.vel.x * t - q.x, f.position.z + f.vel.z * t - q.z)
+			if to.length_squared() < pow(Vector2(f.box.size.x, f.box.size.z).length() * 0.5 + 24.0 + v * 0.02 * i, 2.0):
+				top = maxf(top, f.position.y + f.box.end.y - 6.0)
+		if top > 0.3:
+			soon = soon or t < 2.6 and (alt > HIGH or top > alt - 5.0)
+			var more := top + lerpf(8.0, OVER, clampf(top / 40.0, 0.0, 1.0)) - alt
+			lift = maxf(lift, more / maxf(t - 0.4, 0.5))
+			var can := rise * t + 0.5 * PULLS * t * t if t < gets_there else CLIMBS * t - 0.5 * (CLIMBS - rise) * gets_there
+			need = maxf(need, more / maxf(can, 1.0))
+	if lift == -INF:
+		lift = 0.0
+		lifts = false
+		return
+	var was := lifts
+	if need > 0.75:
+		lift = CLIMBS * 1.25
+	lifts = need > (0.55 if not lifts else 0.35) or soon      # (once up it stays up as long as there is land below it or right ahead; for the next island it climbs again)
+	if lifts and not was and alt < HIGH + 4.0:
+		Snd.play("whoosh", -7.0, 0.8)
+		g.used["kit_petrel_over"] = true
+
+
+## Up and down: a cushion that gets harder the more it is pressed, and over it only as much as its engines and its speed give.
 func _height(dt: float, pull: float) -> void:
 	var p := g.player
 	if not up:                                        # like a ship: the faster, the higher in the water
@@ -413,23 +447,33 @@ func _height(dt: float, pull: float) -> void:
 		var to := -DRAFT * (1.0 - smoothstep(18.0, 52.0, absf(v))) + sin(g.clock * 1.1 + at.x * 0.01) * 0.16 * (1.0 + 2.0 * float(g.data.get("gusts", 0.0)))
 		at.y += (to - clear) * (1.0 - exp(-1.6 * dt))
 		return
-	hop = clampf(hop - dt * (0.03 + (clear - HIGH) / 75.0), 0.0, 1.0) if clear > HIGH + 1.0 else minf(hop + dt / 8.0, 1.0)
+	var alt := at.y - KEEL
 	var own := _rides() * (1.0 - leak)
-	if p.bare and not leak > 0.0:                     # full real: where he leaves it, it stays
-		moved = clampf(moved + pull * 7.0 * dt, 2.0 - own, HIGH - own)
-		own += moved * smoothstep(46.0, RISES, v)
-	else:
+	var may := smoothstep(CARRIES, CARRIES + 22.0, v)      # (what its wing gives without the cushion)
+	var add := 0.0
+	if pull > 0.08 or lifts or alt > HIGH + 1.5:
 		moved = 0.0
-	var most := HIGH * (1.0 - leak) + (HOP - HIGH) * hop * smoothstep(72.0, 105.0, v)
-	var goal := lerpf(own, maxf(most, own), pull) if pull > 0.0 else lerpf(own, minf(own, 2.0), -pull)
-	var add := clampf((goal - clear) * 0.85 - rise * 1.75, -3.0, 4.2)
+		var want := pull * CLIMBS if pull > 0.08 else -clampf((alt - HIGH) * 0.30, 0.8, 13.0) * (1.0 - 0.7 * pull)
+		if lifts:
+			want = maxf(want, minf(lift, CLIMBS * 1.25))
+		want = minf(want, ((CEIL if not lifts else OVER_ALL) - alt) * 0.35) if want > 0.0 else want
+		want = lerpf(-9.0 if alt > HIGH else 0.0, want, may) if want > 0.0 else want
+		add = clampf((want - rise) * 2.0, -8.0, PULLS)
+	else:
+		if p.bare and not leak > 0.0:                 # full real: where he leaves it, it stays
+			moved = clampf(moved + pull * 7.0 * dt, 2.0 - own, HIGH - own)
+			own += moved * smoothstep(46.0, RISES, v)
+		else:
+			moved = 0.0
+		var goal := lerpf(own, minf(own, 2.0), -minf(pull, 0.0))
+		add = clampf((goal - clear) * 0.85 - rise * 1.75, -3.0, 4.2)
 	if clear < 3.5 and rise < 0.0:
 		add += (3.5 - clear) * 1.6 * (1.0 - leak) * smoothstep(46.0, RISES, v)
 	p.gee = 1.0 + add / Craft.G
 	rise += add * dt
 	if clear <= 0.0 and rise < 0.0 and leak <= 0.0:   # it touches the water
-		if rise < -5.0:
-			g.hit_me(float(g.plane.hull) * 0.03 * (-rise - 4.0), at + Vector3.DOWN * 9.0, true, "hard landing")
+		if rise < -7.0:
+			g.hit_me(float(g.plane.hull) * 0.03 * (-rise - 6.0), at + Vector3.DOWN * 9.0, true, "hard landing")
 			_splash_down()
 		rise = 0.4
 		v -= 9.0 * dt
@@ -511,30 +555,43 @@ func touch() -> bool:
 	return true
 
 
-## How far it is to land it can't pass, and where there is more room. (Low sand it flies over, as long as that is not wider than the cushion lasts.)
+## How far it is to land it can't pass, and to which side it is further. (What it can climb over in time is no wall: _over.)
 func _warn(dt: float) -> void:
 	look_t -= dt
 	if look_t > 0.0:
 		return
 	look_t = 0.2
+	var fast := maxf(v, 30.0)
 	var d := Vector3.FORWARD.rotated(Vector3.UP, path - spin * 1.5)
-	wall = INF
-	var sand := 0.0
-	var on := 0.0
-	while on < maxf(v, 30.0) * 11.0:
-		on += 40.0
-		var q := at + d * on
-		var y := maxf(World.solid_y(q.x, q.z), maxf(World.solid_y(q.x + d.z * 18.0, q.z - d.x * 18.0), World.solid_y(q.x - d.z * 18.0, q.z + d.x * 18.0)))
-		sand = sand + 40.0 if y > 0.05 else 0.0
-		if y > maxf(at.y - KEEL - 0.5, 0.2) or sand > v * 2.4:
-			wall = on
-			break
+	wall = _wall(d, fast * 14.0)
 	if wall < INF:
-		side = signf(_open(at, d.rotated(Vector3.UP, -0.9), 2000.0) - _open(at, d.rotated(Vector3.UP, 0.9), 2000.0) + 0.5)
+		var left := minf(_wall(d.rotated(Vector3.UP, 0.7), fast * 14.0), 9999.0) + minf(_wall(d.rotated(Vector3.UP, 1.4), fast * 14.0), 9999.0)
+		var right := minf(_wall(d.rotated(Vector3.UP, -0.7), fast * 14.0), 9999.0) + minf(_wall(d.rotated(Vector3.UP, -1.4), fast * 14.0), 9999.0)
+		if left == right:
+			left = _open(at, d.rotated(Vector3.UP, 0.9), 2000.0)
+			right = _open(at, d.rotated(Vector3.UP, -0.9), 2000.0)
+		if absf(left - right) > 200.0 or side == 0.0:      # (no to and fro when both are as good)
+			side = 1.0 if right >= left else -1.0
 		horn_t -= 0.2
 		if v > 25.0 and wall < v * TURNS_IN and horn_t <= 0.0:
 			horn_t = 0.9
 			Snd.play("alarm", -17.0)
+	else:
+		side = 0.0
+
+
+## So many metres it is to such land in this direction (INF: further than `far`).
+func _wall(d: Vector3, far: float) -> float:
+	var alt := at.y - KEEL
+	var fast := maxf(v, 30.0)
+	var on := 0.0
+	while on < far:
+		on += 40.0
+		var q := at + d * on
+		var y := maxf(World.solid_y(q.x, q.z), maxf(World.solid_y(q.x + d.z * 18.0, q.z - d.x * 18.0), World.solid_y(q.x - d.z * 18.0, q.z + d.x * 18.0)))
+		if y > (minf(alt + CLIMBS * 0.85 * maxf(on / fast - 1.2, 0.0), OVER_ALL) - 5.0 if up and v > CARRIES else 0.2):
+			return on
+	return INF
 
 
 # ---------------------------------------------------------------- every moment
@@ -551,7 +608,10 @@ func stick(s: Vector2) -> Vector2:
 
 func tick(dt: float) -> void:
 	shows = maxf(shows - dt, 0.0)
+	if g.crew.fires:                                  # (whoever shoots is seen)
+		shows = maxf(shows, 4.0)
 	next_t = maxf(next_t - dt, 0.0)
+	darts = minf(darts + dt / DART_S * (2.0 if g.plenty else 1.0), float(DARTS))
 	_warn(dt)
 	_spray(dt)
 	_they_give_up(dt)
@@ -573,7 +633,7 @@ func _they_give_up(dt: float) -> void:
 
 
 ## Every radar looks over it. Ships see it when it is close, everybody else when it is nearly on top of them (Veil.CLOSE). A missile on its way up shows them where it
-## is, and so does a hop.
+## is, and so do its guns, and height.
 func seen(f: Foe) -> float:
 	if shows > 0.0 or clear > HIGH + 6.0:
 		return 1.0
@@ -632,7 +692,8 @@ func always(dt: float) -> void:
 		_for_the_hangar(dt)
 	elif g.state == "won" or g.state == "lost" and g.player.visible:      # it flies on along the coast, whatever craft.gd has done to it just now
 		g.player.position = at
-		_ride(dt, _by_itself() if up else Vector2.ZERO, _power(), false)
+		_over(dt)
+		_ride(dt, _by_itself() if up else Vector2.ZERO, maxf(_power(), 1.0 if lifts else 0.0), false)
 		_show(dt, Vector2.ZERO)
 
 
@@ -640,7 +701,7 @@ func always(dt: float) -> void:
 func _hands_back() -> void:
 	if not (g.strike.watching or g.spy.on):
 		runs_out = INF
-	elif runs_out < GIVES_BACK and up and g.state == "fly":
+	elif runs_out < GIVES_BACK and wall < INF and up and g.state == "fly":      # (what it can climb over it climbs over)
 		yours = g.strike.watching
 		g.spy.shut()
 		g.hands.say("LAND AHEAD. IT'S YOURS", Pix.GOLD)
@@ -692,6 +753,7 @@ func _flap(dt: float) -> void:
 func fresh() -> void:
 	next_t = 0.0
 	shows = 0.0
+	darts = float(DARTS)
 	runs_out = INF
 	yours = false
 	lost.clear()
@@ -702,28 +764,67 @@ func needs() -> bool:
 
 
 func hunts(f: Foe) -> bool:
-	return f.kind in Foe.GROUND
+	return f.kind in Foe.GROUND or f.kind in FLYING
 
 
-func trigger(_dt: float) -> bool:
-	if g.gun_t <= 0.0:
-		g.gun_t = 3.0
-		g.say_feed("NO GUN.  %s: A MISSILE" % Main.key("rocket"), Pix.GOLD)
+func lock_reach(f: Foe) -> float:
+	return lock_far if f.kind in Foe.GROUND else DART_FAR / Choice.LOCK
+
+
+func cuts_runways() -> bool:
 	return true
 
 
-## One of the six. With a lock it knows where to go; without one it takes the first ship it meets.
+## His trigger: both turrets, as many of them as can turn there, at whoever he has picked or has in his sights. (Left alone they shoot by themselves, with pauses.)
+func trigger(_dt: float) -> bool:
+	g.crew.fire()
+	g.used["kit_petrel_guns"] = true
+	return true
+
+
+## Whom the next missile is for: the one he has picked, wherever that is; the one the sights have found; else whatever stands or floats before its nose.
+func _prey() -> Foe:
+	if is_instance_valid(g.choice.who) and g.choice.who.alive():
+		return g.choice.who
+	if is_instance_valid(g.mark) and g.mark.alive() and (g.lock >= 1.0 or g.mark.kind in Foe.GROUND):
+		return g.mark
+	var best: Foe = null
+	var least := 0.6
+	for f in g.foes:
+		if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and not f.t.has("flat") and f.position.distance_to(at) < FLIES * 0.7:
+			var a := Vector2(g.player.ahead().x, g.player.ahead().z).angle_to(Vector2(f.position.x - at.x, f.position.z - at.z))
+			if absf(a) * (1.0 if f.kind == "sea" else 1.3) < least:
+				least = absf(a) * (1.0 if f.kind == "sea" else 1.3)
+				best = f
+	return best
+
+
+## The button: a big one for what stands or floats, a small one for what flies.
 func release() -> bool:
 	if next_t > 0.0:
 		return true
-	if not up:
-		g.hands.say("ONLY WHEN IT IS OUT OF THE WATER", Pix.DIM)
+	if g.player.wheels:
+		g.hands.say("ONLY AWAY FROM HOME", Pix.DIM)
 		Snd.play("empty", -8.0)
 		return true
-	if g.rack < 1.0:
+	var f := _prey()
+	if f != null and f.kind in FLYING:
+		_dart(f)
+	elif g.rack < 1.0:
 		Snd.play("empty", -8.0)
-		g.say_feed("NO MISSILES LEFT. LIE STILL OFF %s FOR MORE" % Sorties.home_name(g.home_at), Pix.RED)
-		return true
+		g.hands.say("THE NEXT BIG ONE IN %d S" % ceili((1.0 - g.rack) * float(g.plane.reload)), Pix.GOLD)
+	elif f == null:
+		Snd.play("empty", -8.0)
+		g.hands.say("NOBODY AHEAD.  %s: PICK A TARGET" % Main.key("next"), Pix.GOLD)
+	elif f.position.distance_to(at) > FLIES:
+		Snd.play("empty", -8.0)
+		g.hands.say("TOO FAR: %s" % AirMap.km(f.position.distance_to(at)), Pix.GOLD)
+	else:
+		_big(f)
+	return true
+
+
+func _big(f: Foe) -> void:
 	next_t = GAP
 	shows = SHOWS
 	g.used["missile"] = true
@@ -736,12 +837,11 @@ func release() -> bool:
 	m.vel = (g.player.ahead() + Vector3.UP * 0.55).normalized() * maxf(v, 60.0)
 	m.speed = maxf(v, 60.0) + 25.0
 	m.punch = g.plane.punch
-	if g.lock >= 1.0 and is_instance_valid(g.mark) and hunts(g.mark):
-		m.target = g.mark
+	m.target = f
 	g.add_child(m)
 	g.rockets.append(m)
 	away_ones.append([m, m.position])
-	g.strike.sent(m, m.target as Foe, Vector3.INF)
+	g.strike.sent(m, f, Vector3.INF)
 	g.veil.noise(2.5)
 	g.shake = maxf(g.shake, 0.55)
 	for i in 12:                                      # smoke all over its back
@@ -750,7 +850,43 @@ func release() -> bool:
 	Snd.play("missile", 0.0, 0.72)
 	Snd.play("boom1", -9.0, 1.5)
 	Snd.rumble(0.8, 1.0, 0.35)
-	return true
+	g.say_feed("MISSILE AWAY: %s" % f.t.title, Pix.PAPER)
+
+
+## A small one, for a plane: it needs to see it (a lock, or picked and near enough).
+func _dart(f: Foe) -> void:
+	var far := f.position.distance_to(at)
+	if darts < 1.0:
+		Snd.play("empty", -8.0)
+		g.hands.say("THE NEXT SMALL ONE IN %d S" % ceili((1.0 - fmod(darts, 1.0)) * DART_S), Pix.GOLD)
+		return
+	if far > DART_FAR:
+		Snd.play("empty", -8.0)
+		g.hands.say("TOO FAR FOR A SMALL ONE: %s" % AirMap.km(far), Pix.GOLD)
+		return
+	next_t = 0.6
+	shows = maxf(shows, SHOWS * 0.5)
+	g.used["missile"] = true
+	darts -= 1.0
+	var s := 1.0 if int(darts) % 2 == 0 else -1.0     # (from the left, from the right)
+	var m := Missile.new()
+	var up_to := ((f.position - at).normalized() + Vector3.UP * 0.35).normalized()
+	m.position = at + g.player.att * (Vector3(s * 2.55, 2.4, -1.6) * float(g.plane.size))
+	m.vel = up_to * (v + 40.0)
+	m.speed = v + 40.0
+	m.top = 560.0
+	m.turn = 2.5
+	m.life = 8.0
+	m.target = f
+	g.add_child(m)
+	g.rockets.append(m)
+	g.strike.sent(m, f, Vector3.INF)
+	g.veil.noise(1.5)
+	g.shake = maxf(g.shake, 0.25)
+	for i in 4:
+		g.fx.puff(m.position - up_to * i * 1.4, g.player.vel * 0.6 - up_to * randf_range(5.0, 18.0), 1.4, 5.0, randf_range(0.6, 1.2), Color(0.90, 0.90, 0.92), 0, 2.0, 1.3)
+	Snd.play("missile", -3.0, 1.05)
+	Snd.rumble(0.3, 0.5, 0.2)
 
 
 func plane_rack() -> float:
@@ -770,7 +906,7 @@ class Skimmer extends Missile:
 		for c in get_children():
 			(c as Node3D).scale *= 1.6
 			(c as Node3D).position *= 1.6
-		life = 26.0
+		life = 32.0
 		top = 330.0
 
 	func step(dt: float, fx: Fx) -> bool:
@@ -792,17 +928,23 @@ class Skimmer extends Missile:
 		var slope := 0.62 if age < PEAK else 0.0
 		if age >= PEAK:
 			var low := 0.0
-			for i in 5:                               # (land and houses on the way)
-				var q := position + flat * speed * (0.15 + 0.25 * i)
-				if (q - position).length() < left - 60.0 and World.land(q.x, q.z) > 0.0:
-					low = maxf(low, at_sea.solid(q.x, q.z) + 8.0)
+			var steep := -INF
+			for i in 9:                               # (land and houses on the way: how steeply it has to climb over them)
+				var on := speed * (0.12 + 0.28 * i)
+				var q := position + flat * on
+				if on < left - 60.0 and World.land(q.x, q.z) > 0.0:
+					steep = maxf(steep, (at_sea.solid(q.x, q.z) + 16.0 - position.y) / on)
+			for f in at_sea.foes:                     # (somebody else's ship in its way: over it)
+				if f != target and f.kind == "sea" and f.alive() and f.side == 1:
+					var to := (f.position - position) * Vector3(1, 0, 1)
+					if to.length() < minf(speed * 1.6, left) and absf(flat.cross(to).y) < f.box.size.length() * 0.5 + 12.0 and flat.dot(to) > -40.0:
+						low = maxf(low, f.box.end.y + 6.0)
 			var high := low + SKIMS - position.y
-			slope = clampf(high / (speed * 0.55), -0.42, 0.9)
+			slope = clampf(maxf(high / (speed * 0.55), steep), -0.42, 1.6)
 			if left < speed * 1.1:                    # the last second: straight into its side
 				slope = end / maxf(left, 1.0)
-		var was := vel.normalized()
-		var dir := (flat + Vector3.UP * slope).normalized()
-		dir = was.slerp(dir, 1.0 - exp(-(4.5 if left > speed else 16.0) * dt)).normalized() if was.angle_to(dir) > 0.0005 else dir
+		var was := vel.y / maxf(Vector2(vel.x, vel.z).length(), 1.0)      # (only up and down is smoothed. Its turn was, too, once: that ate nearly all of it, and it flew past whatever did not lie right ahead)
+		var dir := (flat + Vector3.UP * lerpf(was, slope, 1.0 - exp(-(4.5 if left > speed else 16.0) * dt))).normalized()
 		vel = dir * speed
 		position += vel * dt
 		basis = Basis.looking_at(dir, Vector3.UP)
@@ -814,14 +956,14 @@ class Skimmer extends Missile:
 				fx.puff(Vector3(position.x, 0.6, position.z), Vector3.UP * 6.0 + Fx.anywhere() * 3.0, 1.4, 6.0, 0.9, Color(0.95, 0.98, 1.0), 4, -5.0, 1.2)
 		return life <= 0.0
 
-	## Nobody has told it where to go, or that one is gone: the first ship in its way.
+	## The one it was for is gone: the first ship in its way, or whatever else stands there.
 	func _first_ahead(flat: Vector3) -> Foe:
 		var best: Foe = null
 		var far := 4200.0
 		for f in at_sea.foes:
-			if f.side == 1 and f.alive() and not f.shut and f.kind == "sea":
+			if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and not f.t.has("flat"):
 				var to := (f.position - position) * Vector3(1, 0, 1)
-				if to.length() < far and flat.dot(to.normalized()) > 0.90:
+				if to.length() < far and flat.dot(to.normalized()) > 0.80:
 					far = to.length()
 					best = f
 		return best
@@ -833,20 +975,32 @@ func tips() -> Array:
 	var way := Main.key("climb") if not Snd.aims() else Main.key("aim") + " UP"
 	return [["kit_petrel_run", 0.6 if not up else 1e9, "HOLD %s: ALL EIGHT ENGINES" % Main.key("boost")],
 		["kit_petrel_low", 9.0 if up else 1e9, "NO RADAR SEES YOU DOWN HERE"],
-		["kit_petrel_hop", 20.0 if up else 1e9, "%s: A HOP. IT SINKS BACK" % way],
-		["kit_petrel_six", 32.0 if up else 1e9, "LOCK, THEN %s: ONE SINKS A SHIP" % Main.key("rocket")],
+		["kit_petrel_up", 20.0 if up else 1e9, "%s: UP, OVER AN ISLAND.  LET GO: DOWN AGAIN" % way],
+		["kit_petrel_six", 32.0 if up else 1e9, "%s: PICK ONE.  %s: THE MISSILE FINDS IT" % [Main.key("next"), Main.key("rocket")]],
+		["kit_petrel_guns", 46.0 if up else 1e9, "HOLD %s: BOTH TURRETS AT YOUR TARGET" % Main.key("fire")],
 		["gear", 1e9, "LIE STILL INSIDE THE GREEN RING"], ["boost", 1e9, "HOLD %s: ALL EIGHT ENGINES" % Main.key("boost")],
-		["pull", 1e9, "KEEP GOING. IT COMES UP BY ITSELF"], ["bomb", 1e9, "LOCK, THEN %s: ONE OF SIX MISSILES" % Main.key("rocket")], ["gun", 1e9, "NO GUN. LOCK, THEN %s: A MISSILE" % Main.key("rocket")],
-		["missile", 1e9, "LOCK, THEN %s: ONE OF SIX MISSILES" % Main.key("rocket")]]
+		["pull", 1e9, "KEEP GOING. IT COMES UP BY ITSELF"], ["bomb", 1e9, "%s: PICK A TARGET.  %s: ONE OF SIX MISSILES" % [Main.key("next"), Main.key("rocket")]], ["gun", 1e9, "HOLD %s: BOTH TURRETS" % Main.key("fire")],
+		["missile", 1e9, "%s: A SMALL ONE FOR PLANES, A BIG ONE FOR THE REST" % Main.key("rocket")]]
+
+
+func on_top() -> bool:
+	return true
 
 
 func draw(c: Control, w: float, h: float) -> void:
 	var hud := c.get_parent() as Hud
 	var mid := Vector2(w * 0.5, h * 0.34)
-	var home := g.landing or g.rack < 1.0 or g.hull < float(g.plane.hull) * 0.4
+	var home := g.landing or g.hull < float(g.plane.hull) * 0.4
+	var o := Vector2(98, 4)                           # the small ones
+	Pix.panel(c, Rect2(o, Vector2(96, 13)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+	Pix.text(c, o + Vector2(4, 3), "FOR PLANES", Pix.PAPER if darts >= 1.0 else Pix.DIM)
+	for i in DARTS:
+		hud._mini_rocket(c, o + Vector2(68 + i * 12, 6), clampf(darts - i, 0.0, 1.0))
 	if home:
 		_ring_of_home(hud, c)
-	if wall < INF and v > 25.0:                       # land ahead, and to which side: gold as long as there is time, then red
+	if lifts and lift > 2.0 and wall > v * 5.0:
+		Pix.text(c, mid, "OVER IT", Pix.GREEN, 1, 1)
+	elif wall < INF and v > 25.0:                     # land ahead that is too steep for it, and to which side: gold as long as there is time, then red
 		if wall > v * TURNS_IN or fmod(hud.seen, 0.5) < 0.34:
 			Pix.text(c, mid, "<<  LAND AHEAD" if side < 0.0 else "LAND AHEAD  >>", Pix.GOLD if wall > v * TURNS_IN else Pix.RED, 1, 1)
 	elif not up and g.player.rpm > 0.3 and v > 3.0:
@@ -861,10 +1015,10 @@ func draw(c: Control, w: float, h: float) -> void:
 			say = "SEEN BY %d" % g.veil.watched
 			col = Pix.RED
 		elif shows > 0.0:
-			say = "MISSILE SEEN"
+			say = "YOUR FIRE IS SEEN"
 			col = Pix.GOLD
 		elif clear > HIGH + 6.0:
-			say = "TOO HIGH"
+			say = "THEY SEE YOU UP HERE"
 			col = Pix.GOLD
 		Pix.text(c, Vector2(w - 9.0, h - 71.0), say, col, 1, 2)
 
