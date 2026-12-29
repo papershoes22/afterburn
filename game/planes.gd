@@ -398,7 +398,7 @@ const LIST := [
 		"text": "Small, quick, and at home in the claws of the big one.",
 		"gmax": 13.0, "corner": 140.0, "mil": 9.4, "burn": 14.6, "top": 372.0, "ram": 0.32, "pk": 1.10, "roll": 4.8, "cruise": 190.0,
 		"gun": {"gap": 0.060, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(0, 0.0, 4.6)], "wide": 0.48,
-		"tips": Vector3(4.7, 0.06, 0.6), "eye": Vector3(0, 1.42, -2.0), "nose": 5.2, "tail": 5.0, "leg": 2.0, "legs": [Vector3(0, -0.7, -3.2), Vector3(1.0, -0.6, 1.2)], "load": {}, "blast": 100.0,
+		"tips": Vector3(4.7, 0.06, 0.6), "eye": Vector3(0, 1.26, -3.0), "nose": 8.4, "tail": 5.0, "leg": 2.0, "legs": [Vector3(0, -0.7, -3.2), Vector3(1.0, -0.6, 1.2)], "load": {}, "blast": 100.0,
 		"flaps": [900, 600, 460], "wheels": 540, "vne": 1450, "lag": 1.1, "para": true, "special": true,
 	},
 	{
