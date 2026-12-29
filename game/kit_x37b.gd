@@ -15,6 +15,8 @@ const FLY_UP := 420.0             # so far off their satellite is when it comes 
 const NEAR := 36.0                # so near one sees everything on it ...
 const SLOW := 2.6                 # ... as long as one doesn't fly past (m/s)
 const PICTURES := 3
+const WAITS := 320.0              # seconds until theirs goes its own way
+const PUSH := [7.0, 2.4]           # m/s in a second, far from it and near it: what its engine gives there
 # ---- the engine, against the way it flies
 const BRAKE_AT := 13800.0         # km before Haven
 const BURN_S := 8.0               # so long it has to burn
@@ -51,6 +53,7 @@ static var map_of := PackedFloat32Array()      # ... and of the map
 var act := ""                     # "" ride orbit brake down glide
 var t := 0.0
 var hand := Vector2.ZERO          # what he holds
+var asked := false                # he holds the engine's button, and there is nothing it could do
 var pushed := false               # the button, just pressed
 var hang: Node3D                  # what flies beside it
 var stage: Node3D                 # the rocket's last piece,
@@ -167,6 +170,11 @@ func _presses() -> bool:
 	return g.pad.release or float(g.pad.more) > 0.5
 
 
+## The engine, there and back: the throttle, and the trigger as well (there is no gun out here, and whoever looks for an engine tries that one, too).
+func _push() -> float:
+	return maxf(float(g.pad.more), 1.0 if g.pad.fire else 0.0) - float(g.pad.less)
+
+
 func flies(dt: float) -> bool:
 	if act == "glide" and float(g.pad.less) > 0.3:    # (no engine: less of it can only mean the brakes)
 		g.player.brake = true
@@ -250,7 +258,7 @@ func step(s: Dictionary) -> bool:
 		"meet":                                       # theirs comes in sight
 			_meet()
 		"look":                                       # pictures of it, or it is gone again
-			if pictures < PICTURES and spy_t < 160.0:
+			if pictures < PICTURES and spy_t < WAITS:
 				return false
 			g.say("kh" if pictures >= PICTURES else "kr")
 		"bring":                                      # our little engine on to it, and down it goes
@@ -261,7 +269,7 @@ func step(s: Dictionary) -> bool:
 				else:
 					g.hands.say("NEARER FIRST, AND SLOWER", Pix.GOLD)
 					Snd.play("empty", -8.0)
-			return brought and gone_t > 11.0 or spy_t > 260.0
+			return brought and gone_t > 11.0 or spy_t > WAITS + 100.0
 		"far": return g.step_t > 3.0 and _far_from_it(s.get("secs", 4.0))
 		"shut":
 			return g.player.doors < 0.02 and not open
@@ -465,6 +473,7 @@ func _orbit(dt: float) -> void:
 
 ## Nothing near: the stick turns it, to look about. Let go, and a computer lays it straight again. (Full real: it stays as it is.)
 func _turn_it(dt: float) -> void:
+	_remind()
 	drift = drift.lerp(Vector3.ZERO, 1.0 - exp(-0.6 * dt))
 	var p := g.player
 	var ask_for := hand * Vector2(0.7, 0.5) if not held else Vector2.ZERO
@@ -489,19 +498,23 @@ func _small_jets(dt: float) -> void:
 	var r := f.cross(Vector3.UP).normalized()
 	var u := r.cross(f)
 	p.att = Basis(p.att.orthonormalized().get_rotation_quaternion().slerp(Basis.looking_at(f, Vector3.UP).get_rotation_quaternion(), 1.0 - exp(-1.4 * dt)))
-	var push := float(g.pad.more) - float(g.pad.less)
+	var push := _push()
 	var asks := r * hand.x + u * hand.y + f * push
+	var lit := push > 0.15 and -p.att.z.dot(f) > 0.9      # the nose is on it: then it is the engine in its tail that pushes
+	_burn(lit, push)
 	if asks.length() > 0.3:
 		g.used["kit_x37b_jets"] = true
-		_puffs(asks, dt, false)
+		if not lit or hand.length() > 0.3:
+			_puffs(asks if not lit else r * hand.x + u * hand.y, dt, false)
+	var gives := lerpf(PUSH[1], PUSH[0], smoothstep(60.0, 220.0, far))
 	if Snd.full():
-		drift += asks * 2.2 * dt
+		drift += asks * gives * dt
 	else:
-		var most := clampf((far - 24.0) * 0.14, 0.0, 26.0)
+		var most := clampf((far - 24.0) * 0.16, 0.0, 40.0)
 		var there := f * (push * (most if push > 0.0 else 12.0)) + (r * hand.x + u * hand.y) * clampf(far * 0.05, 3.0, 12.0)
 		if far > 700.0:                               # (no further away than that)
 			there += f * 8.0
-		drift = drift.move_toward(there, dt * (5.0 if asks.length() > 0.1 else 7.0))
+		drift = drift.move_toward(there, dt * (maxf(gives, 5.0) if asks.length() > 0.1 else 8.0))
 	if far < 13.0:                                    # it touches
 		var into := drift.dot(f)
 		if into > 0.0:
@@ -510,6 +523,32 @@ func _small_jets(dt: float) -> void:
 			g.shake = maxf(g.shake, 0.5)
 			if into > 1.5:
 				g.hit_me(float(g.plane.hull) * minf(into * 0.05, 0.6), p.position + f * 8.0, true, "their satellite")
+
+
+## The engine in its tail, seen and heard.
+func _burn(on: bool, hard: float) -> void:
+	var p := g.player
+	if on and p.lit == 0:
+		Snd.play("light", -7.0, 1.1)
+		Snd.rumble(0.35, 0.25, 0.2)
+	elif not on and p.lit > 0:
+		Snd.play("empty", -9.0, 0.8)
+	p.lit = int(on)
+	p.thrust = 0.35 + 0.35 * hard if on else 0.0
+	if on:
+		g.shake = maxf(g.shake, 0.07)
+
+
+## Nobody to fly to, and he looks for the engine: what there is to do now, once more.
+func _remind() -> void:
+	_burn(false, 0.0)
+	var asks := _push() > 0.5
+	if asks and not asked:
+		g.used.erase(g.hint)
+		g.hint_t = 7.0
+		g.hands.say("NOTHING TO FLY TO YET" if not held else "THE ROCKET IS STILL ON IT", Pix.GOLD)
+		Snd.play("empty", -10.0)
+	asked = asks
 
 
 ## White puffs on the other side of where it goes, or where it turns.
@@ -556,7 +595,7 @@ func _meet() -> void:
 
 
 func _far_from_it(secs: float) -> bool:
-	return not is_instance_valid(spy) or not spy.visible or g.step_t > secs and (pictures >= PICTURES or spy_t > 160.0) and not brought
+	return not is_instance_valid(spy) or not spy.visible or g.step_t > secs and (pictures >= PICTURES or spy_t > WAITS) and not brought
 
 
 func _by_it() -> bool:
@@ -636,7 +675,7 @@ func _spy_flies(dt: float) -> void:
 				g.say_feed("PICTURE %d OF %d" % [pictures, PICTURES], Pix.GREEN)
 		else:
 			still_t = maxf(still_t - dt, 0.0)
-		if pictures >= PICTURES or spy_t > 160.0:     # it has its own way to go
+		if pictures >= PICTURES or spy_t > WAITS:     # it has its own way to go
 			spy_at += Vector3(-1.0, 0.2, 0.6) * dt * minf((spy_t - 40.0) * 0.1, 4.0) * minf(pace, 20.0)
 	spy.position = mid + spy_at
 	if spy_at.distance_to(off) > 2500.0:
@@ -1051,7 +1090,7 @@ func sounds(dt: float) -> void:
 		return
 	var on := g.state == "fly"
 	Snd.loop("engine", -60.0, 1.0)                    # (it has none that runs)
-	Snd.loop("burner", -13.0 if on and burns else (-32.0 + 22.0 * minf(g.xplane.fire, 1.0) if on and g.xplane.fire > 0.05 else -60.0), 0.8 if burns else 0.5)
+	Snd.loop("burner", -13.0 if on and burns else (-19.0 if on and act == "orbit" and g.player.lit > 0 else (-32.0 + 22.0 * minf(g.xplane.fire, 1.0) if on and g.xplane.fire > 0.05 else -60.0)), 0.8 if burns else (1.1 if act == "orbit" else 0.5))
 	crackle_t -= dt
 	if on and silent() and crackle_t <= 0.0:          # what is left of the radio
 		crackle_t = randf_range(0.03, 0.22)
@@ -1070,7 +1109,7 @@ func tips() -> Array:
 		["kit_x37b_bay", NEVER, "%s: %s THE BAY" % [_key("seat"), "CLOSE" if open else "OPEN"]],
 		["kit_x37b_drop", NEVER, "%s: LET IT GO" % _key("rocket")],
 		["kit_x37b_time", NEVER, "%s: THE TIME RUNS FASTER" % _key("roll")],
-		["kit_x37b_jets", NEVER, "%s: SIDEWAYS, UP, DOWN.  %s  %s: CLOSER, BACK" % [_key("steer"), _key("boost"), _key("less")]],
+		["kit_x37b_jets", NEVER, "HOLD %s: FLY TO IT.  %s: BACK.  %s: SIDEWAYS" % [_key("boost"), _key("less"), _key("steer")]],
 		["kit_x37b_brake", NEVER, "HOLD %s WHEN THE RED MARK IS ON THE H" % _key("rocket")],
 		["kit_x37b_ring", NEVER, "%s: KEEP THE DOT IN THE RING.  IT MOVES" % _key("steer")],
 		["kit_x37b_glide", NEVER, "NO ENGINE.  FOLLOW THE GREEN GATES.  %s: AIR BRAKE" % Main.key("brake")],
@@ -1108,6 +1147,8 @@ func draw(c: Control, w: float, h: float) -> void:
 				_brake_word(hud, c, w, h)
 			elif is_instance_valid(spy) and not _far_from_it(0.0):
 				_theirs(hud, c, w, h)
+			elif not quick and pace < 1.5 and g.hint_t <= 0.0 and g.step_i < g.steps.size() and (g.steps[g.step_i] as Dictionary).get("k", "") == "until":
+				hud._call_out(c, roundf(w * 0.5), h * (0.74 if not seat else 0.57), "%s: THE TIME RUNS FASTER" % _key("roll"), BACK)
 		"down":
 			hud.dot_in_ring(c, h, dot(), ring(), RING, v > TURNS[0] and hot_t <= 0.0)
 			var by := too_far()
@@ -1197,13 +1238,13 @@ func _theirs(hud: Hud, c: Control, w: float, h: float) -> void:
 	if q.z > 0.0 and far > 26.0:
 		hud._bracket(c, Vector2(q.x, q.y).round(), clampf(2600.0 / far, 7.0, 44.0), col, 4.0)
 		Pix.text(c, Vector2(q.x, q.y - clampf(2600.0 / far, 7.0, 44.0) - 10.0), "%d M" % int(far), col, 1, 1)
-	var say := "%d M.  %s" % [int(far), "CLOSER %.0f M/S" % on if on > 0.5 else ("AWAY %.0f M/S" % -on if on < -0.5 else "FLY UP TO IT")]
+	var say := "%d M.  %s" % [int(far), "CLOSER %.0f M/S" % on if on > 0.5 else ("AWAY %.0f M/S.  %s: CLOSER" % [-on, _key("boost")] if on < -0.5 else "HOLD %s: FLY TO IT" % _key("boost"))]
 	if caught >= 0.0:
 		say = "IT TAKES THEIR SATELLITE DOWN"
 	elif brought:
 		say = "OUR ENGINE IS ON ITS WAY"
 	elif near and drift.length() >= SLOW:
-		say = "SLOWER"
+		say = "TOO FAST.  HOLD %s" % _key("less") if on > 0.0 else "HOLD STILL"
 	elif near:
 		say = ("%s: LET THE ENGINE GO" % _key("rocket")) if g.data.has("isle") else "HOLD STILL.  %d OF %d PICTURES" % [pictures, PICTURES]
 	hud._call_out(c, roundf(w * 0.5), h * (0.74 if g.seated() < 0.5 else 0.57), say, Color(0.10, 0.45, 0.20, 0.88) if near and drift.length() < SLOW else BACK)

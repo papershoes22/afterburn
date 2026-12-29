@@ -134,6 +134,7 @@ func _missiles() -> void:
 	var fired := {}                                   # (counted one by one: they load new ones meanwhile)
 	for i in 160:
 		await k.wait(0.1)
+		_up_here(who)
 		for r: Missile in g.rockets:
 			if r.by == "chick":
 				if fired.is_empty():
@@ -150,7 +151,9 @@ func _missiles() -> void:
 	var left := 0
 	for w: Wingman in kit.team:
 		left += w.darts if w else 0
-	await k.wait(14.0)
+	for i in 140:
+		await k.wait(0.1)
+		_up_here(null)
 	var now := 0
 	for w: Wingman in kit.team:
 		now += w.darts if w else 0
@@ -172,6 +175,17 @@ func _missiles() -> void:
 	k.check("and the button calls them back", not kit.after_him)
 	if is_instance_valid(two):
 		g.drop(two)
+
+
+## Nobody flies it here for half a minute, and nobody has to: neither of them comes down.
+func _up_here(who: Variant) -> void:
+	var p := g.player
+	if p.position.y < 1300.0:
+		p.position.y = 1500.0
+		p.face(Vector3(p.ahead().x, 0, p.ahead().z).normalized())
+	g.hull = float(g.plane.hull)
+	if is_instance_valid(who) and (who as Foe).position.y < 1200.0:
+		(who as Foe).position.y = 1500.0
 
 
 func _hold() -> void:

@@ -548,7 +548,7 @@ A mission of its own (The War, near the end of the list), and only the **X-37B**
 
 1. It stands on top of Trident. Press Space to light the engines, keep the dot in the ring, and drop the side boosters.
 2. In orbit let go of the rocket, open the bay (N), and let the satellite go.
-3. Let the time run (Z). When their satellite comes in sight, fly up to it slowly, to 36 meters: three pictures.
+3. Let the time run (Z). When their satellite comes in sight, hold more engine (Shift, L2) and fly up to it, slower and slower (Ctrl, L1), to 36 meters: three pictures.
 4. Close the bay before you come home, or the heat gets in.
 5. When the red mark lies on the H, hold Space for eight seconds: that is the brake.
 6. Keep the dot in the ring. Too high, and it skips; too low, and it burns. For a while there is no radio.

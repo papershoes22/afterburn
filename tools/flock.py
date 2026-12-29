@@ -487,7 +487,10 @@ def stork():
             c, d = math.cos(a), math.sin(a)
             p.solid([(x + c * .20 - d * .03, 5.66, z + d * .20 + c * .03), (x + c * .20 + d * .05, 5.70, z + d * .20 - c * .05), (x + c * .73 + d * .13, 5.70, z + d * .73 - c * .13), (x + c * .73 - d * .06, 5.66, z + d * .73 + c * .06)], [[0, 1, 2, 3], [3, 2, 1, 0]], STEEL, .75)
         p.loft([(5.95, .03, .03, .03, x, z), (5.5, .24, .24, .24, x, z)], WHITE, .75, 12)
-        p.box(x, -1.06, z - .24, 1.20, .06, .74, (1.0, .62, .18), 0.0)
+        p.loft([(-.96, .68, .47, .55, x, z - .24), (-1.72, .56, .38, .46, x, z - .26)], STEEL, .75, 16)      # the pipe, the dark round it, and only its middle is hot
+        p.loft([(-1.70, .50, .33, .41, x, z - .26), (-1.76, .50, .33, .41, x, z - .26)], SMOKE, .75, 16)
+        p.loft([(-1.50, .26, .22, .26, x, z - .29), (-2.02, .20, .17, .20, x, z - .29)], STEEL, .75, 12)
+        p.loft([(-2.00, .17, .145, .17, x, z - .29), (-2.05, .17, .145, .17, x, z - .29)], (1.0, .62, .18), 0.0, 12)
         p.box(x, 1.4, 2.42, .70, 4.6, .40, SHADE)
         roundel(p, s * 7.0, .7, 2.18, 1.15)
     # ---- the ramp: drawn open, because that is what it is for; the game shuts it ('ramp' in craft.gd). Behind it the hold, dark, with a lamp in it

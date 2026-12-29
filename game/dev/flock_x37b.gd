@@ -13,6 +13,7 @@ func run(test: RefCounted) -> void:
 	await _launch()
 	await _up_there()
 	await _theirs()
+	await _as_he_flies_it()
 	await _brakes()
 	await _down()
 	for way in 4:
@@ -200,6 +201,64 @@ func _theirs() -> void:
 	await k.wait(5.2)
 	await k.shot("pictures")
 	k.check("near and still, it takes its three pictures", s.pictures == 3)
+
+
+## The story as it goes by itself from the moment it hangs on the rocket, with nothing but buttons, in every way of steering and view: does every button that could be
+## "more engine" do something when it says FLY UP TO THEIR SATELLITE?
+func _as_he_flies_it() -> void:
+	for q: Array in [[2, true, "chase"], [0, true, "chase"], [3, false, "cockpit"], [1, false, "top"]]:
+		Snd.opt.steer = q[0]
+		Snd.opt.invert = q[1]
+		var way: String = "%s, %s" % [["simple", "assisted", "full real", "circle"][q[0]], q[2]]
+		_to("orbit")
+		await k.wait(4.5)
+		await k.tap("rocket")
+		for i in 100:
+			await k.wait(0.1)
+			if g.goal_text == "OPEN THE BAY":
+				break
+		await k.wait(0.5)
+		await k.tap("seat")
+		for i in 200:
+			await k.wait(0.1)
+			if g.goal_text == "LET THE SATELLITE GO":
+				break
+		await k.wait(0.5)
+		await k.tap("rocket")
+		for i in 400:
+			await k.wait(0.1)
+			if g.goal_text == "ONCE ROUND THE EARTH":
+				break
+		await k.wait(1.0)
+		for i in 3:
+			if g.view != q[2]:
+				await k.tap("view")
+				await k.wait(0.8)
+		k.put("boost", true)
+		await k.wait(0.3)
+		k.put("boost", false)
+		k.check("%s: more engine with nobody there: it says what there is to do (%s)" % [way, g.hint], g.hint == "kit_x37b_time" and g.hint_t > 6.0 and g.feed.any(func(l: Array) -> bool: return str(l[0]).begins_with("NOTHING TO FLY TO")))
+		await k.tap("roll")
+		for i in 600:
+			await k.wait(0.1)
+			if g.goal_text == "FLY UP TO THEIR SATELLITE":
+				break
+		k.check("%s: %s (%s, x%.1f)" % [way, g.goal_text, g.view, s.pace], g.goal_text == "FLY UP TO THEIR SATELLITE")
+		await k.wait(0.3)
+		await k.shot("fly_up_%d" % q[0])
+		for what: String in ["boost", "fire"]:
+			s.drift = Vector3.ZERO
+			var far: float = s.off.distance_to(s.spy_at)
+			k.put(what, true)
+			await k.wait(3.0)
+			var now: float = s.off.distance_to(s.spy_at)
+			await k.shot("fly_up_%d_%s" % [q[0], what])
+			k.put(what, false)
+			k.check("%s: %s brings it nearer (%.0f m in 3 s, now %.1f m/s, more %.1f)" % [way, what, far - now, s.drift.length(), g.pad.more], far - now > 15.0)
+			await k.wait(0.4)
+	g.set_view("chase")
+	Snd.opt.steer = 1
+	Snd.opt.invert = false
 
 
 func _brakes() -> void:
