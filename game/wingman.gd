@@ -306,7 +306,7 @@ func _bomb_run(g: Game, looks: bool) -> void:
 	aim_at(Vector3(to.x, 0, to.z).normalized() + Vector3.UP * clampf((f.position.y + high - position.y) / 700.0, -0.35, 0.35), 2.2)
 	if looks and flat < 3200.0 and ahead().dot(Vector3(to.x, 0, to.z).normalized()) > 0.9:
 		var end := Bomb.aim(position, vel)
-		if Vector2((end[0] as Vector3).x - f.position.x, (end[0] as Vector3).z - f.position.z).length() < 380.0 and float(end[1]) > 2.0:
+		if Vector2((end[0] as Vector3).x - f.position.x, (end[0] as Vector3).z - f.position.z).length() < 380.0 and float(end[1]) > 2.0 and Bomb.way_free(position, vel, end, f.position):
 			_let_go(g, f)
 			return
 	if flat < 260.0:                                  # over it already: out, and once more

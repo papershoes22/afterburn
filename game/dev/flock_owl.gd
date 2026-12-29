@@ -155,9 +155,14 @@ func _bombs() -> void:
 	while n >= 0 and kit.team[n].bomb and secs < 40.0:
 		await k.wait(0.25)
 		secs += 0.25
+	await k.wait(0.1)                                 # (its kit hears of the bomb one frame later)
 	k.check("he lets go of it (%.0f s) and comes back" % secs, secs < 40.0 and g.strike.drops.size() == 1 and kit.team[n].job == "place" and not kit.sent[n])
-	await k.wait(12.0)
-	k.check("and it hits (%.0f of %.0f left)" % [shed.hp if is_instance_valid(shed) else 0.0, 420.0], not is_instance_valid(shed) or shed.hp < shed.full * 0.95)
+	var fell := 0.0
+	while not g.strike.drops.is_empty() and fell < 40.0:      # (from high up it falls for longer than from low down)
+		await k.wait(0.25)
+		fell += 0.25
+	await k.wait(0.5)
+	k.check("and it hits, %.0f s later (%.0f of %.0f left)" % [fell, shed.hp if is_instance_valid(shed) else 0.0, 420.0], not is_instance_valid(shed) or shed.hp < shed.full * 0.95)
 	for w: Wingman in kit.team:
 		w.bomb = false
 	kit.bomb_t[0] = 30.0

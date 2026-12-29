@@ -33,6 +33,7 @@ const KINDS := {
 }
 
 const OPENS := 175.0              # how high above the ground a cluster bomb comes apart
+const NEAR := 45.0                # so near the target a hillside does no harm any more
 const SINKS := 1.5                # so long a depth charge sinks before it goes off
 
 var kind := "iron"
@@ -81,6 +82,24 @@ func left() -> float:
 
 static func fall(v: Vector3, dt: float) -> Vector3:
 	return v + (Vector3.DOWN * Craft.G - v * v.length() * DRAG) * dt
+
+
+## Is the way free for a guided one let go now? It bends to the target all the way down (_steer), so it comes down somewhere else than one that only falls: `end` = where that would be (aim).
+static func way_free(at: Vector3, v: Vector3, end: Array, to: Vector3) -> bool:
+	var whole := maxf(float(end[1]), 0.25)
+	var off := to - (end[0] as Vector3)
+	off.y = 0.0
+	var t := 0.0
+	while t < whole + 2.0:
+		v = fall(v, 0.12)
+		at += v * 0.12
+		t += 0.12
+		var p := at + off * (t / whole) * (t / whole)
+		if Vector2(p.x - to.x, p.z - to.z).length() < NEAR:
+			return true
+		if p.y < World.solid_y(p.x, p.z) + 6.0:
+			return false
+	return true
 
 
 ## Where a bomb let go now would land: [place, seconds].
