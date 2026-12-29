@@ -459,8 +459,8 @@ func _fly_it(g: Game, dt: float) -> void:
 	dodge -= dt * fast
 	out -= dt * fast
 	var flat := who.kind in ["sea", "site", "part", "bot"]
-	if me.ahead().angle_to(lead) > (0.9 if flat else 1.3) and dist < (1200.0 if flat else 240.0) and out < (-5.0 if flat else -4.0):
-		out = (8.5 if who.type in ["mast", "destroyer"] else 5.5) if flat else 3.2                                     # too close to turn on: fly out and come back
+	if me.ahead().angle_to(lead) > (0.9 if flat else 1.3) and dist < ((1200.0 if not g.plane.has("laser") else 2100.0) if flat else 240.0) and out < (-5.0 if flat else -4.0):
+		out = (12.0 if g.plane.has("laser") and flat else 0.0) + (8.5 if who.type in ["mast", "destroyer"] else 5.5) if flat else 3.2                                     # too close to turn on: fly out and come back
 	if out > 0.0:
 		_to(g, Vector3(me.ahead().x, 0.10 if me.position.y < 420.0 else 0.0, me.ahead().z), 1.5)
 	elif dodge > 0.0:

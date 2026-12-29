@@ -2,22 +2,28 @@ extends Kit
 ## SUNBIRD, the laser plane. The trigger opens its bill, and out of its throat comes a ray that is there at once: nobody has to aim ahead of anybody. What it rests on
 ## burns: planes (after a moment a wing comes off), missiles on their way, guns, ships more slowly; walls only get black (bullets and light bring no house down).
 ## Every second of it makes heat. Too much, and it stays shut until the gills along its sides have let that out. A cloud on the way swallows the ray; haze and rain shorten it.
-## The trick button, tapped: it burns missiles that come at him by itself. Held: everything it has in one go, and then it has to cool.
+## The trick button, tapped: it guards him by itself: missiles that come from the front, and with its two long tail feathers those from behind and whoever sits on his tail
+## (without that one fighter circled with it for twelve minutes, and neither got the other). Held: everything it has in one go, and then it has to cool.
 
-const FAR := 2800.0               # so far it reaches in clear air (m)
-const BURNS := 62.0               # what it does in a second close by; at the end of its reach half of that
+const FAR := 2200.0               # so far it reaches in clear air (m)
+const BURNS := 38.0               # what it does in a second close by; at the end of its reach half of that
 const LASTS := 5.5                # seconds from cold to too hot ...
 const COOLS := 8.0                # ... and back,
 const WAITS := 0.35               # beginning so long after it has gone out
 const AGAIN := 0.30               # too hot, it has to get down to this
 const ALL_S := 1.5                # everything at once: so long,
-const ALL := 3.6                  # ... and so many times as strong
-const NEAR_NOSE := 18.0           # so many degrees off the cross it finds somebody by itself: a mirror turns faster than a big plane (from above: 24),
-const HOLDS := 27.0               # and does not let go of him before this
+const ALL := 5.5                  # ... and so many times as strong
+const NEAR_NOSE := 15.0           # so many degrees off the cross it finds somebody by itself: a mirror turns faster than a big plane (from above: 24),
+const HOLDS := 24.0               # and does not let go of him before this
 const SEES := 42.0                # a missile may come from so far to the side,
 const COMES := 1900.0             # and has to be so near
 const MISSILE_S := 0.26           # so long that takes
 const CUTS_S := 0.75              # a wing: so long on the same plane
+const TAIL_FAR := 1000.0           # the feathers: so far,
+const TAIL_WIDE := 40.0           # so many degrees to every side of straight back,
+const TAIL := 13.0                # so strong,
+const TAIL_LASTS := 10.0          # and so little heat
+const FEATHER := Vector3(6.0, 0.34, 22.6)
 const THROAT := Vector3(0, 0, -13.1)
 const IN_CLOUD := 130.0           # metres of cloud it gets through
 const SHIPS := 0.8
@@ -41,12 +47,34 @@ var stopped := ""                 # what the ray ends at: "" air, "cloud", "grou
 var glow := 0.0
 var next: Foe                     # whom it would take now
 var burnt := 0
+var back: Ray                     # the ray from its tail:
+var back_on := false
+var back_end := Vector3.ZERO
+var back_glow := 0.0
+var back_side := 1.0
+var back_shot: Missile
+var back_who: Foe
+var back_s := 0.0
+var back_bite := 0.0
 
 
 func _ready() -> void:
 	ray = Ray.new()
 	add_child(ray)
+	back = Ray.new(Color(0.62, 0.45, 1.0), 0.7, 3.5)
+	add_child(back)
 	ray.show_from(Vector3(0, -4000, 0), Vector3(0, -4010, 0), 0.02, 0.0)      # (drawn once where nobody sees it: else the picture stands still at the first shot)
+
+
+## Where walls or a runway have to go it is no use: light brings no house down (Game.gun_harm).
+static func no_use(about: Dictionary) -> String:
+	for s: Dictionary in about.get("steps", []):
+		var what := String(s.get("half", s.get("of", "") if s.has("clear") else ""))
+		if what == "runway":
+			return "LIGHT CAN'T BREAK A RUNWAY"
+		if what in Foe.BUILDINGS:
+			return "LIGHT BRINGS NO WALLS DOWN"
+	return ""
 
 
 func tricky() -> bool:
@@ -71,7 +99,7 @@ func trick(held: bool) -> void:
 		guard = not guard
 		g.used["kit_sunbird_guard"] = true
 		Snd.play("accept" if guard else "detent", -7.0)
-		g.hands.say("IT BURNS MISSILES BY ITSELF" if guard else "ONLY WHEN YOU SAY SO", Pix.GREEN if guard else Pix.PAPER)
+		g.hands.say("IT GUARDS YOU, IN FRONT AND BEHIND" if guard else "ONLY WHEN YOU SAY SO", Pix.GREEN if guard else Pix.PAPER)
 	elif hot or heat > 0.55:
 		g.hands.say("TOO HOT FOR THAT.  WAIT", Pix.GOLD)
 		Snd.play("empty", -6.0)
@@ -95,6 +123,7 @@ func tick(dt: float) -> void:
 			Snd.play("empty", -8.0)
 		wants = false
 	asks = false
+	_behind(dt)
 	p.doors = move_toward(p.doors, 1.0 if wants or out_t < 0.5 and not hot else 0.0, dt * 4.5)
 	var was := on
 	on = wants and p.doors > 0.62
@@ -106,25 +135,93 @@ func tick(dt: float) -> void:
 		_shine(comes, dt)
 		heat = minf(heat + dt / (LASTS if all_t <= 0.0 else ALL_S * 1.05), 1.0)
 		if heat >= 1.0:
-			hot = true
-			all_t = 0.0
-			Snd.play("jam", -3.0, 0.8)
-			g.hands.say("TOO HOT.  IT HAS TO COOL DOWN", Pix.RED)
-			for s: float in [-1.0, 1.0]:              # the gills blow it out
-				for i in 5:
-					g.fx.puff(p.position + p.att * Vector3(3.2 * s, 0.4, -2.0 + i * 1.9), p.vel * 0.7 + p.att.x * s * 16.0, 1.0, 6.0, 1.3, Color(0.95, 0.95, 0.97), 0, 2.0, 1.6)
+			_too_hot()
 	else:
 		out_t += dt
 		who = null
 		shot = null
 		on_him = 0.0
 		on_it = 0.0
-		if out_t > WAITS:
+		if out_t > WAITS and not back_on:
 			heat = maxf(heat - dt / COOLS, 0.0)
 		if hot and heat <= AGAIN:
 			hot = false
 			Snd.play("detent", -5.0, 1.3)
 			g.hands.say("COOL AGAIN", Pix.GREEN)
+
+
+## With its feathers: a missile first, then whoever is close behind him.
+func _behind(dt: float) -> void:
+	var p := g.player
+	var was := back_on
+	back_on = false
+	if not guard or hot or p.wheels or g.state != "fly":
+		back_shot = null
+		back_who = null
+		return
+	var best: Node3D = null
+	var far := TAIL_FAR * lerpf(0.5, 1.0, clampf(g.veil.murk, 0.0, 1.0))
+	for m in g.rockets:
+		var to := m.position - p.position
+		if not m.mine and not m.lost and m.target == p and to.length() < far and rad_to_deg(p.att.z.angle_to(to)) < TAIL_WIDE:
+			far = to.length()
+			best = m
+	if best == null:
+		for f in g.foes:
+			var to := f.position - p.position
+			if f.kind == "air" and _burns(f) and to.length() < far and rad_to_deg(p.att.z.angle_to(to)) < TAIL_WIDE:
+				far = to.length()
+				best = f
+	if best != back_shot and best != back_who:
+		back_s = 0.0
+		back_side = signf((p.att.inverse() * (best.position - p.position)).x) if best else 1.0
+		back_side = 1.0 if back_side == 0.0 else back_side
+	back_shot = best as Missile
+	back_who = best as Foe
+	if best == null:
+		return
+	var from := _feather()
+	var dir := (best.position - from).normalized()
+	var had := stopped
+	back_end = _ends(from, dir, from.distance_to(best.position))
+	var free := stopped == ""
+	stopped = had                                     # (that is the bill's own)
+	back_on = true
+	if not was:
+		Snd.play("charge", -15.0, 2.6)
+	heat = minf(heat + dt / TAIL_LASTS, 1.0)
+	if heat >= 1.0:
+		_too_hot()
+		return
+	if not free:
+		return
+	back_s += dt
+	g.fx.sparks(best.position, 1, 26.0, best.get("vel"), Color(0.85, 0.75, 1.0))
+	if back_shot:
+		if back_s >= MISSILE_S * 1.8:
+			_burn_missile(back_shot)
+			back_shot = null
+		return
+	back_bite -= dt
+	if back_bite <= 0.0:
+		back_bite = TICK
+		g.fx.light(back_who.position, 40.0, 0.14, true)
+		g.gun_harm(back_who, TAIL * TICK * float(back_who.t.get("armor", 1.0)), back_who.position)
+
+
+func _feather() -> Vector3:
+	return g.player.position + g.player.att * (FEATHER * Vector3(back_side, 1, 1)) * float(g.plane.size)
+
+
+func _too_hot() -> void:
+	var p := g.player
+	hot = true
+	all_t = 0.0
+	Snd.play("jam", -3.0, 0.8)
+	g.hands.say("TOO HOT.  IT HAS TO COOL DOWN", Pix.RED)
+	for s: float in [-1.0, 1.0]:                      # the gills blow it out
+		for i in 5:
+			g.fx.puff(p.position + p.att * Vector3(3.2 * s, 0.4, -2.0 + i * 1.9), p.vel * 0.7 + p.att.x * s * 16.0, 1.0, 6.0, 1.3, Color(0.95, 0.95, 0.97), 0, 2.0, 1.6)
 
 
 # ---------------------------------------------------------------- whom, and how far
@@ -318,6 +415,9 @@ func _bite(f: Foe, dmg: float) -> void:
 func always(dt: float) -> void:
 	if g.state != "fly":
 		on = false
+		back_on = false
+	back_glow = move_toward(back_glow, 1.0 if back_on else 0.0, dt * 9.0)
+	back.show_from(_feather() if is_instance_valid(g.player) else Vector3.ZERO, back_end, back_glow * 0.8, dt)
 	glow = move_toward(glow, (1.0 if all_t <= 0.0 else 1.6) if on else 0.0, dt * 9.0)
 	if glow > 0.01 and is_instance_valid(g.player):
 		var from := _throat()
@@ -332,13 +432,16 @@ func always(dt: float) -> void:
 
 func away() -> void:
 	on = false
+	back_on = false
+	back_glow = 0.0
+	back.visible = false
 	glow = 0.0
 	ray.visible = false
 	Snd.loop("beam", -60.0, 1.0)
 
 
 func sounds(_dt: float) -> void:
-	Snd.loop("beam", linear_to_db(maxf(glow, 0.001)) - 9.0 if g.state == "fly" and glow > 0.02 else -60.0, 1.35 if all_t <= 0.0 else 0.9)
+	Snd.loop("beam", linear_to_db(maxf(maxf(glow, back_glow * 0.4), 0.001)) - 9.0 if g.state == "fly" and maxf(glow, back_glow) > 0.02 else -60.0, 1.35 if all_t <= 0.0 else 0.9)
 
 
 func draw(c: Control, _w: float, _h: float) -> void:
@@ -388,7 +491,7 @@ func _heat_page(c: Control) -> void:
 func tips() -> Array:
 	return [
 		["kit_sunbird_ray", 3.0, "HOLD %s: THE LASER" % Main.key("fire")],
-		["kit_sunbird_guard", 16.0, "%s: IT BURNS MISSILES BY ITSELF" % Main.key("seat")],
+		["kit_sunbird_guard", 16.0, "%s: IT GUARDS YOU, ALSO BEHIND" % Main.key("seat")],
 		["kit_sunbird_all", 32.0, "HOLD %s: EVERYTHING AT ONCE" % Main.key("seat")],
 		["missile", 1e9, "NO MISSILES. %s: FLARES" % Main.key("roll")], ["bomb", 1e9, "NO BOMBS"],
 	]

@@ -458,7 +458,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
 | **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
 | **Owl** | The flying radar: no gun, no bombs. It sees everybody through fog and night, and four fighters do what you say. They hunt it. |
-| **Sunbird** | The laser plane: its bill opens, and whatever it points at burns, at once. It is slow and gets hot, and clouds stop the light. No missiles, no bombs. |
+| **Sunbird** | The laser plane: its bill opens, and whatever it points at burns, at once. It is slow and gets hot, clouds stop the light, and walls stay up: the hangar says where it is no use. No missiles, no bombs. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 
@@ -502,8 +502,8 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
 - **Goshawk, the drones.** Point at an enemy, or pick one (X). Whoever the drones would go for wears the button. Tap: both attack it, with guns and three small missiles each, and then the next
   enemy near you, until you tap again: they come back, load new missiles and guard you. Hold: they fly out to the sides and draw missiles away for 14 seconds. The panel at the top right says what they are doing, how many missiles they have, and what the
   button would do now. They can't hurt thick concrete and heavy tanks. Lost ones are back after a landing.
-- **Sunbird, the laser.** Hold the trigger: the bill opens, and the ray burns whoever wears the four small corners, up to 2,800 meters away. No aiming ahead. Rest it on a plane for a moment, and a wing comes off.
-  Tap L3 (N): from then on it burns missiles that come at you from the front by itself. Hold: everything at once, and then it has to cool. After about five seconds it is too hot and needs a rest; the gills on
+- **Sunbird, the laser.** Hold the trigger: the bill opens, and the ray burns whoever wears the four small corners, up to 2,200 meters away. No aiming ahead. Rest it on a plane for a moment, and a wing comes off.
+  Tap L3 (N): from then on it guards you by itself. The bill burns missiles from the front, the two long tail feathers those from behind and whoever sits on your tail. Hold: everything at once, and then it has to cool. After about five seconds it is too hot and needs a rest; the gills on
   its sides glow. Clouds stop the light, haze and rain shorten it, and it can't bring a house down.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.

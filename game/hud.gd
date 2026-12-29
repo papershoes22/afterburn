@@ -586,7 +586,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 	if g.plane.has("laser"):                          # (nothing hangs under it)
 		var guards: bool = g.kit.guard
 		Pix.text(c, Vector2(x, y + 35), "GUARD", Pix.PAPER if guards else Pix.DIM)
-		Pix.text(c, Vector2(x + 69, y + 35), "ON" if guards else "OFF", Pix.BLUE if guards else Pix.DIM, 1, 2)
+		Pix.text(c, Vector2(x + 69, y + 35), ("ON" if not g.kit.back_on else "TAIL") if guards else "OFF", (Pix.BLUE if not g.kit.back_on else Pix.GOLD) if guards else Pix.DIM, 1, 2)
 		Pix.text(c, Vector2(x, y + 44), "FLARES", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 44), "READY" if g.flare_t <= 0.0 else "%d S" % ceili(g.flare_t), Pix.PAPER if g.flare_t <= 0.0 else Pix.GOLD, 1, 2)
 		_nose_cross(c)

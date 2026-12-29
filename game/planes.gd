@@ -341,7 +341,7 @@ const LIST := [
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.4,
 		"tips": Vector3(16.9, 0.86, 7.6), "eye": Vector3(0, 1.80, -10.0), "nose": 20.0, "tail": 17.4, "leg": 3.4, "legs": [Vector3(0, -1.3, -9.6), Vector3(2.4, -1.1, 1.4)], "load": {}, "blast": 100.0,
 		"flaps": [0, 480, 360], "wheels": 470, "vne": 1000, "lag": 1.9, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "laser": true, "card": "A LASER: IT HITS AT ONCE",
-		"how": [["HOLD {fire}:", "the laser. It burns planes, missiles and guns, and cuts wings off."], ["{seat}:", "it burns missiles that come at you by itself. Again: off."], ["HOLD {seat}:", "all it has at once. Then it has to cool down."], ["{roll}:", "flares."], ["", "Clouds stop the light. Long bursts make it too hot: watch the bar."]],
+		"how": [["HOLD {fire}:", "the laser. It burns planes, missiles and guns, and cuts wings off."], ["{seat}:", "it guards you: missiles, and whoever is behind you. Again: off."], ["HOLD {seat}:", "all it has at once. Then it has to cool down."], ["{roll}:", "flares."], ["", "Clouds stop the light. Long bursts make it too hot: watch the bar."]],
 	},
 	{
 		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,

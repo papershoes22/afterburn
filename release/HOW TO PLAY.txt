@@ -552,9 +552,10 @@ GOSHAWK     Point at an enemy or pick one (X): it wears the button.
             the top right says what they do and what the button would
             do now. Lost ones are back after a landing.
 SUNBIRD     Hold the trigger: its bill opens, and the laser burns whoever
-            wears the small corners, up to 2800 m away. No aiming ahead.
-            Tap L3 (N): it burns missiles that come at you by itself, from
-            the front. Hold: everything at once, then it has to cool.
+            wears the small corners, up to 2200 m away. No aiming ahead.
+            Tap L3 (N): it guards you by itself: missiles from the front,
+            and with its tail feathers whoever and whatever comes from
+            behind. Hold: everything at once, then it has to cool.
             Watch HEAT: five seconds, and it needs a rest. Clouds stop the
             light. It can't bring a house down.
 OWL         Tap: a fighter goes for the one you point at or have picked;

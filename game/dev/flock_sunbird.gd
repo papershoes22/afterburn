@@ -9,6 +9,7 @@ var s: Kit
 
 func run(test: RefCounted) -> void:
 	k = test
+	_where()
 	for way in [1, 0, 2, 3]:
 		Snd.opt.steer = way
 		await _take()
@@ -23,6 +24,20 @@ func run(test: RefCounted) -> void:
 	await _rest()
 	await _again()
 	Snd.opt.steer = 1
+
+
+## The hangar says where it is no use, and lets it fly everywhere else.
+func _where() -> void:
+	var it := Planes.find("sunbird")
+	var no := Sorties.LIST.filter(func(s: Dictionary) -> bool: return Planes.why_not(it, s) != "").map(func(s: Dictionary) -> String: return s.id)
+	k.check("no use where walls or a runway have to go: %s" % str(no), no == ["foundry", "airbase", "runway", "arsenal", "power", "harbor", "command", "canyon", "fjord", "silos", "dam"])
+	var w := Isles.fresh(1, 5)
+	var at: int = w.beside(0)[0]
+	var says := []
+	for plan: String in ["blind", "cut", "low"]:
+		Orders.give(w, {"at": at, "plan": plan})
+		says.append(Planes.why_not(it, Orders.data) != "")
+	k.check("an island: yes, but not by cutting its runway %s" % str(says), says == [false, true, false])
 
 
 func _take() -> void:
@@ -79,7 +94,7 @@ func _shoots(way: String) -> void:
 	if way == "assisted":
 		await k.shot("sunbird_ray")
 	await k.wait(1.0)
-	k.check("%s: he burns (%d of 9000), and has lost a wing tip" % [way, int(f.hp)], f.hp < 8960.0 and f.has_meta("torn"))
+	k.check("%s: he burns (%d of 9000), and has lost a wing tip" % [way, int(f.hp)], f.hp < 8975.0 and f.has_meta("torn"))
 	k.put("fire", false)
 	await k.wait(1.2)
 	k.check("%s: let go: it is out, the bill shuts" % way, not s.on and not s.ray.visible and g.player.doors < 0.1)
@@ -199,9 +214,27 @@ func _missiles() -> void:
 		if s.on and s.shot:
 			await k.shot("sunbird_missile")
 	k.check("it burns it by itself, after %.1f s" % t, s.burnt >= 1 and g.hull > float(g.plane.hull) - 1.0)
-	_comes(-p.ahead() * 900.0)
+	_comes(-p.ahead() * 950.0)
+	t = 0.0
+	while not g.rockets.is_empty() and t < 4.0:
+		await k.wait(0.05)
+		t += 0.05
+		if s.back_on and s.back_glow > 0.7 and t < 0.4:
+			await k.shot("sunbird_tail")
+	k.check("one from behind: its tail feathers burn it, after %.1f s" % t, s.burnt >= 2 and not s.on and g.hull > float(g.plane.hull) - 1.0)
+	var f := _put("viper", -500.0)
+	f.position = p.position - p.ahead() * 500.0
+	t = 0.0
+	while is_instance_valid(f) and f.alive() and t < 9.0:
+		await k.wait(0.1)
+		t += 0.1
+		if is_instance_valid(f) and f.alive():
+			f.position = p.position - p.ahead() * 450.0
+	k.check("somebody on his tail burns, too: gone after %.1f s" % t, t < 7.0)
+	s.fresh()
+	_comes(p.att.x * 1100.0)
 	await k.wait(0.5)
-	k.check("one from behind it can't reach", not s.on)
+	k.check("one from the side it can't reach (%s, %s, %d of them about)" % [s.on, s.back_on, g.foes.size()], not s.shot and not s.back_shot)
 	for m in g.rockets.duplicate():
 		g.rockets.erase(m)
 		m.queue_free()
