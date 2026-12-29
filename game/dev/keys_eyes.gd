@@ -76,7 +76,8 @@ func _eyes() -> void:
 		g.player.gear_out = false
 		_put_up(g.player, 190.0)
 	await wait(0.6)
-	check("no pointer on the screen, and the mouse cannot run into its edge", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (pad and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN))
+	var blind := DisplayServer.get_name() == "headless"      # (without a screen there is no pointer, and nothing to ask)
+	check("no pointer on the screen, and the mouse cannot run into its edge", blind or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (pad and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN))
 	if pad:                                           # Steam can turn a pad into a mouse at the same time
 		var head := g.pad.head as Vector2
 		await tap("flap_up", 0.05)
@@ -91,7 +92,7 @@ func _eyes() -> void:
 	await shot("map")
 	var f := s.air.fields
 	check("all eight runways are on it, the nearest first, one of them ours to land on", f.size() == 8 and f[0].far <= f[7].far and f.filter(func(q: Dictionary) -> bool: return q.home).size() == 1)
-	check("nor on the map", Input.mouse_mode == Input.MOUSE_MODE_HIDDEN)
+	check("nor on the map", blind or Input.mouse_mode == Input.MOUSE_MODE_HIDDEN)
 	await tap("no")
 	check("and back in the air", not s.up and not m.paused and g.state == "fly")
 	await tap("pause")

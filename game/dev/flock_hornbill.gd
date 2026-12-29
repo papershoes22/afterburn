@@ -233,13 +233,15 @@ func _heavy() -> void:
 	k.check("with a tank on the hook it climbs slower, but it climbs (%.0f m in 3 s, without it %.0f)" % [up.panzer, up[""]], up.panzer < up[""] * 0.85 and up.panzer > 6.0 and s.held != null)
 	await k.tap("fire")
 	await k.wait(4.5)
+	k.check("the tank has come down, and the crane is whole (%d) %s" % [int(g.hull), "" if g.hurt_by.is_empty() else str(g.hurt_by)], g.state == "fly" and g.player == p)
 	var big := g.spawn("strider", here, Vector3.FORWARD)
 	big.mode = "led"
 	_over(here, big.foot.end.y + 17.0 + s.GRIP + 1.0)
 	s.down = true
 	s.long = 17.0
 	await k.wait(1.2)
-	k.check("a STRIDER is too heavy: %s" % g.hands.line[0], s.held == null and "HEAVY" in str(g.hands.line[0]))
+	var said := str(g.hands.line[0]) if not g.hands.line.is_empty() else "nothing said, %s, hurt by %s" % [g.state, str(g.hurt_by)]
+	k.check("a STRIDER is too heavy: %s" % said, s.held == null and "HEAVY" in said)
 	g.drop(big)
 
 

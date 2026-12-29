@@ -240,7 +240,7 @@ const LIST := [
 		"crew": {"left": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "right": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}},
 	},
 	{
-		"id": "hornbill", "name": "HORNBILL", "role": "CRANE", "size": 1.6, "look": 13.0, "hull": 330.0, "rack": 0, "reload": 1e9, "card": "LIFTS TANKS, AND DROPS THEM ON OTHERS",
+		"id": "hornbill", "name": "HORNBILL", "role": "CRANE", "size": 1.6, "look": 13.0, "hull": 330.0, "rack": 0, "reload": 1e9, "card": "LIFTS TANKS AND DROPS THEM",
 		"text": "A claw on a cable. Pick up what drives or stands there, and let it fall on somebody.",
 		"gmax": 2.2, "corner": 54.0, "mil": 8.0, "burn": 8.0, "top": 74.0, "ram": 0.0, "pk": 3.0, "roll": 1.25, "cruise": 54.0,
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2,
@@ -261,8 +261,8 @@ const LIST := [
 		"crew": {"belly": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "tail": {"gap": 0.090, "dmg": 4.6, "far": 950.0}},
 	},
 	{
-		"id": "potoo", "name": "POTOO", "role": "GHOST GUNSHIP", "size": 1.6, "look": 12.0, "hull": 250.0, "rack": 8, "reload": 7.0, "card": "HANGS THERE UNSEEN, AND RAINS FIRE",
-		"text": "Hangs still in the air, and nobody sees it until it opens its mouth. Three guns on its left side, eight missiles.",
+		"id": "potoo", "name": "POTOO", "role": "GHOST GUNSHIP", "size": 1.6, "look": 12.0, "hull": 250.0, "rack": 8, "reload": 7.0, "card": "HANGS UNSEEN, RAINS FIRE",
+		"text": "Hangs still in the air, unseen until its mouth opens. Three guns on its left, eight missiles.",
 		"gmax": 3.4, "corner": 98.0, "mil": 13.4, "burn": 13.4, "top": 160.0, "ram": -1.45, "pk": 3.0, "roll": 1.15, "cruise": 116.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "perch": 420.0,
 		"tips": Vector3(10.7, 1.46, 0.0), "eye": Vector3(0, 0.66, -4.55), "nose": 7.4, "tail": 12.9, "leg": 2.45, "legs": [Vector3(0, -1.0, -5.0), Vector3(1.5, -1.0, 1.35)], "load": {}, "blast": 100.0,
@@ -372,7 +372,7 @@ const LIST := [
 		"gmax": 11.6, "corner": 158.0, "mil": 8.4, "burn": 14.0, "top": 378.0, "ram": 0.36, "pk": 1.25, "roll": 3.6, "cruise": 195.0,
 		"gun": {"gap": 0.065, "dmg": 4.0, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.8)], "wide": 0.54,
 		"tips": Vector3(7.7, 1.0, 3.6), "eye": Vector3(0, 1.20, -4.9), "nose": 9.4, "tail": 11.4, "leg": 3.1, "legs": [Vector3(0, -0.7, -5.6), Vector3(1.4, -0.6, 2.4)], "load": {}, "blast": 240.0,
-		"flaps": [900, 600, 460], "wheels": 540, "vne": 1520, "lag": 1.5, "para": true, "egg": true, "card": "A SURPRISE AT EVERY TAKE-OFF",
+		"flaps": [900, 600, 460], "wheels": 540, "vne": 1520, "lag": 1.5, "para": true, "egg": true, "card": "A SURPRISE EVERY TAKE-OFF",
 		"how": [["{rocket}:", "whatever is in the egg. The panel at the top says what, and how many are left."], ["", "At every take-off it is another one, and 25 seconds after one is empty."], ["", "Grey: common. Green: uncommon. Blue: rare. Gold: very rare."], ["{fire}:", "an ordinary gun."], ["", "These are prototypes. Now and then one does what it likes."]],
 	},
 	{

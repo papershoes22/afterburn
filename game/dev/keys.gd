@@ -213,7 +213,7 @@ func run() -> void:
 	check("the hangar has every plane but the two rockets, the shuttle, the battleship and the small one in ROC's claws", s.fleet.size() == Planes.LIST.size() - 5)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
-		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
+		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3 and Pix.wide(str(s.fleet[s.sel].get("card", ""))) < 158)
 		await wait(0.7)
 		await shot("hangar_" + str(s.fleet[s.sel].id))
 		await tap("right")
@@ -1051,7 +1051,7 @@ func _isles_flown() -> void:
 	await wait(0.4)
 	await shot("isles_raid")
 	await tap("ok")
-	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", "guns", "build", "send"])
+	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", "guns", "move", "build", "send"])
 	Orders.give(m.isles, {"at": goal, "plan": "beach"})
 	m._done(res.merged({"won": false, "grade": "-", "isle": {"won": false}}, true))
 	await wait(1.6)

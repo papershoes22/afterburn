@@ -221,7 +221,7 @@ func tick(dt: float) -> void:
 ## The blades have to carry it all: less is left for climbing, for speed and for turning.
 func _weigh() -> void:
 	var r := g.player.rotor
-	if r == null:
+	if r == null or not g.plane.has("rotors"):        # (the next plane is chosen, and this flight fades out)
 		return
 	var d: Dictionary = g.plane.rotors
 	var m := weight()

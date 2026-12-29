@@ -117,6 +117,8 @@ const TYPES := {
 const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for
 const BUILDINGS: Array[String] = ["shed", "tower", "barracks", "hq", "turbines", "cooler", "works", "bunker", "radome", "ammo", "pens", "store", "pump", "dam", "silo"]      # bullets chip them, and no more
 const BULLET_PROOF := 0.35        # ... so much of their strength no bullet can take
+const CLEAR_S := 1.4              # so long before they meet a fighter turns away from him ...
+const CLEAR_M := 34.0             # ... if it would pass nearer than this
 
 var type := ""
 var tag := ""                     # which group it belongs to, for the sortie's goals
@@ -438,6 +440,8 @@ func _fighter(g: Game, dt: float) -> void:
 	boost = false
 	brake = false
 	effort = lerpf(0.62, 1.0, skill)
+	if side == 1 and g.flying():
+		_not_into(g.player)
 	match mode:
 		"dodge":
 			want = jink
@@ -475,6 +479,23 @@ func _fighter(g: Game, dt: float) -> void:
 		position.y = _shelf()
 		vel = Vector3(vel.x, maxf(vel.y, speed * 0.06), vel.z).normalized() * speed
 		face(vel.normalized())
+
+
+## On its way right into him: off to the side, while there is time. Whoever stands in the air can't get out of the way, and one attack in forty ended with both of them gone (look_ram.tscn).
+func _not_into(who: Craft) -> void:
+	var to := who.position - position
+	var by := vel - who.vel
+	var soon := to.dot(by) / maxf(by.length_squared(), 1.0)
+	if soon < 0.0 or soon > CLEAR_S or ahead().dot(to) < 0.0:      # (whoever flies into it from behind has done that himself)
+		return
+	var off := to - by * soon                         # where he will be, seen from it, when they are nearest
+	if off.length() > CLEAR_M:
+		return
+	mode = "break"
+	mode_t = maxf(mode_t, 1.2)
+	burst = 0
+	break_dir = (ahead() + (att.y - off / CLEAR_M * 1.5).normalized() * 1.3).normalized()      # (the way its wings pull already, and away from him)
+	effort = 1.0
 
 
 ## Bishop never crashes: so he breaks off every dive while there is room to pull out, or one would see him fly through the water and come out again.

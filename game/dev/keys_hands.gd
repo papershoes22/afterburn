@@ -9,6 +9,7 @@ var bad := 0
 var look_now := Vector2.ZERO      # there are no real sticks here: main.gd asks for these
 var left_now := Vector2.ZERO
 var alone := false                # keep the enemy's fighters away
+var was_up := true
 const MICE := {"fire": MOUSE_BUTTON_LEFT, "zoom": MOUSE_BUTTON_RIGHT, "wheel_up": MOUSE_BUTTON_WHEEL_UP, "wheel_down": MOUSE_BUTTON_WHEEL_DOWN}
 const PAD := {"ok": JOY_BUTTON_A, "no": JOY_BUTTON_B, "up": JOY_BUTTON_DPAD_UP, "down": JOY_BUTTON_DPAD_DOWN, "left": JOY_BUTTON_DPAD_LEFT, "right": JOY_BUTTON_DPAD_RIGHT,
 	"pause": JOY_BUTTON_START, "view": JOY_BUTTON_Y, "roll": JOY_BUTTON_A, "rocket": JOY_BUTTON_RIGHT_SHOULDER, "less": JOY_BUTTON_LEFT_SHOULDER, "next": JOY_BUTTON_X, "look": JOY_BUTTON_B, "swap": JOY_BUTTON_DPAD_RIGHT, "swap_back": JOY_BUTTON_DPAD_LEFT,
@@ -41,6 +42,12 @@ func play(_g: Game, _dt: float) -> void:
 
 
 func after(_dt: float) -> void:
+	var g := m.game
+	var up: bool = not g.state in ["crash", "eject"]
+	if was_up and not up:                             # (what a check says afterwards means nothing if nobody meant this to happen)
+		print("AB lost  %s, at %d m, %d km/h: %s; near it: %s" % [g.plane.name, int(g.player.position.y), int(g.player.speed * 3.6), str(g.hurt_by),
+				str(g.foes.filter(func(f: Foe) -> bool: return f.position.distance_to(g.player.position) < 300.0).map(func(f: Foe) -> String: return "%s %d m" % [f.type, int(f.position.distance_to(g.player.position))]))])
+	was_up = up
 	if alone:                                         # (a fighter that flies into us in the middle of a check says nothing about the controls)
 		for f in m.game.foes:
 			if f.kind == "air" and f.side == 1:

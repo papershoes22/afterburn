@@ -145,7 +145,8 @@ func _shoots() -> void:
 				closest = minf(closest, m.position.distance_to(tank.position))
 		if not is_instance_valid(tank) or not tank.alive():
 			break
-	k.check("and it finds the tank beside the sight (%d m at the nearest)" % int(closest), not is_instance_valid(tank) or not tank.alive() or tank.hp < tank.full * 0.6)
+	var left := tank.hp / tank.full if is_instance_valid(tank) and tank.alive() else 0.0
+	k.check("and it finds the tank beside the sight (%d m at the nearest, %d%% of the tank left)" % [int(closest), int(left * 100.0)], left < 0.5)
 	if is_instance_valid(tank) and tank.alive():
 		g.drop(tank)
 	await k.wait(4.0)

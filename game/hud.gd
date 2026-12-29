@@ -583,7 +583,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 	if g.plane.has("gunship"):
 		Pix.text(c, Vector2(x, y + 38), "GUNS: %s" % Main.key("seat"), Pix.GOLD)
 		return
-	if g.plane.has("laser"):                          # (nothing hangs under it)
+	if g.plane.has("laser") and "guard" in g.kit:     # (nothing hangs under it; while a flight fades out, the next plane may be chosen already)
 		var guards: bool = g.kit.guard
 		Pix.text(c, Vector2(x, y + 35), "GUARD", Pix.PAPER if guards else Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 35), ("ON" if not g.kit.back_on else "TAIL") if guards else "OFF", (Pix.BLUE if not g.kit.back_on else Pix.GOLD) if guards else Pix.DIM, 1, 2)
@@ -593,7 +593,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 		return
 	for i in int(g.plane.rack):
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 37 + (i / 4) * 4), clampf(g.rack - i, 0.0, 1.0))
-	if g.plane.has("carries"):                        # (kit_roc.gd: the small ones in its claws)
+	if g.plane.has("carries") and "young" in g.kit:   # (kit_roc.gd: the small ones in its claws)
 		var r := g.kit
 		Pix.text(c, Vector2(x, y + 35), "WREN", Pix.PAPER if r.young > 0 else Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 35), "GONE" if r.young <= 0 else ("READY" if r.wait <= 0.0 else "%d S" % ceili(r.wait)), Pix.RED if r.young <= 0 else (Pix.GREEN if r.wait <= 0.0 else Pix.GOLD), 1, 2)

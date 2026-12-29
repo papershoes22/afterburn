@@ -339,6 +339,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Off from the hover (`Craft.hop` 2) the wing leads and the engine gives what is left (`_leads`, `wing_now`). The other way round each waited for the other, and it sank.
   `hop_way` = where he wants to go meanwhile by the circle, `Aim.lifted` = how much of the circle's height is only the wing's angle.
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
+- Whoever stands in the air can't get out of the way: fighters broke off their attack a moment before him in any direction, and one pass in forty ended inside him (a HERON lost a whole mission to it, a
+  hovering AC-130 pilot three planes). `Foe._not_into` turns them away in time; `look_ram.tscn -- --craft cobra --secs 600` counts passes, hits and how near they came. New enemies that attack by flying at him need it, too.
+- A missile that bursts "near enough" does what the last picture before it left of the way: one made for tanks took between a third and two thirds of one, by luck. It bursts on what it was meant for (`Game._rockets`).
+- In the control test "AB lost" says when, where and by what a plane was lost. A row of bad checks that make no sense begins with such a line.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
 - A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.
 - A number on the screen says what it is: speeds are MPH and go through `Pix.mph` (m/s) or `Pix.limit` (the km/h in `planes.gd`), heights are M. Inside the game everything stays in metres and seconds.

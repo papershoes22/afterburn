@@ -1077,7 +1077,7 @@ func _rockets(dt: float) -> void:
 				if f.side == 1 and f.dying < 0.0 and f.position.distance_squared_to(at) < 40000.0:
 					var hit: Variant = f.struck(was, at + m.vel.normalized() * 6.0)
 					if hit == null and not f.big() and at.distance_to(f.position) < 16.0:
-						hit = at
+						hit = at if m.punch <= 0.0 or not f.kind in Foe.GROUND else f.position + Vector3.UP * f.foot.get_center().y      # (one made for tanks bursts on it, not 16 m before it: that cost it up to half of what it does, more or less from picture to picture)
 					if hit != null:
 						done = true
 						at = hit

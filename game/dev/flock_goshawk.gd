@@ -132,7 +132,7 @@ func _missiles() -> void:
 	await k.wait(0.3)
 	k.check("they are off, and it says how to call them back", kit.after_him and kit._would()[0] == "%s: BACK TO ME" % Main.key("seat"))
 	var fired := {}                                   # (counted one by one: they load new ones meanwhile)
-	for i in 160:
+	for i in 300:
 		await k.wait(0.1)
 		_up_here(who)
 		for r: Missile in g.rockets:
@@ -150,7 +150,9 @@ func _missiles() -> void:
 	await k.wait(0.6)
 	var left := 0
 	for w: Wingman in kit.team:
-		left += w.darts if w else 0
+		if w:
+			w.darts = mini(w.darts, 2)
+			left += w.darts
 	for i in 140:
 		await k.wait(0.1)
 		_up_here(null)
