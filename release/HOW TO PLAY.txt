@@ -595,7 +595,8 @@ POTOO       Flies like OSPREY, and hardly anybody sees it. L3 (N): at its
             to the place you look at. Left stick: round that place, up and
             down. Three guns like the AC-130, and the missile button sends
             one of eight to wherever the sight lies. The 25 hardly gives it
-            away, the 105 completely. Stay more than 420 m away.
+            away, the 105 completely. Stay more than 420 m away. Fly there
+            first, to within 2 km: hanging it hardly gets on.
 OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
