@@ -300,7 +300,7 @@ const LIST := [
 		"how": [["{seat}:", "flip. It looks back for a moment, and round again."], ["HOLD {seat}:", "it looks back longer."], ["", "Guns and missiles go backwards, too. Each flip costs more than half its speed. Under 250 mph it won't."]],
 	},
 	{
-		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 40.0, "card": "UNSEEN, WITH SIX BIG MISSILES",
+		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 40.0, "card": "UNSEEN, SIX BIG MISSILES",
 		"text": "A ship that flies, below every radar. Big missiles, small ones for planes, two turrets.",
 		"gmax": 1.8, "corner": 95.0, "mil": 6.0, "burn": 6.0, "top": 153.0, "ram": 0.0, "pk": 3.0, "roll": 0.8, "cruise": 125.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 450.0,
