@@ -10,14 +10,15 @@ const GAP := 10                   # ... and so far apart: long wings must not re
 const FOV := 4.0                  # from far away: all of them seen from the same side
 const POINT := 0.08               # ... as models no longer than a car, or the haze would lie over them: so many metres for one point of the picture
 
-static var sheet: Texture2D
+static var sheet: Texture2D       # null = there are none: then the board shows its shelves without pictures
+static var ready_now := false     # tried, whatever came of it: nobody waits any longer
 static var place := {}            # id -> where on the sheet
 static var took := 0              # so many milliseconds longer it was black for this
 
 
 ## Runs once. main: its day is put back afterwards.
 static func take(main: Main) -> void:
-	if sheet != null:
+	if ready_now:
 		return
 	var all := Planes.LIST.filter(func(p: Dictionary) -> bool: return not p.has("ship"))
 	for i in all.size():
@@ -27,12 +28,14 @@ static func take(main: Main) -> void:
 		var img := Image.load_from_file("user://" + kept)
 		if img and img.get_width() == ROW * (W + GAP):
 			sheet = ImageTexture.create_from_image(img)
+			ready_now = true
 			return
 	var a := Album.new()
 	main.add_child(a)
 	await a._shoot(main, all)
 	a.queue_free()
-	if DisplayServer.get_name() == "headless":
+	ready_now = true
+	if sheet == null or DisplayServer.get_name() == "headless":
 		return
 	for f in DirAccess.get_files_at("user://"):       # (those of an older version)
 		if f.begins_with("planes_") and f.ends_with(".png"):
@@ -86,7 +89,8 @@ func _shoot(main: Main, all: Array) -> void:
 		c.position = Vector3(0, 2000, 0) + cam.basis.x * ((at.x + 0.5) * cell.x - size.x * 0.5) * POINT - cam.basis.y * ((at.y + 0.5) * cell.y - size.y * 0.5) * POINT - Vector3(0, 0, (float(p.tail) - float(p.nose)) * 0.5 * float(p.size) * big)
 	for i in 4:
 		await main.get_tree().process_frame
-	sheet = ImageTexture.create_from_image(get_texture().get_image())
+	var img := get_texture().get_image()
+	sheet = ImageTexture.create_from_image(img) if img and not img.is_empty() else null
 	main.game.world.set_day(day)
 	took = Time.get_ticks_msec() - since
 	RenderingServer.global_shader_parameter_set("lavish", 1.0 if Look.heavy() else 0.0)

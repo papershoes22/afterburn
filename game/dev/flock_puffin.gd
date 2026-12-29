@@ -223,22 +223,65 @@ func _loads() -> void:
 	g.load_now["fish"] = 1
 	await _float()
 	g.clock = 0.5                                     # (nobody mends anything meanwhile)
-	await k.tap("seat")
-	k.check("afloat: depth charges, and only as many as were left of the others (%d)" % int(g.load_now.get("depth", 0)), g.kind == "depth" and int(g.load_now.get("depth", 0)) == 4 and not g.load_now.has("fish"))
+	await _held_down()
+	k.check("afloat, held: depth charges, and only as many as were left of the others (%d)" % int(g.load_now.get("depth", 0)), g.kind == "depth" and int(g.load_now.get("depth", 0)) == 4 and not g.load_now.has("fish"))
 	var drums: Array = g.player.moving.filter(func(q: Dictionary) -> bool: return q.kind == "drum" and (q.node as Node3D).visible)
 	var tins: Array = g.player.moving.filter(func(q: Dictionary) -> bool: return q.kind == "store" and (q.node as Node3D).visible)
 	k.check("one sees them hanging there (%d drums, %d torpedoes)" % [drums.size(), tins.size()], drums.size() == 4 and tins.is_empty())
 	k.check("no bomb sight for it", not "sight" in g.views())
 	await _until(func() -> bool: return int(g.load_now.get("depth", 0)) == 8, 12.0)
 	k.check("a while later all eight", int(g.load_now.get("depth", 0)) == 8)
-	await k.tap("seat")
+	await _held_down()
 	k.check("and back: two torpedoes", g.kind == "fish" and int(g.load_now.get("fish", 0)) == 2)
 	for q: Array in [["escort", "depth"], ["sea", "fish"]]:      # what a mission gives it
 		var d: Dictionary = g.kit.mission({"isle": {"plan": q[0], "run": {"air": false}}})
 		k.check("a mission \"%s\" begins with %s" % q, d.size() == 1 and g.kind == q[1])
 
 
-## In the air the button goes from gun to gun; afloat, held down, too. By themselves they shoot at whoever comes, only not at one far below.
+func _held_down() -> void:
+	k.put("seat", true)
+	await k.wait(0.6)
+	k.put("seat", false)
+	await k.wait(0.1)
+
+
+## On its wheels: every seat, every gun, and it stays where it stands.
+func _on_the_runway() -> void:
+	var p := g.player
+	g.kit.hull.on = false
+	p.position = g.field + Vector3(0, 0.8 + p.leg, 200)
+	p.ground = g.field.y + 0.8
+	p.speed = 12.0
+	p.vel = Vector3.ZERO
+	p.rates = Vector3.ZERO
+	p.face(Vector3.FORWARD)
+	p.wheels = true
+	p.gear_out = true
+	p.gear = 1.0
+	p.lever = 0.0
+	await k.wait(0.3)
+	var from := p.position
+	for id: String in g.plane.seats:
+		await k.tap("seat")
+		await k.wait(0.3)
+		var yaw := g.seats.yaw
+		await k.sight("left", 0.3)
+		var f := g.fired
+		k.put("fire", true)
+		await k.wait(0.5)
+		await k.shot("landed_" + id)
+		k.put("fire", false)
+		k.check("on the runway, %s: he sits there, turns the gun and fires (%d)" % [Seats.DOMES[id].name, g.fired - f], g.seats.at == id and absf(wrapf(g.seats.yaw - yaw, -PI, PI)) > 0.05 and g.fired > f + 4 and p.wheels)
+	await k.tap("seat")
+	k.check("it has stopped, and stands (%.1f m/s, %d m further)" % [p.speed, int(p.position.distance_to(from))], g.seats.at == "pilot" and p.wheels and p.speed < 1.0 and p.position.distance_to(from) < 60.0)
+	await _held_down()
+	k.check("held: the other load, there too", g.plane.load.has("depth"))
+	await k.shot("landed_pilot")
+	await _held_down()
+	k.check("and back", g.plane.load.has("fish"))
+
+
+## In the air the button goes from gun to gun; afloat and on its wheels, too. By themselves they shoot at whoever comes, only not at one far below.
 func _gunners() -> void:
 	await _new("puffin", 1)
 	_clear()
@@ -295,15 +338,23 @@ func _gunners() -> void:
 	k.check("round to the pilot", g.seats.at == "pilot")
 	await _float()
 	g.hull = g.plane.hull * 0.5
-	k.put("seat", true)
-	await k.wait(0.6)
-	k.put("seat", false)
-	k.check("afloat, held down: to the guns, and the torpedoes stay what they are", g.seats.at == "bow" and g.plane.load.has("fish"))
+	await k.tap("seat")
+	k.check("afloat: to the guns with one tap, and the torpedoes stay what they are", g.seats.at == "bow" and g.plane.load.has("fish"))
 	await _until(func() -> bool: return g.hull >= float(g.plane.hull), 14.0)
 	k.check("... it is mended meanwhile, and doesn't drive off (%d of %d, %.1f m/s)" % [int(g.hull), int(g.plane.hull), p.speed], g.hull >= float(g.plane.hull) and p.speed < 1.5 and g.kit.hull.on)
-	for i in g.plane.seats.size():
+	await k.tap("seat")
+	for id: String in (g.plane.seats as Array).slice(1):
+		var f := g.fired
+		k.put("fire", true)
+		await k.wait(0.5)
+		await k.shot("afloat_" + id)
+		k.put("fire", false)
+		k.check("afloat, %s: he sits there and fires (%d)" % [Seats.DOMES[id].name, g.fired - f], g.seats.at == id and g.fired > f + 4)
 		await k.tap("seat")
 	k.check("... and back to the wheel", g.seats.at == "pilot" and g.kit.hull.on)
+	await _on_the_runway()
+	await _float()
+	p = g.player
 	k.alone = false
 	var f := g.spawn("viper", p.position + p.att * Vector3(-300, 120, -260), -p.ahead())
 	await k.wait(1.6)
@@ -425,7 +476,7 @@ func _wheels_too() -> void:
 	var secs: float = await _until(func() -> bool: return int(g.load_now.fish) == 2, 7.0)
 	k.check("home there, too, and quicker (%.1f s)" % secs, secs > 0.0 and secs < 4.5)
 	g.used["gear"] = true
-	await k.tap("seat")
+	await _held_down()
 	k.check("and there he can change what it carries", int(g.load_now.get("depth", 0)) == 8)
 	p.notch = 2
 	p.flap = 0.6

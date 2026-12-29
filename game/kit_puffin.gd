@@ -1,7 +1,7 @@
 extends FishKit
 ## PUFFIN: a flying boat. It lands on calm water and starts again from there (hull.gd), and standing still on it is at home: repaired and reloaded, only slower than on a
-## runway. Two torpedoes (fish_kit.gd) or eight depth charges: a mission with submarines begins with those, and on the ground or afloat the trick button changes over.
-## It also fetches our pilots out of the sea (rafts.gd). Five gunners shoot by themselves (crew.gd, seats.gd): in the air the seat button is theirs. None of them reaches far down.
+## runway. Two torpedoes (fish_kit.gd) or eight depth charges: a mission with submarines begins with those, and on the ground or afloat the trick button, held, changes over.
+## It also fetches our pilots out of the sea (rafts.gd). Five gunners shoot by themselves (crew.gd, seats.gd): tapped, the seat button is theirs, in the air and when it has landed. None of them reaches far down.
 
 const LOADS := {"fish": 2, "depth": 8}
 const MENDS := 0.4                # so fast its own crew works, with a wrench in one hand (1 = a runway's)
@@ -42,7 +42,7 @@ func tricky() -> bool:
 
 
 func trick(held: bool) -> void:
-	if held:                                          # to the guns, also while it is being mended
+	if not held:                                      # to the guns, also while it is being mended
 		g.seats.swap()
 		return
 	var is_now: String = g.plane.load.keys()[0]
@@ -128,14 +128,14 @@ func tick(dt: float) -> void:
 	if g.landing and g.goal_of == "home" and not hull.rough() and not g.goal_text.ends_with("WATER"):      # (the water counts, too)
 		g.goal_text += ", OR ON THE WATER"
 	if g.player.wheels and g.player.speed < 1.0:
-		_tip("kit_puffin_swap" if not hull.on else "kit_puffin_off")
+		_tip("kit_puffin_seats" if not hull.on else "kit_puffin_off")
 
 
 func tips() -> Array:
 	return [["kit_puffin_water", 7.0, "CALM WATER IS A RUNWAY.  WHEELS UP, SLOW, AND SOFTLY"],
 		["kit_puffin_drop", 20.0, "%s: LOW AND SLOW FOR TORPEDOES" % Main.key("rocket") if g.plane.load.has("fish") else "%s: DEPTH CHARGES, ON THE STREAK OF A PERISCOPE" % Main.key("rocket")],
 		["kit_puffin_guns", 34.0, "%s: SIT DOWN AT ONE OF ITS FIVE GUNS.  FROM BELOW NOBODY GUARDS YOU" % Main.key("seat")],
-		["kit_puffin_swap", 1e9, "%s: TORPEDOES OR DEPTH CHARGES.  HOLD: THE GUNS" % Main.key("seat")],
+		["kit_puffin_seats", 1e9, "%s: ITS FIVE GUNS.  HOLD: TORPEDOES OR DEPTH CHARGES" % Main.key("seat")],
 		["kit_puffin_off", 1e9, "STANDING STILL IT IS MENDED.  THEN FULL THROTTLE, AND PULL"]]
 
 
@@ -146,6 +146,11 @@ func sounds(_dt: float) -> void:
 
 func draw(c: Control, w: float, h: float) -> void:
 	super.draw(c, w, h)
+	if g.player.wheels and g.player.speed < 4.0 and g.seats.at == "pilot" and g.state == "fly":      # landed: what the button does here
+		var at := Vector2(w - 148.0, 34.0)
+		Pix.panel(c, Rect2(at, Vector2(144, 25)), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
+		Pix.text(c, at + Vector2(5, 5), "%s: ITS FIVE GUNS" % Main.key("seat"), Pix.GOLD)
+		Pix.text(c, at + Vector2(5, 15), "HOLD %s: %s" % [Main.key("seat"), "DEPTH CHARGES" if g.plane.load.has("fish") else "TORPEDOES"], Pix.PAPER)
 	rafts.draw(c, w, h, c.get_parent() as Hud)
 	if hull.on and g.player.notch < 2 and g.player.speed > 10.0 and g.player.thrust > 0.5:
 		Pix.text(c, Vector2(w * 0.5, h * 0.34), "FLAPS TO TAKE-OFF  %s.  IT NEEDS HALF THE WAY" % Main.key("flap_down"), Pix.GOLD, 1, 1)

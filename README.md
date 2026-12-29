@@ -503,8 +503,8 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   button would do now. They can't hurt thick concrete and heavy tanks. Lost ones are back after a landing.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.
-- **Puffin, the load and the gunners.** On the ground or afloat: torpedoes, or depth charges for submarines. In the air (or held down afloat): sit down at one of its guns, in the nose, on top, on the
-  left, on the right, in the tail; once more, and you are the pilot again. All five shoot by themselves, too. None of them reaches far down: stay low over the water, where nobody gets under you.
+- **Puffin, the gunners and the load.** Tap: sit down at one of its guns, in the nose, on top, on the left, on the right, in the tail; once more, and you are the pilot again. In the air, on the water and
+  on the ground. All five shoot by themselves, too. None of them reaches far down: stay low over the water, where nobody gets under you. Hold, when it has landed: torpedoes, or depth charges for submarines.
 
 **Diving with the Kite.** Get 1,000 meters above the target, put the nose down and hold the air brake (H, left bumper). The bomb falls where the nose points. The siren sends the crews at their guns into
 cover for a few seconds. Let the bomb go above 500 meters; when you let go of the button, the Kite pulls out by itself. Its wheels always stay out.

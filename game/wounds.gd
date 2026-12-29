@@ -21,6 +21,7 @@ var p: Craft
 var on := false
 var parts := {}                   # name -> {"kind", "side" (-1 left, 0, 1 right), "hp", "full", "at" (model), "gone", "node" (a part that moves: it goes with it), "age"}
 var half := 7.0                   # half its span
+var tip_in := 5.0                 # where a wing ends without its tip (m) ...
 var wing_in := 4.0                # where a wing ends without its outer half
 var engines: Array = []            # where each of its engines is: four of them are two parts, but every one gives its own share
 var tee := false                  # its tail sits on top of its fin
@@ -76,6 +77,10 @@ func _init(game: Game, craft: Craft) -> void:
 		if parts.has("stab_l") and (parts.stab_l.at as Vector3).y > box.get_center().y:
 			tee = true
 	wing_in = clampf(maxf(half * WING, tail_out + 0.12), half * WING, half * 0.66)
+	tip_in = half * TIP
+	var own: Vector2 = pl.get("torn", Vector2.ZERO)      # (where the usual place would leave a float or half a fin hanging in the air: tools/torn.py)
+	tip_in = own.x if own.x > 0.0 else tip_in
+	wing_in = own.y if own.y > 0.0 else wing_in
 	var back: float = pl.tips.z
 	for side: int in [-1, 1]:
 		_add("tip", side, Vector3(half * 0.88 * side, pl.tips.y, back))
@@ -232,6 +237,9 @@ func lose(n: String) -> void:
 		with.append_array([_n("tip", q.side), _n("ail", q.side)])
 		if engines.all(func(e: Vector3) -> bool: return e.x * float(q.side) < 0.25 or e.x * float(q.side) > wing_in):
 			with.append(_n("eng", q.side))
+		for n_out: String in [_n("fin", q.side), _n("stab", q.side)]:      # (BLACKBIRD's fins stand on its engines, out there)
+			if parts.has(n_out) and absf((parts[n_out].at as Vector3).x) > wing_in + 0.2:
+				with.append(n_out)
 	elif q.kind == "fin" and tee:
 		with.append_array(["stab_l", "stab_r"])
 	if q.kind != "eng":
@@ -273,7 +281,7 @@ func _place(at: Vector3) -> Vector3:
 func _cuts() -> Dictionary:
 	var w := Vector4(1000.0, 1000.0, 0.0, 1.0 if lost() > 0 else 0.0)
 	for side: int in [-1, 1]:
-		var x := wing_in if _is_gone(_n("wing", side)) else (half * TIP if _is_gone(_n("tip", side)) else 1000.0)
+		var x := wing_in if _is_gone(_n("wing", side)) else (tip_in if _is_gone(_n("tip", side)) else 1000.0)
 		if side < 0:
 			w.x = x
 		else:
@@ -351,7 +359,7 @@ func _flies_off(q: Dictionary) -> void:
 	var part: String = g.plane.id
 	match q.kind:
 		"tip", "wing":
-			var x := half * TIP if q.kind == "tip" else wing_in
+			var x := tip_in if q.kind == "tip" else wing_in
 			cuts.lost_w = Vector4(x if int(q.side) < 0 else 1000.0, x if int(q.side) > 0 else 1000.0, 1.0, 1.0)
 		"stab":
 			if q.has("cut"):
@@ -430,7 +438,7 @@ func _left(kind: String) -> float:
 
 ## Where a wing ends now (of its half span): the ground asks.
 func reach(side: int) -> float:
-	return wing_in / half if _is_gone(_n("wing", side)) else (TIP if _is_gone(_n("tip", side)) else 1.0)
+	return wing_in / half if _is_gone(_n("wing", side)) else (tip_in / half if _is_gone(_n("tip", side)) else 1.0)
 
 
 ## A wing tip has touched a tree, a roof or a hill there. True: that cost the tip, or half the wing, and it flies on. False: more of the plane is in the way than that.
@@ -490,7 +498,7 @@ func tick(dt: float) -> void:
 			if float(q.age) < 5.0:
 				g.fx.puff(at, p.vel * 0.5, 1.2, 2.4, 0.35, Color.WHITE, 1, 1.0, 1.0)
 		elif q.kind in ["tip", "wing"] and float(q.age) < STUMP_S and not (q.kind == "tip" and _is_gone(_n("wing", q.side))):      # fuel out of the torn wing, a white thread
-			var x := (wing_in if q.kind == "wing" else half * TIP) * float(q.side)
+			var x := (wing_in if q.kind == "wing" else tip_in) * float(q.side)
 			g.fx.puff(_place(Vector3(x, (q.at as Vector3).y, (q.at as Vector3).z)), p.vel * 0.12 + Fx.anywhere() * 1.0, 0.5, 2.2, 0.9, Color(0.86, 0.87, 0.90), 0, 0.5, 1.6)
 
 

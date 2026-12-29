@@ -1041,7 +1041,7 @@ func _tail_sight(c: Control, w: float, h: float) -> void:
 	Pix.bar(c, Vector2(x + 24, y + 19), 9, g.heat, Pix.RED if g.jammed else Pix.GOLD)
 	var all := g.seats.all()
 	var after: String = all[(all.find(g.seats.at) + 1) % all.size()]
-	_seat_line(c, w, h, "%s: %s  %s: TURN, CLIMB" % [Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name, Main.key("steer")])
+	_seat_line(c, w, h, "%s: %s" % [Main.key("seat"), "PILOT" if after == "pilot" else Seats.DOMES[after].name] + ("  %s: TURN, CLIMB" % Main.key("steer") if not g.player.wheels else ""))
 
 
 ## One of the guns on our own island: its sight, how it is loaded, and what stands beside it. (post.gd)

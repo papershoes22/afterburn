@@ -10,6 +10,7 @@ const SIX := 6                    # pictures side by side
 var s: Screens
 var rows := []                    # the shelves: [title, [numbers in the fleet]], a long one goes on below
 var how := false                  # the other side: how to use it, and what it stands
+var low := 0.0                    # so far down its words went (a check asks: nothing may run into the last line)
 
 
 func _init(screens: Screens) -> void:
@@ -249,7 +250,7 @@ func _limits(p: Dictionary) -> Array:
 		out.append(["", "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100)])
 	else:
 		var flaps := "/".join(steps) if not p.get("jump", false) else "HOVER"
-		var wheels := str(int(p.wheels)) if not p.get("stays", false) else "OUT"
+		var wheels := str(int(p.wheels)) if not p.has("fixed") else "OUT"
 		if p.has("how"):                              # (little room left)
 			return [["", "FLAPS %s, %.0fG" % [flaps, p.gmax]], ["", "WHEELS %s, MAX %d KM/H" % [wheels, int(p.vne)]]]
 		var words := ["combat", "take-off", "landing"].slice(3 - steps.size())
@@ -270,7 +271,7 @@ func _limits(p: Dictionary) -> Array:
 func _how(p: Dictionary, x: float, y: float, wide: float) -> void:
 	for l: Array in p.get("how", []) + _limits(p):
 		var b := str(l[0])
-		for a: String in ["seat", "next"]:
+		for a: String in ["seat", "next", "rocket", "brake", "look", "boost", "swap", "roll"]:
 			b = b.replace("{%s}" % a, Main.key(a))
 		Pix.text(s, Vector2(x, y), b, Pix.GOLD)
 		var tx := x + (Pix.wide(b) + 6.0 if b != "" else 0.0)
@@ -281,3 +282,4 @@ func _how(p: Dictionary, x: float, y: float, wide: float) -> void:
 			Pix.text(s, Vector2(tx, y), q, Color(0.82, 0.85, 0.92))
 			tx += Pix.wide(q) + 6.0
 		y += 11.0 if b != "" or l[1].length() > 40 else 10.0
+	low = y - 2.0

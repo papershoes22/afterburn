@@ -64,7 +64,7 @@ const LIST := [
 		"gun": {"gap": 0.36, "dmg": 9.0, "heat": 0.0}, "flames": [], "wide": 0.3,
 		"tips": Vector3(12.6, 1.64, -1.4), "eye": Vector3(0, 1.02, -7.4), "nose": 9.7, "tail": 9.6, "leg": 2.5, "legs": [Vector3(0, -1.0, -6.6), Vector3(1.4, -1.0, 0.4)], "load": {}, "blast": 100.0,
 		"flaps": [0, 420, 330], "wheels": 400, "vne": 760, "lag": 2.0, "para": false, "burner": false,
-		"flares": true, "seats": ["guns"], "gunship": true, "props": true, "cut": Vector3(1.6, 3.4, 2.2),
+		"flares": true, "seats": ["guns"], "gunship": true, "props": true, "cut": Vector3(1.6, 3.4, 2.2), "torn": Vector2(0, 6.6),
 	},
 	{
 		"id": "shrike", "name": "SHRIKE", "role": "GUNFIGHTER", "size": 1.6, "hull": 96.0, "rack": 2, "reload": 9.0,
@@ -88,7 +88,7 @@ const LIST := [
 		"gmax": 9.8, "corner": 160.0, "mil": 12.6, "burn": 12.6, "top": 312.0, "ram": 0.02, "pk": 2.3, "roll": 3.4, "cruise": 180.0,
 		"gun": {"gap": 0.060, "dmg": 4.4, "heat": 0.0165}, "flames": [Vector3(0, -0.35, 5.2)], "wide": 0.01,
 		"tips": Vector3(5.3, 0.34, 3.1), "eye": Vector3(0, 1.25, -4.5), "nose": 8.2, "tail": 8.0, "leg": 2.6, "legs": [Vector3(0, -0.9, -3.6), Vector3(0.35, -0.9, 2.2)], "load": {"iron": 2, "smart": 1, "cluster": 1}, "blast": 240.0,
-		"flaps": [0, 830, 555], "wheels": 650, "vne": 1140, "lag": 0.9, "para": false, "burner": false, "jump": true,
+		"flaps": [0, 830, 555], "wheels": 650, "vne": 1140, "lag": 0.9, "para": false, "burner": false, "jump": true, "torn": Vector2(3.65, 2.9),
 	},
 	# ---- hard to see (veil.gd). stealth: how much of an ordinary plane an enemy sees of it, doors shut and guns quiet
 	{
@@ -186,7 +186,7 @@ const LIST := [
 		"gmax": 5.6, "corner": 210.0, "mil": 8.4, "burn": 15.0, "top": 395.0, "ram": 2.1, "pk": 0.60, "roll": 1.9, "cruise": 250.0, "looks": [445.0, 19.0],
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(-3.62, 0, 10.4), Vector3(3.62, 0, 10.4)], "wide": 0.62,
 		"tips": Vector3(6.8, 0.0, 8.5), "eye": Vector3(0, 0.80, -8.35), "nose": 13.5, "tail": 12.8, "leg": 3.1, "legs": [Vector3(0, -0.6, -5.2), Vector3(2.1, -0.4, 3.9)], "load": {"smart": 6, "deep": 1}, "blast": 330.0,
-		"flaps": [0, 760, 560], "wheels": 640, "vne": 1850, "lag": 2.2, "para": true, "flares": true, "sight": true, "cut": Vector3(0.46, 1.55, 1.3),
+		"flaps": [0, 760, 560], "wheels": 640, "vne": 1850, "lag": 2.2, "para": true, "flares": true, "sight": true, "cut": Vector3(0.46, 1.55, 1.3), "torn": Vector2(0, 2.45),
 	},
 	# ---- taken from the enemy, and earned: earn = the rank it takes (Ranks.LIST). Their models are ours (prizes.py), his own have no moving parts
 	{
@@ -255,6 +255,7 @@ const LIST := [
 		"gun": {"gap": 0.036, "dmg": 4.6, "heat": 0.0088}, "flames": [], "wide": 0.3, "sag": 9.0, "off_at": 22.0, "firm_at": 1150.0, "turns": 14.8, "fish": Vector3(0, -1.42, -1.2), "card": "TORPEDO: LOW AND SLOW",
 		"tips": Vector3(7.4, 0.30, -0.65), "eye": Vector3(0, 1.36, -0.55), "nose": 6.3, "tail": 7.0, "leg": 2.9, "legs": [Vector3(0, -0.5, 5.4), Vector3(2.7, -1.2, -1.6)], "load": {"fish": 1, "iron": 2, "fire": 1}, "blast": 220.0,
 		"flaps": [420, 340, 280], "slow": 60.0, "lands": Vector2(54.0, 44.0), "wheels": 330, "vne": 860, "lag": 1.3, "para": false, "burner": false, "props": true,
+		"how": [["{rocket}:", "torpedo in hand. Fly under 60 m and 400 km/h."], ["{rocket} AGAIN:", "drop it, when the line lies on the gold ring."], ["HOLD {look}:", "go with the torpedo."], ["", "Six guns: short bursts. At full throttle the engine pulls it to the left."]],
 	},
 	{
 		"id": "kite", "name": "KITE", "role": "DIVE BOMBER", "size": 1.6, "hull": 110.0, "rack": 0, "reload": 9.0,
@@ -264,6 +265,7 @@ const LIST := [
 		"tips": Vector3(7.75, 0.28, -0.6), "eye": Vector3(0, 1.34, -1.05), "nose": 6.8, "tail": 7.6, "leg": 3.1, "legs": [], "load": {"iron": 4, "deep": 1}, "blast": 220.0,
 		"flaps": [330, 280, 230], "wheels": 0, "vne": 660, "lag": 1.4, "para": false, "burner": false, "props": true, "seats": ["rear"], "tail_gun": true, "rear_seat": Vector3(0, 1.42, 2.1),
 		"fixed": true, "firm_at": 1100.0, "card": "STEEP DIVES SILENCE GUNS",
+		"how": [["HOLD {brake}:", "dive. Nose straight down, from 1,000 m."], ["{rocket}:", "the bomb falls where the nose points. Then it pulls out by itself. Let go above 500 m."], ["{seat}:", "the gunner behind you."], ["", "The siren sends the crews at their guns into cover."]],
 	},
 	{
 		"id": "swallow", "name": "SWALLOW", "role": "ACROBAT", "size": 1.6, "hull": 92.0, "rack": 4, "reload": 6.5,
@@ -272,6 +274,7 @@ const LIST := [
 		"gun": {"gap": 0.055, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(-0.92, -0.06, 8.7), Vector3(0.92, -0.06, 8.7)], "wide": 0.46,
 		"tips": Vector3(6.9, 0.02, 6.6), "eye": Vector3(0, 1.06, -5.75), "nose": 10.4, "tail": 9.4, "leg": 3.0, "legs": [Vector3(0, -0.7, -6.0), Vector3(1.5, -0.6, 2.0)], "load": {"iron": 2, "smart": 1}, "blast": 230.0,
 		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true, "agile": true, "firm_at": 1500.0, "card": "FLIPS AND SHOOTS BACKWARDS",
+		"how": [["{seat}:", "flip. It looks back for a moment, and round again."], ["HOLD {seat}:", "it looks back longer."], ["", "Guns and missiles go backwards, too. Each flip costs more than half its speed. Under 400 km/h it won't."]],
 	},
 	{
 		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 1e9, "card": "BELOW THEIR RADAR, AT SEA",
@@ -280,6 +283,7 @@ const LIST := [
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.36, "punch": 450.0,
 		"tips": Vector3(11.1, 1.0, 0.0), "eye": Vector3(0, 2.24, -14.3), "nose": 19.0, "tail": 20.4, "leg": 2.4, "legs": [], "load": {}, "blast": 260.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 640, "lag": 2.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "sea": true,
+		"how": [["HOLD {boost}:", "all eight engines, half a minute, and it comes out of the water."], ["{rocket}:", "a missile, once it has locked. One sinks a ship."], ["", "Pull: a hop over a sandbank. Hills are walls. New missiles: lie still in the green ring."]],
 	},
 	{
 		"id": "stork", "name": "STORK", "role": "TRANSPORT", "size": 1.6, "hull": 380.0, "rack": 0, "reload": 9.0, "card": "SLOW, AND STOPS ANYWHERE",
@@ -288,6 +292,7 @@ const LIST := [
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.6,
 		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {"men": 60, "crate": 8}, "blast": 1.0, "drops": true, "sight": true,
 		"flaps": [0, 430, 330], "wheels": 420, "vne": 860, "lag": 1.8, "para": false, "burner": false, "flares": true, "cut": Vector3(1.4, 2.6, 1.8),
+		"how": [["{rocket}:", "ten men jump, or a crate. Under 320 km/h, over 110 m."], ["{swap}:", "men or crates."], ["{roll}:", "flares. It has no gun."], ["", "First a group beside each gun, then the rest over the runway: the island is yours."]],
 	},
 	{
 		"id": "puffin", "name": "PUFFIN", "role": "FLYING BOAT", "size": 1.6, "hull": 260.0, "rack": 0, "reload": 9.0,
@@ -300,6 +305,7 @@ const LIST := [
 		"starboard_seat": Vector3(1.15, 0.66, 3.35), "stern_seat": Vector3(0, 0.92, 10.0),
 		"crew": {"bow": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}, "back": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}, "port": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0},
 			"starboard": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}, "stern": {"gap": 0.075, "dmg": 1.0, "far": 600.0, "his": 5.0, "reach": 1100.0}},
+		"how": [["{seat}:", "its five guns, one by one, landed too."], ["HOLD {seat}:", "when it has landed: torpedoes or depth charges."], ["{rocket}:", "torpedo in hand, low and slow. Again: drop it."], ["", "It lands on calm water: wheels up, flaps down. There it is mended."]], "torn": Vector2(7.1, 0),
 	},
 	{
 		"id": "magpie", "name": "MAGPIE", "role": "RADAR THIEF", "size": 1.6, "hull": 110.0, "rack": 4, "reload": 7.5,
@@ -308,6 +314,7 @@ const LIST := [
 		"gun": {"gap": 0.080, "dmg": 4.0, "heat": 0.0170}, "flames": [Vector3(-1.10, -0.22, 6.6), Vector3(1.10, -0.22, 6.6)], "wide": 0.42,
 		"tips": Vector3(8.15, 0.04, 3.2), "eye": Vector3(0.36, 1.40, -5.3), "nose": 9.4, "tail": 9.6, "leg": 2.9, "legs": [Vector3(0, -0.8, -6.4), Vector3(1.5, -0.8, 1.4)], "load": {"smart": 1}, "blast": 220.0,
 		"flaps": [760, 560, 420], "wheels": 520, "vne": 1260, "lag": 1.8, "para": true, "burner": false, "flares": true, "cut": Vector3(0.95, 2.4, 1.6), "card": "JAMS, AND TURNS MISSILES",
+		"how": [["{seat}:", "jam. Launchers go blind, but fighters see you. Again: stop."], ["HOLD {seat}:", "a missile that comes for you turns round."], ["{rocket}:", "a missile finds a radar that is on. So don't jam that one."]],
 	},
 	{
 		"id": "goshawk", "name": "GOSHAWK", "role": "DRONE LEADER", "size": 1.6, "hull": 115.0, "rack": 4, "reload": 7.0,
@@ -325,6 +332,7 @@ const LIST := [
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.4,
 		"tips": Vector3(18.0, 0.36, 7.9), "eye": Vector3(0, 1.62, -14.7), "nose": 17.4, "tail": 18.0, "leg": 3.3, "legs": [Vector3(0, -1.3, -13.0), Vector3(2.2, -1.0, 1.0)], "load": {}, "blast": 100.0,
 		"flaps": [0, 460, 350], "wheels": 460, "vne": 960, "lag": 2.0, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "commands": true, "card": "SEES ALL, LEADS 4 FIGHTERS",
+		"how": [["{seat}:", "one of your four fighters goes for whom you point at. Again: one more."], ["HOLD {seat}:", "all four protect you."], ["{next}:", "pick one. On the ground they drop bombs."], ["{roll}:", "flares. It has no gun."]],
 	},
 	{
 		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,
@@ -333,6 +341,7 @@ const LIST := [
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [Vector3(0.20, 0.08, 4.9)], "wide": 0.2,
 		"tips": Vector3(2.3, -0.22, 2.8), "eye": Vector3(0, 0.66, -3.3), "nose": 4.6, "tail": 5.0, "leg": 1.7, "legs": [Vector3(0, -0.4, -3.2), Vector3(0.9, -0.4, 1.8)], "load": {}, "blast": 100.0,
 		"flaps": [0, 0, 0], "wheels": 520, "vne": 27500, "lag": 0.4, "para": true, "burner": false, "special": true, "shuttle": true, "slim": 0.00018,
+		"how": [["{rocket}:", "light it, drop the boosters, let the satellite go."], ["HOLD {rocket}:", "brake, when the red mark is on the H."], ["{seat}:", "open the bay, close it."], ["{roll}:", "in orbit time runs faster."], ["", "On the way down keep the dot in the ring. Then land without an engine: follow the green gates."]],
 	},
 ]
 

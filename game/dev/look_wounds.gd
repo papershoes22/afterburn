@@ -20,6 +20,8 @@ func _ready() -> void:
 	if a.has("--list"):                              # what each plane can lose, and where it is cut
 		for pl: Dictionary in Planes.LIST:
 			var g := _game(pl.id)
+			if g.wounds.on:
+				print("CUT %s %.3f %.3f" % [pl.id, g.wounds.tip_in, g.wounds.wing_in])
 			print("AB %-10s %s" % [pl.id, "only its hull" if not g.wounds.on else ", ".join(g.wounds.parts.keys().map(func(n: String) -> String: return n + (" %s" % str((g.wounds.parts[n].cut as Vector4).snappedf(0.01)) if g.wounds.parts[n].has("cut") else "")))])
 			g.free()
 		get_tree().quit()
@@ -128,7 +130,7 @@ func _hand(p: Craft, way: int, high: float, side: float) -> void:
 
 func _pictures(only: PackedStringArray, out: String) -> void:
 	for id in only:
-		for what: String in CASES if not OS.get_cmdline_user_args().has("--three") else ["half a wing", "no tail", "no fin"]:      # (--three: the ones where most can look wrong)
+		for what: String in CASES if not OS.get_cmdline_user_args().has("--three") else ["half a wing", "a wing tip", "no tail", "no fin"]:      # (--three: the ones where most can look wrong)
 			if what == "whole":
 				continue
 			seed(5)

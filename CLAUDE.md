@@ -100,7 +100,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - `wounds.gd` (`game.wounds`) = what has been shot off the player's plane: which part a hit goes to (`_where`), what each can take (`SHARE`), what flies off (`let_fly`), a wing tip in a tree (`clips`),
   the small picture. `Craft` flies by the numbers it writes (`area`, `ail_k`, `tail_k`, `fin_k`, `eng_k`: `_with_what_is_left`, `_torn`, `more_lift`). No plane has a model for it: the shaders leave
   out what is missing (`wound.gdshaderinc`, in the model's own metres; `inside.gdshader` = the hollow behind it), and `Wounds.dress` tells any plane's materials. `rip` = an enemy loses a wing.
-  Where to cut comes from the moving parts (`moves.json`): a new plane needs nothing, but look at it: `look_wounds.tscn -- --list` = what each can lose, `--fly` = does each still fly in every way of
+  Where to cut comes from the moving parts (`moves.json`): a new plane needs nothing, or `torn` in `planes.gd` where the usual place would leave something hanging in the air (PUFFIN's float stayed behind when
+  its struts went with the wing tip): `look_wounds.tscn -- --list | grep CUT | tools/torn.py` says so for all of them. And look at it: `look_wounds.tscn -- --list` = what each can lose, `--fly` = does each still fly in every way of
   steering, `--out DIR --three` = pictures. Checks: `--part wounds` (`dev/keys_wounds.gd`); `--step hitch` = does the picture stand still when the first piece comes off (55 ms on a Deck, until
   `Wounds.warm_up` drew that shader once at the start of a flight: whatever has a shader of its own and turns up in the middle of a fight needs that).
 - `picker.gd` = THE BOARD, the page where a plane is picked: shelves (`KINDS` in `planes.gd`: a new plane has to stand on one of them), details on X (`how` in `planes.gd` = how to use it, line by line, `{seat}` = the button).

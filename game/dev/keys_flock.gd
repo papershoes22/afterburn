@@ -158,6 +158,16 @@ func _board() -> void:
 		for l: Array in s.picker._limits(q):
 			if "  " in l[1] or l[1].strip_edges() == "" or "%" in l[1]:
 				bad_ones.append(q.id)
+	var over := []
+	for i in s.fleet.size():
+		s.sel = i
+		s.picker.how = true
+		await m.get_tree().process_frame
+		await m.get_tree().process_frame
+		if s.picker.low > s.size.y - 14.0:
+			over.append("%s %d" % [s.fleet[i].id, int(s.picker.low - s.size.y + 14.0)])
+	s.sel = 0
+	check("nobody's words run into the last line (%s)" % ", ".join(over), over.is_empty() or s.size.x < 400.0)      # (without a picture the page has no size)
 	check("every plane has its details in words (%s)" % ", ".join(bad_ones), bad_ones.is_empty())
 	await tap("next")
 	for i in here.size():
@@ -246,7 +256,7 @@ func _details() -> void:
 	var s := m.screens
 	s.show_hangar(-1)
 	await wait(0.6)
-	for id: String in ["kingfisher", "cobra", "osprey", "vulture8", "petrel", "puffin", "ac130", "goshawk"]:
+	for id: String in ["cormorant", "kite", "swallow", "petrel", "stork", "puffin", "magpie", "owl"]:
 		for i in s.fleet.size():
 			if s.fleet[i].id == id:
 				s.sel = i
@@ -254,3 +264,12 @@ func _details() -> void:
 		s.picker.how = true
 		await wait(0.7)
 		await shot("details_%s" % id)
+	var which := 0
+	while Sorties.LIST[which].id != "shuttle":
+		which += 1
+	s.show_hangar(which)
+	await wait(0.8)
+	await shot("shuttle")
+	s.picker.how = true
+	await wait(0.3)
+	await shot("shuttle_how")

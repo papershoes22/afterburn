@@ -172,6 +172,11 @@ func fly(dt: float, s: Vector2) -> void:
 		p.want = Vector2.ZERO
 		p.push = 0.0
 		return
+	if p.wheels and dome() and p.rotor == null:       # on its wheels: it stands, or comes to a stop, and doesn't start by itself
+		p.want = Vector2.ZERO
+		p.push = 0.0
+		p.brake = true
+		return
 	if at == "guns":
 		_circle(dt, s)
 		return

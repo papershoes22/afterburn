@@ -74,7 +74,11 @@ def pieces(head, blob, name):
 
 
 def check(head, blob, name):
-    all_ = pieces(head, blob, name)
+    return loose(pieces(head, blob, name))
+
+
+def loose(all_, small=SMALL):
+    """What hangs in the air among these pieces."""
     size = [np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2 for t in all_]
     todo = set(range(len(all_)))
     now = [int(np.argmax(size))]
@@ -104,7 +108,7 @@ def check(head, blob, name):
         todo -= set(now)
         held += [all_[k] for k in now]
     out = []
-    for k in sorted((k for k in todo if size[k] > SMALL), key=lambda k: -size[k]):
+    for k in sorted((k for k in todo if size[k] > small), key=lambda k: -size[k]):
         p = all_[k].reshape(-1, 3)
         mid = (p.min(0) + p.max(0)) / 2
         out.append('%.2f m2 at x %.1f y %.1f z %.1f, %.2f m away' % (size[k], mid[0], -mid[2], mid[1], gap[k]))
@@ -125,4 +129,5 @@ def main():
     print('%d planes, %d pieces hang in the air' % (len(want), bad))
 
 
-main()
+if __name__ == '__main__':
+    main()

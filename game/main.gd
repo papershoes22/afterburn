@@ -63,6 +63,7 @@ var hud: Hud
 var screens: Screens
 var bot: RefCounted
 var fade := 1.0
+var since_start := 0.0
 var fade_to := 0.0
 var fade_then := Callable()
 var curtain: ColorRect
@@ -724,7 +725,8 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	if bot:
 		dt = bot.pace(dt)
-	if Album.sheet == null:                           # (the small pictures of the planes are being taken: still black)
+	since_start += dt
+	if not Album.ready_now and since_start < 3.0:     # (the small pictures of the planes are being taken: still black, but never for long)
 		fade = 1.0
 	fade = move_toward(fade, fade_to, dt * 2.6)
 	if fade >= 1.0 and fade_then.is_valid():

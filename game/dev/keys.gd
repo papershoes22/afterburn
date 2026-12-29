@@ -433,6 +433,7 @@ func run() -> void:
 	await wait(1.2)
 	check("overhead view", g.view == "top")
 	await shot("top")
+	g.wounds.heal()                                   # (somebody may have shot at it meanwhile, and without its tail it turns slowly)
 	lean("left", true)
 	await wait(5.5)
 	lean("left", false)
