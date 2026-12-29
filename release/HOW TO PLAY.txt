@@ -3,7 +3,7 @@ AFTERBURN
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
 plane that goes to space, a rocket whose boosters come home, and the last
-battleship. Twenty-four aircraft, two of them helicopters, thirty-three
+battleship. Thirty-eight aircraft, two of them helicopters, thirty-four
 missions, four towns you can take apart, and one long war for eight islands
 that change hands.
 
@@ -477,7 +477,7 @@ THE HELICOPTERS, AND THE OSPREY
 -------------------------------
 COBRA and HERON hover. In every way of steering except FULL REAL they do it
 by themselves: let go of everything, and they keep their height. With BOTH
-STICKS, HELP, or in ASSISTED, they stop below about 50 km/h and fly on
+STICKS, HELP, or in ASSISTED, they stop below about 30 mph and fly on
 above it; SIMPLE always stops; in AIM the circle decides; with BOTH STICKS
 alone nobody holds them but you. They start lower and closer to the fight
 than a jet does.
@@ -539,7 +539,7 @@ One button does it for all of them: N, or the left stick pressed in.
 SWALLOW     Tap: the nose goes round, looks back, and round again. Hold: it
             looks back for up to a second and a half. Guns and missiles go
             that way, too. Costs more than half its speed, and doesn't work
-            below about 400 km/h.
+            below about 250 mph.
 MAGPIE      Tap: the jammer, on and off. Launchers near you go blind, and
             every fighter knows where you are. Hold: the nearest missile
             that comes for you turns round. Its own four find any radar
@@ -570,6 +570,14 @@ CUCKOO      At every take-off another prototype lies in the egg under its
             BLACK HOLE: eats everybody near it, you too.
             GOLDEN EGG: every shot is another one.
             They are prototypes: now and then one does what it likes.
+ROC         An airship. Tap L3 (N): you drop out in WREN, a small fighter,
+            and her crew flies on and shoots by itself. Tap again, less
+            than 2.6 km away: they talk you back into the claw. By hand it
+            is worth 500: slowly in from behind, under the claw. There you
+            are mended and reloaded. Hold L3: her five guns. Three WRENs;
+            shot down in one, you are back aboard. If ROC falls, a jet is
+            lost. She never lands: lie still in the green ring over the
+            runway.
 OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
@@ -584,14 +592,14 @@ KITE        Get 1,000 m above the target, nose down, and hold the air brake
             siren sends their gun crews into cover. Drop above 500 m, then
             let go of the button: it pulls out by itself. N: the gunner.
 TORPEDOES   (CORMORANT, PUFFIN) Space takes it in hand. Fly under 60 m and
-            400 km/h. The line is the way it will run, the gold ring is
+            250 mph. The line is the way it will run, the gold ring is
             where the ship will be. Line on the ring, red: Space again.
             Hold C (B) to go with it.
 PETREL      Lies in the water at first: all engines, and after half a minute
             it comes up. Pull: a hop over a sandbank. Hills are walls. Its
             sights lock on far to the side. Home: lie still in the ring near
             our runway. Repairs and new missiles are only there.
-STORK       Below 320 km/h (SIMPLE: hold the brake) and above 110 m the bomb
+STORK       Below 200 mph (SIMPLE: hold the brake) and above 110 m the bomb
             button lets twenty men jump, or one crate (T changes). They open
             their parachutes low, so jump from as high as you like: from
             1500 m up no flak reaches you. An island from the air: order any
@@ -599,7 +607,7 @@ STORK       Below 320 km/h (SIMPLE: hold the brake) and above 110 m the bomb
             runway. They go on to the next gun by themselves, and while they
             sit on the runway nobody takes off. BRING THEM CRATES: for an
             island of ours that no ship reaches.
-ON WATER    (PUFFIN) Wheels up, flaps down, under 260 km/h, and sink slowly.
+ON WATER    (PUFFIN) Wheels up, flaps down, under 160 mph, and sink slowly.
             Stand still, and it is repaired and reloaded. Then full
             throttle, and pull. Not in a storm. Orange smoke on the sea is
             one of our pilots: stand beside him, and he climbs in.
@@ -685,17 +693,17 @@ KINGFISHER  The jump jet. F once (D-pad down): it brakes and stands still
             in the air. R once (D-pad up): it flies on. In between it moves
             like a helicopter. In FULL REAL you turn the nozzles yourself.
 COBRA       The helicopter gunship: narrow, two seats, 38 rockets, eight
-            guided missiles, a turret under the nose. 320 km/h.
+            guided missiles, a turret under the nose. 200 mph.
 HERON       The big helicopter: a gunner in each door, 14 rockets, four
             guided missiles, and it takes a lot of hits.
-OSPREY      Turns its two rotors up to land and forward to fly. 560 km/h,
+OSPREY      Turns its two rotors up to land and forward to fly. 350 mph,
             six bombs, gunners under the belly and in the tail.
 
 What only one of them can do (see above); all are there from the start:
 CORMORANT   Propeller fighter: slow, turns inside every jet, six guns, one
             torpedo. Its engine pulls to the left. 70 m of runway will do.
 KITE        Dive bomber: one big bomb, four small ones, a siren, a gunner
-            behind you. 430 km/h.
+            behind you. 265 mph.
 SWALLOW     The acrobat: shoots at whoever is behind it.
 PETREL      A ship that flies, a few meters above the water and below every
             radar. Six missiles, each sinks a destroyer.
@@ -710,6 +718,8 @@ OWL         The flying radar: no gun, sees everybody, and four fighters do
 SUNBIRD     The laser plane: what it points at burns, at once. Slow, and
             it gets hot. No missiles, no bombs.
 CUCKOO      The test plane: a gun, and an egg with a surprise in it.
+ROC         The flying carrier: an airship with five guns, and a small
+            fighter in its claws.
 X-37B       The small shuttle. Only for ONCE ROUND THE EARTH and the island
             war's rocket.
 

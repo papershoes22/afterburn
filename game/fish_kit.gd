@@ -158,7 +158,7 @@ func words() -> String:
 		return ""
 	match String(run.no):
 		"": return "HEIGHT AND SPEED ARE RIGHT" if who == "" else "LET GO: %s, %d S" % [who, int(hits_in + TinFish.UP_S + float(run.secs))]
-		"TOO FAST": return "TOO FAST FOR A TORPEDO.  UNDER %d KM/H" % int(TinFish.TOO_FAST * 3.6)
+		"TOO FAST": return "TOO FAST FOR A TORPEDO.  UNDER %d MPH" % roundi(TinFish.TOO_FAST * 2.23694)
 		"TOO HIGH": return "TOO HIGH FOR A TORPEDO.  UNDER 60 M"
 		"TOO STEEP": return "TOO STEEP FOR A TORPEDO.  LEVEL OUT"
 	return "TORPEDO: %s" % run.no

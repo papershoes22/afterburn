@@ -1153,7 +1153,7 @@ func draw(c: Control, w: float, h: float) -> void:
 			hud.dot_in_ring(c, h, dot(), ring(), RING, v > TURNS[0] and hot_t <= 0.0)
 			var by := too_far()
 			var hot := skin > HOT * 0.94
-			_rows_of(c, w, h, ([["HEIGHT", "%.1f KM" % (g.player.position.y / 1000.0), Pix.PAPER], ["SPEED", "%d KM/H" % int(v * 3.6), Pix.PAPER]] if not seat else []) + [[_home(), "%d KM" % int(maxf(to_go, 0.0) + (STRAIGHT + FINAL) / 1000.0), Pix.PAPER],
+			_rows_of(c, w, h, ([["HEIGHT", "%.1f KM" % (g.player.position.y / 1000.0), Pix.PAPER], ["SPEED", "%d MPH" % Pix.mph(v), Pix.PAPER]] if not seat else []) + [[_home(), "%d KM" % int(maxf(to_go, 0.0) + (STRAIGHT + FINAL) / 1000.0), Pix.PAPER],
 				["SKIN", "%d C" % int(skin), Pix.RED if hot else Pix.GOLD], ["TOO FAR" if by > 0.0 else "TOO SHORT", "%d KM" % int(absf(by)), Pix.GREEN if absf(by) < MISSED * 0.6 else Pix.GOLD]])
 			var say := ""
 			if hot and fmod(hud.seen, 0.4) < 0.26:
@@ -1169,8 +1169,8 @@ func draw(c: Control, w: float, h: float) -> void:
 			if not seat and not g.player.wheels:
 				var high := over_path()
 				var last := ahead_of >= path.size()
-				_rows_of(c, w, h, [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y), Pix.PAPER], [_home(), "%.1f KM" % (Vector2(g.player.position.x - g.field.x, g.player.position.z - g.field.z).length() / 1000.0), Pix.PAPER],
-					["TOO HIGH" if high > 0.0 else "TOO LOW", "%d M" % int(absf(high)), Pix.GREEN if absf(high) < 500.0 else Pix.GOLD]] if not last else [["SPEED", "%d KM/H" % int(g.player.speed * 3.6), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y - g.field.y), Pix.PAPER]])
+				_rows_of(c, w, h, [["SPEED", "%d MPH" % Pix.mph(g.player.speed), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y), Pix.PAPER], [_home(), "%.1f KM" % (Vector2(g.player.position.x - g.field.x, g.player.position.z - g.field.z).length() / 1000.0), Pix.PAPER],
+					["TOO HIGH" if high > 0.0 else "TOO LOW", "%d M" % int(absf(high)), Pix.GREEN if absf(high) < 500.0 else Pix.GOLD]] if not last else [["SPEED", "%d MPH" % Pix.mph(g.player.speed), Pix.PAPER], ["HEIGHT", "%d M" % int(g.player.position.y - g.field.y), Pix.PAPER]])
 
 
 ## A small panel: [what, how much, colour] in each line.
@@ -1288,7 +1288,7 @@ func _desk_round(c: Control) -> void:
 func _desk_rows(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.015, 0.05, 0.045))
 	var p := g.player
-	var rows := [["KM/H", "%d" % int(p.speed * 3.6)], ["KM UP", "%.1f" % (p.position.y / 1000.0)], ["SKIN C", "%d" % int(skin)], ["BAY", "OPEN" if p.doors > 0.05 else "SHUT"], ["HULL", "%d%%" % int(ceilf(g.hull / float(g.plane.hull) * 100.0))]]
+	var rows := [["MPH", "%d" % Pix.mph(p.speed)], ["KM UP", "%.1f" % (p.position.y / 1000.0)], ["SKIN C", "%d" % int(skin)], ["BAY", "OPEN" if p.doors > 0.05 else "SHUT"], ["HULL", "%d%%" % int(ceilf(g.hull / float(g.plane.hull) * 100.0))]]
 	if act == "brake":
 		rows[2] = ["LANDS", "%+d" % int(miss())]
 	for i in rows.size():

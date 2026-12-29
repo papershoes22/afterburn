@@ -93,6 +93,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
     Its bill is the moving part `bill` (`Craft.doors`), the glowing gills are `hot`. `look_sunbird.tscn` = big pictures.
   - `kit_cuckoo.gd` = eight prototype weapons (`EGGS`: how rare, how many shots, how often one does what it likes; `fire(what, odd)`), another at every take-off. Their things fly in `always`. `pit.gdshader` = the
     black hole. After a change `look_eggs.tscn`: how often each comes, and what it does to four enemies in 40 seconds (3 to 4 of them, all eight).
+  - `kit_roc.gd` = the airship and WREN, the small fighter in its claws. `Stage.change_over` puts him into another plane in the middle of a flight and back; the kit stays (`g.kit` is ROC's while he flies WREN), the
+    cockpit is built anew (`new_seat`, main.gd). While he is out the ship is `big` (a Craft the kit moves) and `stand_in` (a Foe of our side that can be shot at). `fishes` = a crash of the small one is none.
+    `bot_roc.gd` flies it. Its model alone: `look_sunbird.tscn -- --plane roc`.
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
@@ -334,6 +337,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
 - A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.
+- A number on the screen says what it is: speeds are MPH and go through `Pix.mph` (m/s) or `Pix.limit` (the km/h in `planes.gd`), heights are M. Inside the game everything stays in metres and seconds.
+- A camera that is nowhere (`Vector3.INF`) for one moment poisons whatever is only ever moved a little towards a new value: the haze stayed "not a number" for the rest of the flight, a black world with
+  one white patch. Whoever gives a camera its place has to have one from the first moment.
 - A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.
 
 ## Making a release

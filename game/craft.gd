@@ -1012,7 +1012,7 @@ func _show_surfaces(dt: float) -> void:
 				m.now = fmod(float(m.now) + dt * 0.63, TAU)
 				to = m.now
 			"bay": to = -m.side * 1.9 * (1.0 - doors)      # (drawn open)
-			"sail", "hot", "egg": to = 0.0
+			"sail", "hot", "egg", "young": to = 0.0
 			"bill": to = (maxf(0.27 + gun_pitch, 0.0) if m.side > 0.0 else -0.50 + minf(gun_pitch, 0.0)) * doors      # (kit_sunbird.gd: it opens to shoot, the upper half only as far as the ray needs: the pilot looks over it)
 			"ramp": to = -0.54 * (1.0 - doors)            # (under a transport's tail; drawn open)
 			"hub", "rotor", "disc":

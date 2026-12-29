@@ -851,7 +851,7 @@ func draw(c: Control, w: float, h: float) -> void:
 			Pix.text(c, mid, "<<  LAND AHEAD" if side < 0.0 else "LAND AHEAD  >>", Pix.GOLD if wall > v * TURNS_IN else Pix.RED, 1, 1)
 	elif not up and g.player.rpm > 0.3 and v > 3.0:
 		var weak := g.player.rpm < 0.9 and v > 14.0 and v < 40.0
-		Pix.text(c, mid, "ALL ENGINES, OR IT STAYS IN THE WATER" if weak else "%d OF %d KM/H" % [int(v * 3.6), int(RISES * 3.6)], Pix.GOLD, 1, 1)
+		Pix.text(c, mid, "ALL ENGINES, OR IT STAYS IN THE WATER" if weak else "%d OF %d MPH" % [Pix.mph(v), Pix.mph(RISES)], Pix.GOLD, 1, 1)
 	elif home and _home() and g.service <= 0.0:
 		Pix.text(c, mid, "STOP HERE, IN THE WATER" if absf(v) > 4.0 else ("ENGINES OFF" if g.player.lever > 0.12 and g.player.by_lever else ""), Pix.GREEN, 1, 1)
 	if hud.k < 0.35 and (g.veil.watched > 0 or not g.player.wheels and g.foes.any(func(f: Foe) -> bool: return f.side == 1 and f.alive() and f.position.distance_squared_to(at) < 1.6e7)):      # over the panel: does anybody see him?

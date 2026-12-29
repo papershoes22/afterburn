@@ -28,6 +28,7 @@ func _ready() -> void:
 	j.position = Vector3(9000, 900, 6500)
 	var ray := Ray.new()
 	sv.add_child(ray)
+	var parts := j.moving.filter(func(m: Dictionary) -> bool: return m.kind == "young")
 	var from := [Vector3(0.75, 0.30, -0.95), Vector3(1.0, 0.24, -0.80), Vector3(-0.75, 0.55, 1.0), Vector3(0.55, -0.55, -0.60), Vector3(0.10, 0.34, 1.0)]
 	for k in from.size():
 		w.set_day("noon" if k != 1 else "sunset")

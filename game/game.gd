@@ -754,7 +754,7 @@ func _crashed(dt: float) -> void:
 		fx.puff(wreck + o, Vector3.UP * 7.0, 3.5, 6.5, 0.7, Color.WHITE, 1, 7.0, 1.0)
 		fx.puff(wreck + o + Vector3.UP * 7.0, Vector3.UP * 11.0 + Vector3(2, 0, 1), 6.0, 24.0, 3.6, Color(0.13, 0.12, 0.14), 0, 11.0, 0.5)
 	var quick: bool = pad.fire or pad.rocket or pad.roll
-	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away:      # (the ship fishes him out: deck_jet.gd)
+	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away and not kit.fishes():      # (the ship fishes him out: deck_jet.gd, kit_roc.gd)
 		if jets <= 0:
 			lose(kit.loss(true) if kit.loss(true) != "" else ("lost" if not trident.has() else "tm"))
 		else:

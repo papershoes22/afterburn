@@ -41,6 +41,7 @@ var flying_pit := []              # [node, place, speed, seconds until it opens]
 var rays: Array[Ray] = []
 var ray_t: Array[float] = []
 var shown := 0
+var tame := false                 # (a check wants to know what it can do, not what it feels like)
 
 
 func _ready() -> void:
@@ -199,7 +200,7 @@ func _shoot() -> void:
 	g.used["missile"] = true
 	g.veil.noise(1.0)
 	wait = float(e.again)
-	var odd := randf() < float(e.odd)
+	var odd := randf() < float(e.odd) and not tame
 	fire(id if id != "gold" else ["blunder", "ball", "bolt", "bertha", "blade", "pit", "nest"].pick_random(), odd)
 	if left > 0:
 		left -= 1

@@ -161,6 +161,7 @@ var wreck := Vector3.ZERO          # where the last jet went in
 var wreck_way := Vector3.FORWARD
 var in_pieces := false
 var bits: Array = []              # wreckage in the air: [node, speed, tumble]
+var new_seat := false             # he sits in another plane now (change_over): it needs its own cockpit (main.gd)
 var cut := 0.0                    # black between a crash and the next jet
 var launched := -9.0              # when the last missile left a helicopter
 var arm := "missile"              # what the release button lets go: missile or bomb
@@ -257,7 +258,36 @@ func dress_shade() -> void:
 			shade_parts.append([n, m.node])
 
 
-func _new_jet() -> Craft:
+## Into another plane in the middle of a flight, and out of it again: the kit stays, everything else is that plane's own. old = what this returned when he left it: then it is the same
+## one, as he has left it. The one he leaves stays where it is, and whoever called this looks after it, or lets go of it (it is freed when he gets back into an old one).
+func change_over(id: String, old := {}) -> Dictionary:
+	var was := {"craft": player, "wounds": wounds, "vapor": vapor, "hull": hull, "rack": rack, "load": load_now}
+	for a: Array in player.trail_a:
+		a.clear()
+	plane = Planes.find(id)
+	if old.is_empty():
+		player = _new_jet(true)
+	else:
+		player = old.craft
+		wounds = old.wounds
+		vapor = old.vapor
+		hull = old.hull
+		rack = old.rack
+		load_now = old.load
+		seats.reset()
+		(was.craft as Craft).queue_free()
+	heat = 0.0
+	jammed = false
+	mark = null
+	lock = 0.0
+	arm = "bomb" if big_plane() else "missile"
+	new_seat = true
+	dress_shade()
+	return was
+
+
+## keep: the kit that is there stays.
+func _new_jet(keep := false) -> Craft:
 	var c := Craft.new()
 	add_child(c)
 	c.set_wings(plane)
@@ -271,11 +301,12 @@ func _new_jet() -> Craft:
 	arm = "bomb" if big_plane() else "missile"
 	kind = plane.load.keys()[0] if not (plane.load as Dictionary).is_empty() else "iron"
 	seats.reset()
-	if kit:
-		kit.away()
-		kit.queue_free()
-	kit = Kit.of(self as Game, plane.id)
-	add_child(kit)
+	if not keep:
+		if kit:
+			kit.away()
+			kit.queue_free()
+		kit = Kit.of(self as Game, plane.id)
+		add_child(kit)
 	wounds = Wounds.new(self as Game, c)
 	_wheels_on(c)
 	vapor = MeshInstance3D.new()

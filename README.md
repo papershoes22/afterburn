@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, a rocket whose boosters come home, and the last battleship. Twenty-four aircraft, two of them helicopters, thirty-three missions, four
+takeoffs and landings, a rocket plane that goes to space, a rocket whose boosters come home, and the last battleship. Thirty-eight aircraft, two of them helicopters, thirty-four missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (77 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -310,7 +310,7 @@ mission from back there.
 ![Through the sight under the Cobra's nose](pictures/cobra.jpg)
 
 The **Cobra** and the **Heron** hover. In every way of steering except Full real they do it by themselves: let go of everything, and they keep their height.
-With *Both sticks, help*, or in Assisted, they stop below about 50 km/h and fly on above it; Simple always stops; in Aim the circle decides; with *Both sticks*
+With *Both sticks, help*, or in Assisted, they stop below about 30 mph and fly on above it; Simple always stops; in Aim the circle decides; with *Both sticks*
 alone nobody holds them but you. They start lower and closer to the fight than a jet does.
 
 **With a gamepad** a helicopter has sticks of its own, the way Battlefield has them, whatever you chose for the planes. The left stick is up and down, and
@@ -441,16 +441,16 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 
 | Aircraft | |
 |---|---|
-| **Cobra** | The gunship: narrow, two seats, 38 rockets, eight guided missiles, and a turret under the nose. 320 km/h. |
+| **Cobra** | The gunship: narrow, two seats, 38 rockets, eight guided missiles, and a turret under the nose. 200 mph. |
 | **Heron** | The big one: a gunner in each door, 14 rockets, four guided missiles, and it takes a lot of hits. |
-| **Osprey** | Turns its two rotors up to land and forward to fly. 560 km/h, six bombs, gunners under the belly and in the tail. |
+| **Osprey** | Turns its two rotors up to land and forward to fly. 350 mph, six bombs, gunners under the belly and in the tail. |
 
 **What only one plane can do.** All of these are there from the start; how each of them works stands [further down](#what-only-one-plane-can-do).
 
 | Plane | |
 |---|---|
 | **Cormorant** | The propeller fighter: six guns and a torpedo. Half as fast as a jet, and it turns inside every one of them. |
-| **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 430 km/h: take somebody along. |
+| **Kite** | The dive bomber: a siren on each leg, one big bomb, four small ones, and a gunner behind you. 265 mph: take somebody along. |
 | **Swallow** | The acrobat: throws its nose round and shoots at whoever is behind it. |
 | **Petrel** | A ship that flies: it rides on the air a few meters above the water, below every radar. Six missiles, and each sinks a destroyer. It turns like a ferry, and land is a wall. |
 | **Stork** | The transport: 100 paratroopers and eight crates, and it stops on any short runway. It takes an island all by itself, without a ship. No gun. |
@@ -460,6 +460,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Owl** | The flying radar: no gun, no bombs. It sees everybody through fog and night, and four fighters do what you say. They hunt it. |
 | **Sunbird** | The laser plane: its bill opens, and whatever it points at burns, at once. It is slow and gets hot, clouds stop the light, and walls stay up: the hangar says where it is no use. No missiles, no bombs. |
 | **Cuckoo** | The test plane: under its belly hangs an egg, and what is in it is another prototype weapon at every take-off, from common to very rare. |
+| **Roc** | The flying carrier: an airship with an eagle's head, five guns all round, and in its claws Wren, a small fighter. Drop out, fight, and hook on again in the air. It hides from nobody, and it carries no bombs. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 
@@ -497,7 +498,7 @@ afterburner, wheels and the air brake give you away, and so does coming too clos
 One button does it for all of them: **N**, or the left stick pressed in. Tapping it and holding it are two different things.
 
 - **Swallow, the flip.** Tap: the nose goes round, looks back for a moment, and round again. Hold: it looks back for up to a second and a half. Guns and missiles go that way, too. Every flip
-  costs more than half its speed, and below about 400 km/h it won't do it.
+  costs more than half its speed, and below about 250 mph it won't do it.
 - **Magpie, the jammer.** Tap: on, and off again. Launchers near you go blind, guns aim badly, and every fighter knows where you are. Hold: the nearest missile that is coming for you turns round and
   flies to whoever fired it. The bar shows how long you can go on. Its own four missiles find any radar that is switched on, so don't jam the one you want to hit.
 - **Goshawk, the drones.** Point at an enemy, or pick one (X). Whoever the drones would go for wears the button. Tap: both attack it, with guns and three small missiles each, and then the next
@@ -510,6 +511,9 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   Grey, common: **Hornets' Nest** (hold: tiny rockets, and each finds somebody), **Blunderbuss** (go close), **Rubber Balls** (they bounce from one to the next). Green, uncommon: **Lightning** (it jumps from plane
   to plane), **Big Bertha** (a shell as big as a car, and it throws you back). Blue, rare: **Boomerang** (through everybody and back to you), **Black Hole** (eats everybody near it, you too). Gold, very rare:
   the **Golden Egg** (every shot is another one). They are prototypes: now and then one does what it likes.
+- **Roc, the carrier.** Tap: you drop out in Wren, the small fighter (a gun and two missiles), and Roc's crew flies on and shoots by itself. Tap again, less than 2.6 kilometers away: they talk you back into
+  the claw, where Wren is mended and reloaded. By hand it is worth 500 points: come in from behind, slowly, under the claw. Hold: Roc's five guns. There are three Wrens; shot down in one, you are fished out and
+  back aboard. If Roc itself is shot down, a jet is lost, wherever you are. It never lands: stop in the green ring over the runway and lie still.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.
 - **Puffin, the gunners and the load.** Tap: sit down at one of its guns, in the nose, on top, on the left, on the right, in the tail; once more, and you are the pilot again. In the air, on the water and
@@ -518,19 +522,19 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
 **Diving with the Kite.** Get 1,000 meters above the target, put the nose down and hold the air brake (H, left bumper). The bomb falls where the nose points. The siren sends the crews at their guns into
 cover for a few seconds. Let the bomb go above 500 meters; when you let go of the button, the Kite pulls out by itself. Its wheels always stay out.
 
-**Torpedoes (Cormorant, Puffin).** Press the bomb button to take it in hand. Fly lower than 60 meters and slower than 400 km/h. The line on the water is the way it will run, the gold ring is where the ship
+**Torpedoes (Cormorant, Puffin).** Press the bomb button to take it in hand. Fly lower than 60 meters and slower than 250 mph. The line on the water is the way it will run, the gold ring is where the ship
 will be. Bring the line on to the ring, and when it turns red, press again. Hold the look button to go with it.
 
 **The ship that flies (Petrel).** It starts lying in the water: all engines, and after half a minute it comes up. The faster, the higher, up to 12 meters; pull, and it hops over a sandbank. Hills are walls, and
 the word LAND AHEAD comes in time to turn. Its sights lock on to ships far to the side. To come home, lie still in the ring near our runway: there it is repaired and reloaded, and a tug turns it round. New
 missiles are only there. The hangar says where it can't be flown.
 
-**Paratroopers and crates (Stork).** Fly slower than 320 km/h (Simple: hold the brake) and higher than 110 meters, and press the bomb button: twenty men jump, or one crate. T changes between the two. The ring shows
+**Paratroopers and crates (Stork).** Fly slower than 200 mph (Simple: hold the brake) and higher than 110 meters, and press the bomb button: twenty men jump, or one crate. T changes between the two. The ring shows
 where they come down. They open their parachutes low, so let them jump from as high as you like: from 1,500 meters up no flak reaches you. **An island from the air:** order any attack and fly it with Stork.
 Put them down near a gun or on the runway. They go on to the next gun by themselves, and while they sit on the runway no fighter takes off from it. When the guns are silent and enough of them stand at the
 runway, the island is ours, without a ship. And an island of ours that no ship reaches can be given crates: **Bring them crates**.
 
-**Landing on water (Puffin).** Wheels up, flaps down, slower than 260 km/h, and let it sink slowly. Stand still, and it is repaired and reloaded. To start: full throttle, and pull. When one of ours is shot
+**Landing on water (Puffin).** Wheels up, flaps down, slower than 160 mph, and let it sink slowly. Stand still, and it is repaired and reloaded. To start: full throttle, and pull. When one of ours is shot
 down over the sea, there is orange smoke: stand beside it for a moment, and he climbs in.
 
 The **Cormorant** pulls to the left when you open the throttle at low speed (not with Simple steering). It needs only 70 meters to start, so a runway of ours that they have bombed is still good enough.

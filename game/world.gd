@@ -274,6 +274,8 @@ func fog_len() -> float:
 
 ## The air changes from land to land, slowly. at: the camera.
 func breathe(at: Vector3, dt: float) -> void:
+	if not at.is_finite():                            # one moment nowhere, and the haze would never be a number again
+		return
 	var now := climate(at.x, at.z)
 	if air.distance_squared_to(now) < 0.0001:
 		return

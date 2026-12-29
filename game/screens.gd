@@ -18,7 +18,7 @@ const HELI := [                   # a helicopter on the pad (Snd.opt.heli)
 ]
 
 const GIVE_UP := "START A NEW WAR"
-const SHEETS: Array[String] = ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY", "THE BATTLESHIP", "WHAT ONLY ONE PLANE CAN DO"]      # the pages of CONTROLS
+const SHEETS: Array[String] = ["FLYING", "FIGHTING", "GUNNERS AND CAMERAS", "HELICOPTERS AND OSPREY", "THE BATTLESHIP", "WHAT ONLY ONE PLANE CAN DO", "WHAT ONLY ONE PLANE CAN DO, 2"]      # the pages of CONTROLS
 const WAR_PAGES: Array[String] = ["isles", "orders", "sure", "with", "route", "how", "load", "beside"]      # those that lie on the war's map
 
 var m: Main
@@ -907,10 +907,11 @@ func _sheet() -> Array:
 		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
 		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
 	var tricks := [["seat", "SWALLOW: the flip. Hold: look back longer"], ["seat", "MAGPIE: jam, and stop. Hold: turn a missile round"], ["seat", "GOSHAWK: drones, attack. Again: back. Hold: draw fire"],
-		["fire", "SUNBIRD: hold: the laser. Watch its heat"], ["seat", "SUNBIRD: it guards you. Hold: all at once"], ["rocket", "CUCKOO: whatever is in the egg"], ["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN: its five guns, one by one, landed too"], ["seat", "PUFFIN, landed. Hold: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
+		["fire", "SUNBIRD: hold: the laser. Watch its heat"], ["seat", "SUNBIRD: it guards you. Hold: all at once"], ["rocket", "CUCKOO: whatever is in the egg"], ["seat", "ROC: drop out, hook on. Hold: her guns"],
+		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN: its five guns, one by one, landed too"], ["seat", "PUFFIN, landed. Hold: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
 		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
 		["roll", "X-37B, in orbit: time runs faster, and back"]]
-	return [flying, fighting, guns, _hovering(), ship, tricks][sheet]
+	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 9), tricks.slice(9)][sheet]
 
 
 func _controls(w: float, h: float) -> void:
@@ -972,7 +973,7 @@ func _debrief(w: float, h: float) -> void:
 	var rows := ruins if war else [["SHOT DOWN", str(int(res.kills))], ["ACCURACY", "%d%%" % int(res.accuracy * 100.0)], ["TIME", long], ["JETS LOST", str(int(res.jets_lost))] if int(res.get("bombs_out", 0)) == 0 else ["BOMBS ON TARGET", "%d OF %d" % [int(res.bombs_in), int(res.bombs_out)]], ["SCORE", str(int(res.score))]]
 	if not (res.get("rocket", []) as Array).is_empty():
 		var x: Array = res.rocket
-		rows = [["HIGHEST POINT", "%.1f KM" % (x[0] / 1000.0)], ["TOP SPEED", "%d KM/H" % int(x[1] * 3.6)], ["HOTTEST SKIN", "%d C" % int(x[2])], ["TIME", long], ["SCORE", str(int(res.score))]]
+		rows = [["HIGHEST POINT", "%.1f KM" % (x[0] / 1000.0)], ["TOP SPEED", "%d MPH" % Pix.mph(x[1])], ["HOTTEST SKIN", "%d C" % int(x[2])], ["TIME", long], ["SCORE", str(int(res.score))]]
 	if not (res.get("booster", []) as Array).is_empty():
 		var x: Array = res.booster
 		rows = [["HIGHEST POINT", "%.0f KM" % (x[0] / 1000.0)], ["TOUCHDOWN", "%.1f M/S" % x[1]], ["FROM THE MIDDLE", "%.1f M" % x[2]], ["TIME", long], ["SCORE", str(int(res.score))]]

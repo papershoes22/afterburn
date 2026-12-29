@@ -338,8 +338,9 @@ func _ball(c: Control) -> void:
 	c.draw_rect(Rect2(o + Vector2(10, -1), Vector2(16, 2)), Pix.GOLD)
 	c.draw_rect(Rect2(o - Vector2(1, 1), Vector2(3, 3)), Pix.GOLD)
 	c.draw_rect(Rect2(0, 0, c.size.x, 10), Color(0, 0, 0, 0.55))
-	Pix.text(c, Vector2(3, 1), "%d" % int(p.speed * 3.6), Color.WHITE, 1, 0, false)
-	Pix.text(c, Vector2(S.x - 3, 1), "%d" % int(p.position.y), Color.WHITE, 1, 2, false)
+	Pix.text(c, Vector2(3, 1), "%d MPH" % Pix.mph(p.speed), Color.WHITE, 1, 0, false)
+	c.draw_rect(Rect2(0, S.y - 10, c.size.x, 10), Color(0, 0, 0, 0.55))      # (both in one line have no room with their units)
+	Pix.text(c, Vector2(S.x - 3, S.y - 9), "%d M" % int(p.position.y), Color.WHITE, 1, 2, false)
 
 
 func _engines(c: Control) -> void:
@@ -398,9 +399,9 @@ func _dial(c: Control, which: int) -> void:
 	var p := g.player
 	c.draw_circle(o, 23.5, Color(0.02, 0.02, 0.025))
 	var quick := g.plane.has("looks")                 # (Mach 3 has to fit on its dials)
-	var name_of: String = ["KM/H", "KM", "MACH", "G", "FT/S", "THR" if not p.rocket else "SKIN"][which]
+	var name_of: String = ["MPH", "KM", "MACH", "G", "M/S", "THR" if not p.rocket else "SKIN"][which]
 	if g.plane.has("rotors"):                         # slow and low: its dials end sooner
-		name_of = ["KM/H", "M UP", "PITCH", "G", "M/S", "BLADE"][which]
+		name_of = ["MPH", "M UP", "PITCH", "G", "M/S", "BLADE"][which]
 	var most: Array = [6000.0, 150000.0, 6.0, 3000.0] if p.rocket else ([4000.0, 32000.0, 4.0, 500.0] if quick else [2600.0, 24000.0, 3.0, 500.0])
 	var share: float = clampf([p.speed * 3.6 / most[0], p.position.y / most[1], p.mach / most[2], (p.gee + 4.0) / 20.0, 0.5 + p.vel.y / most[3], p.thrust if not p.rocket else g.xplane.skin / 800.0][which], 0.0, 1.0)
 	if g.plane.has("rotors"):

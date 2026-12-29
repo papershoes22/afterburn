@@ -157,4 +157,4 @@ func draw(c: Control, w: float, h: float) -> void:
 	if not slow_over_water() or in_hand() and who != "":
 		return
 	var no := hull.words()
-	Pix.text(c, Vector2(w * 0.5, h * 0.34), no if no != "" else "LET IT DOWN.  SINK %.0f" % maxf(-g.player.vel.y, 0.0), Pix.GREEN if no == "" else (Pix.RED if hull.rough() else Pix.GOLD), 1, 1)
+	Pix.text(c, Vector2(w * 0.5, h * 0.34), no if no != "" else "LET IT DOWN.  SINK %.0f M/S" % maxf(-g.player.vel.y, 0.0), Pix.GREEN if no == "" else (Pix.RED if hull.rough() else Pix.GOLD), 1, 1)

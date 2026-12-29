@@ -168,6 +168,11 @@ func again() -> void:
 	pass
 
 
+## Is somebody there who fishes him out and gives him another one? Then the usual new jet doesn't come.
+func fishes() -> bool:
+	return false
+
+
 ## What is said when one is lost (last: there is no other). "" = as always.
 func loss(_last: bool) -> String:
 	return ""

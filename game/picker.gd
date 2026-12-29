@@ -254,36 +254,36 @@ func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 	elif p.has("rotors"):
 		_text(Vector2(x, y), "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100), Pix.DIM)
 	else:
-		_text(Vector2(x, y), "MAX %d KM/H   %.0f G" % [int(p.vne), p.gmax], Pix.DIM)
+		_text(Vector2(x, y), "MAX %d MPH   %.0f G" % [Pix.limit(p.vne), p.gmax], Pix.DIM)
 
 
 ## What it stands: how fast is too fast for what, who sits in it.
 func _limits(p: Dictionary) -> Array:
 	var out := []
-	var steps := (p.flaps as Array).filter(func(v: int) -> bool: return v > 0).map(func(v: int) -> String: return str(v))
+	var steps := (p.flaps as Array).filter(func(v: int) -> bool: return v > 0).map(func(v: int) -> String: return str(Pix.limit(v)))
 	if p.has("trident"):
 		return [["", "76 M TALL, 27 ENGINES"]]
 	if p.has("shuttle"):
-		out.append(["", "WHEELS UNDER %d KM/H" % int(p.wheels)])
+		out.append(["", "WHEELS UNDER %d MPH" % Pix.limit(p.wheels)])
 	elif p.has("sea"):
 		out.append(["", "IT LIVES ON THE WATER"])
 	elif p.has("pods"):
 		out.append(["ROTORS:", "0, 30, 60 or 90 degrees"])
-		out.append(["WHEELS:", "not over %d km/h" % int(p.wheels)])
+		out.append(["WHEELS:", "not over %d mph" % Pix.limit(p.wheels)])
 	elif p.has("rotors"):
 		out.append(["", "HOVERS UP TO %d M" % (int(Screens._ceiling(p) / 100.0) * 100)])
 	else:
 		var flaps := "/".join(steps) if not p.get("jump", false) else "HOVER"
-		var wheels := str(int(p.wheels)) if not p.has("fixed") else "OUT"
+		var wheels := str(Pix.limit(p.wheels)) if not p.has("fixed") else "OUT"
 		if p.has("how"):                              # (little room left)
-			return [["", "FLAPS %s, %.0fG" % [flaps, p.gmax]], ["", "WHEELS %s, MAX %d KM/H" % [wheels, int(p.vne)]]]
+			return [["", "FLAPS %s, %.0fG" % [flaps, p.gmax]], ["", "WHEELS %s, MAX %d MPH" % [wheels, Pix.limit(p.vne)]]]
 		var words := ["combat", "take-off", "landing"].slice(3 - steps.size())
 		if flaps == "HOVER":
 			out.append(["HOVER:", "%s. %s: off again" % [Main.key("flap_down"), Main.key("flap_up")]])
 		elif not steps.is_empty():
-			out.append(["FLAPS:", "not over %s km/h (%s)" % [", ".join(steps), ", ".join(words)]])
-		out.append(["WHEELS:", "not over %s km/h" % wheels if wheels != "OUT" else "they stay out"])
-	out.append(["SPEED:", "not over %d km/h, and %.0fG at most" % [int(p.vne), p.gmax]])
+			out.append(["FLAPS:", "not over %s mph (%s)" % [", ".join(steps), ", ".join(words)]])
+		out.append(["WHEELS:", "not over %s mph" % wheels if wheels != "OUT" else "they stay out"])
+	out.append(["SPEED:", "not over %d mph, and %.0fG at most" % [Pix.limit(p.vne), p.gmax]])
 	if p.has("crew") and not p.has("sea") and {"cobra": 1, "heron": 1, "osprey": 1}.has(p.id):
 		out.append(["SEATS:", {"cobra": "pilot, gunner", "heron": "pilot, both doors", "osprey": "pilot, belly, tail"}[p.id]])
 	elif p.has("seats"):

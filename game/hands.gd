@@ -375,7 +375,7 @@ func _flap_keys(dt: float) -> void:
 			say("NO FLAPS LEFT", Pix.RED)
 			Snd.play("empty", -6.0)
 		elif way > 0 and to > 0 and fast > float(max_of[to - 1]) and not p.bare:
-			say("TOO FAST FOR %s FLAPS: %d KM/H" % [STEPS[to], int(max_of[to - 1])], Pix.RED)
+			say("TOO FAST FOR %s FLAPS: %d MPH" % [STEPS[to], Pix.limit(max_of[to - 1])], Pix.RED)
 			Snd.play("empty", -6.0)
 		elif to != p.notch:
 			p.notch = to
@@ -453,7 +453,7 @@ func _wheel_keys(dt: float) -> void:
 			say("NO WHEELS LEFT", Pix.RED)
 			Snd.play("empty", -6.0)
 		elif not p.gear_out and fast > most * 1.04 and not p.bare:
-			say("TOO FAST FOR THE WHEELS: %d KM/H" % int(most), Pix.RED)
+			say("TOO FAST FOR THE WHEELS: %d MPH" % Pix.limit(most), Pix.RED)
 			Snd.play("empty", -6.0)
 		else:
 			g._gear(not p.gear_out)

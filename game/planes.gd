@@ -255,7 +255,7 @@ const LIST := [
 		"gun": {"gap": 0.036, "dmg": 4.6, "heat": 0.0088}, "flames": [], "wide": 0.3, "sag": 9.0, "off_at": 22.0, "firm_at": 1150.0, "turns": 14.8, "fish": Vector3(0, -1.42, -1.2), "card": "TORPEDO: LOW AND SLOW",
 		"tips": Vector3(7.4, 0.30, -0.65), "eye": Vector3(0, 1.36, -0.55), "nose": 6.3, "tail": 7.0, "leg": 2.9, "legs": [Vector3(0, -0.5, 5.4), Vector3(2.7, -1.2, -1.6)], "load": {"fish": 1, "iron": 2, "fire": 1}, "blast": 220.0,
 		"flaps": [420, 340, 280], "slow": 60.0, "lands": Vector2(54.0, 44.0), "wheels": 330, "vne": 860, "lag": 1.3, "para": false, "burner": false, "props": true,
-		"how": [["{rocket}:", "torpedo in hand. Fly under 60 m and 400 km/h."], ["{rocket} AGAIN:", "drop it, when the line lies on the gold ring."], ["HOLD {look}:", "go with the torpedo."], ["", "Six guns: short bursts. At full throttle the engine pulls it to the left."]],
+		"how": [["{rocket}:", "torpedo in hand. Fly under 60 m and 250 mph."], ["{rocket} AGAIN:", "drop it, when the line lies on the gold ring."], ["HOLD {look}:", "go with the torpedo."], ["", "Six guns: short bursts. At full throttle the engine pulls it to the left."]],
 	},
 	{
 		"id": "kite", "name": "KITE", "role": "DIVE BOMBER", "size": 1.6, "hull": 110.0, "rack": 0, "reload": 9.0,
@@ -274,7 +274,7 @@ const LIST := [
 		"gun": {"gap": 0.055, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(-0.92, -0.06, 8.7), Vector3(0.92, -0.06, 8.7)], "wide": 0.46,
 		"tips": Vector3(6.9, 0.02, 6.6), "eye": Vector3(0, 1.06, -5.75), "nose": 10.4, "tail": 9.4, "leg": 3.0, "legs": [Vector3(0, -0.7, -6.0), Vector3(1.5, -0.6, 2.0)], "load": {"iron": 2, "smart": 1}, "blast": 230.0,
 		"flaps": [980, 600, 465], "wheels": 550, "vne": 1620, "lag": 1.1, "para": true, "agile": true, "firm_at": 1500.0, "card": "FLIPS AND SHOOTS BACKWARDS",
-		"how": [["{seat}:", "flip. It looks back for a moment, and round again."], ["HOLD {seat}:", "it looks back longer."], ["", "Guns and missiles go backwards, too. Each flip costs more than half its speed. Under 400 km/h it won't."]],
+		"how": [["{seat}:", "flip. It looks back for a moment, and round again."], ["HOLD {seat}:", "it looks back longer."], ["", "Guns and missiles go backwards, too. Each flip costs more than half its speed. Under 250 mph it won't."]],
 	},
 	{
 		"id": "petrel", "name": "PETREL", "role": "SHIP THAT FLIES", "size": 1.5, "hull": 900.0, "rack": 6, "reload": 1e9, "card": "BELOW THEIR RADAR, AT SEA",
@@ -292,7 +292,7 @@ const LIST := [
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.6,
 		"tips": Vector3(14.8, 1.9, 0.0), "eye": Vector3(0, 1.36, -9.9), "nose": 13.4, "tail": 15.4, "leg": 2.6, "legs": [Vector3(0, -1.2, -9.4), Vector3(1.8, -1.2, 0.0)], "load": {"men": 100, "crate": 8}, "blast": 1.0, "drops": true, "sight": true,
 		"flaps": [0, 430, 330], "wheels": 420, "vne": 860, "lag": 1.8, "para": false, "burner": false, "flares": true, "cut": Vector3(1.4, 2.6, 1.8),
-		"how": [["{rocket}:", "20 men jump, or a crate. Under 320 km/h, over 110 m. From 1500 m up no flak reaches you."], ["{swap}:", "men or crates."], ["{roll}:", "flares. It has no gun."], ["", "On an island they go from gun to gun by themselves and hold the runway: nobody takes off."]],
+		"how": [["{rocket}:", "20 men jump, or a crate. Under 200 mph, over 110 m. From 1500 m up no flak reaches you."], ["{swap}:", "men or crates."], ["{roll}:", "flares. It has no gun."], ["", "On an island they go from gun to gun by themselves and hold the runway: nobody takes off."]],
 	},
 	{
 		"id": "puffin", "name": "PUFFIN", "role": "FLYING BOAT", "size": 1.6, "hull": 260.0, "rack": 0, "reload": 9.0,
@@ -345,12 +345,33 @@ const LIST := [
 	},
 	{
 		"id": "cuckoo", "name": "CUCKOO", "role": "TEST PLANE", "size": 1.6, "hull": 110.0, "rack": 0, "reload": 9.0,
-		"text": "Under its belly hangs an egg. What is in it nobody knows, and at every take-off it is another one.",
+		"text": "An egg hangs under its belly, and at every take-off it holds another surprise.",
 		"gmax": 11.6, "corner": 158.0, "mil": 8.4, "burn": 14.0, "top": 378.0, "ram": 0.36, "pk": 1.25, "roll": 3.6, "cruise": 195.0,
 		"gun": {"gap": 0.065, "dmg": 4.0, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.8)], "wide": 0.54,
 		"tips": Vector3(7.7, 1.0, 3.6), "eye": Vector3(0, 1.20, -4.9), "nose": 9.4, "tail": 11.4, "leg": 3.1, "legs": [Vector3(0, -0.7, -5.6), Vector3(1.4, -0.6, 2.4)], "load": {}, "blast": 240.0,
 		"flaps": [900, 600, 460], "wheels": 540, "vne": 1520, "lag": 1.5, "para": true, "egg": true, "card": "A SURPRISE AT EVERY TAKE-OFF",
 		"how": [["{rocket}:", "whatever is in the egg. The panel at the top says what, and how many are left."], ["", "At every take-off it is another one, and 25 seconds after one is empty."], ["", "Grey: common. Green: uncommon. Blue: rare. Gold: very rare."], ["{fire}:", "an ordinary gun."], ["", "These are prototypes. Now and then one does what it likes."]],
+	},
+	{
+		"id": "roc", "name": "ROC", "role": "FLYING CARRIER", "size": 1.6, "hull": 900.0, "rack": 0, "reload": 9.0,
+		"text": "An airship with guns all round, and in its claws a small fighter for you.",
+		"gmax": 2.0, "corner": 40.0, "mil": 5.0, "burn": 5.0, "top": 72.0, "ram": 0.0, "pk": 3.4, "roll": 0.6, "cruise": 46.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.3, "props": true, "carries": true,
+		"tips": Vector3(28.0, 5.2, 1.0), "eye": Vector3(0, -6.6, -14.6), "nose": 33.0, "tail": 37.0, "leg": 20.0, "legs": [Vector3(0, -7.0, -8.0), Vector3(2.0, -7.0, 6.0)], "load": {}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 400, "vne": 400, "lag": 2.4, "para": false, "burner": false, "flares": true, "cut": Vector3(1.4, 2.6, 2.2), "card": "CARRIES A FIGHTER",
+		"seats": ["bow", "back", "port", "starboard", "stern"], "mounts": true, "bow_seat": Vector3(0, 7.5, -16.2), "back_seat": Vector3(0, 7.9, 8.6), "port_seat": Vector3(-7.1, -0.5, 11.2),
+		"starboard_seat": Vector3(7.1, -0.5, 11.2), "stern_seat": Vector3(0, 0.6, 31.6),
+		"crew": {"bow": {"gap": 0.075, "dmg": 1.6, "far": 720.0, "his": 7.0, "reach": 1300.0}, "back": {"gap": 0.075, "dmg": 1.6, "far": 720.0, "his": 7.0, "reach": 1300.0}, "port": {"gap": 0.075, "dmg": 1.6, "far": 720.0, "his": 7.0, "reach": 1300.0},
+			"starboard": {"gap": 0.075, "dmg": 1.6, "far": 720.0, "his": 7.0, "reach": 1300.0}, "stern": {"gap": 0.075, "dmg": 1.6, "far": 720.0, "his": 7.0, "reach": 1300.0}},
+		"how": [["{seat}:", "drop out in WREN, the fighter. Her crew flies on and shoots."], ["{seat} AGAIN:", "back into the claw: mended and loaded. By hand it is worth 500."], ["HOLD {seat}:", "her five guns."], ["", "Three WRENs. Shot down, you are back aboard. If ROC falls, a jet is lost."], ["", "She never lands: lie still over the runway."]],
+	},
+	{
+		"id": "wren", "name": "WREN", "role": "PARASITE FIGHTER", "size": 1.6, "hull": 70.0, "rack": 2, "reload": 9.0,
+		"text": "Small, quick, and at home in the claws of the big one.",
+		"gmax": 13.0, "corner": 140.0, "mil": 9.4, "burn": 14.6, "top": 372.0, "ram": 0.32, "pk": 1.10, "roll": 4.8, "cruise": 190.0,
+		"gun": {"gap": 0.060, "dmg": 4.0, "heat": 0.0150}, "flames": [Vector3(0, 0.0, 4.6)], "wide": 0.48,
+		"tips": Vector3(4.7, 0.06, 0.6), "eye": Vector3(0, 1.42, -2.0), "nose": 5.2, "tail": 5.0, "leg": 2.0, "legs": [Vector3(0, -0.7, -3.2), Vector3(1.0, -0.6, 1.2)], "load": {}, "blast": 100.0,
+		"flaps": [900, 600, 460], "wheels": 540, "vne": 1450, "lag": 1.1, "para": true, "special": true,
 	},
 	{
 		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,
@@ -364,7 +385,7 @@ const LIST := [
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "sunbird", "cuckoo", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
 
 
 ## The same planes on shelves, for the page where one is picked (picker.gd).
@@ -373,7 +394,7 @@ const KINDS := [
 	["ATTACK", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130"]],
 	["BOMBERS", ["albatross", "skua", "vulture8", "raven", "pelican"]],
 	["HELICOPTERS", ["cobra", "heron", "osprey"]],
-	["EXPERIMENTS", ["sunbird", "cuckoo"], "beside"],              # (on the same row as the ones before it, if there is room)
+	["EXPERIMENTS", ["sunbird", "cuckoo", "roc"], "beside"],              # (on the same row as the ones before it, if there is room)
 	["SPECIALISTS", ["goshawk", "magpie", "owl", "stork", "puffin", "petrel"]]]
 
 

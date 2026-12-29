@@ -115,7 +115,7 @@ func _board() -> void:
 	s.show_hangar(0)
 	await wait(1.0)
 	var here := s.fleet.map(func(p: Dictionary) -> String: return p.id)
-	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 34 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
+	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 35 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
 	var img := Album.sheet.get_image() if Album.sheet else null
 	var empty := []
 	for id: String in here:

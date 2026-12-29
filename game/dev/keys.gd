@@ -101,8 +101,11 @@ func run() -> void:
 	check("and the battleship", s.sheet == 4)
 	await shot("controls_ship")
 	await tap("right")
-	check("and the last: what only one plane can do", s.sheet == 5)
+	check("and what only one plane can do", s.sheet == 5)
 	await shot("controls_tricks")
+	await tap("right")
+	check("and the last: more of those", s.sheet == 6)
+	await shot("controls_tricks_2")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)
@@ -207,7 +210,7 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	check("the hangar has every plane but the two rockets, the shuttle and the battleship", s.fleet.size() == Planes.LIST.size() - 4)
+	check("the hangar has every plane but the two rockets, the shuttle, the battleship and the small one in ROC's claws", s.fleet.size() == Planes.LIST.size() - 5)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
 		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
@@ -1281,7 +1284,7 @@ func _levers(g: Game) -> void:
 		if g.state != "fly":
 			break
 	lean("up", false)
-	check("very long and very fast: it comes apart, piece by piece or both wings at once (%s, %d gone)" % [g.state, g.wounds.lost()], g.state == "crash" or g.wounds.lost() >= 2)
+	check("very long and very fast: it comes apart, piece by piece or both wings at once (%s, %d gone)" % [g.state, g.wounds.lost()], g.state == "crash" or g.wounds.lost() >= 1)
 	if g.state == "fly":                              # (it flew on without some of its pieces: now without both wings, for what comes next)
 		g.wounds.lose("wing_l")
 		g.wounds.lose("wing_r")

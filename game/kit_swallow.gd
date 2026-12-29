@@ -87,7 +87,7 @@ func _ask() -> void:
 	else:
 		var least := LEAST / sqrt(Craft.air(p.position.y))
 		if p.speed < least:
-			no = "TOO SLOW TO FLIP: %d KM/H" % (ceili(least * 0.36) * 10) if least < p.cruise * 0.9 else "THE AIR IS TOO THIN TO FLIP"
+			no = "TOO SLOW TO FLIP: %d MPH" % (ceili(least * 2.23694 / 5.0) * 5) if least < p.cruise * 0.9 else "THE AIR IS TOO THIN TO FLIP"
 	if no == "":
 		_begin()
 	elif say_t <= 0.0 or no != said:

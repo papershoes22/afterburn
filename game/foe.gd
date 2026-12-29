@@ -104,6 +104,7 @@ const TYPES := {
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
 	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},
 	# ---- planes of ours that take orders (wingman.gd). bite, rounds, rest: their gun, darts: missiles, bay: a bomb, flares: how often they can throw some out
+	"roc": {"part": "cuckoo_ball", "size": 1.0, "hp": 900, "grow": 0.0, "pts": 0, "go": [30.0, 46.0, 92.0], "turn": 0.1, "kind": "path", "boom": 60.0, "title": "ROC", "box": AABB(Vector3(-11, -11, -48), Vector3(22, 23, 98))},      # (what stands for our airship while he is out: kit_roc.gd)
 	"chick": {"part": "chick", "size": 1.6, "hp": 90, "grow": 3.0, "pts": 0, "go": [85.0, 200.0, 400.0], "turn": 0.50, "kind": "air", "boom": 8.0, "camo": 0.5, "tips": Vector3(2.05, 0, 1.2), "flames": [Vector3(0, 0, 2.5)], "wide": 0.13, "title": "DRONE",
 		"bite": 3.0, "rounds": 6, "rest": 1.2, "flares": 4, "darts": 3, "mini": 0.55},
 	"wing_merlin": {"part": "merlin", "size": 1.6, "hp": 110, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 380.0], "turn": 0.42, "kind": "air", "boom": 12.0, "tips": Vector3(6.7, -0.1, 5.7), "flames": [Vector3(-0.82, 0, 8.4), Vector3(0.82, 0, 8.4)], "wide": 0.5, "title": "MERLIN",

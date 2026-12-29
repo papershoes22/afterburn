@@ -866,6 +866,14 @@ func _process(dt: float) -> void:
 	hud.visible = game.state != "demo" and not (screens.up and (not paused or screens.page in ["wave", "map"]))
 	var then := Time.get_ticks_usec()
 	hud.tick(dt)
+	if game.new_seat:                                 # (into another plane in the middle of a flight)
+		game.new_seat = false
+		cabin.queue_free()
+		cabin = Cabin.new(game, hud)
+		add_child(cabin)
+		cabin.sv.size = sv.size
+		cabin.sv.msaa_3d = Look.of(Look.EDGES)
+		shown_c.texture = cabin.sv.get_texture()
 	cabin.tick(dt, game.seated())
 	shown_c.visible = game.seated() > 0.0
 	think_ms += (Time.get_ticks_usec() - then) / 1000.0

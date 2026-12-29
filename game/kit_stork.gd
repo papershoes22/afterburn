@@ -9,7 +9,7 @@ extends Kit
 const STICK := 20
 const GAP := 0.14                 # seconds between two who jump ...
 const GAP_BOX := 0.9              # ... and two crates
-const FAST := 88.9                # faster than this nobody jumps (m/s: 320 km/h)
+const FAST := 89.4                # faster than this nobody jumps (m/s: 200 mph)
 const LEAST := 110.0              # ... nor lower (metres over the ground)
 const RAMP := 1.4                 # seconds until it is open
 const OPENS := 1.0                # until a parachute opens
@@ -179,7 +179,7 @@ func why_not_now() -> String:
 	if _height_now() < LEAST:
 		return "TOO LOW. %d M AT LEAST" % int(LEAST)
 	if p.speed > FAST:
-		return "TOO FAST. %d KM/H AT MOST" % roundi(FAST * 3.6) if not Snd.easy() else "TOO FAST. HOLD %s" % Main.key("less")
+		return "TOO FAST. %d MPH AT MOST" % roundi(FAST * 2.23694) if not Snd.easy() else "TOO FAST. HOLD %s" % Main.key("less")
 	return "LEVEL THE WINGS" if p.att.y.y < 0.70 else ""
 
 
@@ -594,7 +594,7 @@ func hunts(_f: Foe) -> bool:
 
 
 func tips() -> Array:
-	var jump := "BELOW %d KM/H, THEN %s: TWENTY JUMP" % [roundi(FAST * 3.6), Main.key("rocket")]
+	var jump := "BELOW %d MPH, THEN %s: TWENTY JUMP" % [roundi(FAST * 2.23694), Main.key("rocket")]
 	if Snd.easy():                                    # (let go of, it goes back to its cruising speed)
 		jump = "HOLD %s: SLOWER.  THEN %s: 20 JUMP" % [Main.key("less"), Main.key("rocket")]
 	return [["kit_stork_jump", 6.0, jump],

@@ -85,7 +85,7 @@ func _each(what: String) -> void:
 	_fresh_air()
 	seed(11)
 	s.lay(what)
-	s.EGGS[what].size()
+	s.tame = true
 	var near := 0.42 if what == "blunder" else 1.0    # (that one says itself: go close)
 	var all: Array[Foe] = [_put("viper", 800.0 * near), _put("viper", 1000.0 * near, 130.0 * near, 30.0), _put("hornet", 1000.0 * near, -150.0 * near)]
 	await k.wait(0.25)
@@ -114,6 +114,7 @@ func _each(what: String) -> void:
 
 ## What each does when it does what it likes. Nobody dies of it at full strength.
 func _odd() -> void:
+	s.tame = false
 	for what: String in s.EGGS:
 		if what == "gold":
 			continue

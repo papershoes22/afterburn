@@ -36,7 +36,7 @@ func _init(game: Game, craft: Craft) -> void:
 	g = game
 	p = craft
 	var pl := g.plane
-	for no: String in ["rotors", "pods", "rocket", "trident", "shuttle", "ship", "sea"]:
+	for no: String in ["rotors", "pods", "rocket", "trident", "shuttle", "ship", "sea", "carries"]:
 		if pl.has(no):
 			return
 	on = true
