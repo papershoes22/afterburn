@@ -574,7 +574,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
 	elif g.plane.gun.has("none"):
-		Pix.text(c, Vector2(x, y + 18), "NO GUN", Pix.DIM)
+		Pix.text(c, Vector2(x, y + 18), "NO GUN" if not g.plane.has("laser") else "LASER", Pix.DIM if not g.plane.has("laser") else Pix.PAPER)
 	elif not g.plane.has("gunship"):
 		Pix.text(c, Vector2(x, y + 18), "GUN", Pix.DIM)
 		Pix.bar(c, Vector2(x + 24, y + 19), 9, g.heat, Pix.RED if g.jammed else Pix.GOLD)
@@ -582,6 +582,14 @@ func _plain(c: Control, w: float, h: float) -> void:
 	_throttle(c, Vector2(x + 24, y + 28))
 	if g.plane.has("gunship"):
 		Pix.text(c, Vector2(x, y + 38), "GUNS: %s" % Main.key("seat"), Pix.GOLD)
+		return
+	if g.plane.has("laser"):                          # (nothing hangs under it)
+		var guards: bool = g.kit.guard
+		Pix.text(c, Vector2(x, y + 35), "GUARD", Pix.PAPER if guards else Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 35), "ON" if guards else "OFF", Pix.BLUE if guards else Pix.DIM, 1, 2)
+		Pix.text(c, Vector2(x, y + 44), "FLARES", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 44), "READY" if g.flare_t <= 0.0 else "%d S" % ceili(g.flare_t), Pix.PAPER if g.flare_t <= 0.0 else Pix.GOLD, 1, 2)
+		_nose_cross(c)
 		return
 	for i in int(g.plane.rack):
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 37 + (i / 4) * 4), clampf(g.rack - i, 0.0, 1.0))
@@ -594,6 +602,11 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x, y + 44), "BMB", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 44), str(g.bombs), Pix.PAPER if g.bombs > 0 else Pix.RED, 1, 2)
 	c.draw_rect(Rect2(x - 4, y + (36 if g.arm == "missile" else 45), 2, 6), Pix.FIRE)
+	_nose_cross(c)
+
+
+## Where the nose points.
+func _nose_cross(c: Control) -> void:
 	var n := _see(g.player.position + g.kit.nose() * 900.0)
 	if n.z > 0.0 and g.view != "top":
 		_cross(c, Vector2(roundf(n.x), roundf(n.y)), Color(1, 1, 1, 0.85))

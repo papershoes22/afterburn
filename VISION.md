@@ -99,6 +99,14 @@ Picked by the owner from finished models; all of them free from the start. Each 
 | **OWL**, flying radar (AWACS) | see everything through fog and night, and send our fighters where they are needed | defend itself: only flares |
 | **X-37B**, the small shuttle | once round the world and home, without an engine for the landing | anything at all down here |
 
+Three more, picked by the owner from ideas in one line each ("all 3, let's do it"), and free as well:
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **SUNBIRD**, laser plane | hit at once, without aiming ahead; burn missiles on their way; cut wings off | shoot through a cloud, shoot for long, turn like a fighter, bring a house down |
+| **CUCKOO**, prototype | another weapon at every take-off, common to very rare | choose |
+| **ROC**, airship | carry a fighter: drop out, fight, hook on again in the air, repaired and reloaded | hide, or hurry |
+
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.
 

@@ -8,7 +8,7 @@ const LEFT := 252.0               # so wide is the board
 const SIX := 6                    # pictures side by side
 
 var s: Screens
-var rows := []                    # the shelves: [title, [numbers in the fleet]], a long one goes on below
+var rows := []                    # the shelves: [title, [numbers in the fleet]], a long one goes on below. Two short ones share a row: [..., the second one's title, where it begins]
 var how := false                  # the other side: how to use it, and what it stands
 var dry := false                  # only measuring
 var low := 0.0                    # so far down its words went (a check asks: nothing may run into the last line)
@@ -35,6 +35,9 @@ func opens() -> void:
 	for k: Array in Planes.KINDS + [["FOR THIS MISSION", []]]:
 		var on := here.filter(func(i: int) -> bool: return s.fleet[i].id in k[1] or k[1].is_empty())
 		here = here.filter(func(i: int) -> bool: return not i in on)
+		if k.size() > 2 and not on.is_empty() and not rows.is_empty() and rows[-1].size() == 2 and rows[-1][1].size() + on.size() <= SIX and on.size() <= SIX / 2 and rows[-1][1].size() <= SIX / 2:
+			rows[-1] = [rows[-1][0], rows[-1][1] + on, k[0], rows[-1][1].size()]
+			continue
 		for i in range(0, on.size(), SIX):
 			rows.append([k[0] if i == 0 else "", on.slice(i, i + SIX)])
 	_stand()
@@ -47,8 +50,12 @@ func after(step: Vector2i) -> int:
 	for r in rows.size():
 		var c: int = (rows[r][1] as Array).find(s.sel)
 		if c >= 0:
-			var to: Array = rows[posmod(r + step.y, rows.size())][1]
-			return to[mini(c, to.size() - 1)]
+			var to: Array = rows[posmod(r + step.y, rows.size())]
+			var best := 0
+			for i in (to[1] as Array).size():         # whoever stands nearest above or below
+				if absi(_column(to, i) - _column(rows[r], c)) < absi(_column(to, best) - _column(rows[r], c)):
+					best = i
+			return to[1][best]
 	return s.sel
 
 
@@ -96,7 +103,7 @@ func _state(p: Dictionary) -> Array:
 		return ["BEST", Pix.GREEN, "BEST FOR THIS MISSION" if s.pick != Sorties.ISLE else "COMMAND SUGGESTS THIS ONE"]
 	if best != "" and Planes.bombs(p) < 6 and not (p.has("gunship") or p.has("rotors") or p.has("commands") or p.has("sea")) and s.pick != Sorties.FREE:
 		return ["FEW", Pix.GOLD, "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))]]
-	if best == "" and s.pick >= 0 and s.pick != Sorties.FREE and p.gun.has("none") and not (p.has("crew") or p.has("commands") or p.has("rocket") or p.has("trident") or p.has("shuttle") or p.has("sea")):
+	if best == "" and s.pick >= 0 and s.pick != Sorties.FREE and p.gun.has("none") and not (p.has("crew") or p.has("commands") or p.has("rocket") or p.has("trident") or p.has("shuttle") or p.has("sea") or p.has("laser")):
 		return ["FEW", Pix.GOLD, "NO GUN, AND THIS ONE IS A DOGFIGHT"]
 	return []
 
@@ -119,9 +126,11 @@ func draw(w: float, h: float) -> void:
 		for r: Array in rows:
 			if r[0] != "":
 				Pix.text(s, Vector2(5, y), r[0], Pix.FIRE if _kind(s.sel) == r[0] else Pix.DIM)
+				if r.size() > 2:
+					Pix.text(s, Vector2(5.0 + SIX / 2 * (Album.W + 1.0), y), r[2], Pix.FIRE if _kind(s.sel) == r[2] else Pix.DIM)
 				y += 10.0
 			for i in (r[1] as Array).size():
-				_card(r[1][i], 4.0 + i * (Album.W + 1.0), y)
+				_card(r[1][i], 4.0 + _column(r, i) * (Album.W + 1.0), y)
 			y += Album.H + 1.0
 			if rows.find(r) + 1 < rows.size() and rows[rows.find(r) + 1][0] != "":
 				y += 1.0
@@ -143,12 +152,17 @@ func draw(w: float, h: float) -> void:
 	Pix.text(s, Vector2(roundf(w * 0.5), h - 10), foot, Pix.DIM, 1, 1)
 
 
+## The second shelf on a row begins in its middle.
+static func _column(r: Array, i: int) -> int:
+	return i if r.size() < 3 or i < int(r[3]) else SIX / 2 + i - int(r[3])
+
+
 func _kind(i: int) -> String:
 	var title := ""
 	for r: Array in rows:
 		title = r[0] if r[0] != "" else title
 		if i in r[1]:
-			return title
+			return title if r.size() < 3 or (r[1] as Array).find(i) < int(r[3]) else String(r[2])
 	return ""
 
 
@@ -212,7 +226,7 @@ func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 	var cells := mini(int((half - 56.0) / 5.0), 20)
 	for i in bars.size():
 		var at := Vector2(x + (i % 2) * half, y + (i / 2) * 9.0)
-		var full := clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") else 0.0
+		var full := clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") or p.has("laser") else 0.0
 		_text(at, bars[i][0], Pix.DIM)
 		if not dry:
 			Pix.bar(s, at + Vector2(51, 1), cells, full * clampf(s.t * 3.0, 0.0, 1.0), Pix.GOLD)

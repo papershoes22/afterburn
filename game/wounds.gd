@@ -62,6 +62,7 @@ func _init(game: Game, craft: Craft) -> void:
 					if front > _most(box) - 0.04 and not _is_wing(box, side, front):      # (else nothing goes but the part that moves)
 						q["cut"] = Vector4(near + (far - near) * 0.10, front, mid.y, box.end.z + 0.4)
 					tail_out = maxf(tail_out, far)
+					q["far"] = far
 			"canard":
 				if side != 0 and not parts.has(_n("stab", side)):      # (small wings in front do the tail's work)
 					_add("stab", side, mid, m.node)
@@ -74,6 +75,10 @@ func _init(game: Game, craft: Craft) -> void:
 			continue
 		_add("fin", side, box.get_center(), f[2])
 		parts[_n("fin", side)]["cut"] = Vector4(box.position.y + maxf(box.size.y * 0.12, 0.38), _front(box, side), box.get_center().x if side != 0 else 0.0, box.size.x * 0.5 + (0.30 if side != 0 else 0.45))
+		var stab: Dictionary = parts.get(_n("stab", side), {})
+		if stab.has("cut") and absf(box.get_center().x) > float(stab.far) - 0.7:      # it stands on the end of that half of the tail: gone with it, and what trails behind it as well
+			stab["ends"] = true
+			stab.cut.w = Models.mesh("%s_b" % pl.id).get_aabb().end.z + 0.5
 		if parts.has("stab_l") and (parts.stab_l.at as Vector3).y > box.get_center().y:
 			tee = true
 	wing_in = clampf(maxf(half * WING, tail_out + 0.12), half * WING, half * 0.66)
@@ -240,6 +245,8 @@ func lose(n: String) -> void:
 		for n_out: String in [_n("fin", q.side), _n("stab", q.side)]:      # (BLACKBIRD's fins stand on its engines, out there)
 			if parts.has(n_out) and absf((parts[n_out].at as Vector3).x) > wing_in + 0.2:
 				with.append(n_out)
+	elif q.kind == "stab" and q.get("ends", false):
+		with.append(_n("fin", q.side))
 	elif q.kind == "fin" and tee:
 		with.append_array(["stab_l", "stab_r"])
 	if q.kind != "eng":

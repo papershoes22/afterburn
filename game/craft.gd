@@ -982,6 +982,7 @@ func dress_plane(p: Dictionary) -> void:
 		moving.append({"node": n, "kind": m.kind, "side": float(m.side), "way": float(m.way), "on": int(m.on), "at": Vector3(m.at[0], m.at[1], m.at[2]), "axis": Vector3(m.axis[0], m.axis[1], m.axis[2]).normalized(), "now": 0.0})
 		if m.kind == "disc":
 			_veil_of_blades(n, moving.back(), int(m.n))
+		n.visible = m.kind != "hot"                    # (kit_sunbird.gd shows it when it is)
 	var w: Vector3 = p.tips
 	tips_out = w
 	tips_back = p.get("tips_back", w)
@@ -1011,7 +1012,8 @@ func _show_surfaces(dt: float) -> void:
 				m.now = fmod(float(m.now) + dt * 0.63, TAU)
 				to = m.now
 			"bay": to = -m.side * 1.9 * (1.0 - doors)      # (drawn open)
-			"sail": to = 0.0
+			"sail", "hot": to = 0.0
+			"bill": to = (maxf(0.27 + gun_pitch, 0.0) if m.side > 0.0 else -0.50 + minf(gun_pitch, 0.0)) * doors      # (kit_sunbird.gd: it opens to shoot, the upper half only as far as the ray needs: the pilot looks over it)
 			"ramp": to = -0.54 * (1.0 - doors)            # (under a transport's tail; drawn open)
 			"hub", "rotor", "disc":
 				_show_rotor(m, dt)
@@ -1024,7 +1026,7 @@ func _show_surfaces(dt: float) -> void:
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + (34.0 * rpm + 14.0 * thrust if not m.get("dead", false) else 0.0)) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp", "bill"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved

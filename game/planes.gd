@@ -335,6 +335,15 @@ const LIST := [
 		"how": [["{seat}:", "one of your four fighters goes for whom you point at. Again: one more."], ["HOLD {seat}:", "all four protect you."], ["{next}:", "pick one. On the ground they drop bombs."], ["{roll}:", "flares. It has no gun."]],
 	},
 	{
+		"id": "sunbird", "name": "SUNBIRD", "role": "LASER PLANE", "size": 1.6, "hull": 300.0, "rack": 0, "reload": 9.0,
+		"text": "Its bill opens, and out comes light. Whatever it points at burns, at once.",
+		"gmax": 4.4, "corner": 106.0, "mil": 7.0, "burn": 7.0, "top": 262.0, "ram": 0.05, "pk": 2.0, "roll": 1.35, "cruise": 170.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.4,
+		"tips": Vector3(16.9, 0.86, 7.6), "eye": Vector3(0, 1.80, -10.0), "nose": 20.0, "tail": 17.4, "leg": 3.4, "legs": [Vector3(0, -1.3, -9.6), Vector3(2.4, -1.1, 1.4)], "load": {}, "blast": 100.0,
+		"flaps": [0, 480, 360], "wheels": 470, "vne": 1000, "lag": 1.9, "para": false, "burner": false, "flares": true, "cut": Vector3(1.3, 2.4, 1.8), "laser": true, "card": "A LASER: IT HITS AT ONCE",
+		"how": [["HOLD {fire}:", "the laser. It burns planes, missiles and guns, and cuts wings off."], ["{seat}:", "it burns missiles that come at you by itself. Again: off."], ["HOLD {seat}:", "all it has at once. Then it has to cool down."], ["{roll}:", "flares."], ["", "Clouds stop the light. Long bursts make it too hot: watch the bar."]],
+	},
+	{
 		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,
 		"text": "Nobody is aboard: you fly it from the ground. Once round the world, and home without an engine.",
 		"gmax": 5.0, "corner": 120.0, "mil": 0.0, "burn": 30.0, "top": 300.0, "ram": 0.0, "pk": 1.4, "roll": 1.6, "cruise": 150.0,
@@ -346,7 +355,7 @@ const LIST := [
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "sunbird", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
 
 
 ## The same planes on shelves, for the page where one is picked (picker.gd).
@@ -355,6 +364,7 @@ const KINDS := [
 	["ATTACK", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130"]],
 	["BOMBERS", ["albatross", "skua", "vulture8", "raven", "pelican"]],
 	["HELICOPTERS", ["cobra", "heron", "osprey"]],
+	["EXPERIMENTS", ["sunbird"], "beside"],              # (on the same row as the ones before it, if there is room)
 	["SPECIALISTS", ["goshawk", "magpie", "owl", "stork", "puffin", "petrel"]]]
 
 
@@ -406,4 +416,4 @@ static func _crew_fire(p: Dictionary) -> float:
 ## 0..1 for the bars in the hangar. (turns: a slow one turns tighter than its G say. looks: a plane whose engines only wake up high and fast says here how it compares.)
 static func bars(p: Dictionary) -> Array:
 	return [["SPEED", inverse_lerp(285.0, 445.0, p.get("looks", [p.top])[0])], ["CLIMB", inverse_lerp(5.5, 19.0, p.get("looks", [0.0, p.burn])[1])], ["TURN", inverse_lerp(3.5, 14.8, p.get("turns", p.gmax))], ["ROLL", inverse_lerp(0.8, 5.1, p.roll)],
-		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") and not p.has("crew") else (1.0 if p.has("gunship") else inverse_lerp(30.0, 102.0, maxf(_crew_fire(p), p.gun.dmg / p.gun.gap)))], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]
+		["ARMOR", inverse_lerp(30.0, 520.0, p.hull)], ["GUN", inverse_lerp(30.0, 102.0, p.gun.dmg / p.gun.gap) if not p.has("gunship") and not p.has("crew") and not p.has("laser") else (1.0 if p.has("gunship") or p.has("laser") else inverse_lerp(30.0, 102.0, maxf(_crew_fire(p), p.gun.dmg / p.gun.gap)))], ["MISSILES", float(p.rack) / 6.0], ["BOMBS", pow(bombs(p) * float(p.blast) / 21600.0, 0.6)]]

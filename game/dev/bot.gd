@@ -475,6 +475,9 @@ func _fly_it(g: Game, dt: float) -> void:
 	if o.has("log") and int(clock / 2.0) != int((clock - dt * fast) / 2.0):
 		print("AB  t%4d %s d%5d nose %3d  me %3d m/s %4.1fG h%5d aoa %2d thr %.2f brk %s | he %3d m/s %4.1fG h%5d %s" % [int(clock), who.type, int(dist), int(rad_to_deg(nose)), int(me.speed), me.gee, int(me.position.y), int(rad_to_deg(me.aoa)), me.lever, me.brake, int(who.speed), who.gee, int(who.position.y), who.mode])
 	p.fire = nose < 0.09 and dist < 950.0 and not g.jammed and g.heat < 0.9
+	if g.plane.has("laser"):
+		p.fire = g.kit.next != null and not g.kit.hot and g.kit.heat < 0.93
+		p.trick = 1 if not g.kit.guard else 0
 	p.rocket = g.lock >= 1.0 and g.rack >= 1.0 and nose < 0.35 and dist < 1300.0 and dist > 200.0 and randf() < 0.03
 	want_push = 1.0 if dist > 1300.0 or me.speed < 170.0 else 0.0
 	want_brake = dist < 450.0 and nose < 0.6 and (me.vel - who.vel).dot(lead.normalized()) > 45.0

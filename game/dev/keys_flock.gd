@@ -115,7 +115,7 @@ func _board() -> void:
 	s.show_hangar(0)
 	await wait(1.0)
 	var here := s.fleet.map(func(p: Dictionary) -> String: return p.id)
-	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 32 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
+	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 33 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
 	var img := Album.sheet.get_image() if Album.sheet else null
 	var empty := []
 	for id: String in here:
@@ -219,6 +219,8 @@ func _turning() -> void:
 		war += 1
 	for which: int in [0, war, Sorties.FREE, -1]:
 		s.show_hangar(which)
+		m.game.table_cam.turned = Vector2.ZERO        # (from another page)
+		m.game.table_cam.stay_t = 0.0
 		await wait(1.0)
 		var g := m.game
 		var name_of: String = Sorties.LIST[which].name if which >= 0 else "ENDLESS"

@@ -183,7 +183,7 @@ func tally(_out: Dictionary) -> void:
 
 
 ## What the first screens in its cockpit show instead of the usual, each as a function(c: Control).
-func pages() -> Array:
+func pages() -> Array:                              # (null = that one stays as it is)
 	return []
 
 

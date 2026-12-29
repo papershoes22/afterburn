@@ -70,7 +70,8 @@ func _ready() -> void:
 	var draws := [_map, _state, _ball, _engines, _bombs] if not g.plane.has("rocket") else [_chambers, _ball]
 	var own := g.kit.pages()
 	for i in own.size():
-		draws[i] = own[i]
+		if own[i] != null:
+			draws[i] = own[i]
 	for i in (plan.screens as Array).size():
 		var q: Array = plan.screens[i]
 		var c := _page(Rect2(i * S.x, 0, S.x, S.y), draws[i])
@@ -274,7 +275,8 @@ func _state(c: Control) -> void:
 		c.draw_rect(Rect2(q, Vector2(4, 16)), Color(0.05, 0.20, 0.14))
 		c.draw_rect(Rect2(q + Vector2(0, roundf(16.0 * (1.0 - full))), Vector2(4, roundf(16.0 * full))), LED if full >= 1.0 else Color(0.2, 0.55, 0.32))
 	var left: int = g.load_now.get(g.kind, 0) if g.arm == "bomb" else g.bombs
-	Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
+	if not g.plane.has("laser"):
+		Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
 	if not g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)
 		c.draw_rect(Rect2(x, 52, 32, 4), Color(0.05, 0.20, 0.14))
