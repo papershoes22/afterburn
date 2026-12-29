@@ -675,7 +675,8 @@ func teach() -> void:
 		for q: Array in g.kit.tips():
 			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]):
 				Snd.opt.told[q[0]] = true
-				g.used.erase(q[0])
+				if g.used.has(q[0]):                  # (he has found out by himself)
+					continue
 				g.hint = q[0]
 				g.hint_t = 9.0
 				return

@@ -15,6 +15,8 @@ func run(test: RefCounted) -> void:
 	await _take()
 	await _hangs()
 	await _round()
+	await _top()
+	await _early()
 	await _shoots()
 	await _hides()
 	await _off_again()
@@ -70,6 +72,30 @@ func _round() -> void:
 	await k.wait(3.0)
 	k.lean("up", false)
 	k.check("up: up (%d m)" % int(p.position.y - at.y), p.position.y - at.y > 20.0)
+	await k.wait(1.5)
+
+
+## Sat down too early: it says so, and what to do.
+func _early() -> void:
+	g.hands.line = ["", Pix.PAPER, 0.0]
+	var f := g.spawn("flak", p.position + Vector3(4200.0, 0, 0), Vector3.FORWARD)
+	f.settle()
+	await k.wait(4.5)
+	k.check("nobody in reach: %s" % g.hands.line[0], "FLY CLOSER" in str(g.hands.line[0]) and "4." in str(g.hands.line[0]))
+	await k.shot("potoo_too_far")
+	g.drop(f)
+
+
+## No higher than the AC-130 goes: up there nobody could shoot back.
+func _top() -> void:
+	var y := p.position.y
+	p.position.y = g.seats.spot.y + 1330.0
+	k.lean("up", true)
+	await k.wait(6.0)
+	k.lean("up", false)
+	k.check("it has a top: %d m over the place, the stick still up" % int(p.position.y - g.seats.spot.y), p.position.y - g.seats.spot.y < 1312.0 and p.position.y - g.seats.spot.y > 1200.0)
+	p.position.y = y
+	s.v = Vector3.ZERO
 	await k.wait(1.5)
 
 

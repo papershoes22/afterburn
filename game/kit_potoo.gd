@@ -10,9 +10,11 @@ const LIFTS := 13.0
 const STOPS := 15.0               # m/s2: from the wing's speed to standing still
 const TURNS := 0.85               # rad/s
 const LEAST := 85.0               # over whatever stands or rises below
+const MOST := 1300.0              # over the place, like the AC-130: higher up nothing could reach it, and it everything
 const HOVER := 0.918              # the rings, upright
 const BANGS: Array[float] = [0.32, 0.60, 1.0]      # how much of a gunshot each of the three gives away
 const STILL := 0.65               # so much of the usual is seen of it while it hangs there and says nothing
+const REACH := 2200.0             # further away than this nobody is worth sitting at the guns for
 const AGAIN_S := 0.7              # from one missile to the next
 const NEAR := 45.0                # a missile takes whoever is so near the sight
 
@@ -21,6 +23,7 @@ var v := Vector3.ZERO
 var yaw := 0.0
 var wait := 0.0
 var last := 0                     # which gun has shot last
+var alone_t := 0.0                # so long nobody has been in reach of the guns
 
 
 func bang() -> float:
@@ -73,6 +76,9 @@ func _hang(dt: float) -> void:
 		var q := p.position + v * i * 0.8
 		under = maxf(under, maxf(World.solid_y(q.x, q.z), g.town.roof_at(q.x, q.z, 20.0) if g.town else 0.0))
 	want.y = s.y * LIFTS
+	var top := g.seats.spot.y + MOST - p.position.y
+	if top < 40.0:
+		want.y = minf(want.y, clampf(top * 0.4, -LIFTS, LIFTS))
 	var room := p.position.y - under - LEAST
 	if room < 40.0:
 		want.y = maxf(want.y, clampf(-room * 0.4, -LIFTS, LIFTS * 1.4))
@@ -116,9 +122,22 @@ func tick(dt: float) -> void:
 		return
 	if g.pad.fire and int(g.seats.left[g.seats.gun]) > 0:
 		last = g.seats.gun
+	_too_far(dt)
 	if g.pad.rocket:
 		g.pad.rocket = false
 		_hell()
+
+
+## He has sat down too early: from here nobody is in reach, and hanging there it hardly gets on.
+func _too_far(dt: float) -> void:
+	var near := 1e9
+	for f in g.foes:
+		if f.side == 1 and f.alive() and not f.shut and (f.kind in Foe.GROUND or f.kind == "sea"):
+			near = minf(near, Vector2(f.position.x - g.player.position.x, f.position.z - g.player.position.z).length())
+	alone_t = alone_t + dt if near < 1e9 and near > REACH else 0.0
+	if alone_t > 3.0:
+		alone_t = -9.0
+		g.hands.say("NOBODY NEARER THAN %.1f KM.  %s: FLY CLOSER" % [near / 1000.0, Main.key("seat")], Pix.GOLD)
 
 
 ## One out of its mouth, to whoever is nearest to the sight, or to the place itself.
@@ -155,6 +174,7 @@ func _hell() -> void:
 
 func again() -> void:
 	hangs = false
+	alone_t = 0.0
 	v = Vector3.ZERO
 
 

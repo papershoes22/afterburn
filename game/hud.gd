@@ -1284,7 +1284,10 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 	if g.veil.hides():
 		_seen(c, Vector2(4, 30))
 	Pix.text(c, Vector2(w * 0.5, 26), "WHT HOT" if s.white else "TV", Color(ink, 0.8), 1, 1)
-	Pix.text(c, Vector2(w * 0.5, h - 13), "%s: GUN   %s: ZOOM   %s: PICTURE   %s: PILOT" % [Main.key("guns"), Main.key("zoom"), Main.key("view"), Main.key("seat")], Color(ink, 0.8), 1, 1)
+	var says := "%s: GUN   " % Main.key("guns") + ("%s: MISSILE   " % Main.key("rocket") if int(g.plane.rack) > 0 else "") + "%s: ZOOM   %s: PICTURE   %s: PILOT" % [Main.key("zoom"), Main.key("view"), Main.key("seat")]
+	if Pix.wide(says) > w - 12.0:                     # (one more button, and names as long as they are on a keyboard)
+		says = says.replace("   ", "  ").replace("PICTURE", "TV")
+	Pix.text(c, Vector2(w * 0.5, h - 13), says, Color(ink, 0.8), 1, 1)
 
 
 func _marks(c: Control) -> void:

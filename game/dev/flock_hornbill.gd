@@ -270,7 +270,13 @@ func _from_its_feet() -> void:
 		await _grab(f)
 		k.check("a %s comes off the ground, too" % f.t.title, s.held == f)
 		s._open(false)
-		await k.wait(5.0)
+		s.down = false                                # (or after four seconds it takes the same one again)
+		await k.wait(0.6)
+		var stands: bool = is_instance_valid(f) and f.alive() and not f.shut
+		var had := g.hull
+		await k.wait(4.4)
+		k.check("and stands again (%s): nobody shoots from it yet, the crane is whole (%d, then %d)" % [stands, int(had), int(g.hull)], stands and g.state == "fly" and g.player == p and g.hull > had - 30.0)
+		p = g.player
 		if is_instance_valid(f) and f.alive():
 			g.drop(f)
 
@@ -278,12 +284,20 @@ func _from_its_feet() -> void:
 func _swings() -> void:
 	var f := _truck(0.0, "panzer")
 	await _grab(f)
+	k.check("the tank is on the hook (%s, claw %s, %.1f m of cable)" % [s.held.type if s.held else "nothing", "down" if s.down else "up", s.long], s.held == f)
 	_over(here, 27.0)
 	await k.wait(0.6)
 	var it := _truck(9.0, "gun_truck")
+	var had: bool = s.held == f
 	s.v = Vector3(26.0, 0, 0)
-	await k.wait(1.6)
-	k.check("a tank swinging into a gun truck: that was one", not is_instance_valid(it) or not it.alive())
+	var near := 999.0
+	var low := 999.0
+	for i in 32:
+		await k.wait(0.05)
+		if is_instance_valid(it) and it.alive():
+			near = minf(near, absf(s.at.x - it.position.x))
+			low = minf(low, s.at.y - s._tall() - it.position.y)
+	k.check("a tank swinging into a gun truck: that was one (on the hook %s, %.1f m beside it, %.1f m over its wheels)" % [had, near, low], not is_instance_valid(it) or not it.alive())
 	_over(here, 90.0)
 	var far := 0.0
 	s.at = p.position + Vector3(9.0, -14.0, 0)

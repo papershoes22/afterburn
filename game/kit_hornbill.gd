@@ -14,6 +14,7 @@ const GRIP := 3.3                 # from the cable's end to where the talons hol
 const NEAR := 5.5                 # so near something has to be for the claw to get it ...
 const PULLS := 13.0               # ... and so near it swings over there by itself, a little
 const SOFTLY := 8.0               # set down slower than this, it stands there again
+const AGAIN_S := 20.0             # so long nobody shoots from something that has just been set down
 const HITS := 10.0                # swinging faster than this, it hurts what it meets
 const SLACK := 1.2                # so much cable too long, for a moment: it stands, and the claw opens by itself
 const PAYS := 800                 # for a pilot
@@ -141,7 +142,8 @@ func _let_go() -> void:
 
 
 func on_us(f: Foe) -> bool:
-	return f == held or loose.any(func(q: Dictionary) -> bool: return is_same(q.f, f))
+	return f == held or loose.any(func(q: Dictionary) -> bool: return is_same(q.f, f)) or \
+			MASS.has(f.type) and g.player.position.y - 4.0 > _top_of(f).y      # (hanging right over it: a launcher counts 20 m taller than it is, so that shots find it)
 
 
 func first_arm() -> String:
@@ -390,7 +392,7 @@ func _feel(dt: float) -> void:
 
 func _close(f: Foe) -> void:
 	held = f
-	held_y = clampf(f.foot.end.y, 1.0, 40.0)          # (from where it stands on the ground: what goes down into the ground comes along, but counts for nothing)
+	held_y = clampf(f.foot.end.y + f.stands_at(), 1.0, 40.0)          # (from where it stands on the ground: what goes down into the ground comes along, but counts for nothing)
 	aloft = false
 	f.mode = "led"
 	f.shut = true
@@ -541,7 +543,7 @@ func _falls_on(q: Dictionary, dt: float) -> void:
 			loose.erase(q)
 			_smash(it, q.v, it.position, o)
 			return
-	var under := _floor(it.position, it.position.y + 1.0)
+	var under := _floor(it.position, it.position.y + 1.0) + it.stands_at()      # (a parked fighter's middle is high up over its wheels)
 	var wall := g.town.inside(it.position + Vector3.UP * 1.0) if g.town and q.v.length() > SOFTLY else null
 	if it.position.y > under + 0.05 and wall == null:
 		return
@@ -624,6 +626,8 @@ func _stand(it: Foe) -> void:
 	if it.side == 0:
 		_put_there(it)
 	else:
+		it.ducks = AGAIN_S                            # (its crew has to find its feet first: it stands right below him)
+		it.rocket_t = maxf(it.rocket_t, AGAIN_S)
 		g.say_feed("THE %s STANDS AGAIN" % it.t.title, Pix.DIM)
 
 

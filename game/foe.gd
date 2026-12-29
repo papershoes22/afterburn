@@ -612,7 +612,12 @@ func _path(g: Game, dt: float) -> void:
 
 ## Everything on the ground stands on the ground, however uneven.
 func settle() -> void:
-	position.y = World.floor_y(position.x, position.z) + float({"parked": 3.7, "jet": 3.5, "runway": 0.4}.get(type, 0.2)) if kind != "sea" else 0.0
+	position.y = World.floor_y(position.x, position.z) + stands_at() if kind != "sea" else 0.0
+
+
+## So high its middle is over the ground when it stands there.
+func stands_at() -> float:
+	return float({"parked": 3.7, "jet": 3.5, "runway": 0.4}.get(type, 0.2))
 
 
 func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float, who: Craft = null) -> void:

@@ -270,6 +270,7 @@ func _fly(dt: float) -> void:
 	aim.tick(dt)
 	if strike.watching or seats.gunning():
 		player.by_lever = false                       # nobody has his hands on anything: it flies on by itself
+		player.low = player.position.y - player.leg - World.floor_y(player.position.x, player.position.z)
 	else:
 		hands.work(dt)
 		hands.teach()

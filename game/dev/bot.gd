@@ -48,6 +48,10 @@ var want_speed := 0.0
 var flap_t := 0.0
 var heading := Vector3.FORWARD
 var shell_t := 0.0
+var behind_t := 0.0                # so long a hill has stood before POTOO's sight
+var hurt_t := 0.0
+var idle_t := 0.0                  # so long nobody has been near enough for its guns
+var hull_was := 0.0
 var prey: Foe
 var block: Town.Block
 var stick_t := 0.0
@@ -360,8 +364,7 @@ func _fly_it(g: Game, dt: float) -> void:
 	if o.has("seat") and g.plane.has("seats") and not g.plane.has("gunship") and g.player.air_t > 6.0 and g.seats.since > 3.0 and not g.player.wheels:      # --seat top: into that one
 		p.seat = true
 		return
-	if g.plane.has("gunship") and not g.player.wheels and g.player.air_t > 6.0 and not o.has("pilot") and g.seats.since > 3.0:
-		p.seat = true
+	if _to_the_guns(g):
 		return
 	if g.goal_of == "raze":
 		_raze(g, dt * fast)
@@ -785,6 +788,41 @@ func _dive(g: Game, who: Foe, dt: float) -> void:
 		p.rocket = on
 
 
+## The gunship: up from the sticks and to its guns. POTOO flies there first: it hangs where it stops.
+func _to_the_guns(g: Game) -> bool:
+	if not g.plane.has("gunship") or g.player.wheels or o.has("pilot"):
+		return false
+	if g.plane.id != "potoo":
+		g.pad.seat = g.player.air_t > 6.0 and g.seats.since > 3.0
+		return g.pad.seat
+	var it := _worth_it(g, g.player.position)
+	if it == null and g.goal_of != "raze" or g.goal_of == "trip":
+		return false
+	var at: Vector3 = it.position if it else g.town.centre      # (or the houses)
+	var to := (at - g.player.position) * Vector3(1, 0, 1)
+	g.pad.seat = to.length() < 1250.0 and g.seats.since > 3.0
+	var low := at.y
+	for i in range(1, 12):
+		var q := g.player.position + to.normalized() * i * 160.0
+		low = maxf(low, World.solid_y(q.x, q.z))
+	_to(g, to.normalized() + Vector3.UP * clampf((low + 420.0 - g.player.position.y) / 700.0, -0.22, 0.32), 1.8)
+	_hands(g)
+	return true
+
+
+## The nearest thing on the ground for POTOO's guns, what the mission is about first.
+func _worth_it(g: Game, from: Vector3) -> Foe:
+	var best := 1e9
+	var it: Foe = null
+	for f in g.foes:
+		if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and not f.t.has("flat"):
+			var d := f.position.distance_to(from) * (0.4 if f.meant(g.goal_of) else 1.0)
+			if d < best:
+				best = d
+				it = f
+	return it
+
+
 ## At the gunship's guns: the sight on the worst of them, the gun that fits.
 func _gunner(g: Game, dt: float) -> void:
 	if g.seats.at == "post":
@@ -807,6 +845,14 @@ func _gunner(g: Game, dt: float) -> void:
 					prey = f
 	if g.rockets_at_me() > 0 and randf() < 0.05:
 		p.roll = true
+	if g.plane.id == "potoo":                         # nobody near: back to the sticks, and on
+		var at: Vector3 = prey.position if prey else (g.town.centre if g.goal_of == "raze" else Vector3(1e6, 0, 0))
+		var off := ((at - g.player.position) * Vector3(1, 0, 1)).length()
+		idle_t = idle_t + dt if off > 1500.0 else 0.0
+		if idle_t > 4.0 and s.since > 3.0:
+			idle_t = 0.0
+			p.seat = true
+			return
 	if prey == null:
 		if g.goal_of == "raze":                       # houses, then: the tallest near the sight
 			if block == null or block.hp <= 0.0:
@@ -827,6 +873,25 @@ func _gunner(g: Game, dt: float) -> void:
 		gun = 0
 	var far := prey.position.distance_to(s.eye)
 	_lay(g, prey.position + prey.vel * (far / float(Seats.GUNS[gun].fast)) + Vector3.UP * minf(prey.box.size.y * 0.25, 8.0), gun)
+	if g.plane.id == "potoo":
+		_hangs_there(g, dt)
+
+
+## POTOO hangs where it stopped: is there a hill in the way, up and round it. And away to the side when somebody hits it.
+func _hangs_there(g: Game, dt: float) -> void:
+	var s := g.seats
+	var angle := (s.spot - s.eye).angle_to(prey.position - s.eye)
+	var short := prey.position.distance_to(s.eye) - s.spot.distance_to(s.eye)
+	behind_t = behind_t + dt if short > 60.0 and angle < 0.08 else maxf(behind_t - dt * 0.5, 0.0)
+	hurt_t = 7.0 if g.hull < hull_was - 1.0 else hurt_t - dt
+	hull_was = g.hull
+	var way := Vector2(1.0 if hurt_t > 0.0 or behind_t > 14.0 else 0.0, 1.0 if behind_t > 1.0 else 0.0)
+	g.pad.steer = Vector2(way.x, -way.y if Snd.opt.invert else way.y)
+	if s.gun == 1 and g.rack >= 1.0 and prey.hp > 60.0 and s.spot.distance_to(prey.position) < 30.0 and randf() < dt * 0.3:
+		g.pad.rocket = true
+	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
+		print("AB  t%4d GUNS %d  %s %4d m off (hp %d), sight %4d m from it, %.3f beside, %4d m short, sees it %.2f, hull %d, missiles %.0f, up %d" % [int(clock), s.gun, prey.type, int(prey.position.distance_to(s.eye)), int(prey.hp),
+			int(s.spot.distance_to(prey.position)), angle, int(short), g.veil.now, int(g.hull), g.rack, int(g.player.position.y)])
 
 
 func _lay(g: Game, at: Vector3, gun: int) -> void:
