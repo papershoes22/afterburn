@@ -262,6 +262,10 @@ func sounds(dt: float) -> void:
 	Snd.loop("beam", -30.0 + 6.0 * hum if hum > 0.02 else -60.0, 1.9 + 0.12 * sin(g.clock * 5.0))
 
 
+func on_top() -> bool:
+	return true
+
+
 func draw(c: Control, w: float, h: float) -> void:
 	var hud := c.get_parent() as Hud
 	var at := Vector2(98, 4)

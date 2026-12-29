@@ -459,6 +459,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
 | **Owl** | The flying radar: no gun, no bombs. It sees everybody through fog and night, and four fighters do what you say. They hunt it. |
 | **Sunbird** | The laser plane: its bill opens, and whatever it points at burns, at once. It is slow and gets hot, clouds stop the light, and walls stay up: the hangar says where it is no use. No missiles, no bombs. |
+| **Cuckoo** | The test plane: under its belly hangs an egg, and what is in it is another prototype weapon at every take-off, from common to very rare. |
 
 **Taken from the enemy.** These three are earned: the hangar shows them from the start and says what rank they take.
 
@@ -505,6 +506,10 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
 - **Sunbird, the laser.** Hold the trigger: the bill opens, and the ray burns whoever wears the four small corners, up to 2,200 meters away. No aiming ahead. Rest it on a plane for a moment, and a wing comes off.
   Tap L3 (N): from then on it guards you by itself. The bill burns missiles from the front, the two long tail feathers those from behind and whoever sits on your tail. Hold: everything at once, and then it has to cool. After about five seconds it is too hot and needs a rest; the gills on
   its sides glow. Clouds stop the light, haze and rain shorten it, and it can't bring a house down.
+- **Cuckoo, the egg.** When it leaves the ground the egg makes up its mind; 25 seconds after one is empty there is another. The panel at the top says what it is, and Space (R1) works it. The gun is a gun.
+  Grey, common: **Hornets' Nest** (hold: tiny rockets, and each finds somebody), **Blunderbuss** (go close), **Rubber Balls** (they bounce from one to the next). Green, uncommon: **Lightning** (it jumps from plane
+  to plane), **Big Bertha** (a shell as big as a car, and it throws you back). Blue, rare: **Boomerang** (through everybody and back to you), **Black Hole** (eats everybody near it, you too). Gold, very rare:
+  the **Golden Egg** (every shot is another one). They are prototypes: now and then one does what it likes.
 - **Owl, the fighters.** Tap: the nearest one goes for whoever you point at or have picked; tap again for one more. Hold: all four come and protect you. They have a bomb each for what stands on the
   ground. Flown in the island war, Owl finds out where they attack next.
 - **Puffin, the gunners and the load.** Tap: sit down at one of its guns, in the nose, on top, on the left, on the right, in the tail; once more, and you are the pilot again. In the air, on the water and

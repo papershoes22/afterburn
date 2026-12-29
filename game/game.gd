@@ -1090,7 +1090,7 @@ func _rockets(dt: float) -> void:
 			done = true
 			if m.target == player:
 				if state == "fly":
-					hit_me(24.0, was, false, m.by + " rocket")
+					hit_me(24.0 * lerpf(0.2, 1.0, m.small), was, false, m.by + " rocket")
 			elif m.target is Foe:
 				harm(m.target as Foe, 34.0, at, false)
 		var wall := town.struck(was, at)

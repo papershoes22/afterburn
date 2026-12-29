@@ -444,6 +444,10 @@ func sounds(_dt: float) -> void:
 	Snd.loop("beam", linear_to_db(maxf(maxf(glow, back_glow * 0.4), 0.001)) - 9.0 if g.state == "fly" and maxf(glow, back_glow) > 0.02 else -60.0, 1.35 if all_t <= 0.0 else 0.9)
 
 
+func on_top() -> bool:
+	return true
+
+
 func draw(c: Control, _w: float, _h: float) -> void:
 	var hud := c.get_parent() as Hud
 	var at := Vector2(98, 4)

@@ -158,6 +158,11 @@ func panel() -> bool:
 	return false
 
 
+## Does it draw a small panel beside HULL and JETS? (The picture of what has been shot off goes below it then.)
+func on_top() -> bool:
+	return false
+
+
 ## After a crash there is a new one: where it goes on.
 func again() -> void:
 	pass

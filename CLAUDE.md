@@ -91,6 +91,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_sunbird.gd` = the laser: `ray.gd` / `ray.gdshader` = a ray of light from here to there (drawn once at the start of a flight, or the picture stands still at the first shot), `_ends` = what stops it
     (ground, wall, cloud), `NEAR_NOSE` = how far to the side its mirror turns. With 7 degrees it needed six times as long for BLUE PATROL as MERLIN: a slow plane gets nobody before its nose.
     Its bill is the moving part `bill` (`Craft.doors`), the glowing gills are `hot`. `look_sunbird.tscn` = big pictures.
+  - `kit_cuckoo.gd` = eight prototype weapons (`EGGS`: how rare, how many shots, how often one does what it likes; `fire(what, odd)`), another at every take-off. Their things fly in `always`. `pit.gdshader` = the
+    black hole. After a change `look_eggs.tscn`: how often each comes, and what it does to four enemies in 40 seconds (3 to 4 of them, all eight).
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.

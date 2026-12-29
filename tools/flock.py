@@ -3,6 +3,7 @@
 Same axes and the same alpha rules as there. So far only their looks: nothing here flies before the owner has picked it.
 """
 import math
+import random
 
 from mathutils import Matrix, Vector
 
@@ -759,6 +760,126 @@ def sunbird():
     lamps(p, 16.7, -7.5, .92)
 
 
+def egg(p, y, z, shell, spots, seed):
+    """What the cuckoo carries: nobody knows what is in it. Speckled, with a dark hole in front where it comes out."""
+    r = random.Random(seed)
+    B = 1.24                                          # (so many times bigger than it was drawn at first)
+    rings = []
+    n = 13
+    for k in range(n):
+        a = math.pi * k / (n - 1)
+        s = math.sin(a) * (1.0 + .10 * math.cos(a) * -1)      # blunter at the back
+        rings.append((y + 1.95 * B * math.cos(a), max(.94 * B * s, .02), max(.86 * B * s, .02), max(.90 * B * s, .02), 0, z))
+    p.loft(rings, shell, .75, 20)
+    for k in range(26):
+        a, b = r.uniform(.55, 2.7), r.uniform(0, 2 * math.pi)
+        s = math.sin(a) * (1.0 - .10 * math.cos(a))
+        q = Vector((.95 * B * s * math.cos(b), y + 1.95 * B * math.cos(a), z + (.87 if math.sin(b) > 0 else .91) * B * s * math.sin(b)))
+        out = Vector((q.x / .94 ** 2, (q.y - y) / 1.95 ** 2, (q.z - z) / .88 ** 2)).normalized()
+        side = out.cross(Vector((0, 1, .2))).normalized()
+        up = out.cross(side)
+        w, h = r.uniform(.08, .22), r.uniform(.07, .17)
+        c = [q + out * .012 + side * (w * math.cos(2 * math.pi * i / 7)) + up * (h * math.sin(2 * math.pi * i / 7)) for i in range(7)]
+        f = p.face([p.bm.verts.new(v) for v in c], spots, .75)
+        if f and f.normal.dot(out) < 0:
+            f.normal_flip()
+    p.loft([(y + 2.42, .42, .42, .42, 0, z), (y + 2.10, .60, .60, .60, 0, z)], STEEL, .75, 14)
+    p.loft([(y + 2.45, .34, .34, .34, 0, z), (y + 2.41, .34, .34, .34, 0, z)], SMOKE, .75, 14)
+
+
+def cuckoo():
+    """The test plane: a wing that comes back on itself, stripes and squares for the cameras, and under its belly an egg somebody else has laid."""
+    GREY, DARK, CREAM, BARS, EYE = (.50, .57, .65), (.27, .32, .40), (.91, .91, .88), (.24, .27, .33), (1.0, .80, .14)
+    p = Part('cuckoo')
+    p.loft([(9.4, .03, .03, .03, 0, -.30), (8.6, .20, .18, .17, 0, -.24), (7.2, .50, .46, .42, 0, -.10), (5.0, .82, .78, .72), (2.4, 1.04, .90, .82), (-1.8, 1.08, .86, .80), (-5.0, .90, .74, .70), (-7.4, .70, .60, .58)],
+           GREY, n=20, sq=1.95, cols=[ORANGE, WHITE, GREY, GREY, GREY, GREY, GREY])
+    pts = [(6.6, .59, .51), (5.0, .82, .72), (2.4, 1.04, .82), (-1.8, 1.08, .80), (-5.0, .90, .70), (-7.0, .73, .60)]
+
+    def at(y):
+        for (ya, wa, da), (yb, wb, db) in zip(pts[:-1], pts[1:]):
+            if ya >= y >= yb:
+                f = (ya - y) / (ya - yb)
+                return wa + (wb - wa) * f, da + (db - da) * f
+        return pts[-1][1:]
+    for k in range(22):                                 # a barred belly
+        y1, y0 = 6.5 - k * .60, 5.9 - k * .60
+        (w0, d0), (w1, d1) = at(y1), at(y0)
+        p.loft([(y1, w0 + .006, .03, d0 + .012, 0, -.08), (y0, w1 + .006, .03, d1 + .012, 0, -.08)], BARS if k % 3 == 2 else CREAM, .75, 20, 1.95)
+    canopy(p, [(7.0, .20, .06, .1, 0, .30), (6.2, .44, .48, .1, 0, .42), (5.0, .56, .86, .1, 0, .54), (3.6, .52, .80, .1, 0, .66), (2.4, .36, .46, .1, 0, .76), (1.6, .12, .10, .1, 0, .82)], DARK, (90,), (5.7,), None, .06, 16)
+    p.loft([(2.8, .40, .30, .2, 0, .70), (0, .46, .44, .2, 0, .66), (-5.6, .24, .26, .2, 0, .52)], DARK, 1.0, 12)
+    for s in (-1, 1):
+        for r, c, out in ((.23, EYE, 0), (.13, (.05, .04, .05), .025)):
+            swung(p, lambda q, r=r, c=c: q.loft([(.03, r, r, r), (-.05, r, r, r)], c, .75, 14), Matrix.Translation((s * (.61 + out), 6.75, .10)) @ Matrix.Rotation(math.radians(-72 * s), 4, 'Z'))
+        p.solid([(s * .98, 3.4, .30), (s * 1.62, 3.0, .26), (s * 1.62, 3.3, -.52), (s * .98, 3.7, -.52), (s * .80, -.6, .30), (s * 1.50, -.6, .24), (s * 1.50, -.6, -.50), (s * .80, -.6, -.50)],
+                [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [0, 3, 7, 4]], GREY, 1.0)
+        p.solid([(s * 1.04, 3.42, .22), (s * 1.56, 3.09, .19), (s * 1.56, 3.33, -.45), (s * 1.04, 3.70, -.45)], [[0, 1, 2, 3], [3, 2, 1, 0]], SMOKE, .75)
+    # ---- the wing: out and back low down, and home again high up, to the top of the fin. One closed band
+    p.pair([(1.0, 2.5, -.30, .30), (7.6, -2.3, .06, .15), (7.6, -3.6, .06, .12), (1.0, -.9, -.30, .26)], GREY)
+    p.pair([(.0, -6.1, 2.62, .26), (7.6, -2.6, 1.86, .13), (7.6, -3.8, 1.86, .11), (.0, -8.0, 2.62, .22)], GREY)
+    p.pair([(1.0, 2.74, -.30, .10), (7.62, -2.12, .06, .07), (7.58, -2.55, .06, .16), (1.0, 2.05, -.30, .31)], ORANGE, .75)
+    p.pair([(.0, -5.92, 2.62, .09), (7.62, -2.44, 1.86, .06), (7.58, -2.82, 1.86, .14), (.0, -6.45, 2.62, .27)], ORANGE, .75)
+    for s in (-1, 1):
+        p.slab([(s * 7.6, -2.05, -.12, .13), (s * 7.6, -2.45, 2.02, .11), (s * 7.6, -4.05, 2.02, .10), (s * 7.6, -3.85, -.12, .12)], DARK, 1.0, (1, 0, 0))
+        for i in range(3):                              # squares for the cameras
+            for k in range(4):
+                p.slab([(s * 7.6, -2.30 - i * .46 - k * .03, .05 + k * .46, .16), (s * 7.6, -2.30 - i * .46 - k * .03, .51 + k * .46, .16), (s * 7.6, -2.76 - i * .46 - k * .03, .51 + k * .46, .16), (s * 7.6, -2.76 - i * .46 - k * .03, .05 + k * .46, .16)],
+                       ORANGE if (i + k) % 2 else WHITE, .75, (1, 0, 0))
+        for x in (3.0, 5.2):                            # and stripes across the upper band
+            f = x / 7.6
+            y0, y1, z = -6.1 + 3.5 * f, -8.0 + 4.2 * f, 2.62 - .76 * f
+            g = (x + .5) / 7.6
+            p.slab([(s * x, y0 - .02, z, .24 - .11 * f), (s * (x + .5), -6.1 + 3.5 * g - .02, 2.62 - .76 * g, .24 - .11 * g), (s * (x + .5), -8.0 + 4.2 * g + .02, 2.62 - .76 * g, .22 - .09 * g), (s * x, y1 + .02, z, .22 - .09 * f)][::s], WHITE, .75)
+        roundel(p, s * 4.0, -.95, -.055, .62)
+    p.hinged('flap', [([(1.5, -.75, -.27, .24), (4.2, -1.95, -.12, .18), (4.2, -2.8, -.13, .05), (1.5, -1.75, -.28, .06)], DARK)])
+    p.hinged('ail', [([(4.5, -2.06, -.10, .17), (7.3, -3.35, .04, .11), (7.3, -4.0, .03, .03), (4.5, -2.92, -.11, .05)], DARK)])
+    p.hinged('elev', [([(.45, -7.6, 2.57, .20), (3.6, -5.95, 2.26, .15), (3.6, -6.75, 2.24, .04), (.45, -8.55, 2.55, .06)], DARK)])
+    p.slab([(0, -3.9, .60, .26), (0, -6.2, 2.62, .20), (0, -7.9, 2.62, .18), (0, -7.5, .50, .22)], GREY, 1.0, (1, 0, 0))
+    p.slab([(0, -5.0, 1.60, .27), (0, -5.65, 2.16, .26), (0, -7.78, 2.16, .24), (0, -7.68, 1.60, .25)], ORANGE, .75, (1, 0, 0))
+    fin_rudder(p, [(0, -7.55, .66, .19), (0, -7.88, 2.36, .16), (0, -8.7, 2.30, .04), (0, -8.45, .66, .06)], DARK)
+    nozzle(p, 0, .0, -8.4, .56)
+    for s in (-1, 1):                                   # the long tail, with its white spots
+        p.slab([(s * .56, -5.6, -.16, .14), (s * 1.10, -7.4, -.18, .10), (s * 1.34, -11.4, -.26, .04), (s * .82, -11.6, -.26, .04)][::s], BARS, 1.0)
+        for k in range(3):
+            y = -8.2 - k * 1.15
+            p.slab([(s * (1.12 + k * .06), y, -.20 - k * .02, .115 - k * .02), (s * (1.20 + k * .06), y - .5, -.21 - k * .02, .11 - k * .02), (s * (.92 + k * .05), y - .5, -.21 - k * .02, .11 - k * .02), (s * (.88 + k * .05), y, -.20 - k * .02, .115 - k * .02)][::s], CREAM, .75)
+    p.loft([(9.3, .02, .02, .02, .0, -.29), (12.2, .02, .02, .02, .0, -.29)], STEEL, .75, 6)      # a long feeler, for the people who measure
+    p.box(0, 11.5, -.29, .34, .05, .03, ORANGE)
+    p.box(0, 11.5, -.29, .03, .05, .34, ORANGE)
+    # ---- two feet, and in them the egg: which one, the game decides (kit_cuckoo.gd)
+    for y in (1.55, -1.15):
+        for s in (-1, 1):
+            for a0, a1 in ((20, -8), (-8, -36), (-36, -62)):
+                e = [(s * 1.20 * math.cos(math.radians(a)), y, -1.66 + 1.14 * math.sin(math.radians(a))) for a in (a0, a1)]
+                bar(p, e[0], e[1], .09, EYE)
+            bar(p, (s * 1.12, y, -1.28), (s * .74, y, -.55), .12, EYE)
+    p.box(0, .25, -.72, .8, 2.9, .24, DARK)
+    for k, (shell, spots) in enumerate((((.72, .78, .80), (.40, .36, .34)), ((.42, .74, .42), (.16, .36, .22)), ((.36, .52, .95), (.16, .18, .50)), ((1.0, .80, .16), (.80, .36, .06)))):
+        with p.moving('egg', ((-1, .20, -1.66), (1, .20, -1.66)), k):
+            egg(p, .20, -1.66, shell, spots, 5 + k)
+    lamps(p, 7.6, -3.0, 2.07)
+
+
+def eggs():
+    """What comes out of them: a rubber ball, a shell as big as a car, a blade that comes back."""
+    p = Part('cuckoo_ball')
+    n = 10
+    rings = [(math.cos(math.pi * k / n), max(math.sin(math.pi * k / n), .02)) for k in range(n + 1)]
+    p.loft([(y, r, r, r) for y, r in rings], ORANGE, .75, 14, cols=[ORANGE, ORANGE, WHITE, ORANGE, (.86, .20, .14), (.86, .20, .14), ORANGE, WHITE, ORANGE, ORANGE])
+    p = Part('cuckoo_shell')
+    B = (.80, .58, .22)
+    p.loft([(3.2, .04, .04, .04), (2.7, .34, .34, .34), (1.7, .74, .74, .74), (.6, .92, .92, .92), (-1.8, .92, .92, .92), (-2.4, .84, .84, .84)], COAL, .75, 16, cols=[(.86, .20, .14), (.86, .20, .14), COAL, B, COAL])
+    p = Part('cuckoo_blade')
+    for a in (0, 120, 240):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+
+        def at(u, v):
+            return (u * c - v * s, u * s + v * c)
+        q = [(*at(0, .34), 0, .20), (*at(1.5, .52), .06, .16), (*at(3.3, .10), .10, .04), (*at(3.0, -.30), .08, .05), (*at(1.4, -.18), .04, .16), (*at(0, -.34), 0, .20)]
+        p.slab(q, STEEL, .75)
+        p.slab([(*at(2.4, .36), .09, .13), (*at(3.34, .11), .11, .06), (*at(3.04, -.31), .09, .07), (*at(2.3, -.22), .08, .13)], ORANGE, .75)
+    p.post(0, 0, -.18, .18, .42, .42, COAL, .75, 12)
+
+
 def collar(p, y):
     """What a shuttle stands on: a cone that ends in petals."""
     p.loft([(y, R, R, R), (y + 1.5, 1.62, 1.62, 1.62), (y + 2.0, 1.62, 1.62, 1.62)], COAL, .75, 16, cols=[COAL, ORANGE])
@@ -768,7 +889,7 @@ def collar(p, y):
 
 
 def make_all():
-    for make in (cormorant, kite, puffin, petrel, magpie, swallow, goshawk, stork, chick, owl, x37b, sunbird):
+    for make in (cormorant, kite, puffin, petrel, magpie, swallow, goshawk, stork, chick, owl, x37b, sunbird, cuckoo, eggs):
         make()
 
 
@@ -794,5 +915,7 @@ def cabins(cabin):
           mfds=((-.310, -.335, .215, .180), (.310, -.335, .215, .180), (0, -.335, .215, .180), (-.610, -.335, .180, .160), (.610, -.335, .180, .160)), dials=((-.800, -.305, .036), (.800, -.305, .036)))
     cabin('sunbird', wide=.94, bow=.70, top=.48, sill=-.235, inside=(.10, .24, .24), trim=(.80, .58, .22), dash=-.200, flight_deck=True,
           mfds=((-.300, -.345, .215, .185), (.300, -.345, .215, .185), (0, -.345, .215, .185), (-.600, -.345, .180, .165), (.600, -.345, .180, .165)), dials=((-.780, -.315, .036), (.780, -.315, .036)))
+    cabin('cuckoo', wide=.46, bow=0, top=.43, sill=-.265, inside=(.30, .33, .37), trim=(.95, .50, .14), dash=-.205, rear=-.38,
+          mfds=((-.225, -.350, .210, .195), (.225, -.350, .210, .195), (0, -.430, .210, .190)), dials=((-.392, -.315, .030), (.392, -.315, .030)))
     cabin('x37b', wide=.70, bow=0, top=.44, sill=-.220, inside=(.20, .22, .26), trim=(.40, .44, .50), dash=-.190,
           mfds=((-.250, -.340, .220, .190), (.250, -.340, .220, .190), (0, -.430, .205, .185)))

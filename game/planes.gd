@@ -344,6 +344,15 @@ const LIST := [
 		"how": [["HOLD {fire}:", "the laser. It burns planes, missiles and guns, and cuts wings off."], ["{seat}:", "it guards you: missiles, and whoever is behind you. Again: off."], ["HOLD {seat}:", "all it has at once. Then it has to cool down."], ["{roll}:", "flares."], ["", "Clouds stop the light. Long bursts make it too hot: watch the bar."]],
 	},
 	{
+		"id": "cuckoo", "name": "CUCKOO", "role": "TEST PLANE", "size": 1.6, "hull": 110.0, "rack": 0, "reload": 9.0,
+		"text": "Under its belly hangs an egg. What is in it nobody knows, and at every take-off it is another one.",
+		"gmax": 11.6, "corner": 158.0, "mil": 8.4, "burn": 14.0, "top": 378.0, "ram": 0.36, "pk": 1.25, "roll": 3.6, "cruise": 195.0,
+		"gun": {"gap": 0.065, "dmg": 4.0, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.8)], "wide": 0.54,
+		"tips": Vector3(7.7, 1.0, 3.6), "eye": Vector3(0, 1.20, -4.9), "nose": 9.4, "tail": 11.4, "leg": 3.1, "legs": [Vector3(0, -0.7, -5.6), Vector3(1.4, -0.6, 2.4)], "load": {}, "blast": 240.0,
+		"flaps": [900, 600, 460], "wheels": 540, "vne": 1520, "lag": 1.5, "para": true, "egg": true, "card": "A SURPRISE AT EVERY TAKE-OFF",
+		"how": [["{rocket}:", "whatever is in the egg. The panel at the top says what, and how many are left."], ["", "At every take-off it is another one, and 25 seconds after one is empty."], ["", "Grey: common. Green: uncommon. Blue: rare. Gold: very rare."], ["{fire}:", "an ordinary gun."], ["", "These are prototypes. Now and then one does what it likes."]],
+	},
+	{
 		"id": "x37b", "name": "X-37B", "role": "SMALL SHUTTLE", "size": 1.6, "hull": 90.0, "rack": 0, "reload": 9.0,
 		"text": "Nobody is aboard: you fly it from the ground. Once round the world, and home without an engine.",
 		"gmax": 5.0, "corner": 120.0, "mil": 0.0, "burn": 30.0, "top": 300.0, "ram": 0.0, "pk": 1.4, "roll": 1.6, "cruise": 150.0,
@@ -355,7 +364,7 @@ const LIST := [
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "sunbird", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "sunbird", "cuckoo", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
 
 
 ## The same planes on shelves, for the page where one is picked (picker.gd).
@@ -364,7 +373,7 @@ const KINDS := [
 	["ATTACK", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130"]],
 	["BOMBERS", ["albatross", "skua", "vulture8", "raven", "pelican"]],
 	["HELICOPTERS", ["cobra", "heron", "osprey"]],
-	["EXPERIMENTS", ["sunbird"], "beside"],              # (on the same row as the ones before it, if there is room)
+	["EXPERIMENTS", ["sunbird", "cuckoo"], "beside"],              # (on the same row as the ones before it, if there is room)
 	["SPECIALISTS", ["goshawk", "magpie", "owl", "stork", "puffin", "petrel"]]]
 
 

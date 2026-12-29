@@ -558,6 +558,18 @@ SUNBIRD     Hold the trigger: its bill opens, and the laser burns whoever
             behind. Hold: everything at once, then it has to cool.
             Watch HEAT: five seconds, and it needs a rest. Clouds stop the
             light. It can't bring a house down.
+CUCKOO      At every take-off another prototype lies in the egg under its
+            belly, and 25 seconds after one is empty as well. The panel
+            at the top says which, and R1 (SPACE) works it. Grey is
+            common, green uncommon, blue rare, gold very rare.
+            HORNETS' NEST: hold, tiny rockets, each finds somebody.
+            BLUNDERBUSS: go close. RUBBER BALLS: they bounce from one to
+            the next. LIGHTNING: it jumps from plane to plane.
+            BIG BERTHA: a huge shell, and it throws you back.
+            BOOMERANG: cuts through everybody and comes back.
+            BLACK HOLE: eats everybody near it, you too.
+            GOLDEN EGG: every shot is another one.
+            They are prototypes: now and then one does what it likes.
 OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
@@ -697,6 +709,7 @@ OWL         The flying radar: no gun, sees everybody, and four fighters do
             what you say.
 SUNBIRD     The laser plane: what it points at burns, at once. Slow, and
             it gets hot. No missiles, no bombs.
+CUCKOO      The test plane: a gun, and an egg with a surprise in it.
 X-37B       The small shuttle. Only for ONCE ROUND THE EARTH and the island
             war's rocket.
 

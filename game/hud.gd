@@ -422,7 +422,7 @@ func _front() -> void:
 
 func _corner(c: Control, w: float) -> void:
 	if g.state == "fly" and not g.beach.post.gun and not g.ship.aboard():
-		g.wounds.draw(c, Vector2(100, 4) if k < 0.5 else Vector2(4, 4))
+		g.wounds.draw(c, Vector2(100, 4 if not g.kit.on_top() else 19) if k < 0.5 else Vector2(4, 4))
 	if g.trident.has():
 		Pix.panel(c, Rect2(4, 4, 72, 14), Color(0.04, 0.05, 0.10, 0.62), Color(0.3, 0.33, 0.42, 0.7))
 		Pix.text(c, Vector2(8, 7), "TRIES", Pix.DIM)
@@ -593,6 +593,15 @@ func _plain(c: Control, w: float, h: float) -> void:
 		return
 	for i in int(g.plane.rack):
 		_mini_rocket(c, Vector2(x + 25 + (i % 4) * 12, y + 37 + (i / 4) * 4), clampf(g.rack - i, 0.0, 1.0))
+	if g.plane.has("egg"):                            # (kit_cuckoo.gd: nothing else hangs under it)
+		var full: bool = g.kit.id != ""
+		Pix.text(c, Vector2(x, y + 35), "EGG", Pix.PAPER if full else Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 35), (g.kit.WORDS[int(g.kit.EGGS[g.kit.id].rare)] as String).replace("VERY RARE", "GOLD") if full else "EMPTY", g.kit.COLS[int(g.kit.EGGS[g.kit.id].rare)] if full else Pix.DIM, 1, 2)
+		Pix.text(c, Vector2(x, y + 44), "LEFT", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 44), "-" if not full else (str(g.kit.left) if g.kit.left >= 0 else "1"), Pix.PAPER, 1, 2)
+		c.draw_rect(Rect2(x - 4, y + 36, 2, 6), Pix.FIRE)
+		_nose_cross(c)
+		return
 	Pix.text(c, Vector2(x, y + 35), "MSL" if g.kit.first_arm() == "MISSILES" else "GUNS", Pix.PAPER if g.arm == "missile" else Pix.DIM)
 	if g.arm == "bomb":                               # which kind, and how many of those
 		var left: int = g.load_now.get(g.kind, 0)

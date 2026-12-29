@@ -275,7 +275,7 @@ func _state(c: Control) -> void:
 		c.draw_rect(Rect2(q, Vector2(4, 16)), Color(0.05, 0.20, 0.14))
 		c.draw_rect(Rect2(q + Vector2(0, roundf(16.0 * (1.0 - full))), Vector2(4, roundf(16.0 * full))), LED if full >= 1.0 else Color(0.2, 0.55, 0.32))
 	var left: int = g.load_now.get(g.kind, 0) if g.arm == "bomb" else g.bombs
-	if not g.plane.has("laser"):
+	if not (g.plane.has("laser") or g.plane.has("egg")):
 		Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
 	if not g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)

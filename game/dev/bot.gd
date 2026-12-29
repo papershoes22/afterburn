@@ -479,6 +479,9 @@ func _fly_it(g: Game, dt: float) -> void:
 		p.fire = g.kit.next != null and not g.kit.hot and g.kit.heat < 0.93
 		p.trick = 1 if not g.kit.guard else 0
 	p.rocket = g.lock >= 1.0 and g.rack >= 1.0 and nose < 0.35 and dist < 1300.0 and dist > 200.0 and randf() < 0.03
+	if g.plane.has("egg") and not o.has("noegg"):
+		p.release = g.kit.next != null and dist < 1100.0
+		p.rocket = p.release and g.kit.wait <= 0.0 and g.kit.id != "" and (g.kit.id != "blunder" or dist < 600.0)
 	want_push = 1.0 if dist > 1300.0 or me.speed < 170.0 else 0.0
 	want_brake = dist < 450.0 and nose < 0.6 and (me.vel - who.vel).dot(lead.normalized()) > 45.0
 	for r in g.rockets:
