@@ -631,7 +631,7 @@ func _isles() -> void:
 	await tap("ok")
 	await wait(0.5)
 	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
-	check("with every plane but the two rockets, the shuttle and the battleship", s.fleet.size() == Planes.LIST.size() - 4)
+	check("with every plane but the two rockets, the shuttle, the battleship and WREN", s.fleet.size() == Planes.LIST.size() - 5)
 	await shot("isle_hangar")
 	var mine: String = m.game.plane.id
 	await tap("right")
