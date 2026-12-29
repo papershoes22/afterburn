@@ -3,8 +3,8 @@ extends SubViewport
 ## A small picture of every plane, for the page where one is picked (picker.gd): taken from the planes themselves, all of them at once, while the game starts and the screen is still black. Always at noon
 ## and always with their dark edges, whatever the time of day and the graphics are. That takes half a second, so the sheet is kept (user://planes_....png) until a model changes. As coarse as the lettering, so that both are of one kind.
 
-const W := 40                     # one picture
-const H := 28
+const W := 35                     # one picture
+const H := 26
 const ROW := 8                    # so many side by side
 const GAP := 10                   # ... and so far apart: long wings must not reach into the next picture
 const FOV := 4.0                  # from far away: all of them seen from the same side

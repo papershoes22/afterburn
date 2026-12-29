@@ -615,6 +615,8 @@ func _where_from(it: String) -> Array:
 	elif it == "bring":
 		var all := Supply.by_air(w, sel)
 		return [["%d CRATES FROM %s" % [int(all[1]), w.title(all[0])], Pix.GOLD], ["YOU START FROM THERE", Pix.GOLD], ["IT TAKES NO DAY", Pix.GREEN]] if not all.is_empty() else []
+	if it == "move":
+		return [["A GUN FROM %s" % w.title(Supply.claw_from(w, sel)), Pix.GOLD], ["YOU START FROM THERE", Pix.GOLD], ["IT TAKES NO DAY", Pix.GREEN]]
 	if it == "drill":
 		return [["IT TAKES NO DAY", Pix.GREEN]]
 	if it == "guns":

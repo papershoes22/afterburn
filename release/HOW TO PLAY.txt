@@ -3,7 +3,7 @@ AFTERBURN
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
 plane that goes to space, a rocket whose boosters come home, and the last
-battleship. Thirty-eight aircraft, two of them helicopters, thirty-four
+battleship. Forty aircraft, three of them helicopters, thirty-four
 missions, four towns you can take apart, and one long war for eight islands
 that change hands.
 
@@ -475,7 +475,7 @@ mission from back there.
 
 THE HELICOPTERS, AND THE OSPREY
 -------------------------------
-COBRA and HERON hover. In every way of steering except FULL REAL they do it
+COBRA, HERON, HORNBILL hover. In every way of steering except FULL REAL they do it
 by themselves: let go of everything, and they keep their height. With BOTH
 STICKS, HELP, or in ASSISTED, they stop below about 30 mph and fly on
 above it; SIMPLE always stops; in AIM the circle decides; with BOTH STICKS
@@ -578,6 +578,24 @@ ROC         An airship. Tap L3 (N): you drop out in WREN, a small fighter,
             shot down in one, you are back aboard. If ROC falls, a jet is
             lost. She never lands: lie still in the green ring over the
             runway.
+HORNBILL    The claw: tap L3 (N; DPAD UP with both sticks), and it goes
+            down on its cable, and up again. What it touches it holds:
+            trucks, tanks, small robots, flak guns, launchers,
+            parked fighters, small boats, and the boulders near the target
+            and at home. The trigger lets go: the load hits as hard as it
+            is heavy. Swinging, it hits, too. Lower it until it stands, and
+            the claw opens by itself. Too heavy: big robots, ships,
+            bombers. Hold: the man at the back window, with a gun. Orange
+            smoke on the ground is a pilot of ours: hang the claw beside
+            him, and he holds on (800 points). CARRY A GUN HERE, in the
+            island war: one of our own guns from another island, set down
+            where you want it. Once a day, and it takes no day.
+POTOO       Flies like OSPREY, and hardly anybody sees it. L3 (N): at its
+            guns it stops by itself, hangs there, and turns its left side
+            to the place you look at. Left stick: round that place, up and
+            down. Three guns like the AC-130, and the missile button sends
+            one of eight to wherever the sight lies. The 25 hardly gives it
+            away, the 105 completely. Stay more than 420 m away.
 OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
@@ -696,8 +714,12 @@ COBRA       The helicopter gunship: narrow, two seats, 38 rockets, eight
             guided missiles, a turret under the nose. 200 mph.
 HERON       The big helicopter: a gunner in each door, 14 rockets, four
             guided missiles, and it takes a lot of hits.
+HORNBILL    The crane: a claw on a cable, for tanks, guns, boulders and
+            pilots. One gunner, who looks back and down.
 OSPREY      Turns its two rotors up to land and forward to fly. 350 mph,
             six bombs, gunners under the belly and in the tail.
+POTOO       The ghost gunship: OSPREY's rotors, the AC-130's guns, eight
+            missiles, and hardly to be seen.
 
 What only one of them can do (see above); all are there from the start:
 CORMORANT   Propeller fighter: slow, turns inside every jet, six guns, one

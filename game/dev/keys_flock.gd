@@ -112,10 +112,13 @@ func war_of(id: String) -> int:
 ## The page where a plane is picked (picker.gd): --part board.
 func _board() -> void:
 	var s := m.screens
+	if m.game.state != "demo":                       # (out of the last flight, the way he leaves one)
+		m.title()
+		await wait(1.6)
 	s.show_hangar(0)
 	await wait(1.0)
 	var here := s.fleet.map(func(p: Dictionary) -> String: return p.id)
-	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 35 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
+	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 37 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
 	var img := Album.sheet.get_image() if Album.sheet else null
 	var empty := []
 	for id: String in here:
@@ -157,7 +160,7 @@ func _board() -> void:
 	s.sel = 0
 	m.game.show_plane(here[0])
 	await tap("next")
-	check("MERLIN: what its flaps and wheels stand", s.picker.how and "950, 600, 465" in s.picker._limits(s.fleet[0])[0][1] and "550" in s.picker._limits(s.fleet[0])[1][1])
+	check("MERLIN: what its flaps and wheels stand", s.picker.how and "590, 370, 285 mph" in s.picker._limits(s.fleet[0])[0][1] and "340 mph" in s.picker._limits(s.fleet[0])[1][1])
 	await wait(0.5)
 	await shot("board_details")
 	var bad_ones := []                                # (nothing may run out of its page: at most nine short lines)
@@ -226,7 +229,7 @@ func _turning() -> void:
 		var name_of: String = Sorties.LIST[which].name if which >= 0 else "ENDLESS"
 		var at := g.cam.position - g.player.position
 		await wait(0.6)
-		check("%s: left alone, it goes round the plane slowly" % name_of, at.angle_to(g.cam.position - g.player.position) > 0.05 and g.table_cam.turned == Vector2.ZERO)
+		check("%s: left alone, it goes round the plane slowly (%.3f, turned %s, stays %.1f, time x %.2f)" % [name_of, at.angle_to(g.cam.position - g.player.position), g.table_cam.turned, g.table_cam.stay_t, Engine.time_scale], at.angle_to(g.cam.position - g.player.position) > 0.05 and g.table_cam.turned == Vector2.ZERO)
 		var id: String = g.plane.id
 		var from := g.table_cam.turned
 		if pad:

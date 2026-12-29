@@ -564,7 +564,7 @@ func fly_rotor(s: Vector2) -> void:
 ## A helicopter's trigger is for rockets, the button beside it for missiles; the guns have gunners of their own, and a word for them.
 func arms() -> void:
 	var pad := g.pad
-	if pad.fire and not g.player.wheels and not g.pods.fire() and g.gun_t <= 0.0:
+	if pad.fire and not g.player.wheels and not g.kit.trigger(0.0) and not g.pods.fire() and g.gun_t <= 0.0:
 		g.gun_t = 3.0
 		g.say_feed("NO ROCKETS. LAND AT %s FOR MORE" % Sorties.home_name(g.home_at), Pix.RED)
 	if pad.swap or pad.swap_back:
@@ -684,7 +684,7 @@ func teach() -> void:
 		if Snd.both():
 			tips = [["bothup", 1.5], ["bothtail", 11.0], ["bothstop", 21.0], ["podfire", 31.0], ["crew", 41.0]]
 		for q: Array in tips:
-			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]) and not (q[0] == "steady" and not Snd.aims()):
+			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]) and not (q[0] == "steady" and not Snd.aims()) and not (q[0] == "podfire" and not g.pods.has()):
 				Snd.opt.told[q[0]] = true
 				g.used.erase(q[0])
 				g.hint = q[0]

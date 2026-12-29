@@ -4,8 +4,8 @@ extends RefCounted
 ## beside them: right stick, mouse or I J K L turn the camera round it (turntable.gd). X turns its numbers over: how to use it (`how` in planes.gd), if there is something to know, its limits and seats.
 
 const DARK := Color(0.03, 0.04, 0.09, 0.74)
-const LEFT := 252.0               # so wide is the board
-const SIX := 6                    # pictures side by side
+const LEFT := 257.0               # so wide is the board
+const SEVEN := 7                  # pictures side by side
 
 var s: Screens
 var rows := []                    # the shelves: [title, [numbers in the fleet]], a long one goes on below. Two short ones share a row: [..., the second one's title, where it begins]
@@ -35,11 +35,11 @@ func opens() -> void:
 	for k: Array in Planes.KINDS + [["FOR THIS MISSION", []]]:
 		var on := here.filter(func(i: int) -> bool: return s.fleet[i].id in k[1] or k[1].is_empty())
 		here = here.filter(func(i: int) -> bool: return not i in on)
-		if k.size() > 2 and not on.is_empty() and not rows.is_empty() and rows[-1].size() == 2 and rows[-1][1].size() + on.size() <= SIX and on.size() <= SIX / 2 and rows[-1][1].size() <= SIX / 2:
+		if k.size() > 2 and not on.is_empty() and not rows.is_empty() and rows[-1].size() == 2 and rows[-1][1].size() + on.size() <= SEVEN:
 			rows[-1] = [rows[-1][0], rows[-1][1] + on, k[0], rows[-1][1].size()]
 			continue
-		for i in range(0, on.size(), SIX):
-			rows.append([k[0] if i == 0 else "", on.slice(i, i + SIX)])
+		for i in range(0, on.size(), SEVEN):
+			rows.append([k[0] if i == 0 else "", on.slice(i, i + SEVEN)])
 	_stand()
 
 
@@ -127,7 +127,7 @@ func draw(w: float, h: float) -> void:
 			if r[0] != "":
 				Pix.text(s, Vector2(5, y), r[0], Pix.FIRE if _kind(s.sel) == r[0] else Pix.DIM)
 				if r.size() > 2:
-					Pix.text(s, Vector2(5.0 + SIX / 2 * (Album.W + 1.0), y), r[2], Pix.FIRE if _kind(s.sel) == r[2] else Pix.DIM)
+					Pix.text(s, Vector2(5.0 + _column(r, int(r[3])) * (Album.W + 1.0), y), r[2], Pix.FIRE if _kind(s.sel) == r[2] else Pix.DIM)
 				y += 10.0
 			for i in (r[1] as Array).size():
 				_card(r[1][i], 4.0 + _column(r, i) * (Album.W + 1.0), y)
@@ -152,9 +152,9 @@ func draw(w: float, h: float) -> void:
 	Pix.text(s, Vector2(roundf(w * 0.5), h - 10), foot, Pix.DIM, 1, 1)
 
 
-## The second shelf on a row begins in its middle.
+## The second shelf on a row ends where the row ends.
 static func _column(r: Array, i: int) -> int:
-	return i if r.size() < 3 or i < int(r[3]) else SIX / 2 + i - int(r[3])
+	return i if r.size() < 3 or i < int(r[3]) else SEVEN - (r[1] as Array).size() + i
 
 
 func _kind(i: int) -> String:
@@ -284,8 +284,8 @@ func _limits(p: Dictionary) -> Array:
 			out.append(["FLAPS:", "not over %s mph (%s)" % [", ".join(steps), ", ".join(words)]])
 		out.append(["WHEELS:", "not over %s mph" % wheels if wheels != "OUT" else "they stay out"])
 	out.append(["SPEED:", "not over %d mph, and %.0fG at most" % [Pix.limit(p.vne), p.gmax]])
-	if p.has("crew") and not p.has("sea") and {"cobra": 1, "heron": 1, "osprey": 1}.has(p.id):
-		out.append(["SEATS:", {"cobra": "pilot, gunner", "heron": "pilot, both doors", "osprey": "pilot, belly, tail"}[p.id]])
+	if p.has("crew") and not p.has("sea") and {"cobra": 1, "heron": 1, "hornbill": 1, "osprey": 1}.has(p.id):
+		out.append(["SEATS:", {"cobra": "pilot, gunner", "heron": "pilot, both doors", "hornbill": "pilot, load master", "osprey": "pilot, belly, tail"}[p.id]])
 	elif p.has("seats"):
 		out.append(["SEATS:", ", ".join(["pilot"] + (p.seats as Array).map(func(q: String) -> String: return {"rear": "gunner behind you", "guns": "the big guns"}.get(q, q)))])
 	return out

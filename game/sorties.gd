@@ -342,6 +342,11 @@ const LINES := {
 	"st5": ["HAVEN", "They opened the last tin down there yesterday, and no ship gets through. Eight crates in the back, Kestrel. Slow down over the runway, and mind the wind."],
 	"st6": ["HAVEN", "They're prying the first one open already. That island holds for another week. Come home."],
 	"st8": ["HAVEN", "Put your men down on their runway. As long as they sit there, nobody takes off. And we get it in one piece."],
+	"hb1": ["HAVEN", "One of ours has been sitting out there since last night, Kestrel. Look for the orange smoke. Put that claw down beside him, and he'll hold on."],
+	"hb2": ["HAVEN", "He's in! He says the view from down there beats any cockpit. Good work, Kestrel."],
+	"hb3": ["HAVEN", "They need a gun over there more than we do. Take whichever you like, Kestrel. And please don't swing it into my tower."],
+	"hb4": ["HAVEN", "It stands, and its crew is already painting a name on it. Come home, Kestrel."],
+	"hb5": ["HAVEN", "There goes a lot of good steel. Nobody was hurt. Come home, Kestrel, and we won't talk about it."],
 	"st7": ["HAVEN", "Every last crate in the sea. The fish say thank you. Come home, we try again tomorrow."],
 }
 

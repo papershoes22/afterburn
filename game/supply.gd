@@ -498,6 +498,49 @@ static func brought(w: Isles, i: int, n: int, says: Array) -> void:
 	says.append(["%d OF %d CRATES CAME DOWN ON %s" % [n, int(all[1]), w.title(i)] if n > 0 else "NOT ONE CRATE REACHED %s" % w.title(i), "good" if n * 2 >= int(all[1]) else "bad"])
 
 
+## A gun on HORNBILL's hook, from another island of ours to this one: where it comes from, or -1 (nobody has one that would still find room here). Costs nothing but the flight.
+const BY_CLAW: Array[String] = ["flak", "coast", "sam", "power"]
+
+
+static func claw_from(w: Isles, i: int) -> int:
+	var best := -1
+	if w.ours(i):
+		for k in Isles.MANY:
+			if k != i and w.ours(k) and w.strip_ok(k) and w.hit() != k and not claw_stock(w, i, k).is_empty() and (best < 0 or strength(w, k) > strength(w, best)):
+				best = k
+	return best
+
+
+## Which of the things that stand there (their numbers in its list) can be carried here.
+static func claw_stock(w: Isles, i: int, from: int) -> Array[int]:
+	var out: Array[int] = []
+	for n in isle(w, from).posts.size():
+		var kind: String = isle(w, from).posts[n][0]
+		if kind in BY_CLAW and many(w, i, kind) < int(KINDS[kind].most):
+			out.append(n)
+	return out
+
+
+## How that went: {"moved": its number, "to": [east, south]}, without "to" it is in pieces, {} = it still stands where it stood.
+static func carried(w: Isles, i: int, res: Dictionary, says: Array) -> void:
+	var from := claw_from(w, i)
+	if from < 0 or not res.has("moved") or int(res.moved) >= isle(w, from).posts.size():
+		says.append(["NO GUN CAME TO %s" % w.title(i), "bad"])
+		return
+	var p: Array = (isle(w, from).posts[int(res.moved)] as Array).duplicate()
+	isle(w, from).posts.remove_at(int(res.moved))
+	isle(w, from).guns = strength(w, from)
+	if not res.has("to"):
+		says.append(["THE %s FROM %s IS LOST" % [KINDS[p[0]].name, w.title(from)], "bad"])
+		return
+	p[1] = int(res.to[0])
+	p[2] = int(res.to[1])
+	isle(w, i).posts.append(p)
+	isle(w, i).guns = strength(w, i)
+	w.d.auto = false                                  # (he does it himself now)
+	says.append(["A %s FROM %s STANDS ON %s" % [KINDS[p[0]].name, w.title(from), w.title(i)], "good"])
+
+
 # ---- GREAT AUK, the last battleship. She lies where the refinery is, burns fuel like nothing else, and what is broken on her stays broken until the dock has
 # mended it. Once she is sunk she is gone for this war.
 

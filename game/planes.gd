@@ -13,6 +13,8 @@ class_name Planes
 ## fish: where its torpedo hangs (fish_kit.gd). boat: its hull floats (kit_puffin.gd).
 ## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
 ## drops: its load comes down on parachutes (kit_stork.gd). sea: it lives on the water (kit_petrel.gd).
+## perch: a gunship that starts lower than the AC-130 (metres over the ground).
+## lifts: a crane, what it carries hangs on a cable (kit_hornbill.gd).
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
 
 const LIST := [
@@ -238,6 +240,17 @@ const LIST := [
 		"crew": {"left": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "right": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}},
 	},
 	{
+		"id": "hornbill", "name": "HORNBILL", "role": "CRANE", "size": 1.6, "look": 13.0, "hull": 330.0, "rack": 0, "reload": 1e9, "card": "LIFTS TANKS, AND DROPS THEM ON OTHERS",
+		"text": "A claw on a cable. Pick up what drives or stands there, and let it fall on somebody.",
+		"gmax": 2.2, "corner": 54.0, "mil": 8.0, "burn": 8.0, "top": 74.0, "ram": 0.0, "pk": 3.0, "roll": 1.25, "cruise": 54.0,
+		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2,
+		"tips": Vector3(9.7, 2.92, 0.0), "eye": Vector3(0, 0.12, -5.05), "nose": 10.0, "tail": 14.3, "leg": 3.10, "legs": [], "load": {}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 0, "vne": 290, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.42, 2.2, 3.3), "lifts": true,
+		"rotors": {"lift": 1.90, "fast": 74.0, "climb": 12.0, "side": 18.0, "yaw": 0.95, "wash": 15.5, "torque": 0.7, "nose": 45.0, "lean": 68.0, "tail": 90.0, "heave": 12.0, "skid": 18.0, "lazy": 0.62},
+		"seats": ["aft"], "aft_seat": Vector3(0, -0.30, -2.45), "crew": {"aft": {"gap": 0.075, "dmg": 5.6, "far": 1100.0}},
+		"how": [["{seat}:", "the claw goes down, and comes up again. What it touches, it holds."], ["{fire}:", "let go: it falls the way you were flying."], ["HOLD {seat}:", "the man who looks back and down, with a gun."], ["", "Too heavy: big robots, ships, bombers. Pilots of ours hold on to it."]],
+	},
+	{
 		"id": "osprey", "name": "OSPREY", "role": "TILTROTOR", "size": 1.6, "look": 12.5, "hull": 270.0, "rack": 2, "reload": 8.0,
 		"text": "Rotors up, it hovers. Rotors forward, it is a plane and twice as fast. You turn them.",
 		"gmax": 3.4, "corner": 98.0, "mil": 13.4, "burn": 13.4, "top": 157.0, "ram": -1.45, "pk": 3.0, "roll": 1.15, "cruise": 118.0,
@@ -246,6 +259,16 @@ const LIST := [
 		"flaps": [0, 0, 0], "wheels": 420, "vne": 640, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.42, 2.2, 1.6), "jump": true, "pods": true,
 		"seats": ["belly", "tail"], "tail_seat": Vector3(0, 0.35, 11.4), "belly_seat": Vector3(0, -1.75, -1.2),
 		"crew": {"belly": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "tail": {"gap": 0.090, "dmg": 4.6, "far": 950.0}},
+	},
+	{
+		"id": "potoo", "name": "POTOO", "role": "GHOST GUNSHIP", "size": 1.6, "look": 12.0, "hull": 250.0, "rack": 8, "reload": 7.0, "card": "HANGS THERE UNSEEN, AND RAINS FIRE",
+		"text": "Hangs still in the air, and nobody sees it until it opens its mouth. Three guns on its left side, eight missiles.",
+		"gmax": 3.4, "corner": 98.0, "mil": 13.4, "burn": 13.4, "top": 160.0, "ram": -1.45, "pk": 3.0, "roll": 1.15, "cruise": 116.0,
+		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "perch": 420.0,
+		"tips": Vector3(10.7, 1.46, 0.0), "eye": Vector3(0, 0.66, -4.55), "nose": 7.4, "tail": 12.9, "leg": 2.45, "legs": [Vector3(0, -1.0, -5.0), Vector3(1.5, -1.0, 1.35)], "load": {}, "blast": 100.0,
+		"flaps": [0, 0, 0], "wheels": 420, "vne": 650, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.9, 2.0, 1.9), "jump": true, "pods": true, "stealth": 0.16,
+		"seats": ["guns"], "gunship": true,
+		"how": [["{seat}:", "to the guns. It stops, hangs there, and turns its left side to them."], ["LEFT STICK:", "at the guns: round the place, up and down."], ["{rocket}:", "at the guns: a missile to where you look."], ["", "The 25 is quiet, the 105 everybody sees. Stay 450 m away, or anybody can see it."]],
 	},
 	# ---- ten more (tools/flock.py has their looks). Each is there for something nobody else can do: VISION.md
 	{
@@ -385,16 +408,17 @@ const LIST := [
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
-const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite", "cobra", "heron", "osprey", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
+const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite",
+	"cobra", "heron", "hornbill", "osprey", "potoo", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
 
 
 ## The same planes on shelves, for the page where one is picked (picker.gd).
 const KINDS := [
 	["FIGHTERS", ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "harpy", "shrike", "cormorant", "viper8", "hornet8", "sable8"]],
 	["ATTACK", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130"]],
-	["BOMBERS", ["albatross", "skua", "vulture8", "raven", "pelican"]],
-	["HELICOPTERS", ["cobra", "heron", "osprey"]],
-	["EXPERIMENTS", ["sunbird", "cuckoo", "roc"], "beside"],              # (on the same row as the ones before it, if there is room)
+	["BOMBERS AND AN AIRSHIP", ["albatross", "skua", "vulture8", "raven", "pelican", "roc"]],
+	["HELICOPTERS", ["cobra", "heron", "hornbill", "osprey", "potoo"]],
+	["EXPERIMENTS", ["sunbird", "cuckoo"], "beside"],              # (on the same row as the ones before it, if there is room)
 	["SPECIALISTS", ["goshawk", "magpie", "owl", "stork", "puffin", "petrel"]]]
 
 
@@ -432,7 +456,9 @@ static func why_not(p: Dictionary, about: Dictionary) -> String:
 				return "FOUR SMALL BOMBS WON'T STOP A CONVOY"
 			if s.has("raze") or s.has("boss") or s.get("bots") is Dictionary and (s.bots as Dictionary).has("colossus"):
 				return "FOUR SMALL BOMBS ARE NOT ENOUGH FOR THAT"
-	return String(about.get("no_rotors", "")) if p.has("rotors") else Kit.why_not(p.id, about)
+	if p.has("rotors") and about.has("no_rotors"):
+		return about.no_rotors
+	return Kit.why_not(p.id, about)
 
 
 ## What its gunners fire off in a second, the best of them.

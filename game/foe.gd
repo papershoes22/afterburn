@@ -100,6 +100,7 @@ const TYPES := {
 	"diver": {"part": "hornet", "size": 1.75, "hp": 58, "grow": 4.0, "pts": 300, "go": [90.0, 135.0, 190.0], "turn": 0.9, "kind": "path", "boom": 16.0, "tint": Vector3(0.75, 0.80, 0.62),
 		"tips": Vector3(7.7, 0, 2.8), "flames": [Vector3(-2.5, 0.3, 8.9), Vector3(2.5, 0.3, 8.9)], "wide": 0.36, "title": "DIVE BOMBER"},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
+	"boulder": {"part": "boulder", "size": 1.45, "hp": 9999, "grow": 0.5, "pts": 0, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 14.0, "title": "BOULDER", "camo": 0.0, "heat": 0.1},      # (kit_hornbill.gd: in nobody's list, only the crane knows of it)
 	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
 	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},

@@ -696,6 +696,9 @@ func _buttons(p: Dictionary, jet: bool) -> void:
 	p.roll = p.roll or Press.hit("swap_back")         # flares, without letting go of the right stick
 	p.swap_back = false
 	p.seat = Press.hit("flap_up")                     # (pressing the stick in: that thumb is pushing it all the time)
+	if game.kit.tricky() and game.seats.at == "pilot":
+		p.seat = false
+		p.trick = _tap_or_hold("flap_up", get_process_delta_time())
 
 
 ## Looking around: the right stick, the mouse, or I J K L.

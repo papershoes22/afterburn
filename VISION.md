@@ -74,7 +74,9 @@ Then the owner asked for more of it, "make this a full game":
 
 The owner asked for one or two helicopters and the Osprey, one of them a Cobra with a turret under its nose "that we can swap to or have a gunner man".
 
-- **COBRA, HERON and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
+- **HORNBILL**, the crane, came later: until then nobody in the game could lift anything, or fetch a man off the land. It has no rockets: what it carries is its weapon.
+- **POTOO** is OSPREY and the AC-130 in one, and hard to see: it hangs in the air as a helicopter and fires down from there. Its price: every shot gives it away for a moment, and near it anybody sees it.
+- **COBRA, HERON, HORNBILL and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
 - Their guns have gunners of their own. Alone they shoot well enough; the player at the same gun hits more. That is rule 3 for a single aircraft.
 - They hover by themselves unless somebody wants it otherwise. Nobody has to learn hovering before the fun starts.
 - How a helicopter feels is measured against Battlefield: the same two sticks, a tail with weight, no rails in the air. With a gamepad that is how it

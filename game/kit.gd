@@ -128,6 +128,16 @@ func rig(_which: String) -> Array:
 	return []
 
 
+## How much of a gunshot it gives away (veil.gd). 1 = as always.
+func bang() -> float:
+	return 1.0
+
+
+## So far down (radians) the camera behind it looks, more than usual: something hangs below.
+func dips() -> float:
+	return 0.0
+
+
 ## Its marks in the world (hud.gd: _see says where something is on the picture), and its own small panel. c is what to draw on, w and h its size.
 func draw(_c: Control, _w: float, _h: float) -> void:
 	pass
@@ -269,6 +279,11 @@ func afloat() -> bool:
 
 ## May it come down here without wheels, the way it is flying now?
 func soft(_at: Vector3) -> bool:
+	return false
+
+
+## It hangs on us, or has just been let go of: nobody crashes into that.
+func on_us(_f: Foe) -> bool:
 	return false
 
 

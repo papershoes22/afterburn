@@ -46,6 +46,7 @@ const PLANS := {
 	"drill": {"name": "TRY THE GUNS", "text": "Sit down at any gun on this island and shoot at a practice raid. Nothing here gets hurt, it costs nothing, and it takes no day."},
 	"shuttle": {"name": "SEND THE SHUTTLE", "text": "The small shuttle, up on the big rocket. It pushes their satellite out of the sky. If they have none, ours lasts two days longer. Land it in one piece, and its next flight costs only fuel. The day is still yours."},
 	"bring": {"name": "BRING THEM CRATES", "text": "No ship gets through to this island. Fly there in STORK and let eight crates go over its runway, or land with them. They come out of another island's store. At first light, once a day: the day is still yours."},
+	"move": {"name": "CARRY A GUN HERE", "text": "Fly HORNBILL from another island of ours, take one of the guns there on the hook, and set it down here, wherever you want it. It costs no crates. If it falls, it is gone."},
 	"wait": {"name": "WAIT A DAY", "text": "Nobody flies. Runways get repaired, factories work, supplies travel. The enemy doesn't wait."},
 }
 
@@ -487,6 +488,11 @@ func _after(order: Dictionary, res: Dictionary) -> Array:
 		d["ran"] = int(d.day)
 		d["ran_from"] = -1
 		Supply.brought(self, i, int(res.get("crates", 0)), says)
+		return says
+	if plan == "move":
+		d["ran"] = int(d.day)
+		d["ran_from"] = -1
+		Supply.carried(self, i, res, says)
 		return says
 	if plan in ["hunt", "escort"]:                    # ... for a supply run, too. (When it cost the whole day, nobody was better off for flying one.)
 		_run_over(i, plan == "hunt", res, says)

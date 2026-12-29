@@ -68,7 +68,7 @@ func tick(dt: float) -> void:
 	var to: float = g.plane.stealth
 	var most := 0.0
 	why = ""
-	for q: Array in [["DOORS", DOORS * p.doors], ["GUNFIRE", GUN if loud > 0.0 else 0.0], ["BURNER", BURNER if p.boost else 0.0], ["WHEELS", WHEELS * p.gear], ["AIR BRAKE", BRAKE if p.brake else 0.0]]:
+	for q: Array in [["DOORS", DOORS * p.doors], ["GUNFIRE", GUN * g.kit.bang() if loud > 0.0 else 0.0], ["BURNER", BURNER if p.boost else 0.0], ["WHEELS", WHEELS * p.gear], ["AIR BRAKE", BRAKE if p.brake else 0.0]]:
 		to += q[1]
 		if q[1] > most:
 			most = q[1]

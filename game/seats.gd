@@ -25,6 +25,8 @@ const DOMES := {
 	"chin": {"name": "GUNNER", "side": 1.92, "low": -0.87, "high": 0.37, "ahead": true, "mid": 0.0, "wide": 44.0, "close": 9.5},
 	"left": {"name": "LEFT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": PI * 0.5},
 	"right": {"name": "RIGHT DOOR", "side": 1.18, "low": -1.10, "high": 0.42, "ahead": false, "mid": -PI * 0.5},
+	# ---- HORNBILL: behind the pilot, looking back, and down at what hangs there
+	"aft": {"name": "LOAD MASTER", "side": 1.55, "low": -1.40, "high": 0.10, "ahead": false, "mid": PI},
 	# ---- KITE: back to back with the pilot, behind glass on top of the body. Whoever comes from below he can't reach
 	"rear": {"name": "REAR GUNNER", "side": 1.45, "low": -0.16, "high": 1.30, "ahead": false},
 	# ---- PUFFIN: five of them. None can shoot far down: below is the hull of a boat, and that is where one gets at it
@@ -509,6 +511,8 @@ func _shoot(i: int, where: Vector3, mate := false) -> void:
 		if left[i] <= 0:
 			wait[i] = k.reload
 		g.fired += 1
+		if g.veil.hides():
+			g.veil.noise([0.6, 1.2, 2.4][i])
 	var p := g.player
 	var from := p.position + p.att * Vector3(-4.0, -1.0, [-6.0, 3.0, 5.0][i])
 	# the round keeps the plane's own speed and falls on its way: aim ahead of that

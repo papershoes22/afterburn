@@ -102,7 +102,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept"] + Supply.CARRIES + ["bring"]
+	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept"] + Supply.CARRIES + ["bring", "move"]
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
 	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
 		q["posts"] = []
@@ -310,7 +310,8 @@ func _play(g: Game, dt: float) -> void:
 	elif g.view != want_view and g.state == "fly" and g.view_t >= 1.0 and not (want_view == "sight" and (g.landing or home or not "sight" in g.views())):
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
-		rotors.play(g, dt * fast)
+		if own == null or not own.play(g, dt * fast):
+			rotors.play(g, dt * fast)
 	elif g.state == "fly" and own and own.play(g, dt * fast):
 		pass
 	elif g.state == "fly" and not wing.play(g, dt * fast) and not rotors.tilting(g, dt * fast):

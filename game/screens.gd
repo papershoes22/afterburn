@@ -186,6 +186,8 @@ func show_orders(at: Variant = 0) -> void:
 			list.append("escort")
 		if Supply.may_run(w) and not Supply.by_air(w, i).is_empty() and w.hit() != i:
 			list.append("bring")
+		if Supply.may_run(w) and Supply.claw_from(w, i) >= 0:
+			list.append("move")
 		if not list.has("guns") and w.d.isles[i].posts.any(func(p: Array) -> bool: return p[0] in ["flak", "coast"]):
 			list.append("drill")
 		list.append("build")
@@ -909,6 +911,7 @@ func _sheet() -> Array:
 	var tricks := [["seat", "SWALLOW: the flip. Hold: look back longer"], ["seat", "MAGPIE: jam, and stop. Hold: turn a missile round"], ["seat", "GOSHAWK: drones, attack. Again: back. Hold: draw fire"],
 		["fire", "SUNBIRD: hold: the laser. Watch its heat"], ["seat", "SUNBIRD: it guards you. Hold: all at once"], ["rocket", "CUCKOO: whatever is in the egg"], ["seat", "ROC: drop out, hook on. Hold: her guns"],
 		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN: its five guns, one by one, landed too"], ["seat", "PUFFIN, landed. Hold: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
+		["seat", "HORNBILL: the claw, down and up. Hold: look at it"], ["fire", "HORNBILL: let go of what hangs there"], ["seat", "POTOO: at its guns it hangs there by itself"],
 		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
 		["roll", "X-37B, in orbit: time runs faster, and back"]]
 	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 9), tricks.slice(9)][sheet]

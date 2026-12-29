@@ -70,7 +70,7 @@ func begin(which: int) -> void:
 			player.position = from
 		if plane.has("gunship"):                      # it is slow: it starts nearer, and higher
 			from = middle + (from - middle).limit_length(1900.0)
-			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + 900.0
+			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + float(plane.get("perch", 900.0))
 			player.position = from
 		if player.rotor and not data.has("back"):     # slow, and at home close to the ground: it starts nearer, and low
 			if not data.has("from") and not data.has("from_sea"):
@@ -81,7 +81,7 @@ func begin(which: int) -> void:
 		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized() * (1.0 if not data.has("high") else -1.0))      # (an invasion comes from the sea)
 		if plane.has("gunship") and not data.has("back"):         # already on its circle
 			var out := ((from - middle) * Vector3(1, 0, 1)).normalized()
-			player.position = middle + out * 1150.0 + Vector3.UP * (from.y - middle.y)
+			player.position = middle + out * (1150.0 if not plane.has("perch") else 850.0) + Vector3.UP * (from.y - middle.y)
 			player.face(out.rotated(Vector3.UP, PI * 0.5))
 		Snd.bladed = player.rotor != null
 		hands.fresh_in_the_air()
@@ -505,7 +505,7 @@ func _touch(dt: float) -> void:
 					if state != "fly":
 						return
 	for f in foes:
-		if not f.alive() or f.t.has("flat") or (f == ship.foe and ship.jet.over_pad(p)):
+		if not f.alive() or f.t.has("flat") or (f == ship.foe and ship.jet.over_pad(p)) or kit.on_us(f):
 			continue
 		var d := f.position.distance_to(p)
 		if not f.big():
@@ -1877,11 +1877,12 @@ func rig(which: String) -> Array:
 	var far_k: float = float(plane.get("look", plane.nose)) / 9.6
 	var turn := Basis(Vector3.UP, -head.x * 1.15) * Basis(Vector3.RIGHT, clampf(head.y, -0.9, 0.9))      # look around the jet
 	var over := over_k                                # with the bomb sight on, look over the plane at the ground
+	var low := Basis(Vector3.RIGHT, -kit.dips())
 	if choice.shown():
 		return choice.rig()
 	if Snd.aims() and state == "fly" and not player.wheels:                     # AIM: the camera looks at the circle, the jet turns in front of it
 		var e := aim.eye.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k)) * turn * Basis(Vector3.RIGHT, -0.13 * over)
-		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
+		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e * low, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
 	var behind := a_lag if hop_k <= 0.0 else a_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))
 	var at := p + behind * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
 	turn = turn * Basis(Vector3.RIGHT, -0.20 * over)
@@ -1889,7 +1890,7 @@ func rig(which: String) -> Array:
 		var to := (mark.position - p).normalized()
 		var from := p - to * 46.0 + Vector3.UP * 14.0
 		return [from, Basis.looking_at(mark.position - from, Vector3.UP if absf(to.y) < 0.95 else Vector3.BACK), 62.0]
-	return [at, (b_lag if hop_k <= 0.0 else b_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))) * turn, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
+	return [at, (b_lag if hop_k <= 0.0 else b_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))) * turn * low, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
 
 
 func head_turn() -> Basis:
