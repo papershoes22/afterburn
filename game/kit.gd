@@ -308,6 +308,16 @@ func mends() -> float:
 	return 0.0
 
 
+## He is under water now (kit_dipper.gd): the camera stays down there with him, no wind and no ground warning, and nothing splashes up there.
+func deep() -> bool:
+	return false
+
+
+## Is there water at this place that it can dive into?
+func swims(_at: Vector3) -> bool:
+	return false
+
+
 ## Its own gunners leave this one alone (crew.gd).
 func spares(_f: Foe) -> bool:
 	return false

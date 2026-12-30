@@ -568,8 +568,8 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(low), Pix.PAPER if low > 12.0 else Pix.GOLD, 1, 2)
 		Pix.text(c, Vector2(x + 69, y - 14), ("CLIMB %.0f M/S" if v > 0.0 else "SINK %.0f M/S") % absf(v) if absf(v) > 0.4 else "", Pix.PAPER, 1, 2)
 	else:
-		Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
-		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(g.player.position.y), Pix.PAPER, 1, 2)
+		Pix.text(c, Vector2(x, y + 9), "ALT" if not g.kit.deep() else "DEPTH", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % absi(int(g.player.position.y)), Pix.PAPER, 1, 2)
 	if g.plane.has("crew") and g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
@@ -1348,7 +1348,7 @@ func _marks(c: Control) -> void:
 				if f.hp < f.full:
 					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20, 2), Pix.INK)
 					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20.0 * f.hp / f.full, 2), Pix.RED)
-				if d < 1050.0 and g.view != "top" and g.arm != "bomb":
+				if d < 1050.0 and g.view != "top" and g.arm != "bomb" and not g.kit.deep():
 					var l := _see(g.player.position + g.lead_to(f))
 					if l.z > 0.0:
 						_ring(c, Vector2(l.x, l.y), 4.0, Pix.GOLD)

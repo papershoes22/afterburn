@@ -114,6 +114,9 @@ Two more, picked by the owner from five ideas ("do starling", "do dipper"), and 
 | | Only this one can | What it can't |
 |---|---|---|
 | **STARLING**, flock leader | sixty drones that fly as one: a cloud, a stream, a wall against missiles | keep them: every peck may cost one. Break walls or tanks |
+| **DIPPER**, plane that swims | dive into the sea and fly on under water, unseen; torpedoes from below; out again with a leap | hide from whoever listens, if it is fast and near. Carry bombs |
+
+Under water is a place of its own now, with a real sea floor (the map always had one). So far only DIPPER gets there.
 
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.

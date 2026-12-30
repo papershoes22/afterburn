@@ -110,6 +110,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_starling.gd` = the flock: sixty birds as rows in a few arrays (`how`: with him, after somebody, coming), no nodes and no `Foe`s, drawn as two MultiMeshes (wings up, wings down: `starlet_up`, `starlet_down`).
     With him a bird is worked out from him, so that none falls behind however fast he is; `_place` = the shape of the cloud, `_in_the_wall`, `_after`. `BITE`, `COST`, `DODGES`, `JOINS` = how strong it is:
     `look_starling.tscn` (four fighters at once take 27 s and 40 birds; GOSHAWK's drones a minute). Thinking costs 0.1 ms.
+  - `kit_dipper.gd` = under water: `under` is its own way of flying (`_swim`), `touch` lets it in, `_comes_out` lets it leap; `eels` = torpedoes that steer, `_listen` = who hears it (speed, distance, depth), `charges` =
+    depth charges, `keels` = the red part of ships' hulls (their models end at the water), `motes.gdshader` = what drifts by. `Kit.deep()` = he is down there: camera, warnings, wind and shadow ask it; `Kit.swims(at)` =
+    water deep enough. `bot_dipper.gd` flies it (FLEET in about a minute, MERLIN four).
+  - `World.under(eye)` = the picture under water: `deep.gdshader` instead of the land's shader (its own full-screen square, never both), and the water's light and haze in the same global numbers every other shader reads
+    (air.gdshaderinc), so that everything else needs to know nothing. The sea floor is the map's own height below zero, 70 m at the deepest. `look_deep.tscn` = eight views, `--cost`. `Snd.muffle` = how it sounds.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
   - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `_over` = the computer that lifts it over
@@ -357,6 +362,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   as soon as the pilot was a second late. The test pilot never was: whoever checks what a hand does has to be slow and unsteady, too (`look_crane.tscn`).
 - Gunners of ours shoot at what their own pilot is about to pick up, unless somebody tells them (`Kit.spares`): 17 of 20 trucks were gone before the claw was there.
 - A name in braces in `how` (`planes.gd`) is a button; `Picker._with_keys` knows all of `Main.KEYS`. Before, `{fire}` stood there as it is.
+- Two rules that both write the same number: the stronger one has to be asked last. "Stay just below the surface" beat "too shallow, get out", and DIPPER swam on over land, 27 m up in the air.
+- A name of one's own must not be one of the engine's (`_set`, `_get`, `_notification`): the file doesn't load, and only whoever flies that plane finds out. `build/`-side checks don't help: load every script once.
 - Never smooth what is already limited: PETREL's missile turned by so many degrees a frame, and then only a fourteenth of that went into its flight. It flew past everything that did not lie right ahead, and the check with a
   ship straight before it said ok. Whoever checks a missile has to let it turn, too.
 - A guided bomb comes down somewhere else than one that only falls: ask `Bomb.way_free` whether a hill stands in its way.

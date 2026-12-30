@@ -874,7 +874,7 @@ func inside() -> bool:
 
 
 func _shadow() -> void:
-	shade.visible = player.visible and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
+	shade.visible = player.visible and not kit.deep() and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
 	if not shade.visible:
 		return
 	var s := world.sun()

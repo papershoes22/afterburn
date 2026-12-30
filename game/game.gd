@@ -320,7 +320,7 @@ func _fly(dt: float) -> void:
 		player.fly(dt)
 	kit.tick(dt)
 	wounds.tick(dt)
-	if data.has("gusts") and not player.wheels:
+	if data.has("gusts") and not player.wheels and not kit.deep():
 		_gusts(dt)
 	xplane.tick(dt)
 	veil.tick(dt)
@@ -400,6 +400,9 @@ func _top_stick(s: Vector2) -> Vector2:
 func _look_ahead() -> void:
 	impact = 99.0
 	var p := player.position
+	if kit.deep():
+		pull_up = false
+		return
 	var sink := player.vel
 	if p.y - 700.0 > 900.0 and sink.y > -200.0:
 		pull_up = false
@@ -407,7 +410,7 @@ func _look_ahead() -> void:
 	for i in range(1, 15):
 		var t := i * 0.3
 		var q := p + sink * t
-		if q.y < World.solid_y(q.x, q.z) + 4.0 or town.inside(q) != null:
+		if q.y < World.solid_y(q.x, q.z) + 4.0 and not kit.swims(q) or town.inside(q) != null:
 			impact = t
 			break
 	if player.rotor:                                  # (it only has to stop sinking, or to turn away)
@@ -486,7 +489,7 @@ func _touch(dt: float) -> void:
 		for i in all.size():
 			for k in 2:                               # and where it was half a moment ago: a thin ridge at Mach 1
 				var q := all[i] - back * k
-				if i > 2 and (q.y < World.roof_y(q.x, q.z) or _in_a_building(q) or town.inside(q) != null) and wounds.clips(1 if i == 3 else -1, q):      # only a wing tip
+				if i > 2 and (q.y < World.roof_y(q.x, q.z) and not kit.swims(q) or _in_a_building(q) or town.inside(q) != null) and wounds.clips(1 if i == 3 else -1, q):      # only a wing tip
 					if state != "fly":
 						return
 					break
@@ -683,7 +686,7 @@ func _meet_ground(at: Vector3, y: float) -> void:
 	var up := Vector3(World.solid_y(at.x - 8, at.z) - World.solid_y(at.x + 8, at.z), 16.0, World.solid_y(at.x, at.z - 8) - World.solid_y(at.x, at.z + 8)).normalized()
 	var into := -player.vel.dot(up)
 	var wet := y <= 0.05
-	if plane.has("boat") and World.wet(at.x, at.z):   # (a flying boat's tail and floats may touch it: hull.gd)
+	if plane.has("boat") and World.wet(at.x, at.z) or wet and kit.swims(at):      # (a flying boat's tail and floats may touch it: hull.gd. And who dives in anyway doesn't scrape along on it)
 		return
 	var tilt := absf(atan2(player.att.x.y, player.att.y.y))
 	if into > (13.0 if not wet else 10.0) or tilt > 0.8 or at.y < y - 10.0 or y > World.floor_y(at.x, at.z) + 3.0:
@@ -1936,7 +1939,7 @@ func _camera(dt: float) -> void:
 		"lost": which = "crash" if in_pieces else ("chute" if is_instance_valid(seat) else "won")
 		"won": which = "won"
 		"demo": which = "hangar" if showing else "title"
-		"fly": which = ("chase" if view in ["top", "sight"] and player.wheels else view) if not seats.gunning() else "seat"
+		"fly": which = ("chase" if view in ["top", "sight"] and (player.wheels or kit.deep()) else view) if not seats.gunning() else "seat"
 	var r := rig(which)
 	view_t = minf(view_t + dt / 0.85, 1.0)
 	var k := view_t
@@ -1964,7 +1967,10 @@ func _camera(dt: float) -> void:
 		if spy.since < 0.1:
 			cam.fov = r[2]
 	var at: Vector3 = r[0]
-	at.y = maxf(at.y, World.floor_y(at.x, at.z) + 4.0)
+	if kit.deep():                                    # under water with him, between the ground and the surface
+		at.y = minf(maxf(at.y, World.land(at.x, at.z) + 3.4), -1.5)
+	else:
+		at.y = maxf(at.y, World.floor_y(at.x, at.z) + 4.0)
 	if not seats.gunning() and state == "fly" and view == "chase":        # not through a house
 		var wall := town.inside(at)
 		if wall != null and wall.kind != "c_trees":
@@ -1975,5 +1981,6 @@ func _camera(dt: float) -> void:
 	cam.transform = Transform3D(b.orthonormalized(), at + Fx.anywhere() * jolt * 0.5)
 	cam.fov = lerpf(cam.fov, r[2], 1.0 - exp(-6.0 * dt))
 	world.view(cam.fov, tall_px, cam.position)
+	world.under(cam.position)
 	_see_from_inside(inside())
 	mist = lerpf(mist, 1.0 if world.in_cloud(at + b * Vector3(0, 0, -6)) else 0.0, 1.0 - exp(-9.0 * dt))

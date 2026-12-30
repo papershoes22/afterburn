@@ -20,6 +20,8 @@ var bands: Array[AudioStreamPlayer] = []
 var band := 0
 var tune := ""
 var ducking := 0.0
+var wet: AudioEffectLowPassFilter  # under water everything sounds dull (muffle)
+var dull := false
 var later: Array = []
 
 
@@ -32,6 +34,10 @@ func _ready() -> void:
 	var lim := AudioEffectHardLimiter.new()           # nothing ever crackles, however much blows up at once
 	lim.ceiling_db = -1.0
 	AudioServer.add_bus_effect(0, lim)
+	wet = AudioEffectLowPassFilter.new()
+	wet.cutoff_hz = 900.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Sound"), wet)
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Sound"), 0, false)
 	for i in 22:
 		pool.append(_player("Sound"))
 	talker = _player("Voice")
@@ -132,7 +138,15 @@ static func loop(what: String, db: float, pitch: float) -> void:
 		pl.stop()
 
 
+## He is under water: only the low half of every sound gets there.
+static func muffle(on: bool) -> void:
+	if me and me.dull != on:
+		me.dull = on
+		AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Sound"), 0, on)
+
+
 static func hush() -> void:
+	muffle(false)
 	if me:
 		for k: String in me.loops:
 			var p: AudioStreamPlayer = me.loops[k]

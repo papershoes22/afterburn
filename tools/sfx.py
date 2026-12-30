@@ -440,4 +440,24 @@ save('swoop', x, .8)
 n_ = int(.14 * R)
 x = band(noise(.14), 900, 4200) * env(n_, .0004, .010) * 1.4 + sweep(.14, 900, 260) * env(n_, .0005, .020) * .7 + low(noise(.14), 500) * env(n_, .001, .03) * .8
 save('peck', x, .75)
+
+# ---- DIPPER under water: the sea's own hum with bubbles in it, the screw, and the ping of somebody who listens
+s = 5.2
+q = t(s)
+x = low(noise(s), 130, 3) * 2.2 * (1 + .3 * np.sin(2 * np.pi * .3846 * q)) + band(noise(s), 160, 420) * .28
+for _ in range(70):
+    a = int(rng.uniform(0, s - .2) * R)
+    d = rng.uniform(.03, .11)
+    f = rng.uniform(240, 780)
+    y = sweep(d, f, f * rng.uniform(1.3, 2.2)) * np.hanning(int(d * R)) * rng.uniform(.10, .45)
+    x[a:a + len(y)] += y
+save('deep', ring(x, .4), .7)
+s = 2.0
+q = t(s)
+x = (low(noise(s), 520) * 1.3 + band(noise(s), 200, 700) * .5) * (.45 + .55 * np.maximum(np.sin(2 * np.pi * 11 * q), 0) ** 1.5) + np.sin(2 * np.pi * 88 * q) * .16 + np.sin(2 * np.pi * 176 * q) * .08
+save('screw', ring(x, 2 / 11), .7)
+n_ = int(1.5 * R)
+q = t(1.5)
+x = (np.sin(2 * np.pi * 760 * q) + .3 * np.sin(2 * np.pi * 1520 * q)) * env(n_, .004, .30)
+save('ping', echo(x, .5, .45, .9), .6)
 print()

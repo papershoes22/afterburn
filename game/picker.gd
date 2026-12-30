@@ -102,7 +102,7 @@ func _state(p: Dictionary) -> Array:
 	if best == p.id:
 		return ["BEST", Pix.GREEN, "BEST FOR THIS MISSION" if s.pick != Sorties.ISLE else "COMMAND SUGGESTS THIS ONE"]
 	if best != "" and Planes.bombs(p) < 6 and not (p.has("gunship") or p.has("rotors") or p.has("commands") or p.has("sea")) and s.pick != Sorties.FREE:
-		return ["FEW", Pix.GOLD, "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))]]
+		return ["FEW", Pix.GOLD, "%d BOMBS. LAND AT %s FOR MORE" % [Planes.bombs(p), Sorties.home_name(about.get("home", "field"))] if Planes.bombs(p) > 0 else "NO BOMBS: OTHERS DO THIS BETTER"]
 	if best == "" and s.pick >= 0 and s.pick != Sorties.FREE and p.gun.has("none") and not (p.has("crew") or p.has("commands") or p.has("rocket") or p.has("trident") or p.has("shuttle") or p.has("sea") or p.has("laser")):
 		return ["FEW", Pix.GOLD, "NO GUN, AND THIS ONE IS A DOGFIGHT"]
 	return []

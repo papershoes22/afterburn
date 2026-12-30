@@ -3,7 +3,7 @@ AFTERBURN
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
 plane that goes to space, a rocket whose boosters come home, and the last
-battleship. Forty aircraft, three of them helicopters, thirty-four
+battleship. Forty-two aircraft, three of them helicopters, thirty-four
 missions, four towns you can take apart, and one long war for eight islands
 that change hands.
 
@@ -618,6 +618,15 @@ OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
             where they attack next.
+DIPPER      Fly into the sea, slower than 450 mph, or tap L3 (N): it dives in
+            by itself and flies on under water, down to 70 m. It keeps off
+            the ground by itself. R1 or R2 (SPACE, the trigger): a torpedo,
+            which looks for the ship ahead of you. One is enough for most,
+            a cruiser takes four. Below 8 m nobody sees you, but destroyers
+            and gunboats listen: the faster and the nearer you are, the
+            better they hear you, and then depth charges come down. Slow
+            down, or get away. Tap again, or pull up hard at the surface:
+            it leaps out and flies.
 PUFFIN      Tap: its five guns, one after another, and back to the pilot, in
             the air, on the water and on the ground. They shoot by
             themselves, too, but not far down: stay low over the water.
@@ -756,6 +765,7 @@ PETREL      A ship that flies, a few meters above the water and below every
             for planes, two gun turrets.
 STORK       The transport: 100 paratroopers and eight crates, stops on any
             short runway. No gun.
+DIPPER      Dives into the sea, flies on under water, sinks ships from below.
 PUFFIN      Flying boat: lands on calm water and is at home there. Two
             torpedoes or eight depth charges, five gunners.
 MAGPIE      The radar thief: blinds launchers, sends missiles back.
