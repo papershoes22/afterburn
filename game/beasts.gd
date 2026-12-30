@@ -271,12 +271,13 @@ func falls(b: Beast) -> void:
 	Snd.at("roar", b.position, g.cam, 3.0)
 
 
-## The sonar's wave has just passed everything between these two distances.
-func called(at: Vector3, from: float, to: float) -> int:
+## The sonar's wave has just come from here to there. reached: whom it has got to already.
+func called(at: Vector3, from: float, to: float, reached: Dictionary) -> int:
 	var n := 0
 	for b in swims:
 		var d := b.position.distance_to(at)
-		if d >= from and d < to and b.dying < 0.0:
+		if d < to and b.dying < 0.0 and not reached.has(b.get_instance_id()):      # (not "between here and there": whoever swims towards it slipped through between two pictures)
+			reached[b.get_instance_id()] = true
 			b.known = 9.0
 			n += 1
 			if b.type == "serpent" and d < 170.0 and b.act == "roam" and b._may():

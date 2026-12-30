@@ -21,6 +21,7 @@ var needle_t := 0.0
 var hot := 0.0
 var hot_out := false
 var back := 0                     # how many answered the last call
+var wave_got := {}                # ... and whom the wave has got to already
 var heard_at: Array[Dictionary] = []      # what else answered, for a while: {at, says, t}
 var flash_t := 0.0
 var steps_t := 0.0
@@ -88,6 +89,7 @@ func _ping() -> void:
 	ping_t = PING_AGAIN
 	ping_at = g.player.position
 	ping_r = 0.5
+	wave_got.clear()
 	back = 0
 	g.used["kit_emperor_ping"] = true
 	Snd.play("sonar", 1.0)
@@ -100,9 +102,10 @@ func _wave(dt: float) -> void:
 		return
 	var was := ping_r
 	ping_r += PING_FAST * dt
-	back += g.beasts.called(ping_at, was, ping_r)
+	back += g.beasts.called(ping_at, was, ping_r, wave_got)
 	for f in g.foes:                                  # ships and submarines answer as well
-		if f.kind == "sea" and f.alive() and f.position.distance_to(ping_at) >= was and f.position.distance_to(ping_at) < ping_r:
+		if f.kind == "sea" and f.alive() and f.position.distance_to(ping_at) < ping_r and not wave_got.has(f.get_instance_id()):
+			wave_got[f.get_instance_id()] = true
 			heard_at.append({"at": f.position, "says": f.t.title, "t": 6.0})
 			back += 1
 			Snd.play("ping", -9.0, 1.3)

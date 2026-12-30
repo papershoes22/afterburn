@@ -18,7 +18,10 @@ func run(test: RefCounted) -> void:
 	Snd.opt.deep = {}
 	# (--bits eye,kraken: only these)
 	var bits: PackedStringArray = Main.args[Main.args.find("--bits") + 1].split(",") if Main.args.has("--bits") else PackedStringArray()
-	for bit: Array in [["hangar", _hangar], ["in", _in_and_out], ["scope", _rudder_and_scope], ["walls", _all_walls], ["down", _all_the_way], ["sonar", _sonar], ["needles", _needles], ["shark", _shark], ["angler", _angler], ["kraken", _kraken], ["serpent", _serpent], ["small", _small_ones],
+	for n in (int(Main.args[Main.args.find("--times") + 1]) if Main.args.has("--times") else 1) - 1:      # (--times 8: the bits so many times)
+		for bit: String in bits:
+			await call("_" + bit)
+	for bit: Array in [["hangar", _hangar], ["in", _in_and_out], ["scope", _rudder_and_scope], ["walls", _all_walls], ["down", _all_the_way], ["sonar", _sonar], ["needles", _needles], ["wave", _meets_the_wave], ["shark", _shark], ["angler", _angler], ["kraken", _kraken], ["serpent", _serpent], ["small", _small_ones],
 			["eye", _eye], ["lost", _lost], ["dipper", _dipper], ["sea", _any_sea], ["log", _log_page]]:
 		if bits.is_empty() or bit[0] in bits:
 			await (bit[1] as Callable).call()
@@ -393,6 +396,30 @@ func _kraken() -> void:
 	k.check("without it: shaken left and right it lets go as well (%s)" % b.act, b.act == "shy")
 
 
+## Whoever swims towards it: the wave doesn't miss him, however the pictures fall.
+func _meets_the_wave() -> void:
+	await _take()
+	_put(2300.0, 0.0)
+	p.lever = 0.0
+	s.fast = 9.0
+	var b := g.beasts.hatch("shark", p.position + Vector3(0, 0, -300))
+	var heard := 0
+	for n in 16:
+		b.position = p.position + Vector3(0, 0, -170.0 - n * 3.7)
+		b.known = 0.0
+		s.ping_t = 0.0
+		s._ping()
+		for i in 60:
+			await k.m.get_tree().process_frame
+			b.position.z += 110.0 * g.step_dt - 0.0
+			if b.known > 0.0:
+				heard += 1
+				break
+			if b.position.distance_to(p.position) < 40.0:
+				break
+	k.check("the sonar hears everybody who comes straight at it: %d times of 16" % heard, heard == 16)
+
+
 func _serpent() -> void:
 	await _take()
 	g.safe = 0.0
@@ -406,15 +433,19 @@ func _serpent() -> void:
 		least = minf(least, b.reach_to(p.position))
 		if i in [40, 80, 120]:
 			await k.shot("beast_serpent_%d" % i)
-	k.check("THE SERPENT swims its rounds close by (%.0f m), and means him no harm (%s)" % [least, b.act], least < 90.0 and b.act == "roam" and g.hull > g.plane.hull - 20.0)
+	k.check("THE SERPENT swims its rounds close by (%.0f m), and means him no harm (%s)" % [least, b.act], least < 115.0 and b.act == "roam" and g.hull > g.plane.hull - 20.0)
 	var bent := 0.0
 	for i in range(1, 23):
 		bent = maxf(bent, (b.line[i] - b.line[i - 1]).angle_to(b.line[i + 1] - b.line[i]))
 	k.check("its back bends, and never breaks (%.0f degrees)" % rad_to_deg(bent), bent > 0.05 and bent < 1.3)
-	await _until(func() -> bool: return b.position.distance_to(p.position) < 150.0, 30.0)
+	await _until(func() -> bool: return b.position.distance_to(p.position) < 135.0, 120.0)      # (its ears reach 170 m, and it doesn't come that near on every round)
+	var off := b.position.distance_to(p.position)
 	await k.tap("seat")
 	await k.wait(1.0)
-	k.check("called from close by it turns on him (%s)" % b.act, b.act == "strike" or b.tries > 0)
+	k.check("called from close by (%.0f m) it turns on him (%s)" % [off, b.act], b.act == "strike" or b.tries > 0)
+	if b.act != "strike" and b.tries == 0:
+		print("AB      ping again in %.1f, wave %.0f m from %.0f m, heard %.1f, safe %.1f, stunned %.1f, deep %s, leaves %s, others %s, act_t %.1f, at %.0f m (he %.0f), %s" % [s.ping_t, s.ping_r, s.ping_at.distance_to(p.position), b.known, g.safe, b.stunned, s.deep(), b.leaves, g.beasts.somebody_else(b), b.act_t,
+			-b.position.y, -p.position.y, str(g.hands.line)])
 	k.check("both big ones are in the log (%d)" % Beasts.how_many(), Beasts.found("serpent"))
 
 

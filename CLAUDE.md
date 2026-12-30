@@ -390,6 +390,8 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Whatever hangs on a number that a change of state sets at once jumps with it: the camera's distance on the engine's thrust, its height on "is he under water". One frame of 28 m looks like a cut. `look_leap.tscn --jumps` finds them.
 - Spray is lit like smoke: in the shade it is brown, and a big white splash was a rock before the camera. Water of one's own takes `Diver.SEA`.
 - A goal at the bottom of a dark place needs a mark from everywhere, not only from close by: whoever came down 1.6 km beside LIMPET never found her (the test pilot swam to and fro for five minutes).
+- "Is it between where the wave was and where it is now?" misses whoever comes towards it: from one picture to the next he slips through. The sonar didn't hear every fourth animal that swam at him. Ask "is it inside, and not reached yet?"
+- `play.sh` shows equal lines once: a check that is repeated twenty times and is good stands there once.
 - `free` is the engine's own word on every object: no function may be called that.
 - A single quad has a front and a back like any other face: the kraken's golden iris was turned inwards and nobody saw it.
 - A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.

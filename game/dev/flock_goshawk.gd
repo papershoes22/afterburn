@@ -11,16 +11,15 @@ var g: Game
 func run(test: RefCounted) -> void:
 	k = test
 	Snd.opt.heli = 1
-	await _hangar()
-	await _on_the_wings()
-	for way in 4:
-		await _orders(way)
-	await _missiles()
-	await _draws()
-	await _hurt()
-	await _views()
-	await _home_again()
-	await _another()
+	# (--bits missiles,views: only these; --times 8: so many times)
+	var bits: PackedStringArray = Main.args[Main.args.find("--bits") + 1].split(",") if Main.args.has("--bits") else PackedStringArray()
+	var orders := func() -> void:
+		for way in 4:
+			await _orders(way)
+	for n in (int(Main.args[Main.args.find("--times") + 1]) if Main.args.has("--times") else 1):
+		for bit: Array in [["hangar", _hangar], ["wings", _on_the_wings], ["orders", orders], ["missiles", _missiles], ["draws", _draws], ["hurt", _hurt], ["views", _views], ["home", _home_again], ["another", _another]]:
+			if bits.is_empty() or bit[0] in bits:
+				await (bit[1] as Callable).call()
 	Snd.opt.steer = 1
 	k.alone = false
 
@@ -132,8 +131,13 @@ func _missiles() -> void:
 	await k.wait(0.3)
 	k.check("they are off, and it says how to call them back", kit.after_him and kit._would()[0] == "%s: BACK TO ME" % Main.key("seat"))
 	var fired := {}                                   # (counted one by one: they load new ones meanwhile)
+	var story := []
 	for i in 300:
 		await k.wait(0.1)
+		if i % 10 == 0:
+			story.append(_what_they_do(kit, who))
+		if i % 70 == 69 and is_instance_valid(who) and kit.team[0] != null:      # (from close by they use their guns, and this one doesn't go down from them: away with him, 900 m ahead)
+			who.position = kit.team[0].position + kit.team[0].ahead() * 900.0
 		_up_here(who)
 		for r: Missile in g.rockets:
 			if r.by == "chick":
@@ -145,6 +149,9 @@ func _missiles() -> void:
 		if fired.size() >= 2 or not is_instance_valid(who):
 			break
 	k.check("they fire small missiles (%d so far)" % fired.size(), fired.size() >= 2)
+	if fired.size() < 2:
+		for line: String in story:
+			print("AB      ", line)
 	if is_instance_valid(who):
 		g.drop(who)
 	await k.wait(0.6)
@@ -180,6 +187,19 @@ func _missiles() -> void:
 
 
 ## Nobody flies it here for half a minute, and nobody has to: neither of them comes down.
+func _what_they_do(kit: Kit, who: Variant) -> String:
+	var out := "after him %s" % kit.after_him
+	for w: Wingman in kit.team:
+		if w == null:
+			out += " | lost"
+			continue
+		out += " | %s %s, %d m/s, darts %d, ready in %.1f" % [w.job, w.mode if w.mode_t > 0.0 else "", int(w.speed), w.darts, w.rocket_t]
+		if is_instance_valid(who):
+			var to: Vector3 = (who as Foe).position - w.position
+			out += ", %d m, nose %.2f" % [int(to.length()), w.ahead().dot(to.normalized())]
+	return out + (" | he: %d m/s, %d m up, fled %s" % [int((who as Foe).speed), int((who as Foe).position.y), (who as Foe).fled] if is_instance_valid(who) else " | he is gone")
+
+
 func _up_here(who: Variant) -> void:
 	var p := g.player
 	if p.position.y < 1300.0:
@@ -268,6 +288,7 @@ func _views() -> void:
 		k.check("he is gone: they come back", not kit.after_him and kit.team[0] != null and kit.team[0].job == "place")
 	g.set_view("chase")
 	var far: Foe = g.spawn("viper", g.player.position + g.player.ahead() * 4000.0, g.player.ahead())
+	far.position.y = maxf(far.position.y, 2900.0)     # (four kilometres on there may be a mountain)
 	g.choice.take(far)
 	await k.tap("seat")
 	k.m.pause(true)
@@ -277,7 +298,10 @@ func _views() -> void:
 	k.check("paused, they wait, too", kit.team[0].position.distance_to(at) < 0.01)
 	k.m.pause(false)
 	await k.wait(0.6)
-	k.check("and go on with what they were told", kit.after_him and kit.team[0].job == "strike" and kit.team[0].position.distance_to(at) > 20.0)
+	var goes: bool = kit.after_him and kit.team[0].job == "strike" and kit.team[0].position.distance_to(at) > 20.0
+	k.check("and go on with what they were told", goes)
+	if not goes:
+		print("AB      %s, moved %.0f m, picked %s, %s" % [_what_they_do(kit, far), kit.team[0].position.distance_to(at), g.choice.who, str(g.feed.map(func(e: Array) -> String: return e[0]))])
 	g.drop(far)
 
 
