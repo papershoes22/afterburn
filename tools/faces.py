@@ -9,7 +9,7 @@ sys.path.insert(0, HERE)
 import cockpit as c  # noqa: E402  (mat, shoot, prism)
 
 SKIN = {'haven': ('sk1', (.80, .55, .40)), 'bishop': ('sk2', (.47, .30, .21)), 'sable': ('sk3', (.92, .76, .66)), 'ferry': ('sk4', (.86, .62, .46)), 'hammer': ('sk5', (.70, .47, .34)),
-        'marlow': ('sk6', (.90, .70, .58)), 'chief': ('sk7', (.74, .50, .38))}
+        'marlow': ('sk6', (.90, .70, .58)), 'chief': ('sk7', (.74, .50, .38)), 'limpet': ('sk8', (.62, .42, .30))}
 
 
 def ball(x, y, z, rx, ry, rz, m, cut=None):
@@ -168,8 +168,27 @@ def chief():
     bust(('coat7', (.26, .30, .36)), ('rag', (.72, .20, .14)))
 
 
+def limpet():
+    """The boat at the bottom: a scientist in an orange wool hat, curls everywhere, a lamp behind them, and hardly any battery left."""
+    c.reset()
+    back(('bg8', (.05, .16, .22)))
+    c.ring(4.6, 18.0, 5.2, 6.8, -6.6, -5.4, ('port', (.62, .50, .22)), 24)
+    curls = ('hair8', (.13, .08, .06))
+    for x, y, r in ((-6.6, 12.0, 3.0), (6.6, 12.0, 3.0), (-7.0, 8.0, 2.8), (7.0, 8.0, 2.8), (-6.0, 15.0, 2.8), (6.0, 15.0, 2.8), (-6.2, 4.6, 2.3), (6.2, 4.6, 2.3)):
+        ball(x, y, -1.2, r, r, r, curls)
+    face('limpet', SKIN['limpet'])
+    for s in (-1, 1):
+        c.box(s * 2.6, 14.4, 2.5, .8, 6.8, 7.6, curls, 0)
+    wool = ('wool', (.95, .42, .12))
+    ball(0, 16.8, -.8, 7.9, 6.0, 7.4, wool)
+    c.prism([(-7.8, 15.0), (7.8, 15.0), (8.0, 18.0), (-8.0, 18.0)], -4, 7.4, ('wool2', (.78, .30, .08)), .9)
+    ball(0, 23.6, -.8, 1.9, 1.7, 1.9, ('bob', (.95, .92, .84)))
+    c.box(0, 6.8, 3.4, 1.0, 6.2, 7.3, ('lips8', (.44, .16, .16)), 0)
+    bust(('coat8', (.94, .74, .14)), ('white', (.95, .95, .95)))
+
+
 want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-for f in (haven, bishop, sable, ferry, hammer, marlow, chief):
+for f in (haven, bishop, sable, ferry, hammer, marlow, chief, limpet):
     if want and f.__name__ not in want:
         continue
     f()

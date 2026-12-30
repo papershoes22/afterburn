@@ -461,3 +461,44 @@ q = t(1.5)
 x = (np.sin(2 * np.pi * 760 * q) + .3 * np.sin(2 * np.pi * 1520 * q)) * env(n_, .004, .30)
 save('ping', echo(x, .5, .45, .9), .6)
 print()
+
+# ---- the trench: who sings, who roars, who bites, and what lies at the bottom. (All of it with something above 100 Hz in it: a Steam Deck's speakers know nothing below that.)
+s = 6.5
+q = t(s)
+f = 210 + 90 * np.sin(2 * np.pi * .21 * q + .6) + 55 * np.sin(2 * np.pi * .47 * q) + 130 * np.exp(-((q - 3.4) / .7) ** 2)
+ph = 2 * np.pi * np.cumsum(f) / R
+v = np.clip(np.sin(2 * np.pi * .29 * q) * 1.6 + .5, 0, 1)
+x = (np.sin(ph) + .45 * np.sin(2 * ph + .4) + .22 * np.sin(3 * ph) + .10 * np.sin(5 * ph)) * v
+x += np.sin(2 * np.pi * np.cumsum(620 + 240 * np.sin(2 * np.pi * .8 * q)) / R) * np.exp(-((q - 5.2) / .5) ** 2) * .5
+save('whale', echo(low(x, 1800) * np.minimum(q / .6, 1) * np.clip((s - q) / .8, 0, 1), 1.8, .6, 2.4), .8)
+s = 2.6
+q = t(s)
+f = 150 * np.exp(-q * .55) + 40 + 9 * np.sin(2 * np.pi * 23 * q)
+ph = 2 * np.pi * np.cumsum(f) / R
+x = np.tanh((sg.sawtooth(ph) + .8 * sg.sawtooth(ph * 1.503) + .7 * band(noise(s), 180, 1400) * (1 + np.sin(2 * np.pi * 31 * q))) * 1.4)
+save('roar', echo(low(x, 1500) * env(len(q), .10, .85), 1.6, .55, 2.0), .95)
+n_ = int(.8 * R)
+q = t(.8)
+x = low(noise(.8), 700) * env(n_, .001, .05) * 2.4 + band(noise(.8), 700, 3600) * env(n_, .001, .022) * 1.3 + np.sin(2 * np.pi * 95 * np.exp(-q * 4) * q) * env(n_, .001, .16) * 1.6
+x += np.roll(band(noise(.8), 500, 2600) * env(n_, .001, .03), int(.075 * R)) * .9
+save('chomp', echo(np.tanh(x * 1.5), .5, .35, .7), .95)
+s = 1.0
+q = t(s)
+x = np.sign(np.sin(2 * np.pi * 60 * q)) * band(noise(s), 900, 6500) * (rng.random(len(q)) > .35) * env(len(q), .001, .22) * 1.4 + sg.sawtooth(2 * np.pi * 120 * q) * env(len(q), .001, .18) * .5
+save('zap', echo(np.tanh(x * 1.6), .6, .4, .8), .9)
+n_ = int(.16 * R)
+x = band(noise(.16), 700, 3400) * env(n_, .0005, .014) * 1.2 + sweep(.16, 1500, 420) * env(n_, .0005, .018) * .8 + low(noise(.16), 380) * env(n_, .001, .035) * .9
+save('needle', low(x, 4200), .7)
+s = 1.1
+q = t(s)
+beat = lambda a, g: np.where(q >= a, np.sin(2 * np.pi * (66 * np.exp(-np.maximum(q - a, 0) * 7) + 48) * np.maximum(q - a, 0)) * np.exp(-np.maximum(q - a, 0) / .09), 0) * g
+x = beat(.0, 1.6) + beat(.26, 1.1)
+x = np.tanh(x * 2.2) + .30 * low(noise(s), 420) * (np.exp(-q / .05) + np.where(q > .26, np.exp(-np.maximum(q - .26, 0) / .05), 0))
+save('heart', echo(x, .4, .3, .6), .9)
+s = 5.5
+q = t(s)
+f = 58 + 26 * np.sin(2 * np.pi * .13 * q) + 5 * np.sin(2 * np.pi * 7 * q)
+ph = 2 * np.pi * np.cumsum(f) / R
+x = np.tanh((sg.sawtooth(ph) + .9 * sg.sawtooth(ph * 2.01) + .7 * sg.sawtooth(ph * 3.02) + 1.6 * low(noise(s), 260)) * 1.3)
+x = low(x, 900) + band(noise(s), 120, 480) * .5 * (1 + np.sin(2 * np.pi * 1.7 * q))
+save('deepone', echo(x * np.minimum(q / .9, 1) * np.clip((s - q) / 1.8, 0, 1), 2.2, .6, 2.6), .95)

@@ -100,6 +100,7 @@ var rates := Vector3.ZERO         # pitch, yaw, roll in radians a second
 var ias := 0.0                    # the speed the wing feels, m/s: less than the real one where the air is thin
 var flap := 0.0                   # how far the flaps are out: 0..1
 var swing := 0.0                  # the wings: 0 spread .. 1 swept back
+var spread := 0.0                 # what folds out under water (kit_diver.gd): 0 folded .. 1
 var nozzle := 0.0                 # the nozzles: 0 back .. 1 down (and a little forward)
 var hover := 0.0                  # how much the jet stands on its engine instead of its wing
 var para := false                 # the brake parachute
@@ -1008,6 +1009,7 @@ func _show_surfaces(dt: float) -> void:
 			"brake": to = m.way * (0.95 if brake else 0.0)
 			"brake_side": to = m.side * (0.95 if brake else 0.0)
 			"sweep": to = -m.side * swing * 0.84
+			"fold": to = m.side * (1.0 - spread) * 1.25   # (EMPEROR's screws and feet: drawn spread, folded in the air)
 			"door": to = -m.side * 1.42 * doors
 			"noz": to = nozzle * NOZZLE + vane.x + vane.y * m.side
 			"pod": to = nozzle * NOZZLE
@@ -1032,7 +1034,7 @@ func _show_surfaces(dt: float) -> void:
 			"prop":                                   # they never stand quite still in the air
 				m.now = fmod(float(m.now) + dt * (3.0 + (34.0 * rpm + 14.0 * thrust if not m.get("dead", false) else 0.0)) * float(m.way), TAU)
 				to = m.now
-		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp", "bill"] else lerpf(m.now, to, quick)
+		m.now = to if m.kind in ["sweep", "noz", "flap", "prop", "door", "pod", "turret", "barrel", "dome", "ramp", "bill", "fold"] else lerpf(m.now, to, quick)
 		var t := Transform3D(Basis(m.axis as Vector3, m.now), Vector3.ZERO)
 		t.origin = (m.at as Vector3) - t.basis * (m.at as Vector3)
 		if m.on > 0:                                  # it sits on another part that has moved

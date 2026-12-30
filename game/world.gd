@@ -145,6 +145,8 @@ var sea_quad: MeshInstance3D      # ... and what is drawn instead while the eye 
 var sea_mat: ShaderMaterial
 var deep := false
 var dark_down := 0.0              # how dark it is down there: 0 .. 1
+var in_trench := false            # ... and whether the picture has the trench in it (deep.gdshader: TRENCH)
+static var _deeps := {}           # that shader's two versions
 
 
 func _ready() -> void:
@@ -206,6 +208,8 @@ static func _load() -> void:
 	tops_tex = ImageTexture.create_from_image(ti)
 	sites = JSON.parse_string(FileAccess.get_file_as_string("res://data/sites.json"))
 	home = Vector2(sites.field[0], sites.field[1])
+	var deep_at := near(Vector3(Trench.AT.x, 0, Trench.AT.y), Vector3(home.x, 0, home.y))      # (the copy of it that lies nearest to Haven)
+	sites["trench"] = [deep_at.x, deep_at.z, 0.0]
 	for q: Dictionary in sites.grounds:               # (an island of the war is asked for by its name, like every other place)
 		if not sites.has(q.name):
 			sites[q.name] = [q.x, q.z, q.height]
@@ -308,7 +312,7 @@ func ready_to_dive() -> void:
 	if sea_quad:
 		return
 	sea_mat = ShaderMaterial.new()
-	sea_mat.shader = preload("res://deep.gdshader")
+	sea_mat.shader = _deep_shader(false)
 	sea_mat.set_shader_parameter("world_map", world_tex)
 	sea_mat.set_shader_parameter("noise_map", noise_tex)
 	var q := QuadMesh.new()
@@ -320,6 +324,16 @@ func ready_to_dive() -> void:
 	sea_quad.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	sea_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea_quad)
+	var other := sea_mat.duplicate() as ShaderMaterial      # (and the one with the trench in it)
+	other.shader = _deep_shader(true)
+	var speck := MeshInstance3D.new()
+	speck.mesh = q.duplicate()
+	(speck.mesh as QuadMesh).center_offset = Vector3(-0.994, 0.998, 0)
+	speck.material_override = other
+	speck.custom_aabb = sea_quad.custom_aabb
+	speck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(speck)
+	get_tree().create_timer(0.4).timeout.connect(speck.queue_free)
 	get_tree().create_timer(0.4).timeout.connect(func() -> void:
 		if is_instance_valid(sea_quad):
 			(sea_quad.mesh as QuadMesh).size = Vector2(2, 2)
@@ -327,11 +341,22 @@ func ready_to_dive() -> void:
 			sea_quad.visible = deep)
 
 
+## Under water, with the trench or without it.
+static func _deep_shader(trench: bool) -> Shader:
+	if _deeps.is_empty():
+		_deeps[false] = preload("res://deep.gdshader")
+		var o := Shader.new()
+		o.code = (_deeps[false] as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define TRENCH")
+		_deeps[true] = o
+	return _deeps[trench]
+
+
 ## The eye is so many metres under water (0 or less: it is not). Everything takes its light and its haze from the same few numbers (air.gdshaderinc), so everything is under water then.
 func under(at: Vector3) -> void:
 	var on := at.y < 0.0 and sea_quad != null
 	if on != deep:
 		deep = on
+		Fx.wet = on
 		sea_quad.visible = on
 		land_quad.visible = not on
 		if not on:
@@ -347,32 +372,51 @@ func under(at: Vector3) -> void:
 	var day_k := lerpf(1.0, 0.66, float(d.night))
 	var sunny := clampf((float(d.sun_col.r) + float(d.sun_col.g) + float(d.sun_col.b)) / 3.0, 0.15, 1.2)
 	var down := smoothstep(0.0, 62.0, -at.y)
-	c = c.lerp(c * Color(0.16, 0.30, 0.46), down) * day_k * lerpf(0.6, 1.0, minf(sunny, 1.0))
+	var left := exp(minf(at.y + 62.0, 0.0) / 270.0)   # what is left of the daylight below the sea's ordinary floor: nothing from a thousand metres on
+	c = c.lerp(c * Color(0.16, 0.30, 0.46), down) * day_k * lerpf(0.6, 1.0, minf(sunny, 1.0)) * left + _dark(-at.y) * (1.0 - left)
 	_glob("sky_hor", _v(c))
 	_glob("sky_mid", _v(c * 1.15))
 	_glob("sky_top", _v(c * 1.4))
-	_glob("amb_col", _v(c * 0.9 + Color(0.10, 0.12, 0.14) * day_k))
+	_glob("amb_col", _v(c * 0.9 + Color(0.10, 0.12, 0.14) * day_k * left + (_dark(-at.y) * 1.1 + Color(0.150, 0.180, 0.215)) * (1.0 - left)))
 	_glob("sun_col", _v(d.sun_col * Color(0.62, 0.95, 1.0)) * exp(at.y * 0.022) * 0.95)
-	_glob("fog_len", lerpf(190.0, 118.0, down))
+	_glob("fog_len", lerpf(lerpf(190.0, 118.0, down), 300.0, 1.0 - left))      # (down there the water is clear, and nobody sees it)
 	_glob("night", 0.0)                               # (no windows, no lamps' glow down here)
 	sea_mat.set_shader_parameter("above", _v((d.hor as Color).lerp(d.mid, 0.35)) * lerpf(1.0, 0.8, float(d.night)))
 	sea_mat.set_shader_parameter("glare", _v(d.sun_col))
 	dark_down = clampf(1.15 - day_k * (1.0 - 0.6 * float(d.night)) * exp(at.y * 0.020) * 1.5, 0.0, 1.0)
 	sea_mat.set_shader_parameter("lit", day_k * minf(sunny, 1.0))
+	sea_mat.set_shader_parameter("black", 1.0 - left)
+	var trench := Trench.over(at)
+	if trench != in_trench:
+		in_trench = trench
+		sea_mat.shader = _deep_shader(trench)
+	if trench:
+		sea_mat.set_shader_parameter("trench_at", Trench.here(at))
 	sea_mat.set_shader_parameter("land_is", land_now)
 	sea_mat.set_shader_parameter("swell", DAYS[day].swell)
 
 
-## His headlights, for the ground and the water before him (the darker it is the more one sees of them).
-func lamps(at: Vector3, way: Vector3) -> void:
-	if sea_mat:
-		sea_mat.set_shader_parameter("lamp_at", at)
-		sea_mat.set_shader_parameter("lamp_dir", way)
-		sea_mat.set_shader_parameter("lamp", dark_down)
+## The water's colour where no daylight comes: never quite black, or nobody would see what shape the walls have. Blue, then violet, and rust at the bottom.
+func _dark(d: float) -> Color:
+	var c := Color(0.028, 0.105, 0.165).lerp(Color(0.090, 0.058, 0.175), smoothstep(3400.0, 5200.0, d))
+	return c.lerp(Color(0.165, 0.066, 0.074), smoothstep(8200.0, 10300.0, d))
+
+
+## His headlights, for everything before him (the darker it is the more one sees of them). weak: how fast they get weaker on their way.
+func lamps(at: Vector3, way: Vector3, strong := 1.0, weak := 0.017) -> void:
+	_glob("lamp_p", Vector4(at.x, at.y, at.z, dark_down * strong if deep else 0.0))
+	_glob("lamp_w", Vector4(way.x, way.y, way.z, weak))
+
+
+## The sonar's wave has come so far from here (0 = there is none).
+func ping(at: Vector3, far: float) -> void:
+	_glob("ping_w", Vector4(at.x, at.y, at.z, far))
 
 
 ## The light of this time of day again.
 func _relight() -> void:
+	_glob("lamp_p", Vector4.ZERO)
+	_glob("ping_w", Vector4.ZERO)
 	var d: Dictionary = DAYS[day] if mixed.is_empty() else mixed
 	_glob("sun_col", _v(d.sun_col))
 	_glob("amb_col", _v(d.amb))

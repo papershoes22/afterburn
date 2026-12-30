@@ -233,7 +233,7 @@ func tick(dt: float) -> void:
 	fx.draw_trails(flyers)
 	crew.tick(dt)
 	pods.tick(dt)
-	fx.draw_tracers(shots + pods.glow() if pods.has() else shots, seats.shells + beach.post.shells + ship.sea.rounds, seats.bounces)
+	fx.draw_tracers(shots + pods.glow() if pods.has() else (shots if not kit is Diver else shots + (kit as Diver).needles), seats.shells + beach.post.shells + ship.sea.rounds, seats.bounces)
 	for e: Array in feed:
 		e[2] += dt
 	while not feed.is_empty() and feed[0][2] > 3.0:
@@ -723,7 +723,7 @@ func _smash(at: Vector3, wet: bool, into := "ground") -> void:
 	state_t = 0.0
 	in_pieces = true
 	wreck = at
-	if at.y < 60.0 or at.y < World.floor_y(at.x, at.z) + 20.0:
+	if at.y > -100.0 and at.y < 60.0 or at.y > 0.0 and at.y < World.floor_y(at.x, at.z) + 20.0:
 		wreck.y = World.floor_y(at.x, at.z)
 	wreck_way = Vector3(player.vel.x, 0, player.vel.z)
 	wreck_way = wreck_way.normalized() if wreck_way.length() > 10.0 else Vector3.FORWARD
@@ -743,8 +743,11 @@ func _smash(at: Vector3, wet: bool, into := "ground") -> void:
 	Snd.play("boom3", 2.0, 0.9)
 	if wet:
 		Snd.play("splash", 2.0, 0.7)
-	fx.crash(wreck, player.vel, wet)
-	_scatter(at, player.vel, 13)
+	if at.y < -100.0:                                 # crushed (kit_diver.gd)
+		(kit as Diver).shoved(Vector3.ZERO, 0.0)
+	else:
+		fx.crash(wreck, player.vel, wet)
+		_scatter(at, player.vel, 13)
 	if jets > 0:
 		say(kit.loss(false) if kit.loss(false) != "" else (["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn")))
 
@@ -1182,6 +1185,9 @@ func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 			say_feed("%s  +%d" % [f.t.title, worth] + ("  x%d" % combo if combo > 1 else ""), Pix.GOLD)
 	else:
 		say_feed("%s DOWN" % f.t.title, Pix.BLUE)
+	if f.kind == "beast":                             # (it lives: no fireball)
+		beasts.falls(f as Beast)
+		return
 	fx.boom(f.position, float(f.t.boom) * (0.6 if f.kind in ["air", "path"] else 1.0), f.vel * 0.5)
 	bang(f.position, 1.0)
 	if randf() < 0.45 and quiet_t <= 0.0 and f.kind in ["air", "path"] and f.type != "vulture":
@@ -1289,7 +1295,10 @@ func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
 	if hull <= 0.0 and beach.post.on():
 		beach.post.gone()
 	elif hull <= 0.0:
-		_go_down()
+		if kit.deep():                                # nobody gets out down there
+			_smash(player.position, true, "the sea")
+		else:
+			_go_down()
 	elif hull < plane.hull * 0.35 and not used.has("low") and data.get("wing", false):
 		used["low"] = true
 		say("low")
@@ -1967,8 +1976,8 @@ func _camera(dt: float) -> void:
 		if spy.since < 0.1:
 			cam.fov = r[2]
 	var at: Vector3 = r[0]
-	if kit.deep():                                    # under water with him, between the ground and the surface
-		at.y = minf(maxf(at.y, World.land(at.x, at.z) + 3.4), -1.5)
+	if kit is Diver:                                  # (under water with him, if that is where he is, and through the surface with him)
+		at = (kit as Diver).eye_at(at)
 	else:
 		at.y = maxf(at.y, World.floor_y(at.x, at.z) + 4.0)
 	if not seats.gunning() and state == "fly" and view == "chase":        # not through a house

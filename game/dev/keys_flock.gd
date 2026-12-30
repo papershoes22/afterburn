@@ -118,7 +118,7 @@ func _board() -> void:
 	s.show_hangar(0)
 	await wait(1.0)
 	var here := s.fleet.map(func(p: Dictionary) -> String: return p.id)
-	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 39 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
+	check("%d planes to choose from, each on one shelf" % here.size(), here.size() == 40 and s.picker.rows.reduce(func(n: int, r: Array) -> int: return n + (r[1] as Array).size(), 0) == here.size())
 	var img := Album.sheet.get_image() if Album.sheet else null
 	var empty := []
 	for id: String in here:
@@ -275,7 +275,7 @@ func _details() -> void:
 	var s := m.screens
 	s.show_hangar(war_of("harbor"))
 	await wait(0.6)
-	for id: String in ["vulture8", "goshawk", "raven", "ac130", "cobra", "condor", "stork", "pelican", "hornbill", "potoo", "starling", "dipper"]:
+	for id: String in ["vulture8", "goshawk", "raven", "ac130", "cobra", "condor", "stork", "pelican", "hornbill", "potoo", "starling", "dipper", "emperor"]:
 		for i in s.fleet.size():
 			if s.fleet[i].id == id:
 				s.sel = i
@@ -283,7 +283,7 @@ func _details() -> void:
 		s.picker.how = false
 		await wait(0.7)
 		await shot("details_%s" % id)
-		if id in ["hornbill", "potoo", "starling", "dipper"]:
+		if id in ["hornbill", "potoo", "starling", "dipper", "emperor"]:
 			s.picker.how = true
 			await wait(0.3)
 			await shot("how_%s" % id)

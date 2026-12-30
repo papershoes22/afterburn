@@ -110,9 +110,21 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_starling.gd` = the flock: sixty birds as rows in a few arrays (`how`: with him, after somebody, coming), no nodes and no `Foe`s, drawn as two MultiMeshes (wings up, wings down: `starlet_up`, `starlet_down`).
     With him a bird is worked out from him, so that none falls behind however fast he is; `_place` = the shape of the cloud, `_in_the_wall`, `_after`. `BITE`, `COST`, `DODGES`, `JOINS` = how strong it is:
     `look_starling.tscn` (four fighters at once take 27 s and 40 birds; GOSHAWK's drones a minute). Thinking costs 0.1 ms.
-  - `kit_dipper.gd` = under water: `under` is its own way of flying (`_swim`), `touch` lets it in, `_comes_out` lets it leap; `eels` = torpedoes that steer, `_listen` = who hears it (speed, distance, depth), `charges` =
+  - `kit_diver.gd` (`Diver`) = what DIPPER and EMPEROR share, `kit_dipper.gd` and `kit_emperor.gd` only their own numbers and tricks: `under` is its own way of flying (`_swim`), `touch` lets it in, `_comes_out` lets it leap; `eels` = torpedoes that steer, `_listen` = who hears it (speed, distance, depth), `charges` =
     depth charges, `keels` = the red part of ships' hulls (their models end at the water), `motes.gdshader` = what drifts by. `Kit.deep()` = he is down there: camera, warnings, wind and shadow ask it; `Kit.swims(at)` =
     water deep enough. `bot_dipper.gd` flies it (FLEET in about a minute, MERLIN four).
+  - In and out of the water nothing may jump: `eye_at` pushes the camera to his side of the surface within half a second (it used to be one picture: 28 m), the engine's push builds up and dies away (the camera's distance hangs
+    on it), `_goes_in` / `_comes_out` keep speed, lean and path, and `_bend` is the way back over the top, moved by the kit itself. `returns` = this leap comes back by itself. `turn_v` = stick (`turns`) and rudder (`tail`); on a pad the
+    right stick is the rudder down there (`Main._head`). After a change: `look_leap.tscn` (no picture; `--jumps` names every frame in which something jumps, `--plane emperor`), then `--part flock --only dipper [--bits leap,scope]`.
+  - `periscope.gd` (`Kit.tube`, null = none) = the binoculars under water: spy.gd and hud.gd ask it. `ask` brings the plane to periscope depth first (`rise`, `pace`), `seen` = whom it can see (a hill in between hides them), `_next_one` turns
+    the glass, `under_cross` = whom a torpedo would go for. What he has picked is locked after a leap wherever it is (`Diver.lock_round`, `KNOWS_S`).
+  - THE TRENCH: `trench.gd` = its walls as sums (`gap`: how much free water, sideways mostly), the same ones as in `trench.gdshaderinc`: change both, then `look_trench.tscn` compares 4,096 places and says whether nothing but
+    deep sea lies over it. `Trench.room(at)` = the same for any place in any sea, `away` = which way out of the rock, `way_on` = for whoever steers by himself, `shelf` = a ledge to lay something on. `World.land` knows nothing
+    of it (70 m, flat). `deep.gdshader` with `TRENCH` draws it (`World._deep_shader`); `lamp_p`, `ping_w` and the four fires (`Fx.light(..., hue)`, `sea_light`) are global, so rock, animals and planes are lit alike.
+  - `beasts.gd` (`game.beasts`) = who lives where, brought at `COMES` and taken away at `GOES`; shoals, kelp and visitors in any other sea; `LOG` and what has been found (`Snd.opt.deep`, saved with the options). `beast.gd` =
+    one of the big ones: a line of 24 places from nose to tail, the nose swims and the rest follows (`_trail`), `beast.gdshader` bends the model along it. Dangerous ones are `Foe`s of the kind "beast" (`shut` = he can't tell where
+    it is), `LIVES` = the depths nobody gets it out of. `the_eye.gd` = the bottom. `log_page.gd` = the log's picture. Models: `tools/abyss.py`, alone with `-- abyss`, in `data/abyss.bin.gz`. Pictures: `look_beasts.tscn`.
+    Checks: `--part flock --only emperor [--bits eye,kraken]`. The missions' steps are `{"k": ...}` too (`Diver.step`, EMPEROR's `_story`); `bot_emperor.gd` flies them.
   - `World.under(eye)` = the picture under water: `deep.gdshader` instead of the land's shader (its own full-screen square, never both), and the water's light and haze in the same global numbers every other shader reads
     (air.gdshaderinc), so that everything else needs to know nothing. The sea floor is the map's own height below zero, 70 m at the deepest. `look_deep.tscn` = eight views, `--cost`. `Snd.muffle` = how it sounds.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
@@ -374,6 +386,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - A number on the screen says what it is: speeds are MPH and go through `Pix.mph` (m/s) or `Pix.limit` (the km/h in `planes.gd`), heights are M. Inside the game everything stays in metres and seconds.
 - A camera that is nowhere (`Vector3.INF`) for one moment poisons whatever is only ever moved a little towards a new value: the haze stayed "not a number" for the rest of the flight, a black world with
   one white patch. Whoever gives a camera its place has to have one from the first moment.
+- A map read as rows and columns is [z, x], not [x, z]: the trench first lay half under an island, and a plane left alone there "swam" up and out, as it should over shallow water. `look_trench.tscn` asks the map now.
+- Whatever hangs on a number that a change of state sets at once jumps with it: the camera's distance on the engine's thrust, its height on "is he under water". One frame of 28 m looks like a cut. `look_leap.tscn --jumps` finds them.
+- Spray is lit like smoke: in the shade it is brown, and a big white splash was a rock before the camera. Water of one's own takes `Diver.SEA`.
+- A goal at the bottom of a dark place needs a mark from everywhere, not only from close by: whoever came down 1.6 km beside LIMPET never found her (the test pilot swam to and fro for five minutes).
+- "Is it between where the wave was and where it is now?" misses whoever comes towards it: from one picture to the next he slips through. The sonar didn't hear every fourth animal that swam at him. Ask "is it inside, and not reached yet?"
+- `play.sh` shows equal lines once: a check that is repeated twenty times and is good stands there once.
+- `free` is the engine's own word on every object: no function may be called that.
+- A single quad has a front and a back like any other face: the kraken's golden iris was turned inwards and nobody saw it.
 - A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.
 
 ## Making a release
@@ -421,4 +441,9 @@ and 0.52 (0.52, 0.58, 0.57), HEAVY at 3440 x 1440 3.6 and 3.0 (2.6, 2.5, 2.8). H
 and its camera looks down at the claw, so there is more land in the picture. Not measured on a Deck.
 STARLING's sixty birds and DIPPER under water, same chip, flat out, 40 s of a mission, MERLIN beside them: MEDIUM 0.55 and 0.56 ms a frame (0.52, 0.58), HEAVY 0.72 and 0.57 (0.72, 0.78), all at 1280 x 800. The water
 alone (`look_deep.tscn -- --cost`) needs 0.03 to 0.07 ms on NORMAL where the land from 400 m up needs 0.15, 0.03 to 0.15 instead of 0.38 on MEDIUM. Not measured on a Deck.
+The trench, same chip, flat out, at 1280 x 800: eleven views 0.10 to 0.17 ms on NORMAL, 0.18 to 0.37 on MEDIUM, 0.07 to 0.44 on HEAVY (`look_trench.tscn -- --cost`). The whole mission CHALLENGER DEEP, animals and all, 150 s: 0.19,
+0.46 and 0.61 ms a frame on average (MERLIN over the islands beside it: 0.22, 0.56, 0.76). Everything with a shader of its own is drawn once as a speck when somebody who dives takes off (`Beasts.warm`): before that single
+moments took 20 ms, now 6. Not measured on a Deck.
+Through the periscope (`look_deep.tscn -- --cost --scope`: all round, its three steps, two places), same chip: NORMAL 0.15 to 0.23 ms on average, 0.31 at worst (the same place from 400 m up: 0.15), MEDIUM 0.38 to 0.56 and 0.75 (0.38),
+HEAVY 0.94 to 1.13 and 1.60 (0.55), all at 1280 x 800 or less. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

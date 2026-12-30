@@ -11,6 +11,7 @@ var log_t := 0.0
 var wait := 0.0
 var away_t := 0.0
 var side := 1.0
+var deep: RefCounted
 
 
 func _init(bot: RefCounted) -> void:
@@ -32,6 +33,10 @@ func _ship(g: Game) -> Foe:
 func play(g: Game, dt: float) -> bool:
 	var k := g.kit
 	var me := g.player
+	if g.data.get("id", "") == "dive":                # (the trench has a pilot of its own)
+		if deep == null:
+			deep = preload("res://dev/bot_emperor.gd").new(b)
+		return deep.play(g, dt)
 	if not k.has_method("hears_at"):
 		return false
 	wait -= dt

@@ -10,7 +10,7 @@ const DARK := Color(0.04, 0.05, 0.09)
 const BLUE := Color(0.36, 0.68, 1.0)
 const RED := Color(0.93, 0.25, 0.20)
 const WAYS: Array[String] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-const TOWNS := {"city": "PORT VESPER", "safran": "SAFRAN", "koldvik": "KOLDVIK", "mokara": "MOKARA"}
+const TOWNS := {"city": "PORT VESPER", "safran": "SAFRAN", "koldvik": "KOLDVIK", "mokara": "MOKARA", "trench": "MARIANA TRENCH"}
 
 var g: Game
 var t := 0.0

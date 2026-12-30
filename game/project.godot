@@ -67,4 +67,7 @@ fire_9={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 fire_10={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 fire_11={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 lavish={"type": "float", "value": 0.0}
+lamp_p={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
+lamp_w={"type": "vec4", "value": Vector4(0, 0, -1, 0.017)}
+ping_w={"type": "vec4", "value": Vector4(0, 0, 0, 0)}
 thermal={"type": "float", "value": 0.0}

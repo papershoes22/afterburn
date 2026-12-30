@@ -67,6 +67,8 @@ static func _dice() -> ImageTexture:
 	return dice
 
 
+static var wet := false            # the eye is under water (World.under): lights bring their colour along (sea_light in air.gdshaderinc)
+
 func _ready() -> void:
 	var arr := []                                     # one triangle round the circle: two would leave a seam across big clouds
 	arr.resize(Mesh.ARRAY_MAX)
@@ -173,10 +175,11 @@ func debris(at: Vector3, n: int, fast: float, size: float, col: Color, wide := V
 
 
 ## Something that lights up what is around it. reach: how far, in metres. steady: a fire, which flickers instead of dying down.
-func light(at: Vector3, reach: float, secs: float, steady := false) -> void:
+## hue: only under water, where the light of living things has other colours (0 fire, 1 green, 2 blue, 3 a lamp).
+func light(at: Vector3, reach: float, secs: float, steady := false, hue := 0) -> void:
 	if lights.size() > (120 if Look.heavy() else 60):
 		lights.pop_front()
-	lights.append([at, reach, secs, secs, steady])
+	lights.append([at, reach, secs, secs, steady, hue])
 
 
 ## The four that matter most from here go to the shaders.
@@ -189,7 +192,7 @@ func show_lights(dt: float, eye: Vector3) -> void:
 			continue
 		var k: float = float(l[2]) / float(l[3])
 		var reach: float = float(l[1]) * (minf(k * 4.0, 1.0) * randf_range(0.82, 1.0) if l[4] else sqrt(k))
-		best.append([reach / (300.0 + eye.distance_to(l[0])), l[0], reach])
+		best.append([reach / (300.0 + eye.distance_to(l[0])), l[0], reach if not wet else floorf(reach) + 0.01 + 0.25 * float(l[5])])
 	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for i in int(Look.of(Look.LIGHTS)):
 		var v := Vector4.ZERO

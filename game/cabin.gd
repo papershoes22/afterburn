@@ -39,6 +39,7 @@ func _ready() -> void:
 		plans = JSON.parse_string(FileAccess.get_file_as_string("res://data/cabins.json"))
 		plans.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/rotors_cabins.json")) as Dictionary)
 		plans.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/flock_cabins.json")) as Dictionary)
+		plans.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/abyss_cabins.json")) as Dictionary)
 	plan = plans[g.plane.get("cabin", g.plane.id)]          # (the big rocket has none: nobody ever sees this one)
 	sv = SubViewport.new()
 	sv.own_world_3d = true
