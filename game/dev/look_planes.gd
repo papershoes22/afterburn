@@ -1,6 +1,6 @@
 extends Node
 ## Pictures of the player's planes with everything moving: clean, ready to land, stick over and back, seen from below.
-## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows; --big 3 = three times the size; --look 1 = the graphics level
+## tools/look.sh planes, or --only swift,gannet; --nose = from close up, at the windows; --belly = at what hangs below; --big 3 = three times the size; --look 1 = the graphics level
 
 
 func _ready() -> void:
@@ -54,6 +54,14 @@ func _ready() -> void:
 			if a.has("--nose"):
 				var at := j.position + j.att * (p.eye as Vector3) * float(p.size)
 				c.position = at + ([Vector3(0.62, 0.42, -0.85), Vector3(-0.95, 0.25, -0.35), Vector3(0.0, 0.55, -1.0), Vector3(0.7, 0.6, 0.6)][k] as Vector3).normalized() * 13.0
+				c.look_at(at)
+			if a.has("--belly"):                       # what hangs below, from close up, the gun level, half down and straight down
+				j.gun_yaw = [0.0, 0.9, 0.0, 0.0][k]
+				j.gun_pitch = [0.0, -0.7, -1.55, 0.0][k]
+				for i in 40:
+					j.show_body(0.05, i * 0.05)
+				var at := j.position + Vector3(0, -1.6, 0) * float(p.size)
+				c.position = at + ([Vector3(-0.95, -0.22, -0.75), Vector3(-1.0, -0.10, -0.55), Vector3(-1.0, -0.15, 0.15), Vector3(0.05, -1.0, 0.45)][k] as Vector3).normalized() * 15.0
 				c.look_at(at)
 			for i in 3:
 				await get_tree().process_frame

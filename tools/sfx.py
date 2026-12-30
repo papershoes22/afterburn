@@ -396,4 +396,68 @@ save('wash', ring(x), .7)
 s = 3.2                                                   # a hull through the water: a low roar, and the bow wave falling back again and again
 x = band(noise(s), 160, 700, 1) * (1 + .35 * np.sin(2 * np.pi * .625 * t(s))) + band(noise(s), 900, 3200, 1) * .45 * (1 + .6 * np.sin(2 * np.pi * 1.25 * t(s) + 1))
 save('hullwash', ring(x), .7)
+
+# ---- POTOO (at the end, so that every other sound keeps its own noise): two fans in rings, and three guns with sleeves on them
+s = 3.4
+q = t(s)
+x = band(noise(s), 170, 620) * 1.0 + band(noise(s), 800, 2300) * .20 * (1 + .25 * np.sin(2 * np.pi * 1.25 * q))
+x = x * (1 + .10 * np.sin(2 * np.pi * 15 * q)) / np.abs(x).max()
+x += np.sin(2 * np.pi * 205 * q + .5 * np.sin(2 * np.pi * .625 * q)) * .035 + np.sin(2 * np.pi * 412.5 * q) * .015
+save('hush', ring(x, .2), .55)
+n_ = int(.12 * R)
+x = band(noise(.12), 260, 1100) * env(n_, .0012, .016) * 1.6 + sweep(.12, 340, 120) * env(n_, .001, .022) * .7 + band(noise(.12), 2100, 3600) * env(n_, .0004, .004) * .22
+save('hush25', x, .5)
+n_ = int(.42 * R)
+x = band(noise(.42), 150, 820) * env(n_, .002, .035) * 1.8 + sweep(.42, 210, 60) * env(n_, .0015, .07) * 1.2 + band(noise(.42), 1500, 2600) * env(n_, .0005, .006) * .25
+save('hush40', echo(x, .10, .22, .2), .7)
+n_ = int(1.2 * R)
+x = moving(noise(1.2), 1500, 80, .4) * env(n_, .003, .13) * 1.5 + sweep(1.2, 130, 34, k=.45) * env(n_, .002, .22) * 1.8
+save('hush105', echo(np.tanh(x * 1.2), .35, .35, .5), .9)
+
+# ---- STARLING's flock: hundreds of small wing beats and a little chatter; a swoop when they go; a peck
+s = 3.6
+n_ = int(s * R)
+x = np.zeros(n_)
+for _ in range(620):
+    a = int(rng.uniform(0, s - .07) * R)
+    m_ = int(rng.uniform(.018, .045) * R)
+    b = band(noise(.05), rng.uniform(320, 900), rng.uniform(1300, 3000))[:m_] * np.hanning(m_)
+    x[a:a + m_] += b * rng.uniform(.3, 1.0)
+for _ in range(34):                                       # chatter
+    a = int(rng.uniform(0, s - .12) * R)
+    d = rng.uniform(.03, .09)
+    y = sweep(d, rng.uniform(1900, 3400), rng.uniform(2300, 4300)) * np.hanning(int(d * R)) * rng.uniform(.10, .30)
+    x[a:a + len(y)] += y
+save('flock', ring(x + band(noise(s), 220, 900) * .12, .3), .6)
+n_ = int(1.1 * R)
+e = np.sin(np.linspace(0, np.pi, n_)) ** 1.4
+x = moving(noise(1.1), 500, 2600, .8, kind='low') * e * 1.2 + high(noise(1.1), 1800) * e ** 3 * .25
+for _ in range(60):
+    a = int(rng.uniform(.05, .95) * R)
+    m_ = int(.03 * R)
+    x[a:a + m_] += band(noise(.03), 600, 2600)[:m_] * np.hanning(m_) * .7
+save('swoop', x, .8)
+n_ = int(.14 * R)
+x = band(noise(.14), 900, 4200) * env(n_, .0004, .010) * 1.4 + sweep(.14, 900, 260) * env(n_, .0005, .020) * .7 + low(noise(.14), 500) * env(n_, .001, .03) * .8
+save('peck', x, .75)
+
+# ---- DIPPER under water: the sea's own hum with bubbles in it, the screw, and the ping of somebody who listens
+s = 5.2
+q = t(s)
+x = low(noise(s), 130, 3) * 2.2 * (1 + .3 * np.sin(2 * np.pi * .3846 * q)) + band(noise(s), 160, 420) * .28
+for _ in range(70):
+    a = int(rng.uniform(0, s - .2) * R)
+    d = rng.uniform(.03, .11)
+    f = rng.uniform(240, 780)
+    y = sweep(d, f, f * rng.uniform(1.3, 2.2)) * np.hanning(int(d * R)) * rng.uniform(.10, .45)
+    x[a:a + len(y)] += y
+save('deep', ring(x, .4), .7)
+s = 2.0
+q = t(s)
+x = (low(noise(s), 520) * 1.3 + band(noise(s), 200, 700) * .5) * (.45 + .55 * np.maximum(np.sin(2 * np.pi * 11 * q), 0) ** 1.5) + np.sin(2 * np.pi * 88 * q) * .16 + np.sin(2 * np.pi * 176 * q) * .08
+save('screw', ring(x, 2 / 11), .7)
+n_ = int(1.5 * R)
+q = t(1.5)
+x = (np.sin(2 * np.pi * 760 * q) + .3 * np.sin(2 * np.pi * 1520 * q)) * env(n_, .004, .30)
+save('ping', echo(x, .5, .45, .9), .6)
 print()

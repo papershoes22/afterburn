@@ -568,8 +568,8 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(low), Pix.PAPER if low > 12.0 else Pix.GOLD, 1, 2)
 		Pix.text(c, Vector2(x + 69, y - 14), ("CLIMB %.0f M/S" if v > 0.0 else "SINK %.0f M/S") % absf(v) if absf(v) > 0.4 else "", Pix.PAPER, 1, 2)
 	else:
-		Pix.text(c, Vector2(x, y + 9), "ALT", Pix.DIM)
-		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % int(g.player.position.y), Pix.PAPER, 1, 2)
+		Pix.text(c, Vector2(x, y + 9), "ALT" if not g.kit.deep() else "DEPTH", Pix.DIM)
+		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % absi(int(g.player.position.y)), Pix.PAPER, 1, 2)
 	if g.plane.has("crew") and g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
@@ -1264,7 +1264,10 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 	# ---- the three guns
 	var back := Color(0.0, 0.0, 0.0, 0.50)
 	c.draw_rect(Rect2(4, h - 51, 108, 36), back)
-	c.draw_rect(Rect2(w - 74, h - 51, 70, 36), back)
+	var below := g.plane.has("below")
+	c.draw_rect(Rect2(w - (74 if not below else 88), h - (51 if not below else 62), 70 if not below else 84, 36 if not below else 47), back)
+	if below:                                         # (how high it hangs is his to say)
+		Pix.text(c, Vector2(w - 8, h - 58), Main.key("flaps"), Color(ink, 0.7), 1, 2)
 	c.draw_rect(Rect2(0, h - 15, w, 13), back)
 	c.draw_rect(Rect2(w * 0.5 - 26, 24, 52, 12), back)
 	var wide := maxf(122.0, Pix.wide(g.goal_text) + 8.0)
@@ -1284,7 +1287,7 @@ func _gunner_picture(c: Control, w: float, h: float) -> void:
 			Pix.text(c, Vector2(106, y), str(int(s.left[i])), tint, 1, 2, not mine)
 	var far := g.cam.position.distance_to(s.spot)
 	Pix.text(c, Vector2(w - 8, h - 47), "RNG %d M" % int(far), ink, 1, 2)
-	Pix.text(c, Vector2(w - 8, h - 36), "ALT %d M" % int(g.player.position.y), ink, 1, 2)
+	Pix.text(c, Vector2(w - 8, h - 36), "ALT %d M" % int(g.player.position.y) if not below else "UP %d M" % int(g.player.position.y - World.floor_y(g.player.position.x, g.player.position.z)), ink, 1, 2)
 	Pix.text(c, Vector2(w - 8, h - 25), "HULL %d%%" % int(ceilf(g.hull / float(g.plane.hull) * 100.0)), ink if g.hull > float(g.plane.hull) * 0.35 else Pix.RED, 1, 2)
 	if int(g.plane.rack) > 0:                         # POTOO has missiles, too (kit_potoo.gd)
 		c.draw_rect(Rect2(4, h - 64, 108, 12), back)
@@ -1345,7 +1348,7 @@ func _marks(c: Control) -> void:
 				if f.hp < f.full:
 					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20, 2), Pix.INK)
 					c.draw_rect(Rect2(q.x - 10, q.y - r - 8, 20.0 * f.hp / f.full, 2), Pix.RED)
-				if d < 1050.0 and g.view != "top" and g.arm != "bomb":
+				if d < 1050.0 and g.view != "top" and g.arm != "bomb" and not g.kit.deep():
 					var l := _see(g.player.position + g.lead_to(f))
 					if l.z > 0.0:
 						_ring(c, Vector2(l.x, l.y), 4.0, Pix.GOLD)

@@ -849,7 +849,7 @@ func _gunner(g: Game, dt: float) -> void:
 	if g.plane.id == "potoo":                         # nobody near: back to the sticks, and on
 		var at: Vector3 = prey.position if prey else (g.town.centre if g.goal_of == "raze" else Vector3(1e6, 0, 0))
 		var off := ((at - g.player.position) * Vector3(1, 0, 1)).length()
-		idle_t = idle_t + dt if off > 1500.0 else 0.0
+		idle_t = idle_t + dt if off > 5000.0 else 0.0
 		if idle_t > 4.0 and s.since > 3.0:
 			idle_t = 0.0
 			p.seat = true
@@ -890,8 +890,8 @@ func _hangs_there(g: Game, dt: float) -> void:
 	behind_t = behind_t + dt if short > 60.0 and angle < 0.08 else maxf(behind_t - dt * 0.5, 0.0)
 	hurt_t = 7.0 if g.hull < hull_was - 1.0 else hurt_t - dt
 	hull_was = g.hull
-	var way := Vector2(1.0 if hurt_t > 0.0 or behind_t > 14.0 else 0.0, 1.0 if behind_t > 1.0 else 0.0)
-	g.pad.steer = Vector2(way.x, -way.y if Snd.opt.invert else way.y)
+	g.pad.steer = Vector2(1.0 if hurt_t > 0.0 or behind_t > 14.0 else 0.0, 0.0)
+	g.pad.lift = 1.0 if behind_t > 1.0 else 0.0
 	if s.gun == 1 and g.rack >= 1.0 and prey.hp > 60.0 and s.spot.distance_to(prey.position) < 30.0 and randf() < dt * 0.3:
 		g.pad.rocket = true
 	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
@@ -906,7 +906,11 @@ func _lay(g: Game, at: Vector3, gun: int) -> void:
 	var to := at - s.eye
 	var now := s.spot - s.eye
 	var fine: float = lerpf(1.0, 0.34, g.aim.zoom) * (0.35 + 0.13 * float(Snd.opt.aim_speed))
-	_mouse(g, atan2(-now.x, -now.z), asin(clampf(now.normalized().y, -1.0, 1.0)), to, fine, 0.05)
+	if g.plane.has("below"):                          # (it looks straight down: across the picture and up in it, no compass)
+		var l := s.look.inverse() * to.normalized()
+		g.pad.aim_mouse = Vector2(clampf(atan2(l.x, -l.z), -0.05, 0.05), clampf(atan2(l.y, -l.z), -0.05, 0.05)) / fine / fast
+	else:
+		_mouse(g, atan2(-now.x, -now.z), asin(clampf(now.normalized().y, -1.0, 1.0)), to, fine, 0.05)
 	g.pad.zoom = now.angle_to(to) < 0.05
 	g.pad.fire = now.angle_to(to) < (0.006 if gun != 0 else 0.009)
 

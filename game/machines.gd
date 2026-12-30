@@ -438,7 +438,7 @@ func _stride(f: Foe, dt: float) -> void:
 	var was := f.pace
 	var far := ((goal - f.position) * Vector3(1, 0, 1)).length()
 	var there := far < 190.0 and g.guard
-	if not there and _go(f, dt, f.cruise, 40.0):
+	if not there and _go(f, dt, f.cruise, 40.0) and not g.town.blocks.is_empty():      # (HORNBILL can set one down where there is no town)
 		f.route.append((g.town.blocks.pick_random() as Town.Block).at * Vector3(1, 0, 1))
 	_legs(f, dt, 0.0 if there or f.halt > 0.0 else 1.0)
 	if int(was / PI) != int(f.pace / PI):

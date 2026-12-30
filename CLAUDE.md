@@ -98,11 +98,23 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_roc.gd` = the airship and WREN, the small fighter in its claws. `Stage.change_over` puts him into another plane in the middle of a flight and back; the kit stays (`g.kit` is ROC's while he flies WREN), the
     cockpit is built anew (`new_seat`, main.gd). While he is out the ship is `big` (a Craft the kit moves) and `stand_in` (a Foe of our side that can be shot at). `fishes` = a crash of the small one is none.
     `bot_roc.gd` flies it. Its model alone: `look_sunbird.tscn -- --plane roc`.
-  - `kit_hornbill.gd` = the crane: a weight on a rope (`_swing`), what it can hold and how heavy that is (`MASS`), how hard it falls (`_smash`), boulders (`rocks`: Foes in nobody's list), pilots on the ground
-    (`men`), our own guns in the order `move` (`Supply.claw_from`, `carried`). What hangs there is `shut` and `led`, and `Kit.on_us` keeps him from crashing into it. The weight goes into the blades' own numbers
-    (`_weigh`). `bot_hornbill.gd` flies it (`play.sh ... --isle airstrip,move,0.3 --posts flak:1 --plane hornbill`).
-  - `kit_potoo.gd` = OSPREY plus the AC-130 plus stealth: at its guns the kit moves it itself (`_hang`), the guns are `seats.gd`'s; `Kit.bang` = how much of a gunshot each gives away (veil.gd).
+  - `kit_hornbill.gd` = the crane: a weight on a rope (`_swing`), what it can hold and how heavy that is (`MASS`), what the claw goes for by itself (`_seek`, `goal`, `guide`), where a load would come down (`lands`, the
+    ring), how hard it falls (`_smash`), boulders (`rocks`: Foes in nobody's list, side 0), pilots on the ground (`men`), our own guns in the order `move` (`Supply.claw_from`, `carried`). What hangs there is `shut` and
+    `led`, and `Kit.on_us` keeps him from crashing into it. The weight goes into the blades' own numbers (`_weigh`). Its computer always helps (`Hands.alone`), and with the claw down and hands off it stands over
+    the thing (`Rotor.spot`). `spares` = what its own gunner leaves alone. `bot_hornbill.gd` flies it (`play.sh ... --isle airstrip,move,0.3 --posts flak:1 --plane hornbill`). After a change:
+    `look_crane.tscn` = somebody who is no machine flies it (eyes a quarter of a second late, unsteady thumbs): `--free --ring` as it is meant, `--probe` = the moment the claw closes, at every speed.
+  - `kit_potoo.gd` = OSPREY plus the AC-130 plus stealth: at its guns the kit moves it itself (`_hang`: right over the place), the guns are `seats.gd`'s, in a turret under the belly (`below` in `planes.gd`,
+    `Seats._look_below`: the sight goes through straight down as well, up in the picture is where the nose points). `Kit.bang` = how much of a gunshot each gives away, `near` = how close anybody sees it (veil.gd).
+    `look_potoo.tscn` = where it hangs and who notices what.
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
+  - `kit_starling.gd` = the flock: sixty birds as rows in a few arrays (`how`: with him, after somebody, coming), no nodes and no `Foe`s, drawn as two MultiMeshes (wings up, wings down: `starlet_up`, `starlet_down`).
+    With him a bird is worked out from him, so that none falls behind however fast he is; `_place` = the shape of the cloud, `_in_the_wall`, `_after`. `BITE`, `COST`, `DODGES`, `JOINS` = how strong it is:
+    `look_starling.tscn` (four fighters at once take 27 s and 40 birds; GOSHAWK's drones a minute). Thinking costs 0.1 ms.
+  - `kit_dipper.gd` = under water: `under` is its own way of flying (`_swim`), `touch` lets it in, `_comes_out` lets it leap; `eels` = torpedoes that steer, `_listen` = who hears it (speed, distance, depth), `charges` =
+    depth charges, `keels` = the red part of ships' hulls (their models end at the water), `motes.gdshader` = what drifts by. `Kit.deep()` = he is down there: camera, warnings, wind and shadow ask it; `Kit.swims(at)` =
+    water deep enough. `bot_dipper.gd` flies it (FLEET in about a minute, MERLIN four).
+  - `World.under(eye)` = the picture under water: `deep.gdshader` instead of the land's shader (its own full-screen square, never both), and the water's light and haze in the same global numbers every other shader reads
+    (air.gdshaderinc), so that everything else needs to know nothing. The sea floor is the map's own height below zero, 70 m at the deepest. `look_deep.tscn` = eight views, `--cost`. `Snd.muffle` = how it sounds.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
   - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `_over` = the computer that lifts it over
@@ -346,6 +358,12 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - Whoever stands in the air can't get out of the way: fighters broke off their attack a moment before him in any direction, and one pass in forty ended inside him (a HERON lost a whole mission to it, a
   hovering AC-130 pilot three planes). `Foe._not_into` turns them away in time; `look_ram.tscn -- --craft cobra --secs 600` counts passes, hits and how near they came. New enemies that attack by flying at him need it, too.
+- What takes hold of something takes over its speed, not the other way round, and it closes where the thing is: HORNBILL's claw closed six metres above a boulder, which jumped up to it, fell with the crane and burst
+  as soon as the pilot was a second late. The test pilot never was: whoever checks what a hand does has to be slow and unsteady, too (`look_crane.tscn`).
+- Gunners of ours shoot at what their own pilot is about to pick up, unless somebody tells them (`Kit.spares`): 17 of 20 trucks were gone before the claw was there.
+- A name in braces in `how` (`planes.gd`) is a button; `Picker._with_keys` knows all of `Main.KEYS`. Before, `{fire}` stood there as it is.
+- Two rules that both write the same number: the stronger one has to be asked last. "Stay just below the surface" beat "too shallow, get out", and DIPPER swam on over land, 27 m up in the air.
+- A name of one's own must not be one of the engine's (`_set`, `_get`, `_notification`): the file doesn't load, and only whoever flies that plane finds out. `build/`-side checks don't help: load every script once.
 - Never smooth what is already limited: PETREL's missile turned by so many degrees a frame, and then only a fourteenth of that went into its flight. It flew past everything that did not lie right ahead, and the check with a
   ship straight before it said ok. Whoever checks a missile has to let it turn, too.
 - A guided bomb comes down somewhere else than one that only falls: ask `Bomb.way_free` whether a hill stands in its way.
@@ -401,4 +419,6 @@ of them: 88 to 90, graphics 9.6 to 9.7 ms (MERLIN 9.4); GOSHAWK over an air base
 HORNBILL and POTOO, same chip, flat out, 28 s of the same mission, with HERON, OSPREY and the AC-130 beside them: NORMAL at 1280 x 800 0.24 and 0.21 ms a frame (0.19, 0.22, 0.19), MEDIUM 0.68
 and 0.52 (0.52, 0.58, 0.57), HEAVY at 3440 x 1440 3.6 and 3.0 (2.6, 2.5, 2.8). HORNBILL's model costs nothing extra: flown the same way as HERON it needs the same (2.5 and 2.5, 0.52 and 0.52). It hangs lower,
 and its camera looks down at the claw, so there is more land in the picture. Not measured on a Deck.
+STARLING's sixty birds and DIPPER under water, same chip, flat out, 40 s of a mission, MERLIN beside them: MEDIUM 0.55 and 0.56 ms a frame (0.52, 0.58), HEAVY 0.72 and 0.57 (0.72, 0.78), all at 1280 x 800. The water
+alone (`look_deep.tscn -- --cost`) needs 0.03 to 0.07 ms on NORMAL where the land from 400 m up needs 0.15, 0.03 to 0.15 instead of 0.38 on MEDIUM. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

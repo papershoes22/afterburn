@@ -74,8 +74,8 @@ Then the owner asked for more of it, "make this a full game":
 
 The owner asked for one or two helicopters and the Osprey, one of them a Cobra with a turret under its nose "that we can swap to or have a gunner man".
 
-- **HORNBILL**, the crane, came later: until then nobody in the game could lift anything, or fetch a man off the land. It has no rockets: what it carries is its weapon.
-- **POTOO** is OSPREY and the AC-130 in one, and hard to see: it hangs in the air as a helicopter and fires down from there. Its price: every shot gives it away for a moment, and near it anybody sees it.
+- **HORNBILL**, the crane, came later: until then nobody in the game could lift anything, or fetch a man off the land. It has no rockets: what it carries is its weapon. Its computer always helps and its claw finds things by itself (the owner: "hard to fly", "hard to use"): the fun is in what to drop on whom, not in the hovering.
+- **POTOO** is OSPREY and the AC-130 in one, and hard to see and to hear: it hangs right over them as a helicopter and fires straight down (the owner's word after flying the first one, which hung beside them with its guns out of its side). Its price: the big gun and the missiles give it away for a moment, and low down anybody sees it.
 - **COBRA, HERON, HORNBILL and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
 - Their guns have gunners of their own. Alone they shoot well enough; the player at the same gun hits more. That is rule 3 for a single aircraft.
 - They hover by themselves unless somebody wants it otherwise. Nobody has to learn hovering before the fun starts.
@@ -108,6 +108,15 @@ Three more, picked by the owner from ideas in one line each ("all 3, let's do it
 | **SUNBIRD**, laser plane | hit at once, without aiming ahead; burn missiles on their way; cut wings off | shoot through a cloud, shoot for long, turn like a fighter, bring a house down |
 | **CUCKOO**, prototype | another weapon at every take-off, common to very rare | choose |
 | **ROC**, airship | carry a fighter: drop out, fight, hook on again in the air, repaired and reloaded; a broadside of seven guns, one of them for walls below | hide, or hurry |
+
+Two more, picked by the owner from five ideas ("do starling", "do dipper"), and free as well:
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **STARLING**, flock leader | sixty drones that fly as one: a cloud, a stream, a wall against missiles | keep them: every peck may cost one. Break walls or tanks |
+| **DIPPER**, plane that swims | dive into the sea and fly on under water, unseen; torpedoes from below; out again with a leap | hide from whoever listens, if it is fast and near. Carry bombs |
+
+Under water is a place of its own now, with a real sea floor (the map always had one). So far only DIPPER gets there.
 
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.

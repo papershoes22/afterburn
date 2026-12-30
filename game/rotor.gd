@@ -55,6 +55,10 @@ var halt := false                 # the computer stops it and holds it there
 var power := 0.0                  # the lever: -1 .. 1, in the middle it carries exactly its own weight
 var fine := 1.0                   # zoomed in: gentler
 var swing := 0.0                  # how fast the tail turns it now (rad/s, to the left)
+# ---- HORNBILL's computer (kit_hornbill.gd): while nobody touches the sticks it goes over this place, as fast as that moves, and to this height (INF = wherever it is)
+var spot := Vector3.INF
+var spot_v := Vector3.ZERO
+var spot_y := INF
 
 
 func _init(craft: Craft, d: Dictionary) -> void:
@@ -101,6 +105,14 @@ func level_lever() -> float:
 func ahead() -> Vector3:
 	var f := Vector3(-c.att.z.x, 0, -c.att.z.z)
 	return f.normalized() if f.length() > 0.05 else Vector3(-c.frame.z.x, 0, -c.frame.z.z).normalized()
+
+
+## Hands off, and a place to stand over: how fast it should go there (metres a second ahead and to the right, up). INF: nothing of the kind.
+func _to_spot() -> Vector3:
+	var d := Vector3(spot.x - c.position.x, 0, spot.z - c.position.z)
+	var go_v := (d * 0.55).limit_length(15.0) + Vector3(spot_v.x, 0, spot_v.z)
+	var f := ahead()
+	return Vector3(go_v.dot(f), go_v.dot(f.cross(Vector3.UP)), clampf((spot_y - c.position.y) * 0.45, -7.0, 6.0) if spot_y != INF else 0.0)
 
 
 func flat_speed() -> float:
@@ -255,6 +267,14 @@ func _helped(on: float, aside: float, dt: float) -> Vector3:
 			elif on < -11.0:
 				nose_to = minf(nose_to, _trim(on))
 		was_free = free
+	var stands_over := spot != Vector3.INF and s.length() < 0.06 and not c.brake and go == INF and not (c.auto and c.push > 0.05)
+	var there := _to_spot() if stands_over else Vector3.ZERO
+	if stands_over:
+		speed_to = there.x
+		nose_to = INF
+		keep = 0.0
+		if absf(rise) < 0.3:
+			rise = there.z
 	c.steer = c.steer.lerp(Vector2(clampf(s.x + (turn if c.guided else 0.0), -1.0, 1.0), clampf(s.y, -1.0, 1.0)), 1.0 - exp(-9.0 * dt))
 	if nose_to == INF:                                # the lean that gets it to this speed, and holds it there
 		nose_to = -atan((clampf((speed_to - on) * 0.55, -5.6, 4.2) + _slowed(on)) / Craft.G)
@@ -264,6 +284,8 @@ func _helped(on: float, aside: float, dt: float) -> Vector3:
 	var slide := 0.0
 	if not c.auto and quick < 0.95:
 		slide = s.x * side
+	if stands_over:
+		slide = there.y
 	var lean_slow := atan(clampf((slide - aside) * 0.6, -3.6, 3.6) / Craft.G)
 	var lean_fast := turn * (0.95 if not c.auto else 0.85)
 	# (no further than the blades can carry it: the height is promised, and so is how fast it sinks)
@@ -302,6 +324,8 @@ func _both_sticks(dt: float, on: float, aside: float, flat: float, thick: float)
 	var up := minf(Craft.G, most) + power * (more if power > 0.0 else SINK) - bite * through
 	if helps:
 		rise = power * (heave / 0.9 if power > 0.0 else 10.0)
+		if power == 0.0 and spot != Vector3.INF and spot_y != INF and s == Vector2.ZERO:
+			rise = _to_spot().z
 		if power <= 0.0:                              # softly down to the ground
 			rise = maxf(rise, -1.3 - maxf(c.low, 0.0) * 0.20)
 		var want := (Craft.G + (rise - c.vel.y) * 2.2 + (c.att * slow).y) / maxf(c.att.y.y, 0.45)
@@ -347,13 +371,17 @@ func _level_by(s: Vector2, on: float, aside: float) -> Vector3:
 	elif s.y != 0.0 or across or not was_free:
 		keep = on if on > 14.0 else 0.0
 	was_free = s.y == 0.0 and not halt                # (he lets go of the stopping, too: from then on it keeps what is left)
-	var hurry := (keep - on) * (0.55 if not halt else 0.8)
+	var stands_over := spot != Vector3.INF and s == Vector2.ZERO and not halt
+	var there := _to_spot() if stands_over else Vector3.ZERO
+	if stands_over:
+		keep = there.x
+	var hurry := (keep - on) * (0.55 if not halt and not stands_over else 0.8)
 	var free := -atan((clampf(hurry, -5.0 if not halt else -6.4, 4.2) + _slowed(on)) / Craft.G)
 	# (counted from the angle that holds this speed: a small push is a little faster, never a brake)
 	var nose_to := lerpf(_trim(on), deg_to_rad(30.0) * signf(s.y), absf(s.y)) if s.y != 0.0 else free
-	var stop := atan(clampf(-aside * 0.7, -5.0, 5.0) / Craft.G) * (1.0 - absf(s.x)) * (1.0 - quick if not halt else 1.0)
+	var stop := atan(clampf((there.y - aside) * 0.7, -5.0, 5.0) / Craft.G) * (1.0 - absf(s.x)) * (1.0 - quick if not halt and not stands_over else 1.0)
 	var bank_to := s.x * deg_to_rad(45.0) + stop
-	var round := -Craft.G * tan(clampf(_tilt(), -1.1, 1.1)) / maxf(absf(on), 14.0) * quick * (1.0 if not halt else 0.0)      # it leans: it turns
+	var round := -Craft.G * tan(clampf(_tilt(), -1.1, 1.1)) / maxf(absf(on), 14.0) * quick * (1.0 if not halt and not stands_over else 0.0)      # it leans: it turns
 	var now := asin(clampf(-c.att.z.y, -1.0, 1.0))
 	var f := ahead()
 	var most_x := deg_to_rad(nose)

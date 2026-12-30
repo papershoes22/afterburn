@@ -908,13 +908,13 @@ func _sheet() -> Array:
 	var ship := [["steer", "The wheel. Up and down: faster, slower"], ["seat", "To the big guns, flak, bridge. In the jet: land"], ["aim", "Look round, aim"],
 		["fire", "Every big gun that is loaded. Flak: hold"], ["rocket", "One barrel, to find the range"], ["zoom", "Zoom in. Then %s: closer, further" % Main.key("flaps")], ["look", "Hold: follow the shell"], ["next", "The next ship as a target"],
 		["flap_up", "Smoke"], ["flap_down", "The damage party: fires, pumps or guns first"], ["swap_back", "The convoy turns away, and back. Or: the left choice"], ["swap", "Take the jump jet. Or: the right choice"]]
-	var tricks := [["seat", "SWALLOW: the flip. Hold: look back longer"], ["seat", "MAGPIE: jam, and stop. Hold: turn a missile round"], ["seat", "GOSHAWK: drones, attack. Again: back. Hold: draw fire"],
+	var tricks := [["seat", "SWALLOW: the flip. Hold: look back longer"], ["seat", "MAGPIE: jam, and stop. Hold: turn a missile round"], ["seat", "GOSHAWK: drones, attack. Again: back. Hold: draw fire"], ["seat", "STARLING: the flock on it. Hold: a wall round you"],
 		["fire", "SUNBIRD: hold: the laser. Watch its heat"], ["seat", "SUNBIRD: it guards you. Hold: all at once"], ["rocket", "CUCKOO: whatever is in the egg"], ["seat", "ROC: drop out, hook on. Hold: her guns"],
 		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN: its five guns, one by one, landed too"], ["seat", "PUFFIN, landed. Hold: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
-		["seat", "HORNBILL: the claw, down and up. Hold: look at it"], ["fire", "HORNBILL: let go of what hangs there"], ["seat", "POTOO: at its guns it hangs there by itself"],
-		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
+		["fire", "HORNBILL: grab what is near. Again: let go"], ["seat", "HORNBILL: the claw by hand. Hold: look at it"], ["seat", "POTOO: its guns. %s: height" % Main.key("flaps")],
+		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["seat", "DIPPER: into the sea, and out again"], ["rocket", "DIPPER, under water: a torpedo"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
 		["roll", "X-37B, in orbit: time runs faster, and back"]]
-	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 9), tricks.slice(9)][sheet]
+	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 10), tricks.slice(10)][sheet]
 
 
 func _controls(w: float, h: float) -> void:

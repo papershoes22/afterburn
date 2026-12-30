@@ -816,6 +816,7 @@ func _process(dt: float) -> void:
 		if live and (eyes == 2 or (eyes == 1 and game.spy.on)):
 			game.spy.toggle()
 		p.flaps = (int(Press.hit("flap_down")) - int(Press.hit("flap_up"))) if live else 0
+		p.lift = Press.axis("flap_down", "flap_up") if live else 0.0      # (POTOO at its guns: higher, lower)
 		p.release = live and Press.on("rocket")
 		if chose:                                     # (A is RESUME and the barrel roll, SPACE is RESUME and a bomb)
 			p.rocket = false

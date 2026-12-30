@@ -104,6 +104,9 @@ const DAYS := {
 ## What the air over each land does to a day: how the horizon's colour shifts, and how far one sees.
 const AIR := [[Color(1.05, 0.98, 0.86), 0.95], [Color(0.95, 0.99, 1.05), 1.12], [Color(0.95, 1.02, 0.95), 0.84]]
 
+## The water of each land near the surface: islands, desert, north, jungle.
+const WATERS: Array[Color] = [Color(0.075, 0.43, 0.56), Color(0.08, 0.56, 0.58), Color(0.11, 0.30, 0.41), Color(0.13, 0.41, 0.33)]
+
 static var ground := PackedFloat32Array()      # heights in metres, N x N (kept between scenes)
 static var woods := PackedByteArray()          # two bytes a spot: how thick the forest is, and how rocky it is
 static var world_tex: ImageTexture             # heights
@@ -137,6 +140,11 @@ var lake_low := 0.0               # how far the water behind the dam has run out
 var walks := false                # the eye is close to the ground (_tread)
 var warm: MeshInstance3D          # a speck drawn with the other version of the land's shader, so that it is ready when it is needed
 var warm_t := 0
+var land_quad: MeshInstance3D
+var sea_quad: MeshInstance3D      # ... and what is drawn instead while the eye is under water (deep.gdshader), once somebody has asked for it
+var sea_mat: ShaderMaterial
+var deep := false
+var dark_down := 0.0              # how dark it is down there: 0 .. 1
 
 
 func _ready() -> void:
@@ -159,6 +167,7 @@ func _ready() -> void:
 	m.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+	land_quad = m
 	dress()
 	set_day("noon")
 
@@ -276,6 +285,8 @@ func fog_len() -> float:
 func breathe(at: Vector3, dt: float) -> void:
 	if not at.is_finite():                            # one moment nowhere, and the haze would never be a number again
 		return
+	if deep:                                          # (the water has its own: under)
+		return
 	var now := climate(at.x, at.z)
 	if air.distance_squared_to(now) < 0.0001:
 		return
@@ -290,7 +301,90 @@ func see_through(k: float) -> void:
 		_breathe()
 
 
+# ---------------------------------------------------------------- under water
+
+## Somebody in this mission dives (kit_dipper.gd): everything is made ready, and a speck of it drawn for a moment, or the picture would stand still the first time.
+func ready_to_dive() -> void:
+	if sea_quad:
+		return
+	sea_mat = ShaderMaterial.new()
+	sea_mat.shader = preload("res://deep.gdshader")
+	sea_mat.set_shader_parameter("world_map", world_tex)
+	sea_mat.set_shader_parameter("noise_map", noise_tex)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.002
+	q.center_offset = Vector3(-0.998, 0.998, 0)
+	sea_quad = MeshInstance3D.new()
+	sea_quad.mesh = q
+	sea_quad.material_override = sea_mat
+	sea_quad.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	sea_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea_quad)
+	get_tree().create_timer(0.4).timeout.connect(func() -> void:
+		if is_instance_valid(sea_quad):
+			(sea_quad.mesh as QuadMesh).size = Vector2(2, 2)
+			(sea_quad.mesh as QuadMesh).center_offset = Vector3.ZERO
+			sea_quad.visible = deep)
+
+
+## The eye is so many metres under water (0 or less: it is not). Everything takes its light and its haze from the same few numbers (air.gdshaderinc), so everything is under water then.
+func under(at: Vector3) -> void:
+	var on := at.y < 0.0 and sea_quad != null
+	if on != deep:
+		deep = on
+		sea_quad.visible = on
+		land_quad.visible = not on
+		if not on:
+			_relight()
+			return
+	if not on:
+		return
+	var d: Dictionary = DAYS[day] if mixed.is_empty() else mixed
+	var land_now := climate(at.x, at.z)
+	var c := WATERS[0]
+	for k in 3:
+		c = c.lerp(WATERS[k + 1], land_now[k])
+	var day_k := lerpf(1.0, 0.66, float(d.night))
+	var sunny := clampf((float(d.sun_col.r) + float(d.sun_col.g) + float(d.sun_col.b)) / 3.0, 0.15, 1.2)
+	var down := smoothstep(0.0, 62.0, -at.y)
+	c = c.lerp(c * Color(0.16, 0.30, 0.46), down) * day_k * lerpf(0.6, 1.0, minf(sunny, 1.0))
+	_glob("sky_hor", _v(c))
+	_glob("sky_mid", _v(c * 1.15))
+	_glob("sky_top", _v(c * 1.4))
+	_glob("amb_col", _v(c * 0.9 + Color(0.10, 0.12, 0.14) * day_k))
+	_glob("sun_col", _v(d.sun_col * Color(0.62, 0.95, 1.0)) * exp(at.y * 0.022) * 0.95)
+	_glob("fog_len", lerpf(190.0, 118.0, down))
+	_glob("night", 0.0)                               # (no windows, no lamps' glow down here)
+	sea_mat.set_shader_parameter("above", _v((d.hor as Color).lerp(d.mid, 0.35)) * lerpf(1.0, 0.8, float(d.night)))
+	sea_mat.set_shader_parameter("glare", _v(d.sun_col))
+	dark_down = clampf(1.15 - day_k * (1.0 - 0.6 * float(d.night)) * exp(at.y * 0.020) * 1.5, 0.0, 1.0)
+	sea_mat.set_shader_parameter("lit", day_k * minf(sunny, 1.0))
+	sea_mat.set_shader_parameter("land_is", land_now)
+	sea_mat.set_shader_parameter("swell", DAYS[day].swell)
+
+
+## His headlights, for the ground and the water before him (the darker it is the more one sees of them).
+func lamps(at: Vector3, way: Vector3) -> void:
+	if sea_mat:
+		sea_mat.set_shader_parameter("lamp_at", at)
+		sea_mat.set_shader_parameter("lamp_dir", way)
+		sea_mat.set_shader_parameter("lamp", dark_down)
+
+
+## The light of this time of day again.
+func _relight() -> void:
+	var d: Dictionary = DAYS[day] if mixed.is_empty() else mixed
+	_glob("sun_col", _v(d.sun_col))
+	_glob("amb_col", _v(d.amb))
+	_glob("sky_top", _v(d.top))
+	_glob("sky_mid", _v(d.mid))
+	_glob("night", d.night)
+	_breathe()
+
+
 func _breathe() -> void:
+	if deep:
+		return
 	var d: Dictionary = DAYS[day] if mixed.is_empty() else mixed
 	var c: Color = d.hor * (_air_mix(0) as Color)
 	_glob("sky_hor", _v(c))

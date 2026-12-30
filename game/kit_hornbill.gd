@@ -1,19 +1,25 @@
 extends Kit
-## HORNBILL, the crane. Under its belly a claw hangs on a cable. The trick button lowers it and winds it up again; what it touches it holds, if that is not too heavy (MASS), and the
-## trigger lets go. A load swings like anything on a rope, drags the crane down, hits what it swings into, and when it falls it is a bomb as heavy as it is (`_smash`). Set down softly
-## it just stands there again.
+## HORNBILL, the crane. Under its belly a claw hangs on a cable. The trick button, or the trigger while nothing hangs there, sends it down: it goes for the nearest thing it can carry (MASS, `goal`) by
+## itself, as far to the side as its cable lets it, and while nobody touches the sticks the crane's computer stands over that thing (Rotor.spot). It takes it where it stands, and winds itself up again.
+## The trigger lets go. A load swings like anything on a rope, hits what it swings into, and when it falls it is a bomb as heavy as it is (`_smash`). From low down (WHOLE) it just stands there again,
+## and touching the ground on the hook does nothing to it: before, the claw closed six metres above a boulder, that jumped up to it, fell with the crane and burst.
 ## It also fetches our pilots off the land (`men`): the claw beside him, he holds on, and up he goes. And in the island war it carries one of our own guns from one island to another
 ## (the order "move": orders.gd, supply.gd `carried`).
 ## The weight works through the blades' own numbers (`_weigh`), so in every way of steering the same.
 
 const UP_L := 1.6                 # the cable, wound up and let out (metres)
 const DOWN_L := 17.0
-const WINCH := 9.0                # metres a second
+const LONGEST := 42.0             # ... to reach something
+const WINCH := 13.0               # metres a second
 const SIZE := 1.6                 # the claw's model
 const GRIP := 3.3                 # from the cable's end to where the talons hold
-const NEAR := 5.5                 # so near something has to be for the claw to get it ...
-const PULLS := 13.0               # ... and so near it swings over there by itself, a little
-const SOFTLY := 8.0               # set down slower than this, it stands there again
+const SEEKS := 75.0               # so far away (on the flat) the claw finds something by itself, once it goes down
+const CONE := 0.62                # it gets so far to the side, in shares of its cable
+const TOUCH := 2.0                # so near it has to come
+const SOFTLY := 8.0               # falling slower than this, it hurts nobody
+const WHOLE := 13.0               # ... and slower than this (from about 9 m) it stands there again
+const ROCK := 34.0                # a boulder breaks only when it falls faster (from about 60 m)
+const SURE_S := 1.2               # he pulls the trigger to grab, and it has it already: so long that doesn't let go
 const AGAIN_S := 20.0             # so long nobody shoots from something that has just been set down
 const HITS := 10.0                # swinging faster than this, it hurts what it meets
 const SLACK := 1.2                # so much cable too long, for a moment: it stands, and the claw opens by itself
@@ -21,9 +27,10 @@ const PAYS := 800                 # for a pilot
 const MOST := 3                   # so many of them in a sortie, besides those shot down while he flies
 const BARE := 0.03                # what the claw itself weighs, in shares of the crane
 ## How heavy, in shares of the crane's own weight. Whatever isn't here is too heavy for it (or is no thing to lift).
-const MASS := {"marcher": 0.05, "crawler": 0.24, "lorry": 0.18, "tanker": 0.27, "gun_truck": 0.21, "panzer": 0.42, "guard": 0.42, "flak": 0.24, "sam": 0.30, "roof_gun": 0.16, "roof_sam": 0.18, "jet": 0.26,
+const MASS := {"strider": 0.78, "parked": 0.62, "tank": 0.50, "marcher": 0.05, "crawler": 0.24, "lorry": 0.18, "tanker": 0.27, "gun_truck": 0.21, "panzer": 0.42, "guard": 0.42, "flak": 0.24, "sam": 0.30, "roof_gun": 0.16, "roof_sam": 0.18, "jet": 0.26,
 	"stinger": 0.34, "gunboat": 0.46, "coast": 0.46, "gen": 0.44, "skimmer": 0.3, "boulder": 0.36}
-const TOO_BIG: Array[String] = ["strider", "colossus", "hive", "mast", "destroyer", "cruiser", "parked", "tank", "bunker", "dock", "lander_x", "freighter_x", "rocket", "sub", "behemoth"]
+const TOO_BIG: Array[String] = ["colossus", "hive", "mast", "destroyer", "cruiser", "bunker", "dock", "lander_x", "freighter_x", "rocket", "sub", "behemoth"]
+const SHOOTS: Array[String] = ["flak", "sam", "gun_truck", "roof_gun", "roof_sam", "gunboat", "panzer", "guard", "strider"]
 const NO_LIFT := "NOTHING TO LIFT UP THERE"
 ## The sorties it is no use in: everything where planes or whole ships have to go, or thick walls.
 const NOT_THERE := {
@@ -39,7 +46,16 @@ var was_at := Vector3.INF         # where it hung from a moment ago
 var turn := 0.0                   # the claw, round the cable
 var slack := 0.0                  # how long the cable has been loose
 var held: Foe                     # what hangs there
-var aloft := false                # it has been off the ground since then: only now can it be set down
+var closed_t := 9.0               # so long it has had it
+var goal: Foe                     # what the claw goes for, or ...
+var goal_man := {}                # ... whom
+var seek_t := 0.0
+var guide := Vector3.INF          # how fast the claw should go over there
+var lands := Vector3.INF          # where it would come down if he let go now, in so many seconds, and is somebody there?
+var lands_t := 0.0
+var lands_on: Foe
+var look_n := 0
+var pulled := false               # the button for missiles is still down
 var held_y := 0.0                 # how high that is, from its foot to its top
 var rider := {}                   # ... or who
 var loose: Array = []             # what is falling: {f, v, spin, age, ours}
@@ -113,32 +129,59 @@ func trick(is_long: bool) -> void:
 		Snd.play("empty", -7.0)
 		return
 	down = not down
-	g.used["kit_hornbill_claw"] = true
+	goal = null
+	goal_man = {}
+	seek_t = 0.0
+	g.used["kit_hornbill_grab"] = true
 	Snd.play("detent", -2.0, 0.8)
+	if down and held == null and rider.is_empty():
+		just_t = 0.0                                  # (he says so: then also what it has just let go of. It went for another boulder instead)
+		_seek()
+		if goal == null and goal_man.is_empty():
+			g.hands.say("NOTHING TO LIFT WITHIN %d M" % int(SEEKS), Pix.DIM)
 
 
-## The trigger lets go: once for every pull.
+## One button for both: with an empty claw it grabs, with a full one it lets go. Once for every pull.
 func trigger(_dt: float) -> bool:
 	if not pressed:
 		pressed = true
-		_let_go()
+		_grab_or_drop()
 	return true
 
 
 func release() -> bool:
-	_let_go()
+	if not pulled:
+		pulled = true
+		_grab_or_drop()
 	return true
+
+
+func _grab_or_drop() -> void:
+	if held and closed_t < SURE_S:
+		g.hands.say("IT HAS IT.  %s AGAIN: LET GO" % Main.key("fire"), Pix.GREEN)
+	elif held or not rider.is_empty():
+		_let_go()
+	elif not down:
+		trick(false)
 
 
 func _let_go() -> void:
 	if held:
-		g.used["kit_hornbill_drop"] = true
-		_open(false)
+		g.used["kit_hornbill_ring"] = true
+		_open()
+		down = false
 	elif not rider.is_empty():
 		g.hands.say("HE IS HOLDING ON TO IT", Pix.GOLD)
-	else:
-		g.hands.say("THE CLAW IS EMPTY.  %s: DOWN WITH IT" % Main.key("seat") if not down else "THE CLAW IS EMPTY", Pix.DIM)
-		Snd.play("empty", -9.0)
+
+
+## The man at the back window: not at what the claw is after, nor at what stands ready for it right here (unless it shoots).
+func spares(f: Foe) -> bool:
+	if is_same(f, goal):
+		return true
+	if held or not MASS.has(f.type):
+		return false
+	var off := f.position - g.player.position
+	return Vector2(off.x, off.z).length() < SEEKS * 2.0 and (down or not f.type in SHOOTS and g.player.speed < 40.0)
 
 
 func on_us(f: Foe) -> bool:
@@ -158,6 +201,9 @@ func fresh() -> void:
 func again() -> void:
 	long = UP_L
 	down = false
+	goal = null
+	goal_man = {}
+	lands = Vector3.INF
 	at = Vector3.INF
 	was_at = Vector3.INF
 
@@ -184,6 +230,9 @@ func tick(dt: float) -> void:
 	var p := g.player
 	if not g.pad.fire:
 		pressed = false
+	if not g.pad.release:
+		pulled = false
+	closed_t += dt
 	if g.seats.at == "aft" and g.pad.rocket:          # (the man at the back window has a button for it, too)
 		g.pad.rocket = false
 		_let_go()
@@ -198,27 +247,51 @@ func tick(dt: float) -> void:
 		at += a - was_at
 		v = p.vel
 	was_at = a
-	dip = lerpf(dip, 0.27 * smoothstep(3.0, 13.0, long), 1.0 - exp(-2.5 * dt))
+	var eyes_on := lands if held else (_goal_at() if down and _wants() else Vector3.INF)      # the camera looks down until that is in the picture
+	var dip_to := 0.0
+	if eyes_on != Vector3.INF:
+		dip_to = clampf(asin(clampf((g.cam.position.y - eyes_on.y) / maxf(g.cam.position.distance_to(eyes_on), 1.0), 0.0, 1.0)) - 0.26, 0.0, 0.58)      # (no further, or the crane itself is out of it)
+	dip = lerpf(dip, dip_to, 1.0 - exp(-2.2 * dt))
 	if p.wheels:
 		down = false
+	seek_t -= dt
+	if down and held == null and rider.is_empty():
+		if seek_t <= 0.0 or not _wants():
+			seek_t = 0.25
+			_seek()
+	else:
+		goal = null
+		goal_man = {}
+	_stand_over()
 	_wind(dt)
+	guide = Vector3.INF
+	if down and _wants():
+		var to := _goal_at() - (at + Vector3.DOWN * GRIP)
+		var far := Vector2(to.x, to.z).length()
+		if Vector2(_goal_at().x - a.x, _goal_at().z - a.z).length() < CONE * long + 4.0:
+			guide = Vector3(to.x, 0, to.z) / maxf(far, 0.01) * minf(far * 2.6, 13.0) + (goal.vel if goal else Vector3.ZERO)
 	var n := 4
 	for i in n:
 		_swing(dt / n, a - p.vel * dt * (1.0 - float(i + 1) / n), p.vel)
+	if held and at.y > a.y - 0.4 and not p.wheels:    # it stands on its load, like on a leg
+		var up := minf(at.y - a.y + 0.4, 6.0 * dt)
+		p.position.y += up
+		p.vel.y = maxf(p.vel.y, 0.0)
 	turn += dt * clampf(v.length() * 0.02, 0.05, 0.5)
 	_hang(a)
 	if held:
 		_batter(dt)
 		_stands_now(dt)
-	elif rider.is_empty() and long > UP_L + 2.0:
-		_feel(dt)
+	elif rider.is_empty() and long > UP_L + 0.5 and down:
+		_feel()
+	_look_where()
 	if not rider.is_empty() and long <= UP_L + 0.6:
 		_aboard()
 	_somebody_down(dt)
 	_lay(dt)
 
 
-## The blades have to carry it all: less is left for climbing, for speed and for turning.
+## The blades have to carry it all: less is left for climbing, for speed and for turning. (Half as much less as at first: with a tank on the hook it was no fun to fly.)
 func _weigh() -> void:
 	var r := g.player.rotor
 	if r == null or not g.plane.has("rotors"):        # (the next plane is chosen, and this flight fades out)
@@ -226,25 +299,95 @@ func _weigh() -> void:
 	var d: Dictionary = g.plane.rotors
 	var m := weight()
 	r.lift = float(d.lift) / (1.0 + m)
-	r.fast = float(d.fast) * (1.0 - 0.40 * m)
-	r.climb = float(d.climb) * (1.0 - 0.60 * m)
-	r.heave = float(d.heave) * (1.0 - 0.60 * m)
-	r.nose = float(d.nose) * (1.0 - 0.45 * m)
-	r.lean = float(d.lean) * (1.0 - 0.45 * m)
+	r.fast = float(d.fast) * (1.0 - 0.22 * m)
+	r.climb = float(d.climb) * (1.0 - 0.38 * m)
+	r.heave = float(d.heave) * (1.0 - 0.38 * m)
+	r.nose = float(d.nose) * (1.0 - 0.25 * m)
+	r.lean = float(d.lean) * (1.0 - 0.25 * m)
 	r.drag = Craft.G * tan(Rotor.NOSE) / (r.fast * r.fast)
 
 
+# ---------------------------------------------------------------- it goes for something by itself
+
+func _wants() -> bool:
+	return not goal_man.is_empty() and goal_man in men or goal != null and is_instance_valid(goal) and may_lift(goal)
+
+
+## What to grip: the top of it.
+func _goal_at() -> Vector3:
+	return (goal_man.at as Vector3) + Vector3.UP * 3.0 if not goal_man.is_empty() else _top_of(goal)
+
+
+## The nearest thing it can carry. What he has picked himself comes before others, and a pilot of ours before them all.
+func _seek() -> void:
+	var a := g.player.position + g.player.vel * 0.7
+	var least := SEEKS
+	var last := goal
+	goal = null
+	goal_man = {}
+	for q: Dictionary in men:
+		var d := Vector2(q.at.x - a.x, q.at.z - a.z).length()
+		if d < least:
+			least = d
+			goal_man = q
+	if not goal_man.is_empty():
+		return
+	for f in things():
+		var d := Vector2(f.position.x - a.x, f.position.z - a.z).length()
+		if d > SEEKS or not may_lift(f) or f.vel.length() > 24.0:
+			continue
+		if f == g.choice.who:
+			d *= 0.3
+		if g.goal_of == "stock" and f.type == "boulder":      # (he has come for a gun)
+			d += SEEKS * 0.6
+		if is_same(f, last):                          # (it doesn't change its mind over a metre)
+			d -= 14.0
+		if d < least:
+			least = d
+			goal = f
+
+
+## While nobody touches the sticks the crane stands over it, no higher than its cable reaches and not down among the trees (rotor.gd).
+func _stand_over() -> void:
+	var r := g.player.rotor
+	if r == null:
+		return
+	r.spot = Vector3.INF
+	r.spot_y = INF
+	if g.player.wheels or not _wants():
+		return
+	var to := _goal_at()
+	r.spot = to
+	r.spot_v = goal.vel if goal else Vector3.ZERO
+	var y := g.player.position.y
+	var under := maxf(World.solid_y(g.player.position.x, g.player.position.z), World.solid_y(lerpf(g.player.position.x, to.x, 0.5), lerpf(g.player.position.z, to.z, 0.5)))
+	r.spot_y = maxf(clampf(y, to.y + 20.0, to.y + LONGEST - 9.0), under + 16.0)
+	var low := to.y + 10.0 - y                        # so close above it there is no room left for the claw
+	if low > 0.0 and Vector2(to.x - g.player.position.x, to.z - g.player.position.z).length() < 20.0:
+		g.player.vel.y = maxf(g.player.vel.y, minf(low, 4.0))
+
+
 func _wind(dt: float) -> void:
-	var to := DOWN_L if down else UP_L
+	var a := was_at
+	var to := UP_L
+	if down and (held or not rider.is_empty()):       # down with it, as far as it takes
+		to = LONGEST
+	elif down and _wants():
+		var it := _goal_at() + Vector3.UP * GRIP
+		to = clampf(a.distance_to(it) + 0.3, UP_L + 1.0, LONGEST)
+		if Vector2(it.x - a.x, it.z - a.z).length() > CONE * to + 4.0:      # (not there yet: it would only drag through the trees)
+			to = minf(to, DOWN_L)
+	elif down:
+		to = clampf(a.y - _floor(a, a.y) - GRIP - 2.0, UP_L + 1.0, DOWN_L)
 	var loosely := at.distance_to(was_at) < long - SLACK
 	if to > long and loosely:                         # (it lies on the ground: no more of it)
 		return
 	var before := long
-	long = move_toward(long, to, WINCH * dt * (1.0 - 0.9 * minf(weight(), 0.6) if to < long else 1.0))
+	long = move_toward(long, to, WINCH * dt * (1.0 - 0.8 * minf(weight(), 0.7) if to < long else 1.0))
 	if long != before:
 		var fast := absf(long - before) / maxf(dt, 0.0001) / WINCH
 		Snd.loop("move", -13.0, 0.75 + 0.35 * fast)
-		if long == to:
+		if long == UP_L or long == DOWN_L:
 			Snd.play("clunk", -8.0, 1.3)
 
 
@@ -264,7 +407,9 @@ func _floor(q: Vector3, low: float) -> float:
 func _swing(dt: float, a: Vector3, va: Vector3) -> void:
 	v += Vector3.DOWN * Craft.G * dt
 	var wind := v - va * 0.35                         # (the wash of the blades goes along with it, and calms it)
-	v -= (wind * wind.length() * 0.0030 + (v - va) * (0.30 if down else 1.4)) * dt
+	v -= (wind * wind.length() * 0.0030 + (v - va) * (0.45 if down else 1.6)) * dt
+	if guide != Vector3.INF:                          # the winch man steers it there
+		v += Vector3(guide.x - v.x, 0.0, guide.z - v.z) * minf(6.0 * dt, 1.0)
 	at += v * dt
 	var out := at - a
 	var far := out.length()
@@ -275,7 +420,7 @@ func _swing(dt: float, a: Vector3, va: Vector3) -> void:
 		if away_v > 0.0:
 			v -= n * away_v
 			if held and not g.player.wheels:          # what swings pulls the crane along
-				var pull := n * away_v * weight() * 0.55
+				var pull := n * away_v * weight() * 0.22
 				g.player.vel += Vector3(pull.x, 0.0, pull.z)
 	var tall := _tall()
 	var low := at.y - tall
@@ -287,7 +432,7 @@ func _swing(dt: float, a: Vector3, va: Vector3) -> void:
 		v = v.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * dt))
 		if hard > 3.0:
 			_bumps(hard, Vector3(at.x, under, at.z))
-	if (at - a).length() > long + 2.5:                # it has got caught on something while he flew on: up over it
+	if (at - a).length() > long + 2.5 and at.y < a.y:                # it has got caught on something while he flew on: up over it
 		at = a + (at - a).normalized() * (long + 2.5)
 
 
@@ -299,14 +444,12 @@ func _bumps(hard: float, where: Vector3) -> void:
 	if hard > 5.0 and says_t <= 0.0:
 		says_t = 0.5
 		Snd.play("clank", -6.0, 0.8 if held else 1.3)
-	if held and hard > 11.0:                          # not set down: slammed down
-		_open(true)
 
 
 ## Where the claw and what it holds are in the picture.
 func _hang(a: Vector3) -> void:
 	var up := (a - at).normalized() if a.distance_to(at) > 0.3 else Vector3.UP
-	up = up.slerp(Vector3.UP, clampf((long - at.distance_to(a)) / 3.0, 0.0, 1.0)).normalized() if up.y > 0.0 else Vector3.UP
+	up = up.slerp(Vector3.UP, maxf(clampf((long - at.distance_to(a)) / 3.0, 0.0, 1.0), 1.0 - smoothstep(0.0, 0.9, closed_t))).normalized() if up.y > 0.0 else Vector3.UP
 	var side := up.cross(Vector3.FORWARD.rotated(Vector3.UP, turn)).normalized()
 	var b := Basis(side, up, side.cross(up)).orthonormalized()
 	var full := held != null or not rider.is_empty()
@@ -352,54 +495,47 @@ func _top_of(f: Foe) -> Vector3:
 	return f.position + Vector3.UP * f.foot.end.y
 
 
-## The talons near something: over to it, and hold it.
-func _feel(dt: float) -> void:
+## The talons on it: they close. It stays where it stands until the cable pulls.
+func _feel() -> void:
 	var tip := at + Vector3.DOWN * GRIP
-	for q: Dictionary in men:
-		var to: Vector3 = (q.at as Vector3) + Vector3.UP * 3.0 - tip
-		if Vector2(to.x, to.z).length() < 9.0 and absf(to.y) < 7.0 and v.length() < 14.0:
-			men.erase(q)
-			rider = q
+	if _wants():
+		var to := _goal_at() - tip
+		var near := TOUCH + (1.5 if goal == null else minf(goal.vel.length() * 0.10, 1.5))
+		if Vector2(to.x, to.z).length() < near and absf(to.y) < near:
+			if goal:
+				_close(goal)
+				return
+			rider = goal_man
+			men.erase(goal_man)
+			goal_man = {}
 			down = false
 			Snd.play("clunk", -3.0, 1.4)
 			g.say_feed("HE IS HOLDING ON.  UP WITH HIM", Pix.GREEN)
 			return
-	var best: Foe = null
-	var least := PULLS
-	for f in things():
-		if f.position.distance_squared_to(tip) > 2500.0 or f.side == 0 and not may_lift(f) or not f.alive() or f.shut:
-			continue
-		var gap := maxf(f.gap_to(tip), 0.0)
-		var up := tip.y - _top_of(f).y
-		if TOO_BIG.has(f.type) and gap < 1.0 and up < 2.0 and says_t <= 0.0:
+	if says_t > 0.0:
+		return
+	for f in g.foes:
+		if TOO_BIG.has(f.type) and f.alive() and f.position.distance_squared_to(tip) < 6400.0 and f.gap_to(tip) < 1.5 and tip.y - _top_of(f).y < 3.0:
 			says_t = 2.5
 			g.hands.say("%s: TOO HEAVY FOR IT" % f.t.title, Pix.RED)
 			Snd.play("clank", -5.0, 0.7)
-		if not may_lift(f) or up > PULLS or up < -f.foot.size.y - 3.0:
-			continue
-		var d := Vector2(gap, maxf(absf(up) - 1.0, 0.0)).length()
-		if d < least:
-			least = d
-			best = f
-	if best == null:
-		return
-	if least < NEAR and (v - best.vel).length() < 24.0:
-		_close(best)
-		return
-	var to := _top_of(best) - tip                     # it reaches for it
-	v += Vector3(to.x, 0.0, to.z).limit_length(6.0) * 3.0 * dt
+			return
 
 
 func _close(f: Foe) -> void:
 	held = f
 	held_y = clampf(f.foot.end.y + f.stands_at(), 1.0, 40.0)          # (from where it stands on the ground: what goes down into the ground comes along, but counts for nothing)
-	aloft = false
+	down = false
+	closed_t = 0.0
+	goal = null
 	f.mode = "led"
 	f.shut = true
 	turn = atan2(-f.att.z.x, -f.att.z.z) + PI
-	at.y = maxf(at.y, _top_of(f).y + GRIP)
+	at = _top_of(f) + Vector3.UP * GRIP
+	long = maxf(long, at.distance_to(was_at))
+	v = f.vel
 	slack = 0.0
-	g.used["kit_hornbill_claw"] = true
+	g.used["kit_hornbill_grab"] = true
 	if g.mark == f:
 		g.mark = null
 	g.say_feed("%s ON THE HOOK" % f.t.title, Pix.GREEN)
@@ -413,8 +549,8 @@ func _close(f: Foe) -> void:
 		g.beach.relight()
 
 
-## It lets go. slammed: that was not his doing.
-func _open(slammed: bool) -> void:
+## It lets go.
+func _open() -> void:
 	var f := held
 	held = null
 	slack = 0.0
@@ -422,23 +558,59 @@ func _open(slammed: bool) -> void:
 		return
 	just = f
 	just_t = 4.0
-	loose.append({"f": f, "v": v if not slammed else Vector3(v.x, -12.0, v.z), "spin": Vector3(randf_range(-0.5, 0.5), 0.2, randf_range(-0.5, 0.5)) * clampf(v.length() / 20.0, 0.1, 1.2), "age": 0.0})
+	loose.append({"f": f, "v": v, "spin": Vector3(randf_range(-0.5, 0.5), 0.2, randf_range(-0.5, 0.5)) * clampf(v.length() / 20.0, 0.1, 1.2), "age": 0.0})
 	Snd.play("release", 0.0, 0.8)
 	Snd.rumble(0.4, 0.2, 0.15)
-	g.player.vel.y += 2.2 * float(MASS.get(f.type, 0.3))      # (it jumps up, so much lighter)
-	if not slammed and v.length() > SOFTLY and f.side == 1:
+	g.player.vel.y += 1.5 * float(MASS.get(f.type, 0.3))      # (it jumps up, so much lighter)
+	if f.side == 1 and lands != Vector3.INF and lands_t > 1.4:
 		g.fired += 1
 
 
-## It stands on something and the cable hangs loose: the claw opens by itself.
+## He has let it down until it stands: the claw opens by itself, and comes up again.
 func _stands_now(dt: float) -> void:
-	var under := _floor(at, at.y - _tall())
-	var on := at.y - _tall() < under + 0.3
-	aloft = aloft or at.y - _tall() > under + 1.5
-	slack = slack + dt if on and aloft and at.distance_to(was_at) < long - SLACK * 0.5 and v.length() < 4.0 else 0.0
-	if slack > 0.5:
-		_open(false)
+	var on := at.y - _tall() < _floor(at, at.y - _tall()) + 0.35
+	slack = slack + dt if on and down and closed_t > 1.0 and v.length() < 6.0 else 0.0
+	if slack > 0.2:
+		_open()
 		down = false
+
+
+## Where it would come down if he let go now, and on whom.
+func _look_where() -> void:
+	look_n += 1
+	if held == null:
+		lands = Vector3.INF
+		lands_on = null
+		return
+	if look_n % 3 > 0:
+		return
+	lands = Vector3.INF
+	lands_on = null
+	var q := held.position
+	var w := v
+	for i in 60:
+		w += Vector3.DOWN * Craft.G * 0.12
+		q += w * 0.12
+		var under := _floor(q, q.y + 1.0)
+		if q.y <= under + 0.3:
+			lands = Vector3(q.x, under, q.z)
+			lands_t = (i + 1) * 0.12
+			break
+	if lands == Vector3.INF or w.length() < WHOLE:
+		return
+	var least := 0.45 * _wide(held)
+	for f in g.foes:
+		if f == held or f.side == 0 or not f.alive() or f.shut or not f.kind in Foe.GROUND and f.kind != "sea" or f.position.distance_squared_to(lands) > 90000.0:
+			continue
+		var gap := f.gap_to(lands - f.vel * lands_t)
+		if gap < (least if not f.t.has("flat") else minf(least, 4.0)):
+			least = gap
+			lands_on = f
+
+
+## How far around a falling one hurts. (A boulder: 50 m. At first it was 34, less than one shell of the AC-130's big gun, and that fires every four seconds.)
+func _wide(it: Foe) -> float:
+	return 20.0 + 50.0 * sqrt(float(MASS.get(it.type, 0.3)))
 
 
 # ---------------------------------------------------------------- it swings into something
@@ -508,7 +680,7 @@ func always(dt: float) -> void:
 		_falls_on(q, dt)
 	if g.state in ["crash", "eject", "chute", "lost"]:      # the crane is gone: what hung there falls, and whoever held on to it, too
 		if held:
-			_open(false)
+			_open()
 		if not rider.is_empty():
 			men.append(rider)
 			rider.at = Vector3(at.x, maxf(World.floor_y(at.x, at.z), 0.0), at.z)
@@ -549,7 +721,7 @@ func _falls_on(q: Dictionary, dt: float) -> void:
 		return
 	loose.erase(q)
 	it.position.y = maxf(it.position.y, under)
-	if q.v.length() > SOFTLY + 2.0 or it.att.y.y < 0.75:
+	if q.v.length() > WHOLE or it.att.y.y < 0.6 and it.type != "boulder":
 		_smash(it, q.v, it.position, null)
 	else:
 		_stand(it)
@@ -560,25 +732,36 @@ func _smash(it: Foe, how: Vector3, where: Vector3, on: Foe) -> void:
 	var m := float(MASS.get(it.type, 0.3))
 	var k := clampf(how.length() / 27.0, 0.45, 1.6)
 	var soft := (150.0 + 1700.0 * m) * k
-	var wide := (14.0 + 34.0 * sqrt(m)) * lerpf(1.0, k, 0.5)
+	var wide := _wide(it) * lerpf(1.0, k, 0.5)
 	it.shut = false
 	it.mode = ""
 	it.vel = Vector3.ZERO
 	var title: String = it.t.title
 	var wet := World.wet(where.x, where.z) and where.y < 2.0
-	if it.type == "boulder":
+	var rock := it.type == "boulder"
+	if rock and (wet or how.length() > ROCK):
 		_another(it)
+	elif rock:                                        # it only goes into the ground a little, and can be used again
+		_lies(it)
 	else:
 		if it.side == 0:                              # (one of our own)
 			g.say_feed("THE %s IS IN PIECES" % title, Pix.RED)
 		g.harm(it, 1.0e6, where)
 	if wet:
 		g.fx.splash(where + Vector3.UP, 9.0 + 14.0 * m)
+	elif rock:                                        # stone doesn't burn: earth and dust fly, and pieces of it if it broke
+		g.fx.crater(where, 15.0)
+		g.fx.dust(where, 24.0)
+		g.fx.debris(where + Vector3.UP * 2.0, 10 if how.length() < ROCK else 26, 26.0, 1.5, Color(0.46, 0.44, 0.41), Vector3(4, 3, 4))
 	else:
 		g.fx.boom(where + Vector3.UP * 2.0, 12.0 + 22.0 * m)
 		g.fx.debris(where + Vector3.UP * 2.0, 12, 34.0, 1.4, Color(0.42, 0.40, 0.38), Vector3(4, 3, 4))
 		g.ground.burn(where, 8.0 + 9.0 * m)
-	g.bang(where, 1.0)
+	if rock:
+		Snd.at("collapse", where, g.cam, 3.0)
+		Snd.at("boom2", where, g.cam, -7.0)
+	else:
+		g.bang(where, 1.0)
 	g.shake = maxf(g.shake, 0.5 * clampf(1.0 - where.distance_to(g.player.position) / 500.0, 0.0, 1.0))
 	if on and is_instance_valid(on) and on.alive():
 		g.harm(on, soft * 1.4, where)
@@ -594,6 +777,13 @@ func _smash(it: Foe, how: Vector3, where: Vector3, on: Foe) -> void:
 		g.score += 200 * gone
 		g.say_feed("%s DROPPED ON %s  +%d" % [title, "ANOTHER ONE" if gone == 1 else "%d OTHERS" % gone, 200 * gone], Pix.GOLD)
 		Snd.play("accept", -8.0)
+
+
+## A boulder that has come down in one piece.
+func _lies(it: Foe) -> void:
+	it.settle()
+	it.position.y = maxf(_floor(it.position, it.position.y + 4.0), it.position.y - 0.2) - 0.5
+	it.show_body(0.0, g.fx.now)
 
 
 ## Put down gently: it goes on where it was. In the water nothing does.
@@ -791,7 +981,7 @@ func step(s: Dictionary) -> bool:
 				stock.append([f, int(q[3]), q[0]])
 		"hang":
 			g.goal_of = "stock"
-			if held and held.side == 0:
+			if held and _kind_of(held) != "":         # (a boulder is on nobody's side, and no gun)
 				g.goal_of = ""
 				return true
 			return _all_lost()
@@ -865,8 +1055,8 @@ func report() -> Dictionary:
 # ---------------------------------------------------------------- what he sees and hears
 
 func tips() -> Array:
-	return [["kit_hornbill_claw", 5.0, "%s: THE CLAW, DOWN AND UP" % Main.key("seat")],
-		["kit_hornbill_drop", 16.0, "%s: LET GO OF WHAT HANGS THERE" % Main.key("fire")],
+	return [["kit_hornbill_grab", 5.0, "NEAR SOMETHING, %s: IT STOPS THERE AND GRABS IT" % Main.key("fire")],
+		["kit_hornbill_ring", 16.0, "%s AGAIN: LET GO.  THE RING SAYS WHERE IT FALLS" % Main.key("fire")],
 		["kit_hornbill_aft", 40.0, "HOLD %s: LOOK DOWN AT THE LOAD" % Main.key("seat")]]
 
 
@@ -884,7 +1074,7 @@ func finds(f: Foe) -> bool:
 
 ## What the panel says in its lines (hud.gd: _helicopter).
 func rows() -> Array:
-	var what := "UP" if long <= UP_L + 0.1 else "%d M" % int(long)
+	var what := "UP" if long <= UP_L + 0.1 else ("GRABS" if down and _wants() else "%d M" % int(long))
 	var load_is: String = held.t.title if held else ("PILOT" if not rider.is_empty() else "NOTHING")
 	return [["CLAW", what, Pix.PAPER if down else Pix.DIM], [load_is, "", Pix.GREEN if held or not rider.is_empty() else Pix.DIM], ["WEIGHT", clampf(weight() / 0.5, 0.0, 1.0), Pix.GOLD if weight() < 0.4 else Pix.FIRE]]
 
@@ -894,32 +1084,47 @@ func draw(c: Control, w: float, h: float) -> void:
 	_mark_men(hud, c, w, h)
 	if at == Vector3.INF or g.player.wheels:
 		return
-	var low := at + Vector3.DOWN * _tall()
-	var under := _floor(at, low.y)
-	var seen_low := long > UP_L + 2.0 or held != null
-	if seen_low and low.y - under < 160.0:            # where it hangs, on the ground below it, and how far that is
-		var spot := Vector3(at.x, under + 0.4, at.z)
-		var q := hud._see(spot)
-		if q.z > 0.0:
-			var col := Pix.GOLD
-			var words := "%d M" % int(maxf(low.y - under, 0.0))
-			if held and _kind_of(held) != "" and _place_of(held).length() < Cover.FAR_OUT * 1.5:
-				var why := _why_not(_kind_of(held), Vector2(spot.x - g.middle.x, spot.z - g.middle.z))
-				col = Pix.GREEN if why == "" else Pix.RED
-				words = "HERE IT CAN STAND  %s" % words if why == "" else why
-			var o := Vector2(q.x, q.y).round()
-			var r := clampf(absf(hud._see(spot + g.cam.global_basis.x * (3.0 if not held else 2.0 + held.foot.size.x * 0.5)).x - q.x), 4.0, 60.0)
-			for i in 24:
-				var e := Vector2.from_angle(i * TAU / 24.0) * r
-				c.draw_rect(Rect2((o + Vector2(e.x, e.y * 0.5)).round(), Vector2.ONE), col)
-			Pix.text(c, o + Vector2(0, r * 0.5 + 5.0), words, col, 1, 1)
-			var top := hud._see(low)
-			if top.z > 0.0:
-				for i in range(1, 6):
-					c.draw_rect(Rect2(Vector2(top.x, top.y).lerp(o, i / 6.0).round(), Vector2.ONE), Color(col, 0.8))
-	if held == null and rider.is_empty():
+	if held:
+		_mark_fall(hud, c)
+	elif rider.is_empty():
 		_mark_loads(hud, c)
 	_mark_place(hud, c, w, h)
+
+
+## Where it comes down if he lets go now: a ring as wide as it hurts. Red: somebody is in it. One of our own guns: whether it can stand right below him.
+func _mark_fall(hud: Hud, c: Control) -> void:
+	var low := at + Vector3.DOWN * _tall()
+	var spot := lands
+	var col := Pix.GOLD
+	var words := ""
+	if _kind_of(held) != "" and _place_of(held).length() < Cover.FAR_OUT * 1.5:
+		var why := _why_not(_kind_of(held), Vector2(at.x - g.middle.x, at.z - g.middle.z))
+		spot = Vector3(at.x, _floor(at, low.y), at.z)
+		col = Pix.GREEN if why == "" else Pix.RED
+		words = "HERE IT CAN STAND  %d M" % int(maxf(low.y - spot.y, 0.0)) if why == "" else why
+	elif spot == Vector3.INF:
+		return
+	elif lands_on != null and is_instance_valid(lands_on):
+		col = Pix.FIRE
+		words = "%s: LET GO" % Main.key("fire")
+	else:
+		words = "%d M" % int(maxf(low.y - spot.y, 0.0))
+	var q := hud._see(spot + Vector3.UP * 0.4)
+	if q.z <= 0.0:
+		return
+	var o := Vector2(q.x, q.y).round()
+	var wide := (_wide(held) * 0.45 if col != Pix.GREEN else 2.0 + held.foot.size.x * 0.5)
+	var flat := clampf((g.cam.position.y - spot.y) / maxf(g.cam.position.distance_to(spot), 1.0), 0.15, 1.0)
+	var r := clampf(absf(hud._see(spot + g.cam.global_basis.x * wide).x - q.x), 5.0, 90.0)
+	for i in 36:
+		var e := Vector2.from_angle(i * TAU / 36.0) * r
+		c.draw_rect(Rect2((o + Vector2(e.x, e.y * flat)).round(), Vector2.ONE * (2.0 if col == Pix.FIRE else 1.0)), col)
+	c.draw_rect(Rect2(o, Vector2.ONE), col)
+	Pix.text(c, o + Vector2(0, r * flat + 5.0), words, col, 1, 1)
+	var top := hud._see(low)
+	if top.z > 0.0:                                   # the way it falls
+		for i in range(1, 7):
+			c.draw_rect(Rect2(Vector2(top.x, top.y).lerp(o, i / 7.0).round(), Vector2.ONE), Color(col, 0.8))
 
 
 ## What it could lift, near enough to think about it.
@@ -927,7 +1132,7 @@ func _mark_loads(hud: Hud, c: Control) -> void:
 	var n := 0
 	for f in things():
 		var far := f.position.distance_to(g.player.position)
-		if far > (420.0 if f.side == 1 else (900.0 if f.type == "boulder" else 3000.0)) or not may_lift(f) or n > 9:
+		if far > (600.0 if f.side == 1 else (1200.0 if f.type == "boulder" else 3000.0)) or not may_lift(f) or n > 11:
 			continue
 		var top := _top_of(f) + Vector3.UP * 1.5
 		var q := hud._see(top)
@@ -935,13 +1140,16 @@ func _mark_loads(hud: Hud, c: Control) -> void:
 			continue
 		n += 1
 		var o := Vector2(q.x, q.y).round()
-		var close := Vector2(f.position.x - at.x, f.position.z - at.z).length() < PULLS
-		var col := Pix.GREEN if close else Color(Pix.GREEN, 0.75)
+		var close := Vector2(f.position.x - g.player.position.x, f.position.z - g.player.position.z).length() < SEEKS      # (from here the claw finds it)
+		var his := down and is_same(f, goal)
+		var col := (Pix.GOLD if fmod(g.clock, 0.3) < 0.2 else Pix.GREEN) if his else (Pix.GREEN if close else Color(Pix.GREEN, 0.75))
 		for s: float in [-1.0, 1.0]:                  # two talons over it
 			Pix.line(c, o + Vector2(s * 5.0, -7.0), o + Vector2(s * 6.0, -3.0), col)
 			Pix.line(c, o + Vector2(s * 6.0, -3.0), o + Vector2(s * 3.0, 0.0), col)
 		if close or f.side == 0 and f.type != "boulder" or far < 160.0:
 			Pix.text(c, o + Vector2(0, -17), f.t.title + ("" if far < 400.0 else "  %.1f KM" % (far / 1000.0)), col, 1, 1)
+		if his:
+			hud._bracket(c, o + Vector2(0, 5), 11.0, col, 3.0)
 
 
 func _mark_men(hud: Hud, c: Control, w: float, h: float) -> void:

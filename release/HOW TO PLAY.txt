@@ -3,7 +3,7 @@ AFTERBURN
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
 plane that goes to space, a rocket whose boosters come home, and the last
-battleship. Forty aircraft, three of them helicopters, thirty-four
+battleship. Forty-two aircraft, three of them helicopters, thirty-four
 missions, four towns you can take apart, and one long war for eight islands
 that change hands.
 
@@ -476,7 +476,8 @@ mission from back there.
 THE HELICOPTERS, AND THE OSPREY
 -------------------------------
 COBRA, HERON, HORNBILL hover. In every way of steering except FULL REAL they do it
-by themselves: let go of everything, and they keep their height. With BOTH
+by themselves (HORNBILL always): let go of everything, and they keep their
+height. With BOTH
 STICKS, HELP, or in ASSISTED, they stop below about 30 mph and fly on
 above it; SIMPLE always stops; in AIM the circle decides; with BOTH STICKS
 alone nobody holds them but you. They start lower and closer to the fight
@@ -551,6 +552,12 @@ GOSHAWK     Point at an enemy or pick one (X): it wears the button.
             Hold: they draw missiles away for 14 seconds. The panel at
             the top right says what they do and what the button would
             do now. Lost ones are back after a landing.
+STARLING    Point at an enemy or pick one (X). Tap: the flock pours over it,
+            flies round it in a cloud and pecks until it falls, then takes
+            the next one near it. Again, with nobody before you: back to
+            you. Hold: a wall round you, as long as you hold. Missiles and
+            most bullets end in it. Each peck may cost a bird; new ones
+            join all the time. Too thick for them: walls and tanks.
 SUNBIRD     Hold the trigger: its bill opens, and the laser burns whoever
             wears the small corners, up to 2200 m away. No aiming ahead.
             Tap L3 (N): it guards you by itself: missiles from the front,
@@ -581,29 +588,45 @@ ROC         An airship. Tap L3 (N): you drop out in WREN, a small fighter,
             two of them look down. Three WRENs; shot down in one, you are
             back aboard. If ROC falls, a jet is lost. She never lands: lie
             still in the green ring over the runway.
-HORNBILL    The claw: tap L3 (N; DPAD UP with both sticks), and it goes
-            down on its cable, and up again. What it touches it holds:
-            trucks, tanks, small robots, flak guns, launchers,
-            parked fighters, small boats, and the boulders near the target
-            and at home. The trigger lets go: the load hits as hard as it
-            is heavy. Swinging, it hits, too. Lower it until it stands, and
-            the claw opens by itself. Too heavy: big robots, ships,
-            bombers. Hold: the man at the back window, with a gun. Orange
-            smoke on the ground is a pilot of ours: hang the claw beside
-            him, and he holds on (800 points). CARRY A GUN HERE, in the
-            island war: one of our own guns from another island, set down
-            where you want it. Once a day, and it takes no day.
-POTOO       Flies like OSPREY, and hardly anybody sees it. L3 (N): at its
-            guns it stops by itself, hangs there, and turns its left side
-            to the place you look at. Left stick: round that place, up and
-            down. Three guns like the AC-130, and the missile button sends
-            one of eight to wherever the sight lies. The 25 hardly gives it
-            away, the 105 completely. Stay more than 420 m away. Fly there
-            first, to within 2 km: hanging it hardly gets on.
+HORNBILL    Fly near something and pull the trigger, then let go of the
+            sticks: it stops over it by itself, and the claw takes it and
+            comes up again. From 75 m away, with trucks, tanks, STRIDERS,
+            small robots, guns, launchers, fuel tanks, parked planes,
+            small boats, and the boulders near the target and at home. The
+            trigger again: let go. The ring says where the load comes down;
+            red: somebody is in it. It hits like a big bomb. From less than
+            9 m up it stands there again, and a boulder can be used over
+            and over. L3 (N; DPAD UP with both sticks): the claw down or up
+            by hand; with a load: set it down. Its computer always helps:
+            hands off, and it stands still. Too heavy: hives, radar masts,
+            COLOSSUS, warships. Hold: the man at the back window, with a
+            gun. Orange smoke on the ground is a pilot of ours: near him
+            the claw finds him, and he holds on (800 points). CARRY A GUN
+            HERE, in the island war: one of our own guns from another
+            island, set down where you want it. Once a day, and it takes no
+            day.
+POTOO       Flies like OSPREY, and hardly anybody sees or hears it. L3 (N):
+            to its guns. It flies right over the place by itself, hangs
+            there, and you look straight down. Left stick: slide it
+            anywhere. DPAD UP, DOWN (R, F): higher, lower. What you look at
+            for a moment, far away, it flies over to. Three guns like the
+            AC-130, and the missile button sends one of eight to wherever
+            the sight lies. From 450 m up nobody notices the 25 and the 40;
+            the 105 and the missiles they do. Nearer than 175 m anybody
+            sees it.
 OWL         Tap: a fighter goes for the one you point at or have picked;
             again: one more. Hold: all four protect you. They bomb what
             stands on the ground. Flown in the island war, OWL finds out
             where they attack next.
+DIPPER      Fly into the sea, slower than 450 mph, or tap L3 (N): it dives in
+            by itself and flies on under water, down to 70 m. It keeps off
+            the ground by itself. R1 or R2 (SPACE, the trigger): a torpedo,
+            which looks for the ship ahead of you. One is enough for most,
+            a cruiser takes four. Below 8 m nobody sees you, but destroyers
+            and gunboats listen: the faster and the nearer you are, the
+            better they hear you, and then depth charges come down. Slow
+            down, or get away. Tap again, or pull up hard at the surface:
+            it leaps out and flies.
 PUFFIN      Tap: its five guns, one after another, and back to the pilot, in
             the air, on the water and on the ground. They shoot by
             themselves, too, but not far down: stay low over the water.
@@ -724,12 +747,12 @@ COBRA       The helicopter gunship: narrow, two seats, 38 rockets, eight
             guided missiles, a turret under the nose. 200 mph.
 HERON       The big helicopter: a gunner in each door, 14 rockets, four
             guided missiles, and it takes a lot of hits.
-HORNBILL    The crane: a claw on a cable, for tanks, guns, boulders and
-            pilots. One gunner, who looks back and down.
+HORNBILL    The crane: a claw on a cable, for tanks, STRIDERS, guns,
+            boulders and pilots. One gunner, who looks back and down.
 OSPREY      Turns its two rotors up to land and forward to fly. 350 mph,
             six bombs, gunners under the belly and in the tail.
-POTOO       The ghost gunship: OSPREY's rotors, the AC-130's guns, eight
-            missiles, and hardly to be seen.
+POTOO       The ghost gunship: OSPREY's rotors, the AC-130's guns under its
+            belly, eight missiles, and hardly to be seen or heard.
 
 What only one of them can do (see above); all are there from the start:
 CORMORANT   Propeller fighter: slow, turns inside every jet, six guns, one
@@ -742,10 +765,12 @@ PETREL      A ship that flies, a few meters above the water and below every
             for planes, two gun turrets.
 STORK       The transport: 100 paratroopers and eight crates, stops on any
             short runway. No gun.
+DIPPER      Dives into the sea, flies on under water, sinks ships from below.
 PUFFIN      Flying boat: lands on calm water and is at home there. Two
             torpedoes or eight depth charges, five gunners.
 MAGPIE      The radar thief: blinds launchers, sends missiles back.
 GOSHAWK     Two drones ride on its wings and do as they are told.
+STARLING    Sixty small drones fly around it as one flock.
 OWL         The flying radar: no gun, sees everybody, and four fighters do
             what you say.
 SUNBIRD     The laser plane: what it points at burns, at once. Slow, and

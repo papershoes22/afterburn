@@ -63,6 +63,13 @@ func _tap() -> void:
 		g.pad.trick = 1
 
 
+## The trigger, once: whoever holds it down has pulled it only once.
+func _pull() -> void:
+	if tap_t <= 0.0:
+		tap_t = 0.5
+		g.pad.fire = true
+
+
 ## Over there, at this height, standing still in the end. How far off he is, on the flat.
 func _stay(to: Vector3, v: float, high: float, along := Vector3.ZERO) -> float:
 	var d := Vector3(to.x - me.position.x, 0, to.z - me.position.z)
@@ -85,7 +92,7 @@ func _fetch(k: Kit, dt: float) -> void:
 		if far < 60.0 and not k.down:
 			_tap()
 		return
-	if not _is(prey) or not k.may_lift(prey) or bad.has(prey.get_instance_id()):
+	if not _is(prey) or not k.may_lift(prey) or bad.has(prey.get_instance_id()) or g.goal_of == "stock" and prey.type == "boulder":
 		prey = _pick(k)
 		tired = 0.0
 	if prey == null:
@@ -103,7 +110,7 @@ func _fetch(k: Kit, dt: float) -> void:
 		return
 	var high: float = top + 17.0 + k.GRIP + 1.6 + (0.0 if flat < 16.0 + prey.vel.length() else 22.0)
 	_stay(prey.position + prey.vel * 0.9, 0.0, high, prey.vel)
-	if flat < 130.0 and not k.down:
+	if flat < 55.0 and not k.down:
 		_tap()
 
 
@@ -151,7 +158,7 @@ func _deliver(k: Kit, _dt: float) -> void:
 	if on == null:                                    # nobody else: from high up, that is enough
 		_stay(me.position, 0.0, World.floor_y(me.position.x, me.position.z) + 110.0)
 		if me.low > 80.0:
-			g.pad.fire = true
+			_pull()
 		return
 	var high: float = maxf(on.position.y + on.foot.end.y + 62.0, r._least(34.0))
 	_stay(on.position + on.vel * 3.0, 34.0, high, on.vel)
@@ -161,7 +168,7 @@ func _deliver(k: Kit, _dt: float) -> void:
 	var t: float = (k.v.y + sqrt(maxf(k.v.y * k.v.y + 2.0 * Craft.G * h, 0.0))) / Craft.G
 	var falls: Vector3 = k.held.position + Vector3(k.v.x, 0, k.v.z) * t
 	if h > 20.0 and on.gap_to(falls - on.vel * t + Vector3(float(b.o.get("clumsy", "0")), 0, 0)) < (1.0 if on.t.has("flat") else 7.0):
-		g.pad.fire = true
+		_pull()
 
 
 ## One of our own guns: up with it, over there, and down where it can stand.
@@ -180,7 +187,6 @@ func _carry(k: Kit, _dt: float) -> void:
 	if spot == Vector3.INF:
 		return
 	var flat := Vector2(spot.x - me.position.x, spot.z - me.position.z).length()
-	var low: float = spot.y + k._tall() + k.long
-	_stay(spot, 0.0, low + 30.0 if flat > 5.0 else maxf(me.position.y - 5.0, low - 3.0))
-	if flat < 60.0 and not k.down:
+	_stay(spot, 0.0, spot.y + k._tall() + (32.0 if flat > 5.0 else 14.0))
+	if flat < 3.0 and me.vel.length() < 3.0 and not k.down:      # (it lets it down until it stands, and lets go by itself)
 		_tap()

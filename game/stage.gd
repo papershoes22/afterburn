@@ -60,7 +60,7 @@ var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
 var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "next_held": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
-	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "trick": 0, "trick_on": false, "gun_1": false, "gun_2": false, "gun_3": false}
+	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "trick": 0, "trick_on": false, "gun_1": false, "gun_2": false, "gun_3": false, "lift": 0.0}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo
@@ -874,7 +874,7 @@ func inside() -> bool:
 
 
 func _shadow() -> void:
-	shade.visible = player.visible and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
+	shade.visible = player.visible and not kit.deep() and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
 	if not shade.visible:
 		return
 	var s := world.sun()

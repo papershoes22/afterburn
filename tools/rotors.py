@@ -470,8 +470,8 @@ def facets(p, secs, cols, a=1.0):
 
 
 def potoo():
-    """Yours: the ghost bird. Nobody sees it sitting there, until it opens its mouth. Flat plates the colour of bark, two rotors in rings that turn like OSPREY's, three guns out of its left side,
-    eight missiles behind the lips."""
+    """Yours: the ghost bird. Nobody sees it sitting there, until it opens its mouth. Flat plates the colour of bark, two rotors in rings that turn like OSPREY's, a turret with three guns
+    under its belly, eight missiles behind the lips."""
     BARK, DARK, PALE, SOOT = (.430, .385, .325), (.300, .268, .232), (.585, .535, .455), (.150, .142, .138)
     EYE = (1.25, .82, .16)
     p = Part('potoo')
@@ -516,20 +516,21 @@ def potoo():
             p.slab([(s * .02, 5.90, -1.30, .06), (s * 1.24, 5.90, -1.10, .06), (s * 1.34, 2.70, -1.27, .06), (s * .02, 2.70, -1.40, .06)][::s], DARK, 1.0)
             for k in range(4):                          # bristles round the lips
                 bar(p, (s * (.30 + .26 * k), 5.88, -1.24 + .04 * k), (s * (.34 + .28 * k), 6.16, -1.34 + .05 * k), .018, SOOT)
-    # ---- the guns: three ports in its left side, each behind a plate that has slid open
-    for y, r, long in ((2.10, .055, 1.05), (.40, .085, 1.25), (-1.60, .135, 1.55)):
-        p.box(-1.93, y, -.10, .16, .86, .74, SOOT)
-        p.box(-2.02, y - .74, -.02, .05, .62, .66, DARK)
-        q = Part('_')
-        q.post(0, 0, 0, long, r, r * .92, STEEL, .75, 12)
-        q.post(0, 0, long * .80, long * 1.02, r * 1.5, r * 1.5, SMOKE, .75, 12)
-        q.post(0, 0, 0, long * .34, r * 1.9, r * 1.7, SMOKE, .75, 12)
-        q.turn(Matrix.Translation((-1.72, y, -.12)) @ Vector((0, 0, 1)).rotation_difference(Vector((-1, 0, -.16)).normalized()).to_matrix().to_4x4())
-        merge(p, q)
-    if True:                                            # five more barrels round the thin one: it turns
-        for k in range(5):
-            c, s = math.cos(k * 1.257) * .085, math.sin(k * 1.257) * .085
-            bar(p, (-1.95, 2.10 + c, -.15 + s), (-2.78, 2.10 + c, -.27 + s), .026, STEEL)
+    # ---- the guns: a turret under the belly that turns all the way round (kit_potoo.gd), and in it a cradle with three barrels that points straight down, too. Thick sleeves: that is why it is so quiet
+    y, z = .30, -1.62
+    p.post(0, y, -1.42, -1.16, 1.12, 1.20, SOOT, .75, 20)
+    with p.moving('turret', ((0, y, -1.3), (0, y, 0))) as t:
+        p.post(0, y, -1.52, -1.40, .98, 1.04, DARK, .75, 20)
+        for s in (-1, 1):                               # two cheeks, the cradle hangs between them
+            p.loft([(y + .52, .05, .10, .16, s * .74, z), (y + .34, .09, .24, .30, s * .74, z), (y - .34, .09, .24, .30, s * .74, z), (y - .52, .05, .10, .16, s * .74, z)], BARK, .9, 8, 3.0)
+        with p.moving('barrel', ((-.7, y, z), (.7, y, z)), on=t):
+            p.loft([(y + .50, .30, .16, .16, 0, z), (y + .40, .62, .27, .27, 0, z), (y - .34, .62, .29, .29, 0, z), (y - .52, .34, .18, .18, 0, z)], SOOT, .8, 12, 3.4)
+            for x, r, long in ((-.40, .060, 1.10), (0, .125, 1.45), (.38, .082, 1.25)):
+                p.tube(x, z, y + .40, y + .40 + long * .30, r * 1.7, r * 1.5, SMOKE, .75, 12)
+                p.tube(x, z, y + .40 + long * .30, y + .40 + long * .62, r, r, STEEL, .75, 12)
+                p.tube(x, z, y + .40 + long * .60, y + .40 + long, r * 1.75, r * 1.75, SMOKE, .75, 12)
+                p.tube(x, z, y + .40 + long, y + .41 + long, r * .9, r * .9, (.02, .02, .02), .75, 12)
+            p.box(.60, y + .42, z + .05, .16, .10, .16, (.70, .25, .10), .5)                          # its eye
     for s in (-1, 1):                                   # the corners of the mouth reach far back
         for q0, q1 in (((.42, 7.22, -.50), (1.36, 6.42, -.52)), ((1.36, 6.42, -.52), (1.86, 5.10, -.47)), ((1.86, 5.10, -.47), (2.00, 3.95, -.36))):
             bar(p, (s * q0[0], q0[1], q0[2]), (s * q1[0], q1[1], q1[2]), .050, (.62, .17, .13))

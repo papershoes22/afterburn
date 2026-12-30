@@ -1,6 +1,6 @@
 extends RefCounted
-## The control test's part about POTOO (kit_potoo.gd): at its guns it stops and hangs there by itself, its left side to the place he looks at; round it, up and down; three guns and the missiles, and what
-## each of them gives away; back at the sticks it stands in the air and flies off again. Whole sorties: the test pilot of the gunship (bot.gd: _gunner).
+## The control test's part about POTOO (kit_potoo.gd): at its guns it flies right over the place by itself and hangs there, the guns under its belly; anywhere, up and down; the sight through straight down
+## and out on the other side; three guns and the missiles, and what each of them gives away; back at the sticks it stands in the air and flies off again. Whole sorties: the test pilot of the gunship (bot.gd: _gunner).
 
 var k: RefCounted                 # keys.gd
 var g: Game
@@ -15,6 +15,8 @@ func run(test: RefCounted) -> void:
 	await _take()
 	await _hangs()
 	await _round()
+	_quiet()
+	await _looks()
 	await _top()
 	_quiet()
 	await _early()
@@ -52,51 +54,102 @@ func _quiet() -> void:
 	g.safe = 30.0
 
 
-func _side_on() -> float:
-	var to: Vector3 = (g.seats.spot - p.position) * Vector3(1, 0, 1)
-	return (-p.att.x * Vector3(1, 0, 1)).normalized().dot(to.normalized())
+## How far beside the place it hangs, and how steeply he looks down (degrees).
+func _beside(q: Vector3) -> float:
+	return Vector2(q.x - p.position.x, q.z - p.position.z).length()
+
+
+func _steep() -> float:
+	return rad_to_deg(asin(clampf(g.seats.look.z.y, -1.0, 1.0)))
 
 
 func _hangs() -> void:
 	var v := p.speed
 	await k.shot("potoo_flies")
 	await k.tap("seat")
+	var place := g.seats.hub
 	k.check("at its guns", g.seats.at == "guns" and s.hangs)
-	for i in 240:
+	for i in 500:
 		await k.wait(0.1)
-		if p.speed < 0.5 and _side_on() > 0.97:
+		if p.speed < 0.6 and _beside(place) < 12.0:
 			break
-	k.check("from %d km/h it stops, hangs there (%.0f km/h), and has its left side to the place (%.2f)" % [int(v * 3.6), p.speed * 3.6, _side_on()], p.speed < 3.0 and _side_on() > 0.97 and p.hop_in)
-	var far := Vector2(g.seats.spot.x - p.position.x, g.seats.spot.z - p.position.z).length()
-	k.check("not too near and not too far (%d m)" % int(far), far > 400.0 and far < 1000.0)
+	k.check("from %d km/h it flies over the place by itself and hangs there (%.0f km/h, %.0f m beside it)" % [int(v * 3.6), p.speed * 3.6, _beside(place)], p.speed < 3.0 and _beside(place) < 15.0 and p.hop_in)
+	k.check("he looks straight down (%.0f degrees), %d m up" % [_steep(), int(p.position.y - place.y)], _steep() > 84.0 and p.position.y - place.y > 200.0)
+	await k.wait(1.0)
+	k.check("and so do the guns under its belly (%.0f degrees)" % rad_to_deg(-p.gun_pitch), p.gun_pitch < -1.35)
 	await k.shot("potoo_guns")
 	var at := p.position
 	await k.wait(3.0)
-	k.check("hands off it stays where it is (%.1f m)" % at.distance_to(p.position), at.distance_to(p.position) < 3.0)
+	k.check("hands off it stays where it is (%.1f m)" % Vector2(at.x - p.position.x, at.z - p.position.z).length(), Vector2(at.x - p.position.x, at.z - p.position.z).length() < 3.0)
 
 
 func _round() -> void:
-	var at := p.position
-	k.lean("right", true)
-	await k.wait(5.0)
-	k.lean("right", false)
-	k.check("the left stick slides it round the place (%d m), and it goes on looking there (%.2f)" % [int(at.distance_to(p.position)), _side_on()], at.distance_to(p.position) > 60.0 and _side_on() > 0.9)
-	await k.wait(2.5)
-	at = p.position
-	k.lean("up", true)
+	for way: String in ["right", "up", "left", "down"]:
+		var at := p.position
+		var b := g.seats.look
+		k.lean(way, true)
+		await k.wait(3.0)
+		k.lean(way, false)
+		var went := (p.position - at) * Vector3(1, 0, 1)
+		var to: Vector3 = {"right": b.x, "left": -b.x, "up": b.y, "down": -b.y}[way]
+		k.check("the left stick, %s: it slides that way in the picture (%d m, %.2f)" % [way, int(went.length()), went.normalized().dot((to * Vector3(1, 0, 1)).normalized())], went.length() > 50.0 and went.normalized().dot((to * Vector3(1, 0, 1)).normalized()) > 0.95)
+		await k.wait(1.6)
+		at = p.position
+		await k.wait(1.0)
+		k.check("let go: it stops and stays (%.1f m)" % at.distance_to(p.position), at.distance_to(p.position) < 4.0)
+	var y := p.position.y
+	k.put("flap_up", true)
 	await k.wait(3.0)
-	k.lean("up", false)
-	k.check("up: up (%d m)" % int(p.position.y - at.y), p.position.y - at.y > 20.0)
+	k.put("flap_up", false)
+	k.check("%s: up (%d m)" % [Main.key("flap_up"), int(p.position.y - y)], p.position.y - y > 25.0)
 	await k.wait(1.5)
+	y = p.position.y
+	k.put("flap_down", true)
+	await k.wait(3.0)
+	k.put("flap_down", false)
+	k.check("%s: down (%d m)" % [Main.key("flap_down"), int(p.position.y - y)], p.position.y - y < -25.0)
+	await k.wait(1.5)
+	y = p.position.y
+	await k.wait(2.0)
+	k.check("and there it stays (%.1f m)" % (p.position.y - y), absf(p.position.y - y) < 2.0)
+
+
+## The sight: a little each way goes a little each way in the picture, also through straight down. And what he looks at for longer, far away, it flies over to.
+func _looks() -> void:
+	g.seats.spot = Vector3(p.position.x, World.floor_y(p.position.x, p.position.z), p.position.z)
+	await k.wait(0.2)
+	var jumps := 0.0
+	var last := g.seats.look
+	for way: Vector2 in [Vector2(0, -1), Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0)]:
+		for i in 40:
+			g.pad.aim_mouse = Vector2.ZERO
+			var b := g.seats.look
+			var was := g.seats.spot
+			g.seats._look_below(way * 0.012)
+			var went := g.seats.spot - was
+			var d := Vector2(went.dot(b.x), went.dot(b.y))
+			jumps = maxf(jumps, 1.0 - d.normalized().dot(way) if d.length() > 0.5 else 0.0)
+			jumps = maxf(jumps, (b.x.angle_to(g.seats.look.x) - 0.06) * 10.0)
+			last = b
+	k.check("the sight goes where the stick says, through straight down as well (%.2f off at the worst)" % jumps, jumps < 0.15 and last.x.is_finite())
+	var far := p.position + p.frame * Vector3(300.0, 0, -900.0)
+	far.y = World.floor_y(far.x, far.z)
+	g.seats.spot = far
+	for i in 400:
+		await k.wait(0.1)
+		if p.speed < 1.0 and _beside(far) < 15.0:
+			break
+	k.check("he looks at something a kilometre away: it comes along and hangs over that (%.0f m beside it)" % _beside(far), _beside(far) < 20.0)
+	await k.wait(1.0)
 
 
 ## Sat down too early: it says so, and what to do.
 func _early() -> void:
 	g.hands.line = ["", Pix.PAPER, 0.0]
-	var f := g.spawn("flak", p.position + Vector3(4200.0, 0, 0), Vector3.FORWARD)
+	var f := g.spawn("flak", p.position + Vector3(7200.0, 0, 0), Vector3.FORWARD)
 	f.settle()
 	await k.wait(4.5)
-	k.check("nobody in reach: %s" % g.hands.line[0], "FLY CLOSER" in str(g.hands.line[0]) and "4." in str(g.hands.line[0]))
+	k.check("nobody in reach: %s" % g.hands.line[0], "FLY CLOSER" in str(g.hands.line[0]) and "7." in str(g.hands.line[0]))
 	await k.shot("potoo_too_far")
 	g.drop(f)
 
@@ -105,9 +158,9 @@ func _early() -> void:
 func _top() -> void:
 	var y := p.position.y
 	p.position.y = g.seats.spot.y + 1330.0
-	k.lean("up", true)
+	k.put("flap_up", true)
 	await k.wait(6.0)
-	k.lean("up", false)
+	k.put("flap_up", false)
 	k.check("it has a top: %d m over the place, the stick still up" % int(p.position.y - g.seats.spot.y), p.position.y - g.seats.spot.y < 1312.0 and p.position.y - g.seats.spot.y > 1200.0)
 	p.position.y = y
 	s.v = Vector3.ZERO
@@ -153,6 +206,8 @@ func _shoots() -> void:
 
 
 func _hides() -> void:
+	p.position.y = g.seats.spot.y + 480.0
+	s.over = p.position
 	var f := g.spawn("flak", g.seats.spot, Vector3.FORWARD)
 	f.settle()
 	for n in 80:
@@ -162,15 +217,24 @@ func _hides() -> void:
 	f.knows = 0.0
 	k.check("silent, %d m away: the flak doesn't see it (%.2f shows)" % [int(f.position.distance_to(p.position)), g.veil.now], not g.veil.sees(f, 1700.0))
 	var shows := []
-	for i in [0, 2]:
+	var knew := []
+	for i in 3:
 		g.seats._take(i)
 		g.seats.left[i] = Seats.GUNS[i].clip
+		g.seats.spot = f.position + Vector3(120, 0, 0)      # (beside it: it is to look up)
+		f.knows = 0.0
 		k.put("fire", true)
-		await k.wait(0.9)
-		shows.append(g.veil.now)
+		var most := 0.0
+		var sees := false
+		for n in 25:
+			await k.wait(0.1)
+			most = maxf(most, g.veil.now)
+			sees = sees or g.veil.sees(f, 1700.0)
+		shows.append(most)
+		knew.append(sees)
 		k.put("fire", false)
-		await k.wait(6.0)
-	k.check("the small gun gives away less than the big one (%.2f and %.2f)" % shows, shows[0] < shows[1] - 0.1 and shows[1] > 0.6)
+		await k.wait(6.5)
+	k.check("straight over a flak gun: it doesn't notice the 25 and the 40, but the 105 (it shows %.2f, %.2f, %.2f; %s)" % (shows + [str(knew)]), knew == [false, false, true] and shows[2] > 0.5)
 	if is_instance_valid(f) and f.alive():
 		g.drop(f)
 
@@ -208,7 +272,8 @@ func _hills() -> void:
 	await k.tap("seat")
 	var least := 999.0
 	for i in 200:
-		g.seats.spot = best + Vector3(-300.0, 0, 0)      # (it wants nearer, and the mountain is in the way)
+		s.over = best + Vector3(-300.0, 0, 0)          # (it wants over there, and the mountain is in the way)
+		g.seats.spot = s.over
 		await k.wait(0.1)
 		least = minf(least, p.position.y - World.solid_y(p.position.x, p.position.z))
 	k.check("a mountain between it and the place: over it, %.0f m at the least" % least, least > 20.0 and g.state == "fly")

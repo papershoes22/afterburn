@@ -169,7 +169,7 @@ static func shoot(game: Game, from: Vector3, dir: Vector3, dmg: float, far: floa
 
 
 func _worth(f: Foe, seat: String, from: Vector3, k: Dictionary) -> bool:
-	if f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat") and not (k.has("shell") and f.meant(g.goal_of)) or f.fled:
+	if f.side == 0 or not f.alive() or f.shut or f.kind == "boss" or f.t.has("flat") and not (k.has("shell") and f.meant(g.goal_of)) or f.fled or g.kit.spares(f):
 		return false
 	if k.has("shell"):                                # (a shell is for what is below, thick walls too)
 		if not f.kind in Foe.GROUND:
