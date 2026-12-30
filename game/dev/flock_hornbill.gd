@@ -184,6 +184,7 @@ func _truck(aside := 0.0, type := "lorry") -> Foe:
 ## Over it, the claw down, and it has it.
 func _grab(f: Foe) -> void:
 	_over(f.position, 40.0 + _claw_over(f))
+	s.just_t = 0.0
 	s.down = true
 	s.long = 17.0
 	await k.wait(0.2)
@@ -325,6 +326,7 @@ func _rocks() -> void:
 			break
 		f = q[0]
 		_over(f.position, _claw_over(f) + 14.0)
+		s.just_t = 0.0                                # (as when he presses the button)
 		s.down = true
 		s.long = 17.0
 		p.vel = Vector3.DOWN * (4.0 + 2.0 * n)
@@ -343,6 +345,32 @@ func _rocks() -> void:
 		if q[0] == null or not is_instance_valid(q[0]):
 			burst += 1
 	k.check("taken six times and dropped from low down: not one has burst", burst == 0 and s.held == null)
+	f = q[0]
+	_over(f.position, _claw_over(f) + 8.0)
+	await k.wait(0.4)
+	await k.tap("fire")
+	for i in 60:
+		await k.wait(0.05)
+		if s.held:
+			break
+	await k.wait(1.4)
+	_over(f.position, 30.0)
+	await k.tap("fire")
+	for i in 60:
+		await k.wait(0.05)
+		if s.loose.is_empty():
+			break
+	_over(f.position, _claw_over(f) + 8.0)
+	await k.tap("fire")
+	for i in 40:
+		await k.wait(0.05)
+		if s.held:
+			break
+	k.check("just dropped, and he pulls the trigger again: it takes the same one, not another", s.held == f)
+	await k.wait(1.4)
+	_over(f.position, 22.0)
+	await k.tap("fire")
+	await k.wait(2.0)
 	f = q[0]
 	await _grab(f)
 	k.check("one of them is on the hook", s.held == f)

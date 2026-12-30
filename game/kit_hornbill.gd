@@ -135,6 +135,7 @@ func trick(is_long: bool) -> void:
 	g.used["kit_hornbill_grab"] = true
 	Snd.play("detent", -2.0, 0.8)
 	if down and held == null and rider.is_empty():
+		just_t = 0.0                                  # (he says so: then also what it has just let go of. It went for another boulder instead)
 		_seek()
 		if goal == null and goal_man.is_empty():
 			g.hands.say("NOTHING TO LIFT WITHIN %d M" % int(SEEKS), Pix.DIM)
