@@ -22,23 +22,34 @@ func _init(game: Game) -> void:
 
 
 func can() -> bool:
-	return g.state == "fly" and g.seats.at == "pilot" and not g.strike.watching and g.view != "sight" and not g.trident.has()
+	return g.state == "fly" and g.seats.at == "pilot" and not g.strike.watching and g.view != "sight" and not g.trident.has() and (not g.kit.deep() or g.kit.tube != null and g.kit.tube.out())
+
+
+## Under water it is the periscope (periscope.gd), with steps of its own.
+func steps() -> Array[float]:
+	return STEPS if g.kit.tube == null else Periscope.STEPS
 
 
 func toggle() -> void:
 	if on:
 		shut()
+	elif g.kit.tube != null:
+		g.kit.tube.ask()
 	elif can():
-		on = true
-		since = 0.0
-		step = 1
+		open(1, g.aim.dir() if g.aim.on() else (g.player.ahead() if g.view == "top" else -g.cam.global_basis.z))
 		power = 2.0
-		var d := g.aim.dir() if g.aim.on() else (g.player.ahead() if g.view == "top" else -g.cam.global_basis.z)
-		yaw = atan2(-d.x, -d.z)
-		pitch = asin(clampf(d.y, -0.99, 0.99))
-		Snd.play("whoosh", -14.0, 1.5)
 	else:
 		Snd.play("empty", -9.0)
+
+
+func open(at_step: int, d: Vector3) -> void:
+	on = true
+	since = 0.0
+	step = at_step
+	power = 1.0
+	yaw = atan2(-d.x, -d.z)
+	pitch = asin(clampf(d.y, -0.99, 0.99))
+	Snd.play("whoosh", -14.0, 1.5)
 
 
 func shut() -> void:
@@ -62,16 +73,18 @@ func tick(dt: float) -> void:
 	g.pad.flaps = 0
 	g.pad.wheel = 0.0
 	if way != 0:
-		var to := clampi(step + way, 0, STEPS.size() - 1)
+		var to := clampi(step + way, 0, steps().size() - 1)
 		Snd.play("tick" if to != step else "empty", -8.0, 1.2)
 		step = to
-	power = lerpf(power, STEPS[step], 1.0 - exp(-9.0 * dt))
+	power = lerpf(power, steps()[step], 1.0 - exp(-9.0 * dt))
 	var s: Vector2 = g.pad.aim * dt * (2.6 / power) + g.pad.aim_mouse * (1.5 / power)
 	yaw = wrapf(yaw - s.x / maxf(cos(pitch), 0.35), -PI, PI)
-	pitch = clampf(pitch + s.y, -1.45, 1.2)
+	pitch = clampf(pitch + s.y, -1.45, 1.2 if not g.kit.deep() else 1.3)
 
 
 func eye() -> Vector3:
+	if g.kit.tube != null:
+		return g.kit.tube.eye()
 	return g.player.position + g.player.att * (g.plane.eye as Vector3) * float(g.plane.size)
 
 

@@ -10,10 +10,16 @@ const SHALLOW := -9.0             # so deep the water has to be
 const TOO_FAST := 205.0           # m/s: harder than that the water is like a wall
 const FLOOR := 7.0                # so far it keeps from the ground by itself
 const PEEPS := -3.6               # as high as it can swim without coming out
-const LEAPS_FROM := -17.0         # from here on, nose up, everything it has goes into the leap ...
+const LEAPS_FROM := -20.0         # from here on, nose up, everything it has goes into the leap ...
 const LEAPS := 124.0              # ... out of the water at this speed
 const HIDDEN := -8.0              # deeper than this nobody sees it at all
 const KEEPS := 17.0               # ... and so far from the trench's walls
+const ROLLS_IN := -18.0           # sent down by the button it levels out about here
+const LOW := 300.0                # below this the button doesn't fly it down like a plane: over it goes, in one bend, like a dolphin (_bends)
+const BENDS := 1.10               # rad/s, that bend
+const STAYS := 1.5                # s: so long he has it in the air, in the leap that comes back by itself
+const SEA := Color(0.98, 1.22, 1.55)      # white water: spray is lit like smoke, golden in the sun and brown in the shade, and this takes it back
+const KNOWS_S := 7.0              # s after a leap: what he has picked its missiles take wherever it is
 const STEEPLY := 0.75             # from here on, nose down in the deep, its own weight pulls it along
 const EEL := 56.0                 # m/s
 const EEL_TURNS := 0.85
@@ -31,7 +37,8 @@ const MOTES := 90
 # ---- what differs
 var name_is := "dipper"           # what its tips are called in the save
 var pace := Vector2(8.0, 64.0)    # m/s, slowest and fastest under water
-var turns := 0.95                 # rad/s
+var turns := 0.95                 # rad/s, the stick (it leans into the turn) ...
+var tail := 1.05                  # ... and the rudder on top of it: also when it creeps
 var rises := 0.80
 var steep := 1.15                 # its nose, at the most
 var weight := 46.0                # so much faster it is on its way straight down into the trench
@@ -47,6 +54,19 @@ var feet := Vector3(0, 0.12, 8.6) # where the bubbles come from
 var under := false
 var needles: Array[Shot] = []      # EMPEROR's rounds under water (game.gd draws them with the other tracers)
 var by_itself := 0                # -1: it dives by itself, 1: it comes up by itself
+var returns := false              # this leap goes back in by itself
+var bends := false                # it is on that bend now: yaw, pitch and fast are its own in the air, too
+var bend_v := 0.0
+var levels := false               # sent down: it levels out by itself, until he takes the stick
+var turn_v := 0.0                 # how fast it is turning
+var lever_was := -1.0             # where his throttle stood before the leap
+var crossed := 9.0                # since the eye went through the surface
+var eye_was := false
+var pearls := []                  # drops on the glass: [x, y, how fast, how long]
+var push := 0.0                   # so far the camera is pushed to his side of the surface (eye_at), ...
+var push_from := 0.0
+var pushed_under := false
+var scope_is: Periscope
 var yaw := 0.0
 var pitch := 0.0
 var fast := 0.0
@@ -77,6 +97,7 @@ var gripped := 0.0                # something has it (held_by)
 
 func _init(game: Game) -> void:
 	super(game)
+	scope_is = Periscope.new(game)
 
 
 func tricky() -> bool:
@@ -141,6 +162,17 @@ func again() -> void:
 	by_itself = 0
 	since = 9.0
 	heard.clear()
+	_forget()
+
+
+## Nothing of the last way in or out is left.
+func _forget() -> void:
+	returns = false
+	bends = false
+	levels = false
+	turn_v = 0.0
+	lever_was = -1.0
+	scope_is.gone()
 
 
 func _sent_down() -> void:
@@ -151,6 +183,7 @@ func _sent_down() -> void:
 	under = true
 	by_itself = 0
 	since = 5.0
+	_forget()
 	pitch = -0.35
 	fast = pace.y * 0.6
 	yaw = 0.0 if o.z > 0.0 else PI
@@ -176,6 +209,7 @@ func away() -> void:
 	if is_instance_valid(buoy):
 		buoy.queue_free()
 	Snd.muffle(false)
+	scope_is.gone()
 	for q: Dictionary in eels + charges:
 		(q.n as Node3D).queue_free()
 	eels.clear()
@@ -184,17 +218,25 @@ func away() -> void:
 
 # ---------------------------------------------------------------- the hands
 
-func trick(_held: bool) -> void:
+## Tapped: up and out, or down and in. Held down there: out, over the top, and in again by itself.
+func trick(held: bool) -> void:
 	var p := g.player
 	if p.wheels:
 		g.hands.say("FIRST INTO THE AIR", Pix.DIM)
 		return
 	if under:
-		by_itself = 1 if by_itself != 1 else 0
+		scope_is.drop(false)
+		by_itself = 1 if by_itself != 1 or held and not returns else 0
+		returns = held and by_itself == 1
+		levels = false
 		g.used["kit_%s_up" % name_is] = true
-		g.hands.say("UP AND OUT" if by_itself == 1 else "STAYS DOWN", Pix.BLUE)
-	elif by_itself == -1:
+		if returns:
+			g.used["kit_%s_leap" % name_is] = true
+		g.hands.say(("OUT, AND BACK IN" if returns else "UP AND OUT") if by_itself == 1 else "STAYS DOWN", Pix.BLUE)
+	elif by_itself == -1 or returns:
 		by_itself = 0
+		returns = false
+		bends = false
 		g.hands.say("STAYS UP", Pix.DIM)
 	elif _way_in() == Vector3.INF:
 		g.hands.say("NO DEEP WATER AHEAD", Pix.GOLD)
@@ -207,12 +249,14 @@ func trick(_held: bool) -> void:
 	Snd.play("detent", -3.0, 0.9)
 
 
-## Where it would go in if it dived now: straight ahead, twenty degrees down. INF: no water there, or not deep enough.
+## Where it would go in if it dived now: straight ahead, twenty degrees down; from low above the water as steeply as the depth there allows. INF: no water there, or not deep enough.
 func _way_in() -> Vector3:
 	var p := g.player
 	var on := Vector3(p.ahead().x, 0, p.ahead().z).normalized()
-	for down: float in [0.36, 0.55, 0.8]:
+	for down: float in ([0.36, 0.55, 0.8] if p.position.y > LOW else [0.80, 0.58, 0.40, 0.26]):
 		var far := maxf(p.position.y, 0.0) / tan(down)
+		if p.position.y <= LOW and World.land(p.position.x + on.x * far, p.position.z + on.z * far) > -(16.0 + 46.0 * (1.0 - cos(down)) / 0.30):      # (room for the bend under water)
+			continue
 		var q := p.position + on * far
 		if swims(q) and swims(q + on * 220.0) and swims(q + on * 420.0) and World.solid_y(q.x - on.x * far * 0.5, q.z - on.z * far * 0.5) < p.position.y * 0.45:
 			return Vector3(q.x, 0, q.z)
@@ -248,7 +292,7 @@ func touch() -> bool:
 		return false
 	if since < 1.0 and p.vel.y > 0.0:
 		return p.position.y < 12.0
-	if p.position.y < 1.6 and p.vel.y < 0.5:
+	if p.position.y < 0.9 and p.vel.y < 0.5:
 		_goes_in()
 		return true
 	return p.position.y < 3.0
@@ -257,17 +301,25 @@ func touch() -> bool:
 func _goes_in() -> void:
 	var p := g.player
 	under = true
+	levels = by_itself == -1
 	by_itself = 0
+	returns = false
+	bends = false
 	since = 0.0
+	turn_v = 0.0
+	pressed = g.pad.fire                              # (the gun was talking: that is no order for a torpedo)
 	var way := p.vel.normalized() if p.vel.length() > 5.0 else p.ahead()
 	yaw = atan2(-way.x, -way.z)
-	pitch = clampf(asin(clampf(way.y, -1.0, 1.0)), -steep, -0.10)
+	pitch = clampf(asin(clampf(way.y, -1.0, 1.0)), -steep, 0.0)
 	fast = p.speed
-	p.position.y = -1.0
+	if lever_was >= 0.0 and p.lever > 0.95 and p.lever <= 1.0:      # as quiet as it was before the leap
+		p.lever = lever_was
+	lever_was = -1.0
+	if g.view == "top":                               # (from high above down to him: a flight, not a cut)
+		g.view_was = "top"
+		g.view_t = 0.0
 	var at := Vector3(p.position.x, 0.8, p.position.z)
-	for i in 22:                                      # (no ring as at a ship's side: he sees it from below at once)
-		var a := randf() * TAU
-		g.fx.puff(at + way * randf_range(-6, 16), Vector3(cos(a), 0, sin(a)) * randf_range(4, 22) + Vector3.UP * randf_range(12, 48), 3.0, randf_range(5, 11), randf_range(0.6, 1.5), Color(0.95, 0.98, 1.0), 4, -16.0, 1.3)
+	_crown(at, way, 1.0)
 	Snd.play("splash", 1.0, 0.8)
 	Snd.rumble(0.9, 0.7, 0.3)
 	g.shake = maxf(g.shake, 0.7)
@@ -286,32 +338,52 @@ func _goes_in() -> void:
 func _comes_out() -> void:
 	var p := g.player
 	under = false
+	var asked := by_itself == 1
 	by_itself = 0
 	since = 0.0
+	scope_is.drop(false)
 	var way := _way()
-	p.position.y = 1.2
-	p.speed = maxf(fast, 105.0)
+	var lean := atan2(p.att.x.y, p.att.y.y)
+	p.speed = maxf(fast, 100.0)
 	p.vel = way * p.speed
 	p.face(way)
+	p.att = (p.frame * Basis(Vector3.BACK, lean)).orthonormalized()      # (it comes out leaning the way it did below)
 	p.rates = Vector3.ZERO
+	lever_was = p.lever if p.lever < 0.95 else -1.0
 	p.lever = maxf(p.lever, 1.0)
-	p.rpm = 1.0
-	p.thrust = 1.0
+	p.rpm = 1.0                                       # (the push builds up from there by itself: the camera's distance hangs on it)
 	p.hop = 0
 	p.hop_in = false
 	p.notch = 0
 	for f in p.flames:
 		f.visible = true
-	g.aim.look_at_dir(way)
+	if asked or not g.aim.on():                       # (his own circle stays where he has put it)
+		g.aim.look_at_dir(way)
+	if g.view == "top":
+		g.view_was = "chase"
+		g.view_t = 0.0
 	var at := Vector3(p.position.x, 0.8, p.position.z)
-	g.fx.splash(at, 24.0)
-	for i in 14:                                      # it takes a piece of the sea along
-		g.fx.puff(at + way * i * 2.0, way * randf_range(20, 70) + Fx.anywhere() * 7.0, 2.0, randf_range(5, 9), randf_range(0.6, 1.3), Color(0.94, 0.98, 1.0), 4, -14.0, 1.1)
+	g.fx.puff(at, Vector3.ZERO, 20.0, 62.0, 0.7, Color(0.9, 0.97, 1.0), 2)
+	_crown(at, way, 0.8)
+	for i in 12:                                      # it takes a piece of the sea along
+		g.fx.puff(at + way * i * 1.6, way * randf_range(40, 95) + Fx.anywhere() * 6.0, 1.2, randf_range(2.0, 4.0), randf_range(0.4, 0.9), SEA, 4, -14.0, 1.1)
 	Snd.play("splash", 2.0, 1.1)
 	Snd.play("light", -4.0)
 	Snd.rumble(1.0, 0.6, 0.35)
 	g.shake = maxf(g.shake, 0.6)
 	g.used["kit_%s_up" % name_is] = true
+
+
+## The water it throws up, to both sides and ahead: never back, where the eye comes through a moment later.
+func _crown(at: Vector3, way: Vector3, hard: float) -> void:
+	var on := Vector3(way.x, 0, way.z).normalized()
+	var side := on.cross(Vector3.UP)
+	for i in 34:
+		var s := -1.0 if i % 2 == 0 else 1.0
+		var out := side * s * randf_range(9, 34) + on * randf_range(-4, 26)
+		g.fx.puff(at + side * s * randf_range(1.0, 5.0) + on * randf_range(-5, 14), (out + Vector3.UP * randf_range(8, 34)) * hard, 1.6, randf_range(2.6, 6.0), randf_range(0.5, 1.3), SEA, 4, -18.0, 1.3)
+	for i in 14:                                      # and what stays on the water, white
+		g.fx.puff(Vector3(at.x, 0.4, at.z) + side * randf_range(-9, 9) + on * randf_range(-12, 16), Fx.anywhere() * 1.5, 2.0, randf_range(4.0, 7.0), randf_range(2.0, 4.5), SEA, 4, 0.0, 0.5)
 
 
 func _way() -> Vector3:
@@ -323,19 +395,28 @@ func flies(dt: float) -> bool:
 	if under:
 		_swim(dt)
 		return true
+	if returns and since > STAYS and by_itself == 0:
+		by_itself = -1
 	if by_itself == -1:
 		return _dives(dt)
 	return false
 
 
-## It flies itself down to the water. Whoever takes the stick has it back.
+## It flies itself down to the water. Whoever takes the stick has it back (on the bend from a leap only by pulling up: he may still be aiming).
 func _dives(dt: float) -> bool:
 	var p := g.player
 	var to := _way_in()
-	if to == Vector3.INF or (g.pad.steer as Vector2).length() > 0.45:
+	var s: Vector2 = g.pad.steer
+	var his := s.length() > 0.45 if not bends else s.y > 0.75
+	if to == Vector3.INF or his:
 		by_itself = 0
+		returns = false
+		bends = false
 		g.hands.say("NO DEEP WATER AHEAD" if to == Vector3.INF else "YOU HAVE IT", Pix.GOLD if to == Vector3.INF else Pix.DIM)
 		return false
+	if bends or p.position.y < LOW:
+		_bend(to, s, dt)
+		return true
 	p.auto = true
 	p.guided = false
 	p.gear_out = false
@@ -347,20 +428,83 @@ func _dives(dt: float) -> bool:
 	return true
 
 
+## Over the top and down: one bend in the air, the same in every way of steering, and the stick still turns it to the side.
+func _bend(to: Vector3, s: Vector2, dt: float) -> void:
+	var p := g.player
+	if not bends:
+		bends = true
+		var v := p.vel.normalized()
+		yaw = atan2(-v.x, -v.z)
+		pitch = clampf(asin(clampf(v.y, -1.0, 1.0)), -1.4, 1.4)
+		fast = p.speed
+		bend_v = 0.0
+	var off := to - p.position
+	var down := -atan2(maxf(p.position.y, 0.0), maxf(Vector2(off.x, off.z).length(), 1.0))
+	var secs := p.position.y / maxf(fast * sin(-down), 1.0)
+	if fast - 34.0 * secs > TOO_FAST - 20.0:          # low and very fast: it brakes first, or the water would be a wall
+		down = clampf((maxf(p.position.y, 25.0) - p.position.y) * 0.02, 0.0, 0.2)
+	bend_v = move_toward(bend_v, clampf((down - pitch) * 3.0, -BENDS, BENDS), 4.5 * dt)
+	turn_v = lerpf(turn_v, s.x * 0.7 + p.rudder * 0.5, 1.0 - exp(-8.0 * dt))
+	pitch = clampf(pitch + bend_v * dt, -1.4, 1.4)
+	yaw = wrapf(yaw - turn_v * dt, -PI, PI)
+	_circle_along(pitch, dt)
+	fast = move_toward(fast, clampf(fast, 118.0, 150.0), (34.0 if fast > 150.0 else 14.0) * dt) - 9.81 * sin(pitch) * dt
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	p.auto = true
+	p.guided = false
+	p.gear_out = false
+	p.brake = false
+	p.frame = b
+	p.att = p.att.slerp(b * Basis(Vector3.BACK, -turn_v * 0.9), 1.0 - exp(-10.0 * dt)).orthonormalized()
+	p.vel = _way() * fast
+	p.speed = fast
+	p.position += p.vel * dt
+	p.rates = Vector3.ZERO
+	p.aoa = 0.0
+	p.slip = 0.0
+	p.stalled = false
+	p.gee = clampf(1.0 + bend_v * fast / 9.81, -2.5, 5.0)
+	p.mach = fast / Craft.sound(p.position.y)
+	p.ias = fast * sqrt(Craft.air(p.position.y))
+	p.air_t += dt
+	p.low = p.position.y - World.floor_y(p.position.x, p.position.z)
+	p.steer = p.steer.lerp(Vector2(turn_v, 0.0), 1.0 - exp(-8.0 * dt))
+
+
 ## A moment under water: no wing carries it and no air holds it, it goes where its nose points. All ways of steering are the same here but one: in AIM the nose comes after the circle.
+## The stick turns it as a plane turns, the rudder swings its tail round: both together it turns nearly on the spot, and the rudder also works when it creeps.
 func _swim(dt: float) -> void:
 	var p := g.player
 	var s: Vector2 = g.pad.steer
 	var turn := s.x
 	var rise := s.y
-	if Snd.aims():
+	var foot := p.rudder
+	if absf(foot) > 0.4:
+		g.used["kit_%s_tail" % name_is] = true
+	if g.aim.on():
+		foot = clampf(foot + s.x, -1.0, 1.0)
+		g.aim.yaw = wrapf(g.aim.yaw - foot * tail * dt, -PI, PI)      # (the circle goes along, or it would pull the nose back)
 		var to := g.aim.dir()
-		turn = clampf(-wrapf(atan2(-to.x, -to.z) - yaw, -PI, PI) * 2.4 + s.x, -1.0, 1.0)
+		var off := -wrapf(atan2(-to.x, -to.z) - yaw, -PI, PI)
+		turn = clampf(off * 2.4, -1.0, 1.0)
+		foot = clampf(foot + off * 1.3, -1.0, 1.0)
 		rise = clampf((asin(clampf(to.y, -1.0, 1.0)) - pitch) * 2.6, -1.0, 1.0)
-		if by_itself == 1 and (g.pad.aim as Vector2).length() + (g.pad.aim_mouse as Vector2).length() * 40.0 > 0.6:
+		if by_itself == 1 and not returns and (g.pad.aim as Vector2).length() + (g.pad.aim_mouse as Vector2).length() * 40.0 > 0.6:
 			by_itself = 0
-	elif by_itself == 1 and absf(s.y) > 0.5:
+	elif by_itself == 1 and absf(s.y) > 0.5 and not (returns and s.y > 0.0):
 		by_itself = 0
+		returns = false
+	if by_itself == 1:
+		_circle_along(pitch, dt)
+	if levels:                                        # sent down: it finds its depth
+		if absf(s.y) > 0.3 or since > 6.0 or (g.pad.aim as Vector2).length() + (g.pad.aim_mouse as Vector2).length() * 40.0 > 0.3 or absf(pitch) < 0.03 and since > 1.0:
+			levels = false
+		else:
+			_circle_along(pitch, dt)
+			rise = clampf((clampf((ROLLS_IN - p.position.y) * 0.05, -0.5, 0.5) - pitch) * 3.0, -1.0, 1.0)
+	if scope_is.goes:
+		_circle_along(0.0, dt)
+		rise = scope_is.rise(s.y if not g.aim.on() else 0.0, dt)
 	# ---- how fast
 	var share: float = clampf(p.push, 0.0, 1.0) * 0.65 + 0.35 if Snd.easy() else clampf(p.lever, 0.0, 1.0)
 	var to_go := lerpf(pace.x, pace.y, share)
@@ -369,17 +513,22 @@ func _swim(dt: float) -> void:
 	var floor_here := World.land(p.position.x, p.position.z)
 	in_trench = Trench.over(p.position)
 	var no_room := floor_here > SHALLOW + 1.0
-	to_go = _rush(to_go)
+	to_go = _rush(to_go) if not scope_is.goes else scope_is.pace(to_go)
 	sinks_k = move_toward(sinks_k, smoothstep(STEEPLY, steep, -pitch) if p.position.y < -60.0 else 0.0, dt * 0.6)      # (nothing to feel over a floor at 70 m)
 	to_go += weight * sinks_k
 	if by_itself == 1 or no_room:
 		rise = clampf((0.72 - pitch) * 3.0, -1.0, 1.0)
 		to_go = maxf(pace.y, to_go)
 	var firm := smoothstep(3.0, 26.0, fast)
-	yaw -= turn * turns * firm * dt
-	pitch = clampf(pitch + rise * rises * lerpf(0.45, 1.0, firm) * dt, -steep, steep)
-	if absf(rise) < 0.05 and not Snd.aims():
-		pitch = move_toward(pitch, 0.0, dt * 0.22)
+	var quick := 1.0 + smoothstep(pace.y * 1.1, 130.0, fast)      # (fresh from the air it is twice as fast, and has to bend as tightly)
+	turn_v = lerpf(turn_v, (turn * turns * lerpf(0.30, 1.0, firm) + foot * tail * lerpf(0.75, 1.0, firm)) * lerpf(1.0, quick, 0.5), 1.0 - exp(-14.0 * dt))
+	yaw -= turn_v * dt
+	if since < 0.8 and pitch > -0.20 and p.position.y > -5.0 and by_itself == 0:      # flat on to the water: it slips in, it doesn't skip
+		rise = minf(rise, -0.5)
+	pitch = clampf(pitch + rise * rises * lerpf(0.45, 1.0, firm) * quick * dt, -steep, steep)
+	if absf(rise) < 0.05 and not g.aim.on():          # hands off: level. Fresh from the air it first goes as deep as nobody sees it
+		var to_level := clampf((-14.0 - p.position.y) * 0.05, -0.34, 0.0) if since < 3.5 and floor_here < -26.0 else 0.0
+		pitch = move_toward(pitch, to_level, dt * lerpf(0.9, 0.22, smoothstep(1.5, 3.5, since)))
 	# ---- the ground: it lifts its nose by itself, as late as it can
 	var way := _way()
 	var need := 0.0
@@ -396,11 +545,14 @@ func _swim(dt: float) -> void:
 	if -p.position.y > crush * 0.985 and not Snd.full():      # as deep as it gets: its computer holds it there
 		pitch = maxf(pitch, clampf((-p.position.y - crush * 0.985) / (crush * 0.010), 0.0, 0.3) - 0.02)
 	# ---- the surface
-	var leaves := pitch > 0.24 and p.position.y > LEAPS_FROM
+	var leaves := pitch > 0.24 and p.position.y > LEAPS_FROM and not scope_is.goes and since > 0.4
 	if leaves:
-		fast = move_toward(fast, LEAPS, 105.0 * dt)
-	else:
-		fast = move_toward(fast, to_go, (24.0 if fast < to_go else 30.0 + fast * 0.9) * dt)
+		fast = move_toward(fast, maxf(fast, LEAPS), 105.0 * dt)
+	elif fast < to_go:
+		fast = move_toward(fast, to_go, 24.0 * dt)
+	else:                                             # what it has brought with it from the air carries it on for a while
+		var holds := (12.0 + minf(fast, pace.y) * 0.35 + maxf(fast - pace.y, 0.0) * 0.5) * (2.2 if g.pad.brake else 1.0)
+		fast = move_toward(fast, to_go, holds * lerpf(0.3, 1.0, smoothstep(0.0, 0.5, since)) * dt)
 	way = _way()
 	var was := p.vel
 	var v := way * fast
@@ -410,11 +562,11 @@ func _swim(dt: float) -> void:
 	if p.position.y > -0.6 and since > 0.6:
 		_comes_out()
 		return
-	if p.position.y > PEEPS and since > 0.6:
-		if pitch <= 0.24 and need <= 0.0 and not no_room and by_itself != 1:
+	if p.position.y > PEEPS and since > 0.9:
+		if (pitch <= 0.24 or scope_is.goes) and need <= 0.0 and not no_room and by_itself != 1:
 			p.position.y = move_toward(p.position.y, PEEPS, dt * 6.0)
-			pitch = minf(pitch, 0.0) if not Snd.aims() else minf(pitch, 0.10)
-	_like_a_plane(v, (v - was) / maxf(dt, 0.001), turn, dt)
+			pitch = minf(pitch, 0.0) if not g.aim.on() else minf(pitch, 0.10)
+	_like_a_plane(v, (v - was) / maxf(dt, 0.001), turn, foot, 26.0 if leaves else 7.0, dt)
 	told_t -= dt
 	gripped -= dt
 	if no_room and told_t <= 0.0:
@@ -462,11 +614,11 @@ func _out_of_the_rock(dt: float) -> void:
 
 
 ## Everything the rest of the game asks of a plane, for one that swims.
-func _like_a_plane(v: Vector3, _pull: Vector3, turn: float, dt: float) -> void:
+func _like_a_plane(v: Vector3, _pull: Vector3, turn: float, foot: float, close: float, dt: float) -> void:
 	var p := g.player
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	p.frame = b
-	p.att = p.att.slerp(b * Basis(Vector3.BACK, -turn * 0.62), 1.0 - exp(-4.5 * dt)).orthonormalized()
+	p.att = p.att.slerp(b * Basis(Vector3.UP, -foot * 0.10) * Basis(Vector3.BACK, -turn * 0.62 - foot * 0.10), 1.0 - exp(-close * dt)).orthonormalized()      # (the stick leans it, the rudder swings its nose out)
 	p.vel = v
 	p.speed = v.length()
 	p.mach = 0.0
@@ -489,7 +641,7 @@ func _like_a_plane(v: Vector3, _pull: Vector3, turn: float, dt: float) -> void:
 	p.swing = move_toward(p.swing, 1.0, dt * 1.3)
 	p.spread = move_toward(p.spread, 1.0, dt * 1.1)
 	p.rpm = clampf(fast / pace.y, 0.1, 1.0) * 0.35
-	p.thrust = 0.0
+	p.thrust = move_toward(p.thrust, 0.0, dt * 2.0)
 	p.steer = p.steer.lerp(Vector2(turn, 0.0), 1.0 - exp(-8.0 * dt))
 	p.air_t += dt
 	p.low = Trench.room(p.position)
@@ -503,8 +655,12 @@ func _like_a_plane(v: Vector3, _pull: Vector3, turn: float, dt: float) -> void:
 func tick(dt: float) -> void:
 	if not g.pad.fire:
 		pressed = false
+	scope_is.tick(dt)
+	lock_round = not under and since < KNOWS_S and is_instance_valid(g.choice.who)
 	if not under:
 		g.player.spread = move_toward(g.player.spread, 0.0, dt * 1.1)
+		if since < 1.3:
+			_streams_off()
 	if tubes < tubes_n:
 		tubes = minf(tubes + dt / loads_s, float(tubes_n))
 	_look_for()
@@ -557,11 +713,90 @@ func always(dt: float) -> void:
 		if _sinks(q, dt):
 			charges.erase(q)
 			(q.n as Node3D).queue_free()
+	crossed += dt
+	if g.world.deep != eye_was:
+		eye_was = g.world.deep
+		crossed = 0.0
+		_wets()
 	_show_keels()
 	_show_motes()
 	if deep():
 		g.world.lamps(g.player.position + g.player.att * Vector3(0, 0, -11.0), -g.player.att.z, lamp_k, lamp_weak if in_trench else 0.017)
-	Snd.muffle(deep() and g.cam.position.y < 0.0)
+	Snd.muffle((deep() or since < 1.0) and g.cam.position.y < 0.0)
+
+
+# ---------------------------------------------------------------- the eye goes through the surface with him
+
+func _tube() -> Periscope:
+	return scope_is if deep() else null
+
+
+## The camera (game.gd). It follows him in or out along his own way, and only what is left of that is pushed: half a second, not one picture.
+func eye_at(at: Vector3) -> Vector3:
+	if g.spy.on and deep():
+		return at
+	var to := 0.0                                     # so far it has to be pushed to be on his side of the surface
+	if deep():
+		at = Trench.clear_of(at, 3.4)
+		to = minf(-1.5 - at.y, 0.0)
+	else:
+		to = maxf(World.floor_y(at.x, at.z) + 4.0 - at.y, 0.0)
+	if under != pushed_under:
+		pushed_under = under
+		push_from = push
+	# (in: quickly after him, or for a moment he is nowhere to be seen)
+	push = lerpf(push_from, to, smoothstep(0.0, 0.40 if under else 0.55, since)) if g.state == "fly" else to
+	at.y += push
+	return at
+
+
+## In AIM the camera looks at the circle: while it flies or swims by itself the circle comes along, at its own pace.
+func _circle_along(up: float, dt: float) -> void:
+	if g.aim.on():
+		g.aim.yaw = lerp_angle(g.aim.yaw, yaw, 1.0 - exp(-5.0 * dt))
+		g.aim.pitch = lerpf(g.aim.pitch, up, 1.0 - exp(-5.0 * dt))
+
+
+## Out of the water: drops on the glass, that run down it.
+func _wets() -> void:
+	pearls.clear()
+	if eye_was or g.state != "fly":
+		return
+	for i in 34:
+		pearls.append([randf(), randf_range(-0.15, 0.95), randf_range(0.05, 0.55), randf_range(0.5, 1.7)])
+
+
+func on_the_glass(c: Control, w: float, h: float) -> void:
+	if g.state != "fly" or crossed > 1.8:
+		return
+	if crossed < 0.22:                                # white water, for a moment
+		var a := 1.0 - crossed / 0.22
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(g.clock * 45.0)
+		c.draw_rect(Rect2(0, 0, w, h), Color(0.80, 0.93, 1.0, a * a * 0.45))
+		for i in 90:                                  # foam: round, in heaps, most of it at the edges
+			var out := Vector2.from_angle(rng.randf() * TAU) * (0.35 + 0.75 * sqrt(rng.randf()))
+			var q := (Vector2(0.5, 0.5) + out * Vector2(0.62, 0.62)) * Vector2(w, h)
+			c.draw_circle(q.round(), rng.randf_range(0.006, 0.045) * h * (0.6 + 0.8 * a), Color(0.93, 0.98, 1.0, a * rng.randf_range(0.25, 0.75)))
+	for q: Array in pearls:
+		var left := 1.0 - crossed / float(q[3])
+		if left > 0.0:
+			var y := (float(q[1]) + float(q[2]) * crossed * crossed) * h
+			var one := maxf(roundf(h / 270.0), 1.0)
+			var at := Vector2(float(q[0]) * w, y).round()
+			c.draw_rect(Rect2(at, Vector2(2.0, 3.0) * one), Color(0.86, 0.95, 1.0, 0.55 * left))
+			c.draw_rect(Rect2(at - Vector2(0.0, float(q[2]) * 26.0 * one), Vector2(one, float(q[2]) * 26.0 * one)), Color(0.86, 0.95, 1.0, 0.20 * left))
+
+
+## What it has brought up with it runs off its wings.
+func _streams_off() -> void:
+	var p := g.player
+	if randf() > 0.75:
+		return
+	var a := 1.0 - since / 1.3
+	for i in 2:
+		var at := p.position + p.att * Vector3(randf_range(-6.5, 6.5), -0.5, randf_range(-3.0, 8.0)) * float(g.plane.size)
+		g.fx.puff(at, p.vel * randf_range(0.70, 0.92) + Fx.anywhere() * 1.5, 0.4, randf_range(0.8, 1.7), randf_range(0.4, 0.9) * a + 0.15, SEA, 4, -16.0, 0.8)
 
 
 func _bubbles(dt: float) -> void:
@@ -678,6 +913,10 @@ func _look_for() -> void:
 	if not under:
 		return
 	var p := g.player
+	if g.spy.on:                                      # through the periscope: whoever lies under the cross
+		var f := scope_is.under_cross(0.05)
+		prey = f if f != null and can_hit(f) and f.position.distance_to(p.position) < EEL_FAR else null
+		return
 	if is_instance_valid(g.choice.who) and can_hit(g.choice.who) and g.choice.who.position.distance_to(p.position) < EEL_FAR * 1.3:
 		prey = g.choice.who
 		return
@@ -997,7 +1236,9 @@ func reach() -> float:
 
 func tips() -> Array:
 	return [["kit_%s_in" % name_is, 4.0, "OVER THE SEA, %s: IT DIVES IN.  OR JUST FLY INTO IT" % Main.key("seat")]] if not under else [
-		["kit_%s_eel" % name_is, 0.0, "%s: TORPEDO.  IT FINDS THE SHIP AHEAD" % Main.key("rocket")], ["kit_%s_up" % name_is, 14.0, "%s: UP, AND OUT WITH A LEAP" % Main.key("seat")]]
+		["kit_%s_eel" % name_is, 0.0, "%s: TORPEDO.  IT FINDS THE SHIP AHEAD" % Main.key("rocket")], ["kit_%s_up" % name_is, 14.0, "%s: UP, AND OUT WITH A LEAP" % Main.key("seat")],
+		["kit_%s_tail" % name_is, 8.0, "%s: RUDDER.  ALSO WHEN YOU CREEP" % Main.key("tail")], ["kit_%s_scope" % name_is, 20.0, "HOLD %s: THE PERISCOPE" % Main.key("view")],
+		["kit_%s_leap" % name_is, 26.0, "HOLD %s: A LEAP, AND BACK IN" % Main.key("seat")]]
 
 
 # ---------------------------------------------------------------- what he reads
@@ -1009,6 +1250,15 @@ func _below_the_radio() -> float:
 		to = maxf(17.0 + Pix.wrap(g.saying.text, 36).size() * 9.0, 34.0) + 6.0
 	makes_room = lerpf(makes_room, to, 0.25)
 	return roundf(makes_room)
+
+
+## On his way into the sea by hand, and too fast for it: said while there is still time.
+func _too_hard(c: Control, w: float, h: float) -> void:
+	var p := g.player
+	if g.state != "fly" or p.wheels or p.vel.y > -8.0 or p.speed < TOO_FAST or p.position.y / -p.vel.y > 3.0 or not swims(p.position + p.vel * (p.position.y / -p.vel.y)):
+		return
+	if fmod(g.clock, 0.3) < 0.2:
+		Pix.text(c, Vector2(roundf(w * 0.5), roundf(h * 0.30)), "TOO FAST FOR THE WATER", Pix.RED, 1, 1)
 
 
 ## A name, small and high up: what it belongs to stays in the picture.
@@ -1038,6 +1288,7 @@ func _way_there(c: Control, w: float, h: float) -> void:
 func draw(c: Control, w: float, h: float) -> void:
 	_way_there(c, w, h)
 	if not deep():
+		_too_hard(c, w, h)
 		if by_itself == -1:
 			var to := _way_in()
 			if to != Vector3.INF:

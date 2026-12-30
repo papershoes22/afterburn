@@ -68,12 +68,13 @@ func tick(dt: float) -> void:
 	seen += dt
 	k = g.seated()
 	var h := size.y
+	var tube := g.kit.tube
 	map.visible = g.state == "fly" and k <= 0.0 and not g.strike.watching and not g.shell_eye().on
-	if g.by_itself():
+	if g.by_itself() or tube and g.spy.on:
 		map.visible = false
 	if g.seats.at == "guns":                          # his guns are listed there
 		map.visible = false
-	var open := g.scoped()
+	var open := maxf(g.scoped(), tube.iris() if tube else 0.0)
 	scope.visible = open > 0.0
 	(scope.material as ShaderMaterial).set_shader_parameter("on", open)
 	(scope.material as ShaderMaterial).set_shader_parameter("size", size)
@@ -129,6 +130,8 @@ func _glass() -> void:
 			var p := Vector2(w * 0.5, h * 0.45) + Vector2(cos(a) * w * 0.62, sin(a) * h * 0.62) * rng.randf_range(0.72, 1.0)
 			Pix.line(c, p, p + (p - Vector2(w * 0.5, h * 0.45)) * rng.randf_range(0.06, 0.2), Color(1, 1, 1, strong))
 	_flare(c, w, h)
+	if g.kit is Diver:                                # (what runs down it when he has just come up)
+		(g.kit as Diver).on_the_glass(c, w, h)
 	if g.xplane.fire > 0.03 and k > 0.5:
 		_fire(c, w, h, g.xplane.fire)
 	if k > 0.5:
@@ -346,8 +349,11 @@ func _front() -> void:
 		_eyepiece(c, w, h)
 		g.kit.draw(c, w, h)
 	elif g.spy.on:
-		_marks(c)
-		_binoculars(c, w, h)
+		if g.kit.tube:
+			g.kit.tube.draw(c, w, h)
+		else:
+			_marks(c)
+			_binoculars(c, w, h)
 	elif g.trident.has():
 		if g.state == "fly":
 			_trident(c, w, h)
@@ -509,8 +515,9 @@ func _corner(c: Control, w: float) -> void:
 		y += 11
 	for e: Array in g.feed:
 		var a := clampf((3.0 - e[2]) * 1.5, 0.0, 1.0)
-		Pix.text(c, Vector2(8, y), e[0], Color(e[1] as Color, a))
-		y += 10
+		for l: String in (Pix.wrap(e[0], 13) if g.spy.on and g.kit.tube else [e[0]]):      # (beside the round glass there is little room)
+			Pix.text(c, Vector2(8, y), l, Color(e[1] as Color, a))
+			y += 10
 
 
 ## Our landing ships and transports, or how many of theirs have got through. Returns where the next line goes.

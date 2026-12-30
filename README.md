@@ -54,6 +54,9 @@ The game asks the first time, and you can change it any time under Options → *
 | **The big map:** where the airfields are | M | Hold View / Back |
 | **Binoculars:** look far away (again to put them down) | Hold V | Hold Y |
 | Binoculars: look round, closer or further | Mouse, wheel | Right stick, D-pad up and down |
+| Dipper, Emperor, under water: the rudder | Q E | Right stick sideways (Aim: left stick) |
+| Dipper, Emperor, under water: the periscope, up and down again | Hold V, V | Hold Y, Y |
+| Periscope: the next ship or plane round; a torpedo at what lies under the cross | X, left mouse button | X, right trigger |
 | Dodge missiles: roll, or flares | Z | A |
 | X-1B: let go of the bomber, then light one more chamber | Space (or Shift) | Right bumper (or the throttle) |
 | X-1B: one chamber less | Ctrl | Left stick down (Aim), left bumper |
@@ -537,7 +540,12 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
 - **Dipper, under water.** Fly into the sea, slower than 450 mph, or tap: it dives in by itself. Down there it flies on with its wings swung back, down to 70 meters deep, over the real sea floor. It keeps off the
   ground by itself. The button for missiles, or the trigger: a torpedo, which looks for the ship ahead of you by itself. One is enough for most ships, a cruiser takes four. Nobody sees you below 8 meters, and a
   missile that was after you loses you. But destroyers, gunboats and torpedo boats listen: the faster and the nearer you are, the better they hear you, and then depth charges come down. Slow down, or get away.
-  Tap again, or pull up hard at the surface: it leaps out and flies. Submarines can be hunted down there, too.
+  Tap again, or pull up hard at the surface: it leaps out and flies, and what it brings along from the air carries it on when it is back in the water. **Hold** the button down there, and it is a dolphin: out, a second and
+  a half for you to aim and fire, over the top, and in again by itself (tap in the air: it stays up). The **rudder** swings its nose round, also when it creeps, and together with the stick it turns nearly on the spot; on
+  a pad that is the right stick, always, down there, and with B held it looks round instead. Submarines can be hunted down there, too.
+- **The periscope** (Dipper and Emperor, under water: hold V, or Y on a pad). It comes up to nine meters by itself, creeps along there, where nobody sees it, and up goes the tube. Look round with the right stick or the
+  mouse, the D-pad or the wheel brings things nearer. The ring beside the glass shows every ship and every plane it can see, your bow up. X turns the glass to the next one round and picks it. The trigger sends a torpedo to
+  the ship under the cross, wherever your bow points. And a plane you have picked is locked as soon as you leap, even behind you: pick, leap, fire, and back in. V or Y takes it down again, and so does pushing the stick.
 - **Emperor, under water.** In it goes like Dipper; out again by pulling up hard at the surface. Down there the trick button is the **sonar**: a wave runs out, the walls light up, and everything alive comes back orange.
   Hold it for the **shock**: whatever holds you lets go, whatever comes at you turns away; then it charges for 13 seconds. The trigger is the needle gun, the button for missiles a torpedo, which finds animals as well as
   ships. Full throttle takes it down or up a third faster. Its screws and feet fold out in the water.

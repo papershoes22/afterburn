@@ -977,9 +977,10 @@ func _sheet() -> Array:
 		["fire", "SUNBIRD: hold: the laser. Watch its heat"], ["seat", "SUNBIRD: it guards you. Hold: all at once"], ["rocket", "CUCKOO: whatever is in the egg"], ["seat", "ROC: drop out, hook on. Hold: her guns"],
 		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN: its five guns, one by one, landed too"], ["seat", "PUFFIN, landed. Hold: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
 		["fire", "HORNBILL: grab what is near. Again: let go"], ["seat", "HORNBILL: the claw by hand. Hold: look at it"], ["seat", "POTOO: its guns. %s: height" % Main.key("flaps")],
-		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["seat", "DIPPER, EMPEROR: into the sea. EMPEROR there: sonar"], ["rocket", "DIPPER, EMPEROR, under water: a torpedo"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
+		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["seat", "DIPPER, EMPEROR: into the sea. EMPEROR there: sonar"], ["seat", "DIPPER, under water: up. Hold: a leap, and back in"], ["rocket", "DIPPER, EMPEROR, under water: a torpedo"],
+		["view", "DIPPER, EMPEROR, under water. Hold: the periscope"], ["tail", "DIPPER, EMPEROR, under water: the rudder"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
 		["roll", "X-37B, in orbit: time runs faster, and back"]]
-	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 10), tricks.slice(10)][sheet]
+	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 12), tricks.slice(12)][sheet]
 
 
 func _controls(w: float, h: float) -> void:

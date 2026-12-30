@@ -298,6 +298,7 @@ func _with_keys(s: String, p := {}) -> String:
 			s = s.replace("{seat}", "DPAD UP")
 		for a: String in Main.KEYS:
 			s = s.replace("{%s}" % a, Main.key(a))
+		s = s.replace("{tail}", Main.key("tail"))
 	return s
 
 

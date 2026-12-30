@@ -1976,9 +1976,8 @@ func _camera(dt: float) -> void:
 		if spy.since < 0.1:
 			cam.fov = r[2]
 	var at: Vector3 = r[0]
-	if kit.deep():                                    # under water with him, between the ground and the surface
-		at = Trench.clear_of(at, 3.4)
-		at.y = minf(at.y, -1.5)
+	if kit is Diver:                                  # (under water with him, if that is where he is, and through the surface with him)
+		at = (kit as Diver).eye_at(at)
 	else:
 		at.y = maxf(at.y, World.floor_y(at.x, at.z) + 4.0)
 	if not seats.gunning() and state == "fly" and view == "chase":        # not through a house

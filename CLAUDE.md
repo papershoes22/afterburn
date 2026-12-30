@@ -113,6 +113,11 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_diver.gd` (`Diver`) = what DIPPER and EMPEROR share, `kit_dipper.gd` and `kit_emperor.gd` only their own numbers and tricks: `under` is its own way of flying (`_swim`), `touch` lets it in, `_comes_out` lets it leap; `eels` = torpedoes that steer, `_listen` = who hears it (speed, distance, depth), `charges` =
     depth charges, `keels` = the red part of ships' hulls (their models end at the water), `motes.gdshader` = what drifts by. `Kit.deep()` = he is down there: camera, warnings, wind and shadow ask it; `Kit.swims(at)` =
     water deep enough. `bot_dipper.gd` flies it (FLEET in about a minute, MERLIN four).
+  - In and out of the water nothing may jump: `eye_at` pushes the camera to his side of the surface within half a second (it used to be one picture: 28 m), the engine's push builds up and dies away (the camera's distance hangs
+    on it), `_goes_in` / `_comes_out` keep speed, lean and path, and `_bend` is the way back over the top, moved by the kit itself. `returns` = this leap comes back by itself. `turn_v` = stick (`turns`) and rudder (`tail`); on a pad the
+    right stick is the rudder down there (`Main._head`). After a change: `look_leap.tscn` (no picture; `--jumps` names every frame in which something jumps, `--plane emperor`), then `--part flock --only dipper [--bits leap,scope]`.
+  - `periscope.gd` (`Kit.tube`, null = none) = the binoculars under water: spy.gd and hud.gd ask it. `ask` brings the plane to periscope depth first (`rise`, `pace`), `seen` = whom it can see (a hill in between hides them), `_next_one` turns
+    the glass, `under_cross` = whom a torpedo would go for. What he has picked is locked after a leap wherever it is (`Diver.lock_round`, `KNOWS_S`).
   - THE TRENCH: `trench.gd` = its walls as sums (`gap`: how much free water, sideways mostly), the same ones as in `trench.gdshaderinc`: change both, then `look_trench.tscn` compares 4,096 places and says whether nothing but
     deep sea lies over it. `Trench.room(at)` = the same for any place in any sea, `away` = which way out of the rock, `way_on` = for whoever steers by himself, `shelf` = a ledge to lay something on. `World.land` knows nothing
     of it (70 m, flat). `deep.gdshader` with `TRENCH` draws it (`World._deep_shader`); `lamp_p`, `ping_w` and the four fires (`Fx.light(..., hue)`, `sea_light`) are global, so rock, animals and planes are lit alike.
@@ -382,6 +387,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - A camera that is nowhere (`Vector3.INF`) for one moment poisons whatever is only ever moved a little towards a new value: the haze stayed "not a number" for the rest of the flight, a black world with
   one white patch. Whoever gives a camera its place has to have one from the first moment.
 - A map read as rows and columns is [z, x], not [x, z]: the trench first lay half under an island, and a plane left alone there "swam" up and out, as it should over shallow water. `look_trench.tscn` asks the map now.
+- Whatever hangs on a number that a change of state sets at once jumps with it: the camera's distance on the engine's thrust, its height on "is he under water". One frame of 28 m looks like a cut. `look_leap.tscn --jumps` finds them.
+- Spray is lit like smoke: in the shade it is brown, and a big white splash was a rock before the camera. Water of one's own takes `Diver.SEA`.
+- A goal at the bottom of a dark place needs a mark from everywhere, not only from close by: whoever came down 1.6 km beside LIMPET never found her (the test pilot swam to and fro for five minutes).
 - `free` is the engine's own word on every object: no function may be called that.
 - A single quad has a front and a back like any other face: the kraken's golden iris was turned inwards and nobody saw it.
 - A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.

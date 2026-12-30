@@ -18,7 +18,7 @@ func run(test: RefCounted) -> void:
 	Snd.opt.deep = {}
 	# (--bits eye,kraken: only these)
 	var bits: PackedStringArray = Main.args[Main.args.find("--bits") + 1].split(",") if Main.args.has("--bits") else PackedStringArray()
-	for bit: Array in [["hangar", _hangar], ["in", _in_and_out], ["walls", _all_walls], ["down", _all_the_way], ["sonar", _sonar], ["needles", _needles], ["shark", _shark], ["angler", _angler], ["kraken", _kraken], ["serpent", _serpent], ["small", _small_ones],
+	for bit: Array in [["hangar", _hangar], ["in", _in_and_out], ["scope", _rudder_and_scope], ["walls", _all_walls], ["down", _all_the_way], ["sonar", _sonar], ["needles", _needles], ["shark", _shark], ["angler", _angler], ["kraken", _kraken], ["serpent", _serpent], ["small", _small_ones],
 			["eye", _eye], ["lost", _lost], ["dipper", _dipper], ["sea", _any_sea], ["log", _log_page]]:
 		if bits.is_empty() or bit[0] in bits:
 			await (bit[1] as Callable).call()
@@ -260,6 +260,44 @@ func _needles() -> void:
 	g.beasts.story = true
 
 
+## What it shares with DIPPER: the rudder, also when it creeps, and the periscope, from as deep as it comes up for it.
+func _rudder_and_scope() -> void:
+	await _take(2)
+	for slow: bool in [false, true]:
+		_put(900.0, 0.0)
+		if slow:
+			p.lever = 0.0
+			s.fast = 10.0
+		else:
+			p.lever = 0.5
+		await k.wait(0.3)
+		var was: float = s.yaw
+		if k.pad:
+			k.lean("right", true, k.LOOK)
+		else:
+			k.put("rud_right", true)
+		await k.wait(0.8)
+		if k.pad:
+			k.lean("right", false, k.LOOK)
+		else:
+			k.put("rud_right", false)
+		k.check("the rudder alone, %s: %.0f degrees in 0.8 s" % ["creeping" if slow else "swimming", rad_to_deg(-wrapf(s.yaw - was, -PI, PI))], wrapf(s.yaw - was, -PI, PI) < -0.28)
+	_put(900.0, 0.0)
+	await k.wait(0.2)
+	await k.tap("view", 0.6)
+	k.check("nine hundred metres down there is no periscope: %s" % str(g.hands.line[0]), "TOO DEEP" in str(g.hands.line[0]) and not s.scope_is.goes and not g.spy.on)
+	_put(120.0, 0.0)
+	p.lever = 0.8
+	await k.wait(0.2)
+	await k.tap("view", 0.6)
+	var t := await _until(func() -> bool: return g.spy.on and s.scope_is.up >= 1.0, 20.0)
+	k.check("from a hundred and twenty it comes up for it (%.1f s, %.1f m down)" % [t, -p.position.y], g.spy.on and absf(p.position.y + 9.5) < 2.5 and g.cam.position.y > 1.0)
+	await k.shot("emperor_scope")
+	await k.tap("view")
+	await k.wait(0.5)
+	k.check("and down with it again", not g.spy.on and g.cam.position.y < 0.0 and s.under)
+
+
 ## Hands off it bites him in the end; the shock drives it off; hurt enough it leaves for good.
 func _shark() -> void:
 	await _take()
@@ -276,7 +314,7 @@ func _shark() -> void:
 	t = await _until(func() -> bool: return g.hull < hull - 20.0, 60.0)
 	k.check("whoever just swims on gets bitten (%d of %d, %.0f s)" % [int(g.hull), int(hull), t], g.hull < hull - 20.0)
 	g.hull = g.plane.hull
-	await _until(func() -> bool: return b.act == "strike" and b.position.distance_to(p.position) < 105.0, 40.0)
+	await _until(func() -> bool: return b.act == "strike" and b.reach_to(p.position) < 72.0, 40.0)      # (the shock reaches 78 m)
 	k.put("seat", true)
 	await k.wait(0.6)
 	k.put("seat", false)

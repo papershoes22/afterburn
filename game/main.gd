@@ -130,6 +130,8 @@ static func key(what: String) -> String:
 		return "DPAD UP DOWN" if by_pad else "R  F"      # (closer, further)
 	if what == "rudder":
 		return "R3, R STICK" if by_pad else "Q  E"
+	if what == "tail":                                # (the rudder under water: always there)
+		return ("L STICK < >" if Snd.aims() else "R STICK < >") if by_pad else "Q  E"
 	if what == "power":
 		return ("L STICK UP DOWN" if Snd.aims() else "L2  L1") if by_pad else "SHIFT  CTRL"
 	if what == "guns":
@@ -710,8 +712,9 @@ func _head(dt: float) -> Vector2:
 	if aims and not Press.on("look"):  # the circle has the stick and the mouse
 		stick = Vector2.ZERO
 		mouse_t = 0.0
-	var pedals: bool = Snd.opt.rudder or game.player.rotor != null or game.player.hover > 0.3      # (nobody hovers without)
-	if pedals and not Snd.easy() and not aims and not game.spy.on:             # the right stick works the pedals; up and down still look
+	var swims := game.kit.deep()                       # (nor swims: down there the right stick is the rudder, in simple steering, too; with the look button held it looks round)
+	var pedals: bool = Snd.opt.rudder or game.player.rotor != null or game.player.hover > 0.3 or swims      # (nobody hovers without)
+	if pedals and (swims or not Snd.easy()) and not aims and not game.spy.on and not (swims and Press.on("look")):             # the right stick works the pedals; up and down still look
 		if absf(stick.x) > absf(feet):
 			feet = signf(stick.x) * pow(absf(stick.x), 1.3)
 		stick.x = 0.0
@@ -851,6 +854,8 @@ func _process(dt: float) -> void:
 				Snd.play("tick", -6.0)
 			elif how == "gun":
 				pass
+			elif game.kit.deep():
+				game.hands.say("DOWN HERE THE RIGHT STICK IS THE RUDDER", Pix.DIM)
 			elif Snd.easy():
 				game.hands.say("SIMPLE STEERING WORKS THE RUDDER", Pix.DIM)
 			elif game.player.rotor:

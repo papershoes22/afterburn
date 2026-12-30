@@ -36,6 +36,7 @@ func _init(game: Game) -> void:
 	name_is = "emperor"
 	pace = Vector2(9.0, 88.0)
 	turns = 1.25
+	tail = 0.70
 	rises = 1.05
 	steep = 1.42
 	weight = 34.0
@@ -270,7 +271,7 @@ func _story(s: Dictionary) -> bool:
 			return b == null or not is_instance_valid(b) or b.gone or b.act != "hold"
 		"beside":
 			if is_instance_valid(boat):
-				mark_at = boat_at if boat_at.distance_to(p.position) < 900.0 else Vector3.INF
+				mark_at = boat_at                         # (from anywhere down there: the trench is five kilometres long, and dark)
 				mark_says = "LIMPET"
 				return boat_at.distance_to(p.position) < BESIDE + 30.0
 			return true

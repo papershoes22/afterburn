@@ -47,6 +47,8 @@ Pick a target             X                    X
   (what you point at; again: the next; hold: the plane chooses)
 The big map               M                    Hold View / Back
 Binoculars                Hold V               Hold Y
+Under water: rudder       Q E                  Right stick (Aim: left)
+Under water: periscope    Hold V               Hold Y
   look round              Mouse                Right stick
   closer / further        Wheel                D-pad up / down
 Dodge missiles            Z                    A
@@ -626,7 +628,19 @@ DIPPER      Fly into the sea, slower than 450 mph, or tap L3 (N): it dives in
             and gunboats listen: the faster and the nearer you are, the
             better they hear you, and then depth charges come down. Slow
             down, or get away. Tap again, or pull up hard at the surface:
-            it leaps out and flies.
+            it leaps out and flies. HOLD L3 (N) down there: like a dolphin
+            it leaps out, gives you a second and a half to aim and fire,
+            and goes over the top and in again by itself. Rudder: the right
+            stick (Q E; in Aim the left stick), also when it creeps. B held:
+            the right stick looks round.
+PERISCOPE   DIPPER and EMPEROR, under water: hold Y (V). It comes up to 9 m
+            by itself, creeps along unseen, and up goes the tube. Right
+            stick (mouse): look round. D-pad (wheel): nearer. The ring shows
+            every ship and plane it can see, your bow up. X: the glass turns
+            to the next one and picks it. R2 (the trigger): a torpedo at the
+            ship under the cross, wherever your bow points. A plane you have
+            picked is locked as soon as you leap, even behind you. Y (V)
+            again, or push the stick: down with it.
 EMPEROR     Into the sea like DIPPER, out again by pulling up hard at the
             surface. Under water L3 (N) is the sonar: the walls light up,
             and what lives comes back orange. HOLD L3 (N): a shock.

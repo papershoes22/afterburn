@@ -114,7 +114,7 @@ Two more, picked by the owner from five ideas ("do starling", "do dipper"), and 
 | | Only this one can | What it can't |
 |---|---|---|
 | **STARLING**, flock leader | sixty drones that fly as one: a cloud, a stream, a wall against missiles | keep them: every peck may cost one. Break walls or tanks |
-| **DIPPER**, plane that swims | dive into the sea and fly on under water, unseen; torpedoes from below; out again with a leap | hide from whoever listens, if it is fast and near. Carry bombs |
+| **DIPPER**, plane that swims | dive into the sea and fly on under water, unseen; torpedoes from below; out again with a leap, and back in like a dolphin; a periscope to see who is up there | hide from whoever listens, if it is fast and near. Carry bombs |
 
 One more, asked for by the owner ("give me another plane like the dipper that can go under the water"):
 

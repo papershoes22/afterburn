@@ -10,8 +10,17 @@ var lock_far := 1.0               # ... and so many times as far (choice.gd: loc
 var lock_round := false           # what he has picked himself they lock on to wherever it is, also behind him
 
 
+var tube: Periscope:              # its periscope, if it has one and is under water now (spy.gd and hud.gd ask it instead of the binoculars); null = none
+	get:
+		return _tube()
+
+
 func _init(game: Game) -> void:
 	g = game
+
+
+func _tube() -> Periscope:
+	return null
 
 
 static func of(game: Game, id: String) -> Kit:
