@@ -442,4 +442,6 @@ alone (`look_deep.tscn -- --cost`) needs 0.03 to 0.07 ms on NORMAL where the lan
 The trench, same chip, flat out, at 1280 x 800: eleven views 0.10 to 0.17 ms on NORMAL, 0.18 to 0.37 on MEDIUM, 0.07 to 0.44 on HEAVY (`look_trench.tscn -- --cost`). The whole mission CHALLENGER DEEP, animals and all, 150 s: 0.19,
 0.46 and 0.61 ms a frame on average (MERLIN over the islands beside it: 0.22, 0.56, 0.76). Everything with a shader of its own is drawn once as a speck when somebody who dives takes off (`Beasts.warm`): before that single
 moments took 20 ms, now 6. Not measured on a Deck.
+Through the periscope (`look_deep.tscn -- --cost --scope`: all round, its three steps, two places), same chip: NORMAL 0.15 to 0.23 ms on average, 0.31 at worst (the same place from 400 m up: 0.15), MEDIUM 0.38 to 0.56 and 0.75 (0.38),
+HEAVY 0.94 to 1.13 and 1.60 (0.55), all at 1280 x 800 or less. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
