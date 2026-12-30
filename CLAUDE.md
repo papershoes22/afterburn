@@ -419,4 +419,6 @@ of them: 88 to 90, graphics 9.6 to 9.7 ms (MERLIN 9.4); GOSHAWK over an air base
 HORNBILL and POTOO, same chip, flat out, 28 s of the same mission, with HERON, OSPREY and the AC-130 beside them: NORMAL at 1280 x 800 0.24 and 0.21 ms a frame (0.19, 0.22, 0.19), MEDIUM 0.68
 and 0.52 (0.52, 0.58, 0.57), HEAVY at 3440 x 1440 3.6 and 3.0 (2.6, 2.5, 2.8). HORNBILL's model costs nothing extra: flown the same way as HERON it needs the same (2.5 and 2.5, 0.52 and 0.52). It hangs lower,
 and its camera looks down at the claw, so there is more land in the picture. Not measured on a Deck.
+STARLING's sixty birds and DIPPER under water, same chip, flat out, 40 s of a mission, MERLIN beside them: MEDIUM 0.55 and 0.56 ms a frame (0.52, 0.58), HEAVY 0.72 and 0.57 (0.72, 0.78), all at 1280 x 800. The water
+alone (`look_deep.tscn -- --cost`) needs 0.03 to 0.07 ms on NORMAL where the land from 400 m up needs 0.15, 0.03 to 0.15 instead of 0.38 on MEDIUM. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.
