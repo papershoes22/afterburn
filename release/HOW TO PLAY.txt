@@ -3,7 +3,7 @@ AFTERBURN
 A pixel war game in the air: bombing raids, a gunship over a burning city,
 a robot eighty meters tall, dogfights, takeoffs and landings, a rocket
 plane that goes to space, a rocket whose boosters come home, and the last
-battleship. Forty-two aircraft, three of them helicopters, thirty-four
+battleship. Forty-three aircraft, three of them helicopters, thirty-six
 missions, four towns you can take apart, and one long war for eight islands
 that change hands.
 
@@ -627,6 +627,20 @@ DIPPER      Fly into the sea, slower than 450 mph, or tap L3 (N): it dives in
             better they hear you, and then depth charges come down. Slow
             down, or get away. Tap again, or pull up hard at the surface:
             it leaps out and flies.
+EMPEROR     Into the sea like DIPPER, out again by pulling up hard at the
+            surface. Under water L3 (N) is the sonar: the walls light up,
+            and what lives comes back orange. HOLD L3 (N): a shock.
+            Whatever holds you lets go, whatever comes turns away. R2 (the
+            trigger): needle gun. R1 (SPACE): a torpedo, which finds
+            animals as well as ships. Full throttle: a third faster, down
+            or up.
+THE TRENCH  Two missions of THE WAR go down the Mariana Trench, 10,935 m.
+            DIPPER gets to 4,000 m, EMPEROR to the bottom. CHALLENGER DEEP:
+            find the lost boat, take three people aboard, come up again.
+            THE TRENCH: no enemy, no clock, twelve kinds of life to find.
+            What you have found stands in THE LOG: X on the mission, or
+            the pause menu under water. Some of them bite. Lost down there?
+            The next plane is sent down to where you were.
 PUFFIN      Tap: its five guns, one after another, and back to the pilot, in
             the air, on the water and on the ground. They shoot by
             themselves, too, but not far down: stay low over the water.
@@ -766,6 +780,8 @@ PETREL      A ship that flies, a few meters above the water and below every
 STORK       The transport: 100 paratroopers and eight crates, stops on any
             short runway. No gun.
 DIPPER      Dives into the sea, flies on under water, sinks ships from below.
+EMPEROR     Clumsy in the air, a fighter under water, and nothing is too deep
+            for it.
 PUFFIN      Flying boat: lands on calm water and is at home there. Two
             torpedoes or eight depth charges, five gunners.
 MAGPIE      The radar thief: blinds launchers, sends missiles back.

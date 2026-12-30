@@ -116,7 +116,15 @@ Two more, picked by the owner from five ideas ("do starling", "do dipper"), and 
 | **STARLING**, flock leader | sixty drones that fly as one: a cloud, a stream, a wall against missiles | keep them: every peck may cost one. Break walls or tanks |
 | **DIPPER**, plane that swims | dive into the sea and fly on under water, unseen; torpedoes from below; out again with a leap | hide from whoever listens, if it is fast and near. Carry bombs |
 
-Under water is a place of its own now, with a real sea floor (the map always had one). So far only DIPPER gets there.
+One more, asked for by the owner ("give me another plane like the dipper that can go under the water"):
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **EMPEROR**, deep diver | go down to the bottom of the trench, 10,935 m; sonar, a shock, a gun that shoots under water | fight in the air: it is slow and clumsy up there |
+
+Under water is a place of its own now ("develop the under water experience more. Allow us to go in the Mariana Trench and find deep sea monsters"): shoals, kelp, rays and whales in every sea, and the Mariana Trench,
+a real place on the map, as deep as the real one. What lives there is found, not listed: the log fills up by going and looking. Two missions, CHALLENGER DEEP (a rescue) and THE TRENCH (no enemy, no clock). The big ones can
+be driven off, and that counts as much as killing them. What lies at the bottom can't be killed.
 
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.

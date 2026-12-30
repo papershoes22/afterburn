@@ -28,6 +28,7 @@ var ship: Flagship                # the last battleship and the fight round her
 var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
 var war: War
+var beasts: Beasts                # what lives under water
 var shaded: Array = []            # places whose buildings throw shadows: [middle, half their size]
 var razed := 0                    # buildings the player has brought down
 var damage := 0.0                 # ... in millions
@@ -233,6 +234,8 @@ func _ready() -> void:
 	add_child(sun_cam)
 	war = War.new(self)
 	add_child(war)
+	beasts = Beasts.new(self as Game)
+	add_child(beasts)
 	shade = MeshInstance3D.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shadow.gdshader")
@@ -531,7 +534,7 @@ func solid(x: float, z: float) -> float:
 func hostiles() -> int:
 	var n := 0
 	for f in foes:
-		if f.side == 1 and f.alive() and not f.kind in ["part", "boss"]:
+		if f.side == 1 and f.alive() and not f.kind in ["part", "boss", "beast"]:
 			n += 1
 	return n
 

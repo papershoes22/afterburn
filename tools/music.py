@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The soundtrack: a small synthesizer and seven pieces written for it. game/snd/music/*.ogg and two stings."""
+import math
 import os
 import subprocess
 import sys
@@ -427,6 +428,27 @@ def night():
     write('music/night', s.mix({'lead': .9, 'pad': 1.0, 'arp': .75, 'bass': 1.0, 'drum': .95, 'hat': .7}, .36))
 
 
+def deep():
+    """The trench: the theme, very slow and far away, over chords that hardly move. No drums, only now and then something low, like a heart."""
+    s = Song(66, 32)
+    A = ['Dm', 'Dm', 'Bb', 'Bb', 'Gm', 'Gm', 'A', 'A', 'Dm', 'Dm', 'F', 'F', 'Eb', 'Eb', 'A', 'A']
+    for bar in range(0, 32, 2):
+        ch = A[(bar // 2) % 16]
+        at = bar * 4
+        s.pad(at, CH[ch].split(), 8, 1.1, 620 + 260 * math.sin(bar * .4), 2.2)
+        s.pad(at + 4, [midi(CH[ch].split()[0]) + 24], 4, .5, 1500, 1.6)
+        s.bass(at, ROOT[ch], 6, .75, 260, 1.1)
+        for i, k in enumerate((0, 2, 4, 3)):
+            if (bar // 2 + i) % 3:
+                s.pluck(at + i * 2 + .5, up(ch, k) + 12, 1.5, .55, .6 * (-1) ** i, 2100, .3)
+        if bar % 4 == 0:
+            s.tom(at, 58, .55)
+            s.tom(at + .5, 52, .40)
+    sing(s, 32, THEME_A[:12], .42, -12, 1300, 2.0)
+    sing(s, 80, THEME_B[:7], .36, -12, 1500, 2.0)
+    write('music/deep', s.mix({'lead': .8, 'pad': 1.0, 'arp': .8, 'bass': .8, 'snare': .7}, .62))
+
+
 def boss():
     s = Song(152, 48)
     A = ['Dm', 'Dm', 'Eb', 'Dm', 'Bb', 'Gm', 'A', 'A']
@@ -489,6 +511,6 @@ def stings():
     write('sting_lose', x)
 
 
-ALL = {'title': title, 'day': day, 'chase': chase, 'ace': ace, 'storm': storm, 'night': night, 'boss': boss, 'stings': stings}
+ALL = {'title': title, 'day': day, 'chase': chase, 'ace': ace, 'storm': storm, 'night': night, 'deep': deep, 'boss': boss, 'stings': stings}
 for name in sys.argv[1:] or ALL:
     ALL[name]()

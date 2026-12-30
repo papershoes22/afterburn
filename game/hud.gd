@@ -458,7 +458,7 @@ func _corner(c: Control, w: float) -> void:
 			Pix.text(c, Vector2(right, 25), "%d OF %d PERCENT" % [int(g.town.share() * 100.0), int(g.goal_share * 100.0)], Pix.GOLD, 1, 2)
 		elif g.goal_of == "":                         # everybody who flies or sails (a base's buildings are not meant)
 			for f in g.foes:
-				if f.side == 1 and f.alive() and not f.kind in ["part", "boss", "site"] and f.type != "dock":
+				if f.side == 1 and f.alive() and not f.kind in ["part", "boss", "site", "beast"] and f.type != "dock":
 					n += 1
 		if n > 0:
 			Pix.text(c, Vector2(right, 25), "%d %s" % [n, "LEFT" if g.goal_spare == 0 else ("MORE HITS" if n > 1 else "MORE HIT")], Pix.DIM, 1, 2)
@@ -569,7 +569,7 @@ func _plain(c: Control, w: float, h: float) -> void:
 		Pix.text(c, Vector2(x + 69, y - 14), ("CLIMB %.0f M/S" if v > 0.0 else "SINK %.0f M/S") % absf(v) if absf(v) > 0.4 else "", Pix.PAPER, 1, 2)
 	else:
 		Pix.text(c, Vector2(x, y + 9), "ALT" if not g.kit.deep() else "DEPTH", Pix.DIM)
-		Pix.text(c, Vector2(x + 69, y + 9), "%d M" % absi(int(g.player.position.y)), Pix.PAPER, 1, 2)
+		Pix.text(c, Vector2(x + 69, y + 9), ("%d M" if g.player.position.y > -9999.5 else "%d") % absi(int(g.player.position.y)), Pix.PAPER, 1, 2)
 	if g.plane.has("crew") and g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, y + 18), "GUNNERS", Pix.DIM)
 		Pix.text(c, Vector2(x + 69, y + 18), "HOLD" if g.crew.hold else ("FIRE" if g.crew.busy() else "LOOK"), Pix.RED if g.crew.hold else (Pix.GOLD if g.crew.busy() else Pix.PAPER), 1, 2)
@@ -1030,7 +1030,7 @@ func blips(c: Control, o: Vector2, s: Vector2, reach := 1700.0) -> void:
 	var aft := Vector2(-right.y, right.x)
 	var per := s.y * 0.5 / reach
 	for f in g.foes:
-		if not f.alive() or f.kind == "part" and f.type != "lev_engine" and f.type != "lev_core":
+		if not f.alive() or f.kind == "part" and f.type != "lev_engine" and f.type != "lev_core" or f.kind == "beast" and f.shut:
 			continue
 		var d := Vector2(f.position.x - g.player.position.x, f.position.z - g.player.position.z)
 		var q := Vector2(d.dot(right), d.dot(aft)) * per
@@ -1848,7 +1848,7 @@ func _radio(c: Control, w: float) -> void:
 	var pop := clampf(g.said_t * 7.0, 0.0, 1.0)
 	Pix.panel(c, Rect2(x, y + (1.0 - pop) * 5.0, wide, tall), Color(0.04, 0.06, 0.11, 0.84 * pop), Color(0.34, 0.42, 0.54, pop))
 	var who: String = g.saying.who
-	var col: Color = {"HAVEN": Pix.GOLD, "BISHOP": Pix.BLUE, "SABLE": Color(0.80, 0.52, 1.0), "FERRY": Color(0.6, 1.0, 0.8), "HAMMER": Color(1.0, 0.62, 0.34), "MARLOW": Color(0.98, 0.82, 0.52), "CHIEF": Color(1.0, 0.56, 0.40)}[who]
+	var col: Color = {"HAVEN": Pix.GOLD, "BISHOP": Pix.BLUE, "SABLE": Color(0.80, 0.52, 1.0), "FERRY": Color(0.6, 1.0, 0.8), "HAMMER": Color(1.0, 0.62, 0.34), "MARLOW": Color(0.98, 0.82, 0.52), "LIMPET": Color(0.45, 0.92, 1.0), "CHIEF": Color(1.0, 0.56, 0.40)}[who]
 	var tx := x + 7.0
 	if not faces.has(who):
 		faces[who] = load(face) if ResourceLoader.exists(face) else null

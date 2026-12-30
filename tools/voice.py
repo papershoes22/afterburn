@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'game', 'snd', 'voice')
 K = os.path.join(os.environ.get('KOKORO_DIR', os.path.expanduser('~/.local/share/kokoro-speak')), '')
 WHO = {'HAVEN': ('af_sarah', 1.10), 'BISHOP': ('am_fenrir', 1.08), 'SABLE': ('bf_isabella', .97), 'FERRY': ('am_puck', 1.14), 'HAMMER': ('am_onyx', 1.12),
-       'MARLOW': ('bf_emma', 1.10), 'CHIEF': ('bm_lewis', 1.14)}
+       'MARLOW': ('bf_emma', 1.10), 'CHIEF': ('bm_lewis', 1.14), 'LIMPET': ('af_nova', 1.06)}
 
 
 def fft_band(x, r, lo, hi):

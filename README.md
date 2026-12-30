@@ -1,7 +1,7 @@
 # Afterburn
 
 A pixel war game in the air for Linux PCs: bombing raids, a gunship over a burning city, a robot eighty meters tall, dogfights,
-takeoffs and landings, a rocket plane that goes to space, a rocket whose boosters come home, and the last battleship. Forty-two aircraft, three of them helicopters, thirty-four missions, four
+takeoffs and landings, a rocket plane that goes to space, a rocket whose boosters come home, and the last battleship. Forty-three aircraft, three of them helicopters, thirty-six missions, four
 towns you can take apart, and one long war for eight islands that change hands.
 
 ### [⬇ Download the game (77 MB)](https://github.com/papershoes22/afterburn/releases/latest/download/Afterburn-Linux.tar.gz)
@@ -193,7 +193,7 @@ island is their headquarters: bring something heavy.
 
 ![A street in Port Vesper](pictures/robots.jpg)
 
-**The War** on the title screen: twenty missions, all open from the start. The first eight take the enemy's columns, runways, power
+**The War** on the title screen: twenty-three missions, all open from the start. The first eight take the enemy's columns, runways, power
 stations and harbors apart. Then nobody answers from the city of Port Vesper anymore.
 
 - **Fire Mission:** midnight, a gunship, three guns. Machines walk through the streets to the stadium, where the last people wait for
@@ -458,6 +458,7 @@ A runway only counts when the bomb hits it. Without electricity the launchers of
 | **Stork** | The transport: 100 paratroopers and eight crates, and it stops on any short runway. It takes an island all by itself, without a ship. No gun. |
 | **Puffin** | The flying boat: lands on calm water and is at home there. Two torpedoes or eight depth charges, and five gunners. In a storm it needs a runway. |
 | **Dipper** | The plane that swims: it dives into the sea and flies on under water, unseen, with four torpedoes, and leaps out again. |
+| **Emperor** | The deep diver: clumsy in the air, a fighter under water. It goes down to the bottom of the Mariana Trench, 10,935 meters, with a sonar that lights up the dark, a needle gun, six torpedoes, and a shock for whatever takes hold of it. |
 | **Magpie** | The radar thief, two seats side by side: blinds their launchers and sends missiles back. Every fighter comes for it. |
 | **Goshawk** | The drone leader: two drones ride on its wings and do as they are told. |
 | **Starling** | The flock leader: sixty small drones fly around it like birds, pour over whoever you point at, or close round you as a wall. |
@@ -537,6 +538,12 @@ One button does it for all of them: **N**, or the left stick pressed in. Tapping
   ground by itself. The button for missiles, or the trigger: a torpedo, which looks for the ship ahead of you by itself. One is enough for most ships, a cruiser takes four. Nobody sees you below 8 meters, and a
   missile that was after you loses you. But destroyers, gunboats and torpedo boats listen: the faster and the nearer you are, the better they hear you, and then depth charges come down. Slow down, or get away.
   Tap again, or pull up hard at the surface: it leaps out and flies. Submarines can be hunted down there, too.
+- **Emperor, under water.** In it goes like Dipper; out again by pulling up hard at the surface. Down there the trick button is the **sonar**: a wave runs out, the walls light up, and everything alive comes back orange.
+  Hold it for the **shock**: whatever holds you lets go, whatever comes at you turns away; then it charges for 13 seconds. The trigger is the needle gun, the button for missiles a torpedo, which finds animals as well as
+  ships. Full throttle takes it down or up a third faster. Its screws and feet fold out in the water.
+- **The Mariana Trench** lies 13 kilometers north-east of Haven, and its walls are real: five kilometers long, 10,935 meters deep. Dipper gets down to 4,000 meters, Emperor to the bottom. Two missions of The War go there.
+  **Challenger Deep**: find the research boat Limpet, take three people aboard, and come up again. **The Trench**: no enemy, no clock. Twelve kinds of life are waiting to be found, from a shoal in the sun to whatever
+  lies at the bottom, and what you have found stands in **the log** (X on the mission, or in the pause menu under water). Some of them bite. If you are lost down there, the next plane is sent down to where you were.
 - **Puffin, the gunners and the load.** Tap: sit down at one of its guns, in the nose, on top, on the left, on the right, in the tail; once more, and you are the pilot again. In the air, on the water and
   on the ground. All five shoot by themselves, too. None of them reaches far down: stay low over the water, where nobody gets under you. Hold, when it has landed: torpedoes, or depth charges for submarines.
 

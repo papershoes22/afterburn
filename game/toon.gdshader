@@ -392,6 +392,8 @@ void fragment() {
 		vec3 below = vec3(0.30, 0.38, 0.40) * dot(amb_col, vec3(0.4));
 		vec3 fl = fire_glow(wp, n);
 		fl = band3(fl, 7.0, dith * 0.8);
+		if (lamp_p.w > 0.0) fl += vec3(1.0, 0.98, 0.86) * rung(lamp_on(wp, n), 7.0) * 1.1;
+		if (ping_w.w > 0.0) shine += vec3(0.25, 0.95, 0.78) * rung(ping_on(wp), 8.0);
 		vec3 around = mix(below + amb_col * 0.42, amb_col * 1.12, rung(up, 6.0));
 		float fires_below = city_burns();
 		if (inst.y > 0.0) around *= mix(0.62, 1.0, smoothstep(0.0, 16.0, at.y));                        // the streets lie in the shade of their houses ...

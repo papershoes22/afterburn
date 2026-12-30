@@ -42,6 +42,9 @@ var sheet := 0                    # which page of the controls (SHEETS)
 var first := 0                    # which sortie the list on the screen starts with
 var warned := -1                  # the day of the war the radio has last warned about their ships
 
+var book: LogPage                 # the log's own small picture
+var shot: Texture2D
+var log_from := [0, 0]
 
 func _init(main: Main) -> void:
 	m = main
@@ -206,9 +209,25 @@ func show_orders(at: Variant = 0) -> void:
 
 
 func show_pause() -> void:
-	_open("pause", (["NEXT WAVE"] if m.game.siege and m.game.siege.resting else []) + ["RESUME", "MAP", "RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
+	_open("pause", (["NEXT WAVE"] if m.game.siege and m.game.siege.resting else []) + ["RESUME", "MAP"] + (["THE LOG"] if m.game.kit is Diver else []) + ["RESTART", "CONTROLS", "OPTIONS", "LEAVE"])
 	if items[0] == "NEXT WAVE":
 		sel = 1
+
+
+## What he has found in the sea (beasts.gd, log_page.gd). from: "pause" or "sorties".
+func show_log(from: String, at := 0) -> void:
+	back_to = from
+	if book == null:
+		book = LogPage.new()
+		add_child(book)
+	log_from = [first, first + sel] if from == "sorties" else log_from
+	_open("log", Beasts.LOG.map(func(q: Array) -> String: return q[1] if Beasts.found(q[0]) else "? ? ?"), at)
+	book.show_one(Beasts.LOG[at][0])
+
+
+## Has this one of the list something to do with the log?
+func _logs() -> bool:
+	return page == "sorties" and unlocked(first + sel) and Sorties.LIST[first + sel].near is String and Sorties.LIST[first + sel].near == "trench"
 
 
 ## Where the airfields are. from: "flight" (then it goes straight back there) or "pause".
@@ -272,6 +291,12 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 		return
 	if page == "hangar":
 		picker.tick(dt)
+	if page == "log":
+		book.tick(dt)
+	elif _logs() and Press.hit("next"):
+		Snd.play("accept", -8.0)
+		show_log("sorties")
+		return
 	if page == "isles" and step != Vector2i.ZERO:                             # on to the nearest island in that direction
 		var to := WarMap.toward(m.isles, chart.sel, step)
 		Snd.play("move" if to != chart.sel else "tick", -12.0)
@@ -295,6 +320,8 @@ func tick(dt: float, step: Vector2i, ok: bool, no: bool) -> void:
 	elif step.y != 0 and items.size() > 1:
 		sel = posmod(sel + step.y, items.size())
 		chart.plan = sel
+		if page == "log":
+			book.show_one(Beasts.LOG[sel][0])
 		Snd.play("move", -12.0)
 	if step.x != 0 and page == "options":
 		_turn(step.x)
@@ -401,6 +428,7 @@ func _ok() -> void:
 					m.pause(false)
 				"RESUME": m.pause(false)
 				"MAP": show_map("pause")
+				"THE LOG": show_log("pause")
 				"RESTART": m.fly(m.game.sortie)
 				"CONTROLS": show_controls("pause")
 				"OPTIONS": show_options("pause")
@@ -544,6 +572,12 @@ func _no() -> void:
 				show_sorties(pick)
 			else:
 				show_title()
+		"log":
+			book.rest()
+			if back_to == "pause":
+				show_pause()
+			else:
+				show_sorties(log_from[1])
 		"pause": m.pause(false)
 		"wave":
 			m.game.siege.rest()
@@ -605,6 +639,7 @@ func _draw() -> void:
 			Pix.text(self, Vector2(mid, 82), m.game.data.get("name", ""), Pix.FIRE, 1, 1)
 			_list(Vector2(mid, 104), 1)
 		"wave": _wave(w, h)
+		"log": _log(w, h)
 		"hangar": _hangar(w, h)
 		"options": _options(w, h)
 		"controls": _controls(w, h)
@@ -633,8 +668,12 @@ func _draw() -> void:
 		Pix.text(self, Vector2(mid, h - 11), "< >: %s    %s: BACK" % [SHEETS[posmod(sheet + 1, SHEETS.size())], Main.key("no")], Pix.DIM, 1, 1)
 	elif page == "wave":
 		Pix.text(self, Vector2(mid, h - 14), "%s: SELECT" % Main.key("ok"), Pix.DIM, 1, 1)
+	elif page == "log":
+		Pix.text(self, Vector2(mid, h - 11), "UP DOWN: THE NEXT ONE    %s: BACK" % Main.key("no"), Pix.DIM, 1, 1)
 	elif page != "title":
 		var foot := "%s: SELECT    %s: BACK" % [Main.key("ok"), Main.key("no")]
+		if _logs():
+			foot = "%s: THE LOG, %d OF %d    " % [Main.key("next"), Beasts.how_many(), Beasts.LOG.size()] + foot
 		Pix.text(self, Vector2(mid, h - 14), foot, Pix.DIM, 1, 1)
 
 
@@ -651,6 +690,32 @@ func _list(at: Vector2, align: int, gap := 14) -> void:
 
 
 ## Between two waves: what it has cost the city, and whether he wants more.
+## THE LOG: the list on the left, the thing itself on the right, what is known about it below.
+func _log(w: float, h: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color(0.02, 0.05, 0.09, 0.93))
+	var mid := roundf(w * 0.5)
+	var x := mid - 194.0
+	Pix.text(self, Vector2(x, 12), "THE LOG", Pix.PAPER, 2)
+	Pix.text(self, Vector2(mid + 194.0, 18), "%d OF %d FOUND" % [Beasts.how_many(), Beasts.LOG.size()], Pix.GOLD, 1, 2)
+	for i in items.size():
+		var y := 36.0 + i * 17.0
+		var known := Beasts.found(Beasts.LOG[i][0])
+		Pix.panel(self, Rect2(x, y, 158, 15), Color(Pix.FIRE, 0.92) if i == sel else Color(0.05, 0.10, 0.15, 0.85))
+		Pix.text(self, Vector2(x + 6, y + 4), items[i], Color.WHITE if i == sel else (Pix.PAPER if known else Color(0.36, 0.45, 0.54)))
+	var q: Array = Beasts.LOG[sel]
+	var known := Beasts.found(q[0])
+	var px := mid - 26.0
+	var wide := 220.0
+	Pix.panel(self, Rect2(px, 36, wide, 132), Color(0.03, 0.10, 0.16, 0.95), Color(0.3, 0.45, 0.55, 0.7))
+	shot = book.get_texture()                         # (kept: a picture nobody holds is drawn white)
+	draw_texture_rect(shot, Rect2(px + 4, 40, LogPage.W, LogPage.H), false)
+	Pix.text(self, Vector2(px + 8, 176), q[1] if known else "NOT FOUND YET", Pix.GOLD if known else Pix.DIM)
+	Pix.text(self, Vector2(px + wide - 8, 176), "%s M" % thousands(float(Snd.opt.deep[q[0]])) if known else q[2], Pix.PAPER if known else Pix.BLUE, 1, 2)
+	var lines := Pix.wrap(q[3] if known else "Nobody has written it down. It lives at: %s." % str(q[2]).to_lower().replace(" m", " meters"), 34)
+	for i in lines.size():
+		Pix.text(self, Vector2(px + 8, 190 + i * 11), lines[i])
+
+
 func _wave(w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.09, 0.42))
 	var mid := roundf(w * 0.5)
@@ -912,7 +977,7 @@ func _sheet() -> Array:
 		["fire", "SUNBIRD: hold: the laser. Watch its heat"], ["seat", "SUNBIRD: it guards you. Hold: all at once"], ["rocket", "CUCKOO: whatever is in the egg"], ["seat", "ROC: drop out, hook on. Hold: her guns"],
 		["seat", "OWL: a fighter goes for it. Hold: protect me"], ["seat", "PUFFIN: its five guns, one by one, landed too"], ["seat", "PUFFIN, landed. Hold: the other load"], ["rocket", "PUFFIN, CORMORANT: torpedo in hand. Again: drop it"],
 		["fire", "HORNBILL: grab what is near. Again: let go"], ["seat", "HORNBILL: the claw by hand. Hold: look at it"], ["seat", "POTOO: its guns. %s: height" % Main.key("flaps")],
-		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["seat", "DIPPER: into the sea, and out again"], ["rocket", "DIPPER, under water: a torpedo"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
+		["rocket", "STORK: slow down, then 20 men jump, or a crate"], ["brake", "KITE: dive. The bomb falls where the nose points"], ["seat", "KITE: the gunner behind you"], ["seat", "DIPPER, EMPEROR: into the sea. EMPEROR there: sonar"], ["rocket", "DIPPER, EMPEROR, under water: a torpedo"], ["rocket", "X-37B: light it, drop, let go. Hold: brake"], ["seat", "X-37B: open the bay, close it"],
 		["roll", "X-37B, in orbit: time runs faster, and back"]]
 	return [flying, fighting, guns, _hovering(), ship, tricks.slice(0, 10), tricks.slice(10)][sheet]
 
@@ -983,6 +1048,9 @@ func _debrief(w: float, h: float) -> void:
 	if not (res.get("shuttle", []) as Array).is_empty():
 		var x: Array = res.shuttle
 		rows = [["ROUND THE EARTH", "ONCE" if x[0] < 2 else "%d TIMES" % x[0]], ["HOTTEST SKIN", "%d C" % int(x[1])], ["TOUCHDOWN", "%.1f M/S" % x[2] if won else "-"], ["TIME", long], ["SCORE", str(int(res.score))]]
+	if not (res.get("dive", []) as Array).is_empty() and res.sortie >= 0 and str(Sorties.LIST[res.sortie].near) == "trench":
+		var x: Array = res.dive
+		rows = [["DEEPEST", "%s M" % thousands(x[0])], ["SEEN THIS TIME", str(int(x[1]))], ["IN THE LOG", "%d OF %d" % [x[2], Beasts.LOG.size()]], ["TIME", long], ["SCORE", str(int(res.score))]]
 	if not (res.get("ship", []) as Array).is_empty():
 		var x: Array = res.ship
 		rows = [["TRANSPORTS", "%d OF %d" % [x[0], x[1]]], ["GREAT AUK", "HULL %d%%" % roundi(x[2]) if x[2] > 0.0 else "SUNK"], ["BEHEMOTH", {"sunk": "SUNK", "away": "GOT AWAY"}.get(x[5], "NOT SEEN")], ["BIG GUNS", "%d HITS OF %d" % [x[3], x[4]]], ["SCORE", str(int(res.score))]]

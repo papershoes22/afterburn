@@ -46,7 +46,7 @@ static func take(main: Main) -> void:
 ## Changes with the planes and their models.
 static func _mark(all: Array) -> String:
 	var what := [W, H, GAP, all.map(func(p: Dictionary) -> Array: return [p.id, p.size, p.tips])]
-	for f in ["models", "rotors", "flock", "trident"]:
+	for f in ["models", "rotors", "flock", "trident", "abyss"]:
 		var file := FileAccess.open("res://data/%s.bin.gz" % f, FileAccess.READ)
 		what.append(file.get_length() if file else 0)
 	return "%x" % hash(what)

@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import abyss
 import army
 import buildings
 import city
@@ -33,7 +34,8 @@ from shapes import (AMBER, COAL, CRIMSON, DECK, GLASS, GLOW, MOSS, NAVY, NIGHT, 
                     Part, bar, canopy, fin_rudder, lamps, lamps_one, lid, merge, nozzle, pylon, roundel, stores)
 
 OUT = os.path.join(HERE, '..', 'game', 'data', 'models.bin.gz')
-ALONE = {'trident': trident.make_all, 'forts': forts.make_all, 'rotors': lambda: (rotors.make_all(), rotors.cabins(cabin)), 'dread': dread.make_all, 'flock': lambda: (flock.make_all(), flock.cabins(cabin))}                   # sets with a file of their own: models.py -- trident makes only that one
+ALONE = {'trident': trident.make_all, 'forts': forts.make_all, 'rotors': lambda: (rotors.make_all(), rotors.cabins(cabin)), 'dread': dread.make_all, 'flock': lambda: (flock.make_all(), flock.cabins(cabin)),
+         'abyss': lambda: (abyss.make_all(), abyss.cabins(cabin))}                   # sets with a file of their own: models.py -- trident makes only that one
 
 
 def merlin():

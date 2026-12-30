@@ -429,18 +429,28 @@ const LIST := [
 		"flaps": [0, 560, 430], "wheels": 510, "vne": 1380, "lag": 1.4, "para": true, "card": "FLIES ON UNDER WATER",
 		"how": [["FLY INTO THE SEA,", "or {seat}: it dives by itself. Slower than 450 mph."], ["{seat} AGAIN:", "up, and out of the water with a leap. Or pull up hard."], ["{rocket}, {fire}:", "down there: a torpedo. It finds the ship ahead of you."], ["", "Nobody sees you below 8 m. But destroyers hear you when you are fast and near: slow down, or go deep and away."]],
 	},
+	{
+		"id": "emperor", "name": "EMPEROR", "role": "DEEP DIVER", "size": 1.6, "look": 12.5, "hull": 290.0, "rack": 2, "reload": 16.0, "swings": true, "dives": true,
+		"text": "Clumsy up here. Down there nobody catches it, and nothing is too deep for it.",
+		"gmax": 6.4, "corner": 128.0, "mil": 6.6, "burn": 9.8, "top": 262.0, "ram": 0.12, "pk": 1.6, "roll": 1.9, "cruise": 150.0,
+		"gun": {"gap": 0.090, "dmg": 4.4, "heat": 0.0190}, "flames": [Vector3(0, 0.12, 10.9)], "wide": 0.50,
+		"tips": Vector3(7.3, -0.14, 1.9), "tips_back": Vector3(5.2, -0.14, 6.6), "eye": Vector3(0, 2.02, -5.0), "nose": 12.1, "tail": 10.5, "leg": 3.4, "legs": [Vector3(0, -1.5, -5.4), Vector3(1.7, -1.5, 1.4)], "load": {}, "blast": 220.0,
+		"flaps": [0, 500, 380], "wheels": 460, "vne": 1080, "lag": 1.9, "para": true, "card": "DIVES 10,935 M DEEP",
+		"how": [["FLY INTO THE SEA,", "or {seat}: it dives by itself. Pull up hard at the surface, and it leaps out."], ["{seat}, DOWN THERE:", "the sonar. It lights up the dark, and what lives comes back orange."], ["HOLD {seat}:", "a shock. Whatever holds you lets go."], ["{fire}, {rocket}:", "the needle gun, a torpedo. With the afterburner it goes down or up a third faster."]],
+	},
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
 const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite",
-	"cobra", "heron", "hornbill", "osprey", "potoo", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "starling", "dipper", "x1b", "x37b", "trident", "auk"]
+	"cobra", "heron", "hornbill", "osprey", "potoo", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "starling", "dipper", "emperor", "x1b", "x37b", "trident", "auk"]
 
 
 ## The same planes on shelves, for the page where one is picked (picker.gd). Seven fit side by side, and there is room for seven rows.
 const KINDS := [
 	["FIGHTERS", ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "harpy", "shrike", "cormorant", "viper8", "hornet8", "sable8"]],
-	["ATTACK", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130", "dipper"]],
-	["BOMBERS AND AN AIRSHIP", ["albatross", "skua", "vulture8", "raven", "pelican", "roc"]],
+	["ATTACK, AND AN AIRSHIP", ["jackdaw", "kingfisher", "condor", "nightjar", "kite", "ac130", "roc"]],
+	["BOMBERS", ["albatross", "skua", "vulture8", "raven", "pelican"]],
+	["DIVERS", ["dipper", "emperor"], "beside"],
 	["HELICOPTERS", ["cobra", "heron", "hornbill", "osprey", "potoo"]],
 	["EXPERIMENTS", ["sunbird", "cuckoo"], "beside"],              # (on the same row as the ones before it, if there is room)
 	["SPECIALISTS", ["goshawk", "starling", "magpie", "owl", "stork", "puffin", "petrel"]]]

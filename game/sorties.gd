@@ -347,6 +347,23 @@ const LINES := {
 	"hb3": ["HAVEN", "They need a gun over there more than we do. Take whichever you like, Kestrel. And please don't swing it into my tower."],
 	"hb4": ["HAVEN", "It stands, and its crew is already painting a name on it. Come home, Kestrel."],
 	"hb5": ["HAVEN", "There goes a lot of good steel. Nobody was hurt. Come home, Kestrel, and we won't talk about it."],
+	"d1": ["HAVEN", "Kestrel, Haven. The research boat Limpet went down the Mariana Trench yesterday, three people aboard. At ten thousand meters her voice just stopped."],
+	"d2": ["BISHOP", "Nothing else we have goes that deep, kid. Emperor does. See the buoy? Put your nose in the water beside it."],
+	"d3": ["HAVEN", "We still hear you. It gets dark at two hundred meters. What your lamps don't show you, the sonar will."],
+	"d4": ["HAVEN", "Kestrel, something is swimming beside you. It is bigger than you are, and it just turned around."],
+	"d4b": ["BISHOP", "It's leaving! Did you see that mouth? That thing is supposed to be a fossil!"],
+	"d5": ["BISHOP", "There's a light down there. See it? That could be them! Go and have a look."],
+	"d6": ["BISHOP", "That was no boat! Sorry, kid. No more friendly lights today."],
+	"d7": ["HAVEN", "It's got you! Kestrel, the shock! Hold the sonar button!"],
+	"d8": ["HAVEN", "Something is moving in the narrows. We measure two hundred and sixty meters, and that can't be right. Leave it alone, and no sonar in there."],
+	"d9": ["LIMPET", "Hello? Is somebody up there? This is Limpet. We're on the bottom with a dead battery. And the ground down here is warm."],
+	"d10": ["LIMPET", "I can see your lamps! Hold still beside us, please. We're coming over, one by one."],
+	"d11": ["LIMPET", "That's all three of us. Um. That hill over there. It wasn't open before."],
+	"d12": ["HAVEN", "Get out of there, Kestrel! Straight up, everything you have!"],
+	"d13": ["BISHOP", "Seven hundred meters. I can see your bubbles, kid. Come on, come on!"],
+	"d14": ["HAVEN", "Three people home, and one blank spot less on the map. Nobody will believe a word of it, Kestrel."],
+	"d15": ["HAVEN", "No orders today, Kestrel. The trench is all yours. Write down whatever looks back at you."],
+	"d16": ["BISHOP", "You're wet, you're whole, and you have that look on your face. Come home and tell me everything."],
 	"st7": ["HAVEN", "Every last crate in the sea. The fish say thank you. Come home, we try again tomorrow."],
 }
 
@@ -381,13 +398,14 @@ static var place := 0             # which of them is chosen
 ## x: the X-1B's own steps (xplane.gd): hang, ready, dropped, lit, above, spent, space, face, below.
 ## t: the big rocket's own steps (trident.gd): base, ready, lit, off, above, dry, drop, home, now, down, orbit.
 ## k: the small shuttle's own steps (kit_x37b.gd): ride, orbit, off, open, drop, until, meet, look, bring, far, shut, turn, brake, fire, through, glide, home.
+## k, too: the trench's own steps (kit_diver.gd: step): scene, under, down (m: how deep), up, send (what), rid (what), light, held, loose, beside, aboard, wake, out, free.
 ## flood (the water has come this far). home (of the sortie itself): the airfield that is ours, if not Haven (HOMES). from: where we come
 ## from, [east, south of it, metres up]. low: flying lower than this over the ground, their launchers can't see us.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city, with waves of enemies in it and bombs without end (FREE).
 const STRIKES := 13
-const FREE := 34
-const ISLE := 35                 # a mission of the island war: orders.gd writes it when it is needed
+const FREE := 36
+const ISLE := 37                 # a mission of the island war: orders.gd writes it when it is needed
 
 const LIST := [
 	{
@@ -708,6 +726,26 @@ const LIST := [
 			{"k": "meet"}, {"say": "kg"}, {"goal": "FLY UP TO THEIR SATELLITE"}, {"hint": "kit_x37b_jets"}, {"k": "look"}, {"k": "far"}, {"goal": "ONCE ROUND THE EARTH"}, {"hint": "kit_x37b_time"}, {"k": "until", "at": 0.48}, {"say": "ki"},
 			{"k": "until", "at": 0.555}, {"goal": "CLOSE THE BAY"}, {"say": "kj"}, {"hint": "kit_x37b_bay"}, {"k": "shut"}, {"k": "turn"}, {"goal": "BRAKE WHEN THE MARK IS ON THE H"}, {"say": "kk"}, {"hint": "kit_x37b_brake"}, {"k": "brake"}, {"say": "kl"}, {"wait": 6.0},
 			{"k": "fire"}, {"goal": "KEEP THE DOT IN THE RING"}, {"say": "km"}, {"hint": "kit_x37b_ring"}, {"k": "through"}, {"say": "ko"}, {"k": "glide"}, {"goal": "FOLLOW THE GATES HOME"}, {"say": "kp"}, {"hint": "kit_x37b_glide"}, {"k": "home"}, {"goal": "HOME"}, {"say": "kq"}, {"wait": 1.0}, {"win": true},
+		],
+	},
+	{
+		"id": "trench", "music": "deep", "name": "CHALLENGER DEEP", "day": "dawn", "start": "air", "from": [0.0, 2600.0, 420.0], "clouds": 1500.0, "par": 430, "near": "trench", "skill": 0.10, "wing": false, "only": ["emperor"],
+		"brief": "A research boat lies at the bottom of the Mariana Trench, 10,935 meters down, with three people in it. Find it, take them aboard, and come up again. You won't be alone down there.",
+		"steps": [
+			{"k": "scene"}, {"goal": "DIVE AT THE BUOY"}, {"wait": 1.0}, {"say": "d1"}, {"say": "d2"}, {"hint": "kit_emperor_in"}, {"k": "under"}, {"goal": "GO DOWN TO 700 M"}, {"say": "d3"}, {"hint": "kit_emperor_ping"}, {"k": "down", "m": 640.0},
+			{"k": "send", "what": "shark"}, {"say": "d4"}, {"goal": "DRIVE IT OFF, OR GET PAST IT"}, {"hint": "kit_emperor_needles"}, {"k": "rid", "what": "shark", "m": 1330.0}, {"say": "d4b"},
+			{"goal": "GO TO THE LIGHT"}, {"k": "send", "what": "angler"}, {"say": "d5"}, {"k": "light"}, {"say": "d6"}, {"goal": "DEEPER: 3,000 M"}, {"k": "down", "m": 2950.0},
+			{"k": "send", "what": "kraken"}, {"k": "held"}, {"say": "d7"}, {"goal": "MAKE IT LET GO"}, {"hint": "kit_emperor_shock"}, {"k": "loose"}, {"goal": "DOWN INTO THE NARROWS: 6,000 M"}, {"k": "down", "m": 5350.0},
+			{"k": "send", "what": "serpent"}, {"say": "d8"}, {"goal": "NO SONAR. KEEP AWAY FROM IT"}, {"k": "down", "m": 7500.0}, {"say": "d9"}, {"goal": "FIND LIMPET AT THE BOTTOM"}, {"hint": "kit_emperor_ping"}, {"k": "down", "m": 10640.0},
+			{"k": "beside"}, {"goal": "HOLD STILL BESIDE HER"}, {"say": "d10"}, {"k": "aboard"}, {"say": "d11"}, {"k": "wake"}, {"goal": "UP, AS FAST AS IT GOES"}, {"say": "d12"}, {"hint": "kit_emperor_rush"}, {"k": "up", "m": 9900.0},
+			{"k": "up", "m": 700.0}, {"say": "d13"}, {"k": "out"}, {"goal": "THREE PEOPLE HOME"}, {"say": "d14"}, {"wait": 4.0}, {"win": true},
+		],
+	},
+	{
+		"id": "dive", "music": "deep", "name": "THE TRENCH", "day": "noon", "start": "air", "from": [0.0, 2200.0, 420.0], "clouds": 1500.0, "par": 1500, "near": "trench", "skill": 0.10, "wing": false, "only": ["emperor", "dipper"],
+		"brief": "No enemy, no clock. Eleven kilometers of dark water, and twelve kinds of life in it that nobody has written down yet. EMPEROR gets to the bottom, DIPPER to 4,000 meters.",
+		"steps": [
+			{"k": "scene"}, {"goal": "FIND WHAT LIVES DOWN THERE"}, {"wait": 1.0}, {"say": "d15"}, {"k": "free"}, {"goal": "HOME"}, {"say": "d16"}, {"wait": 2.0}, {"win": true},
 		],
 	},
 	{
