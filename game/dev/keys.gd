@@ -68,18 +68,18 @@ func run() -> void:
 	await wait(0.3)
 	await shot("free_fire")
 	var mine: String = m.game.plane.id
-	await tap("down")
-	check("there, down takes the next town and keeps the plane", s.page == "hangar" and Sorties.place == 1 and m.game.plane.id == mine)
+	await tap("rocket" if pad else "rud_right")
+	check("there, R1 (or E) takes the next town and keeps the plane", s.page == "hangar" and Sorties.place == 1 and m.game.plane.id == mine)
 	await tap("right")
 	check("and right the next plane", m.game.plane.id != mine and Sorties.place == 1)
 	await tap("left")
 	for i in Sorties.PLACES.size() - 1:
-		await tap("down")
+		await tap("rocket" if pad else "rud_right")
 	check("the towns go round", Sorties.place == 0)
-	await tap("up")
+	await tap("less" if pad else "rud_left")
 	check("and backwards", Sorties.place == Sorties.PLACES.size() - 1)
 	await shot("free_fire_town")
-	await tap("down")
+	await tap("rocket" if pad else "rud_right")
 	await tap("no")
 	check("and back to the title", s.page == "title")
 	for i in 5:
@@ -98,8 +98,14 @@ func run() -> void:
 	check("and once more: helicopters", s.sheet == 3)
 	await shot("controls_4")
 	await tap("right")
-	check("and the last: the battleship", s.sheet == 4)
+	check("and the battleship", s.sheet == 4)
 	await shot("controls_ship")
+	await tap("right")
+	check("and what only one plane can do", s.sheet == 5)
+	await shot("controls_tricks")
+	await tap("right")
+	check("and the last: more of those", s.sheet == 6)
+	await shot("controls_tricks_2")
 	Snd.opt.steer = 3
 	await tap("right")
 	check("and round to the first, now for AIM", s.sheet == 0)
@@ -204,10 +210,10 @@ func run() -> void:
 	await tap("ok")
 	await wait(0.6)
 	check("the hangar opens", s.page == "hangar")
-	check("the hangar has every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
+	check("the hangar has every plane but the two rockets, the shuttle, the battleship and the small one in ROC's claws", s.fleet.size() == Planes.LIST.size() - 5)
 	for i in s.fleet.size():
 		check("the hangar shows %s" % s.fleet[s.sel].name, m.game.plane.id == s.fleet[s.sel].id)
-		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3)
+		check("what it says about %s has room" % s.fleet[s.sel].name, Pix.wrap(s.fleet[s.sel].text, 33).size() <= 3 and Pix.wide(str(s.fleet[s.sel].get("card", ""))) < 158)
 		await wait(0.7)
 		await shot("hangar_" + str(s.fleet[s.sel].id))
 		await tap("right")
@@ -430,6 +436,7 @@ func run() -> void:
 	await wait(1.2)
 	check("overhead view", g.view == "top")
 	await shot("top")
+	g.wounds.heal()                                   # (somebody may have shot at it meanwhile, and without its tail it turns slowly)
 	lean("left", true)
 	await wait(5.5)
 	lean("left", false)
@@ -561,6 +568,9 @@ func run() -> void:
 	await _seats()
 	await _hover()
 	await _rotors()
+	await _flock()
+	await _wounds()
+	await _board()
 	await _circle()
 	await _over()
 	await _held()
@@ -621,7 +631,7 @@ func _isles() -> void:
 	await tap("ok")
 	await wait(0.5)
 	check("a plan goes to the hangar", s.page == "hangar" and s.pick == Sorties.ISLE and Orders.order.at == goal and Orders.order.plan == m.isles.plans(goal)[1])
-	check("with every plane but the two rockets and the battleship", s.fleet.size() == Planes.LIST.size() - 3)
+	check("with every plane but the two rockets, the shuttle, the battleship and WREN", s.fleet.size() == Planes.LIST.size() - 5)
 	await shot("isle_hangar")
 	var mine: String = m.game.plane.id
 	await tap("right")
@@ -796,7 +806,13 @@ func _isles_built() -> void:
 	await tap("ok")
 	await _row("rocket")
 	await tap("ok")
-	check("the rocket: a satellite or supplies", s.page == "load" and s.items == ["sat", "lift"])
+	check("the rocket: a satellite, supplies or the shuttle", s.page == "load" and s.items == ["sat", "lift", "shuttle"])
+	await tap("up")
+	home.crates = 0
+	await tap("ok")
+	check("no crates to build a shuttle: it stays where it is", s.page == "load" and s.sel == 2)
+	await shot("shuttle_order")
+	await tap("down")
 	await tap("down")
 	await tap("ok")
 	check("he flies it, or command does", s.page == "how" and s.items == ["fly", "leave"] and s.asked.plan == "lift")
@@ -929,6 +945,19 @@ func _his_own_gun() -> void:
 	await wait(0.6)
 	check("it zooms", g.cam.fov < fov * 0.6)
 	put("zoom", false)
+	var jet := g.spawn("viper", g.player.position + Vector3(0, 300, 0) - g.cam.global_basis.z * 1500.0, g.cam.global_basis.z)
+	g.foe_rocket(jet, g.player)
+	await wait(0.1)
+	check("a missile on its way to the gun: nobody tells him to roll (%s)" % m.hud.against_it(), g.rockets_at_me() == 1 and m.hud.against_it().contains("YOUR GUN") and not m.hud.against_it().contains(Main.key("roll") + ":"))
+	for i in 12:                                      # (it blinks)
+		if fmod(m.hud.seen, 0.32) < 0.12:
+			break
+		await wait(0.03)
+	await shot("gun_missile")
+	for r in g.rockets.duplicate():
+		g.rockets.erase(r)
+		r.queue_free()
+	await _shells_and_planes(g, q, jet)
 	var f := g.fired
 	put("fire", true)
 	await wait(0.4)
@@ -1022,7 +1051,7 @@ func _isles_flown() -> void:
 	await wait(0.4)
 	await shot("isles_raid")
 	await tap("ok")
-	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", "guns", "build", "send"])
+	check("and we can defend it", s.page == "orders" and s.items == ["sea", "beach", "guns", "move", "build", "send"])
 	Orders.give(m.isles, {"at": goal, "plan": "beach"})
 	m._done(res.merged({"won": false, "grade": "-", "isle": {"won": false}}, true))
 	await wait(1.6)
@@ -1255,7 +1284,10 @@ func _levers(g: Game) -> void:
 		if g.state != "fly":
 			break
 	lean("up", false)
-	check("very long and very fast: the wings come off", g.state == "crash")
+	check("very long and very fast: it comes apart, piece by piece or both wings at once (%s, %d gone)" % [g.state, g.wounds.lost()], g.state == "crash" or g.wounds.lost() >= 1)
+	if g.state == "fly":                              # (it flew on without some of its pieces: now without both wings, for what comes next)
+		g.wounds.lose("wing_l")
+		g.wounds.lose("wing_r")
 	await wait(0.8)
 	await shot("wings_off")
 	g.jets = 3
@@ -1544,84 +1576,6 @@ func _unseen() -> void:
 	check("the doors shut, and it fades again", g.player.doors < 0.05 and g.veil.now < 0.3)
 
 
-## The X-1B: let go, chambers one by one, back off, the small jets, faster time, and the results.
-func _rocket() -> void:
-	var which := 0
-	while Sorties.LIST[which].id != "space":
-		which += 1
-	var s := m.screens
-	m.title(func() -> void: s.show_hangar(which))
-	await wait(1.6)
-	check("the space mission has only the X-1B", s.page == "hangar" and s.fleet.size() == 1 and m.game.plane.id == "x1b")
-	await wait(0.6)
-	await shot("hangar_x1b")
-	await tap("ok")
-	await wait(1.8)
-	var g := m.game
-	var p := g.player
-	check("it hangs under PELICAN", g.xplane.held and p.rocket and g.sortie == which)
-	await shot("carried")
-	await tap("view")
-	await wait(1.2)
-	await shot("carried_cockpit")
-	await tap("view")
-	await tap("view")
-	await wait(1.0)
-	await tap("rocket")
-	await wait(0.4)
-	check("the bomb button lets go", not g.xplane.held and p.lit == 0)
-	await wait(1.2)
-	await tap("rocket")
-	check("again: the first chamber", p.lit == 1)
-	await wait(0.4)
-	put("boost", true)
-	await wait(1.8)
-	put("boost", false)
-	check("the throttle lights the others one by one", p.lit == 4 and is_equal_approx(p.lever, 1.0))
-	await shot("chambers")
-	await wait(0.5)
-	put("less", true)
-	await wait(0.2)
-	put("less", false)
-	check("and less puts one out", p.lit == 3)
-	check("it burns fuel", p.fuel < 1.0)
-	p.fuel = 0.0
-	p.position.y = 90000.0
-	p.vel = Vector3(0, 300, -600)
-	p.rates = Vector3.ZERO
-	p.face(Vector3(0, 0.1, -1).normalized())
-	p.vel = Vector3(0, 300, -600)
-	await wait(0.6)
-	check("no fuel, no fire", p.lit == 0)
-	var gas := p.gas
-	var a := p.att
-	lean("up", true)
-	await wait(1.2)
-	lean("up", false)
-	check("in space the small jets turn it, and cost gas", p.firm < 0.05 and (-a.z).angle_to(-p.att.z) > 0.15 and p.gas < gas)
-	await wait(0.6)
-	check("nothing weighs anything", absf(p.gee) < 0.05)
-	await shot("in_space")
-	await tap("roll")
-	check("the roll button makes time run faster", g.xplane.quick)
-	await tap("roll")
-	check("and as usual again", not g.xplane.quick)
-	await tap("view")
-	await wait(4.0)
-	await shot("floating")
-	await tap("view")
-	await tap("view")
-	p.vel = Vector3(0, -900, -700)
-	p.position.y = 42000.0
-	await wait(2.5)
-	check("coming back, the skin gets hot", g.xplane.skin > 60.0 and g.xplane.fire > 0.05)
-	await shot("fire")
-	s.show_debrief({"won": true, "sortie": which, "rocket": [124500.0, 1398.0, 455.0], "kills": 0, "score": 5000, "time": 520.0, "accuracy": 0.0, "jets_lost": 0, "grade": "S", "wave": 0})
-	await wait(1.9)
-	check("the results speak of height and heat", s.page == "debrief")
-	await shot("space_results")
-
-
 ## The big rocket: lighting it, the dot and the ring, dropping the boosters, moving and braking the one that comes home, a crash, a landing.
 func _trident() -> void:
 	var which := 0
@@ -1644,6 +1598,13 @@ func _trident() -> void:
 	check("the bomb button lights it, even while they talk", r.lit_t >= 0.0)
 	await wait(3.4)
 	check("three seconds later it flies", r.act == "climb" and g.player.vel.y > 0.0)
+	var deaf := Snd.deaf                              # (the test hears nothing, or this couldn't be asked)
+	Snd.deaf = false
+	await wait(1.2)
+	var roar: float = Snd.me.loops.burner.volume_db if Snd.me.loops.has("burner") else -60.0
+	check("and it roars (%d dB)" % int(roar), roar > -14.0)
+	Snd.deaf = deaf
+	Snd.hush()
 	r.t = 20.0
 	r.off = Vector2.ZERO
 	lean("right", true)

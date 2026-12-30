@@ -4,6 +4,7 @@ render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 
 #include "res://air.gdshaderinc"
 #include "res://walk.gdshaderinc"
+#include "res://wound.gdshaderinc"
 
 global uniform float thermal;
 
@@ -48,6 +49,7 @@ void vertex() {
 
 void fragment() {
 	if (cut.w > 0.5 || thermal > 0.5) discard;
+	if (lost_w.w > 0.5 && gone(at) > -0.12) discard;
 #ifdef OPEN
 	if (which > 0.5 && at.y > grid_lo.y + 0.25) {
 		int s = int(which) - 1;

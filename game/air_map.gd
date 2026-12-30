@@ -53,7 +53,7 @@ static func airfields(g: Game) -> Array:
 		for q: Array in g.beach.our_runways():
 			ours[q[0]] = true
 		var seen := {}
-		for q: Array in [[g.data.home, Isles.OURS, not isle.nowhere]] + isle.others + [[g.data.near, Isles.OURS if ours.has(g.data.near) or g.beach.taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"] else Isles.THEIRS, not g.beach.runway_gone()]]:
+		for q: Array in [[g.data.home, Isles.OURS, not isle.nowhere and g.data.home != g.data.get("ruined", "")]] + isle.others + [[g.data.near, Isles.OURS if ours.has(g.data.near) or g.beach.taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"] else Isles.THEIRS, not g.beach.runway_gone()]]:
 			if not seen.has(q[0]):
 				seen[q[0]] = true
 				out.append({"name": Isles.NAMES[q[0]][0], "at": World.near(Stage.site_at(q[0]), me), "ours": int(q[1]) == Isles.OURS, "home": ours.has(q[0]), "whole": bool(q[2])})
@@ -166,10 +166,10 @@ func _draw() -> void:
 				draw_rect(Rect2(p + q.position - Vector2.ONE, q.size + Vector2(1, 1)), DARK)
 				draw_rect(Rect2(p + q.position, q.size), Color(0.82, 0.82, 0.86))
 	for f in g.foes:                                  # what we are after, and our ships
-		if f.alive() and not f.shut and (f.side == 0 or f.meant(g.goal_of)) and f.type != "bishop":
+		if f.alive() and (not f.shut and (f.side == 0 or f.meant(g.goal_of)) or g.kit.finds(f)) and f.type != "bishop":
 			var p := dot(World.near(f.position, here))
 			if _on_it(p):
-				draw_rect(Rect2(p, Vector2.ONE * 2.0), Pix.BLUE if f.side == 0 else Pix.GOLD)
+				draw_rect(Rect2(p, Vector2.ONE * 2.0), Pix.BLUE if f.side == 0 else (Pix.GOLD if f.meant(g.goal_of) else RED))
 	for q: Dictionary in fields:
 		_field(dot(q.at), q)
 	if g.goal_of != "home" and _on_it(dot(World.near(g.middle, here))):      # where the sortie wants us
@@ -235,3 +235,4 @@ func _list() -> void:
 			what += ", RUNWAY CUT"
 		Pix.text(self, Vector2(x + 17, y + 9), what, Pix.GREEN if q.home and q.whole else Pix.DIM)
 		y += 23.0
+	g.kit.chart(self, Vector2(x, y + 2.0), SIDE - 16.0, beside.y + WIDE - 6.0)

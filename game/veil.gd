@@ -39,9 +39,9 @@ func dim() -> bool:
 
 ## So much of their usual reach they see us at.
 func share() -> float:
-	var shows := 0.0
+	var shows := g.kit.loud()
 	if dark:
-		shows = (0.35 if g.player.boost else 0.0) + (0.40 if loud > 0.0 else 0.0)
+		shows += (0.35 if g.player.boost else 0.0) + (0.40 if loud > 0.0 else 0.0)
 	return now * minf(murk + shows, 1.0)
 
 
@@ -60,13 +60,15 @@ func tick(dt: float) -> void:
 	if not hides():
 		now = 1.0
 		why = ("BURNER" if g.player.boost else ("GUNFIRE" if loud > 0.0 else "")) if dark else ""
+		if why == "" and dim() and watched > 0 and g.kit.loud() > 0.0:
+			why = "RADAR"
 		_count(dt)
 		return
 	var p := g.player
 	var to: float = g.plane.stealth
 	var most := 0.0
 	why = ""
-	for q: Array in [["DOORS", DOORS * p.doors], ["GUNFIRE", GUN if loud > 0.0 else 0.0], ["BURNER", BURNER if p.boost else 0.0], ["WHEELS", WHEELS * p.gear], ["AIR BRAKE", BRAKE if p.brake else 0.0]]:
+	for q: Array in [["DOORS", DOORS * p.doors], ["GUNFIRE", GUN * g.kit.bang() if loud > 0.0 else 0.0], ["BURNER", BURNER if p.boost else 0.0], ["WHEELS", WHEELS * p.gear], ["AIR BRAKE", BRAKE if p.brake else 0.0]]:
 		to += q[1]
 		if q[1] > most:
 			most = q[1]
@@ -88,9 +90,9 @@ func _count(dt: float) -> void:
 
 ## Does he see the player from where he is? reach: how far he would see an ordinary plane.
 func sees(f: Foe, reach := EYES) -> bool:
-	if not hides() and not dim():
+	if not hides() and not dim() and g.kit.seen(f) >= 1.0:
 		return true
-	if f.position.distance_to(g.player.position) < maxf(reach * share(), CLOSE):
+	if f.position.distance_to(g.player.position) < maxf(reach * share() * g.kit.seen(f), CLOSE):
 		f.knows = KNOWS
 	return f.knows > 0.0
 

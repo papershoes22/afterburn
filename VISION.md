@@ -74,13 +74,52 @@ Then the owner asked for more of it, "make this a full game":
 
 The owner asked for one or two helicopters and the Osprey, one of them a Cobra with a turret under its nose "that we can swap to or have a gunner man".
 
-- **COBRA, HERON and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
+- **HORNBILL**, the crane, came later: until then nobody in the game could lift anything, or fetch a man off the land. It has no rockets: what it carries is its weapon.
+- **POTOO** is OSPREY and the AC-130 in one, and hard to see: it hangs in the air as a helicopter and fires down from there. Its price: every shot gives it away for a moment, and near it anybody sees it.
+- **COBRA, HERON, HORNBILL and OSPREY** belong to everybody from the start, in every part of the game. No rank, no price.
 - Their guns have gunners of their own. Alone they shoot well enough; the player at the same gun hits more. That is rule 3 for a single aircraft.
 - They hover by themselves unless somebody wants it otherwise. Nobody has to learn hovering before the fun starts.
 - How a helicopter feels is measured against Battlefield: the same two sticks, a tail with weight, no rails in the air. With a gamepad that is how it
   flies, whatever somebody has chosen for the planes; a computer helps unless he switches it off. The jump jet and the Osprey hover with one button and the same two sticks.
 - They are made for what stands and drives on the ground. Against fighters their missiles do two thirds of what a fighter's do: a volley of eight had beaten the enemy's best pilot in two seconds.
 - What they can't do, the hangar says before the flight: SHEPHERD and supply runs by air, where the transports are faster than they are.
+
+### Ten more aircraft (decided, being built)
+
+Picked by the owner from finished models; all of them free from the start. Each is there for something nobody else can do, and pays for it somewhere.
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **CORMORANT**, propeller fighter | a torpedo that runs through the water by itself | half as fast as a jet |
+| **KITE**, dive bomber | dive nearly straight down; its siren sends gun crews into cover for some seconds | the slowest of the ten |
+| **SWALLOW**, acrobat | throw its nose round in flight and shoot backwards | every flip costs nearly all its speed |
+| **PETREL**, rides on the air above the water | below every radar, six missiles that each sink a destroyer and find what he has picked anywhere round it; over the islands, too, if it has to | hide up there, turn like a plane |
+| **STORK**, transport | paratroopers and crates: takes an island all by itself, from the air | shoot |
+| **PUFFIN**, flying boat | land on the water and start again from there; depth charges; five gunners | land in a storm, or guard itself from below |
+| **MAGPIE**, radar thief | blind launchers, turn missiles round that are already flying | hide: fighters find it at once |
+| **GOSHAWK**, drone leader | two drones that take orders | turn well by itself |
+| **OWL**, flying radar (AWACS) | see everything through fog and night, and send our fighters where they are needed | defend itself: only flares |
+| **X-37B**, the small shuttle | once round the world and home, without an engine for the landing | anything at all down here |
+
+Three more, picked by the owner from ideas in one line each ("all 3, let's do it"), and free as well:
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **SUNBIRD**, laser plane | hit at once, without aiming ahead; burn missiles on their way; cut wings off | shoot through a cloud, shoot for long, turn like a fighter, bring a house down |
+| **CUCKOO**, prototype | another weapon at every take-off, common to very rare | choose |
+| **ROC**, airship | carry a fighter: drop out, fight, hook on again in the air, repaired and reloaded; a broadside of seven guns, one of them for walls below | hide, or hurry |
+
+- **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
+  it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.
+
+### Planes that lose pieces and fly on (decided, being built)
+
+The owner: "having your tail halfway ripped off and still managing to fly and land and do stuff is a good feeling." Like War Thunder, but better if possible.
+
+- **It is no second health bar.** The hull still says when it is over (only without both wings it is over at once). What comes off changes how the plane flies, and he can still win and land with it.
+- **He sees it:** the piece tumbles away, the hollow wing stays, a small picture on the panel says what is missing. Every plane, every way of steering.
+- **How hard it is depends on how he steers.** Whoever lets a computer help is helped here, too; full real leaves it all to him.
+- **Landing mends everything.** So a shot-up plane is a reason to fly home, not to give up.
 
 ### Ideas, not decided
 

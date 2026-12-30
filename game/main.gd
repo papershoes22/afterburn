@@ -63,6 +63,7 @@ var hud: Hud
 var screens: Screens
 var bot: RefCounted
 var fade := 1.0
+var since_start := 0.0
 var fade_to := 0.0
 var fade_then := Callable()
 var curtain: ColorRect
@@ -211,6 +212,7 @@ func _ready() -> void:
 	screens = Screens.new(self)
 	fresh()
 	game.demo()
+	Album.take(self)                                  # (its few pictures come and go before anybody sees one)
 	if int(save.opt.get("asked", 0)) >= 2 or args.has("--bot"):
 		screens.show_title()
 	else:                                             # the first time (and the first time since there is AIM)
@@ -459,7 +461,9 @@ func _input(e: InputEvent) -> void:
 	Press.heard(e)
 	if Press.by_pad() and not e is InputEventJoypadButton and not e is InputEventJoypadMotion:      # (a mouse nobody holds)
 		return
-	if e is InputEventMouseMotion and not paused and not screens.up:
+	if e is InputEventMouseMotion and screens.up and screens.page == "hangar":      # (there it turns the camera round the plane)
+		mouse_now += Vector2(e.relative.x, -e.relative.y) * PER_PX
+	elif e is InputEventMouseMotion and not paused and not screens.up:
 		var d := Vector2(e.relative.x, -e.relative.y) * PER_PX
 		mouse = (mouse + d).limit_length(1.0)
 		mouse_t = 1.3
@@ -474,7 +478,7 @@ func _input(e: InputEvent) -> void:
 
 ## Nobody needs the pointer: the menus have none, and in flight the mouse must not run into the edge of the screen.
 func _pointer() -> void:
-	var want := Input.MOUSE_MODE_CAPTURED if not paused and not screens.up and not Press.by_pad() else Input.MOUSE_MODE_HIDDEN
+	var want := Input.MOUSE_MODE_CAPTURED if not paused and (not screens.up or screens.page == "hangar") and not Press.by_pad() else Input.MOUSE_MODE_HIDDEN
 	if not here:
 		want = Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
@@ -692,6 +696,9 @@ func _buttons(p: Dictionary, jet: bool) -> void:
 	p.roll = p.roll or Press.hit("swap_back")         # flares, without letting go of the right stick
 	p.swap_back = false
 	p.seat = Press.hit("flap_up")                     # (pressing the stick in: that thumb is pushing it all the time)
+	if game.kit.tricky() and game.seats.at == "pilot":
+		p.seat = false
+		p.trick = _tap_or_hold("flap_up", get_process_delta_time())
 
 
 ## Looking around: the right stick, the mouse, or I J K L.
@@ -721,6 +728,9 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	if bot:
 		dt = bot.pace(dt)
+	since_start += dt
+	if not Album.ready_now and since_start < 3.0:     # (the small pictures of the planes are being taken: still black, but never for long)
+		fade = 1.0
 	fade = move_toward(fade, fade_to, dt * 2.6)
 	if fade >= 1.0 and fade_then.is_valid():
 		var f := fade_then
@@ -783,7 +793,7 @@ func _process(dt: float) -> void:
 				hand.x = signf(hand.x) * clampf((absf(hand.x) - slack) / (1.0 - slack), 0.0, 1.0)
 				hand.y = 0.0
 				s = hand if hand.length() > keys.length() else keys
-		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and (how == "gun" or not game.from_above()) and not game.trident.has() else s      # (whoever sits at a gun turns it back)
+		p.steer = Vector2(s.x, -s.y) if Snd.opt.invert and (how == "gun" or not game.from_above()) and not game.by_itself() else s      # (whoever sits at a gun turns it back)
 		p.aim = _right() if live else Vector2.ZERO
 		p.aim = (p.aim as Vector2).normalized() * pow((p.aim as Vector2).length(), 1.7)
 		p.aim_mouse = mouse_now if live else Vector2.ZERO
@@ -795,6 +805,11 @@ func _process(dt: float) -> void:
 		wheel = 0.0
 		for a: String in ["rocket", "roll", "next", "swap", "swap_back", "gear", "seat", "gun_1", "gun_2", "gun_3"]:
 			p[a] = live and Press.hit(a)
+		p.trick = 0
+		if game.kit.tricky() and game.seats.at == "pilot" and not how in ["both", "hover"]:      # (one button for the trick of a plane that has one: kit.gd)
+			p.seat = false
+			p.trick = _tap_or_hold("seat", dt) if live else 0
+			p.trick_on = live and Press.on("seat")
 		p.next_held = live and Press.on("next")
 		p.gear = p.gear or (live and back == 1)
 		p.view = live and eyes == 1 and not game.spy.on
@@ -854,6 +869,14 @@ func _process(dt: float) -> void:
 	hud.visible = game.state != "demo" and not (screens.up and (not paused or screens.page in ["wave", "map"]))
 	var then := Time.get_ticks_usec()
 	hud.tick(dt)
+	if game.new_seat:                                 # (into another plane in the middle of a flight)
+		game.new_seat = false
+		cabin.queue_free()
+		cabin = Cabin.new(game, hud)
+		add_child(cabin)
+		cabin.sv.size = sv.size
+		cabin.sv.msaa_3d = Look.of(Look.EDGES)
+		shown_c.texture = cabin.sv.get_texture()
 	cabin.tick(dt, game.seated())
 	shown_c.visible = game.seated() > 0.0
 	think_ms += (Time.get_ticks_usec() - then) / 1000.0

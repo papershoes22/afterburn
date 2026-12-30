@@ -9,7 +9,7 @@ const FOG := {"islands": "mist", "desert": "sand", "north": "mist", "jungle": "m
 const SEES := {"clear": 1.0, "storm": 0.60, "fog": 0.45}      # so much of their usual reach is left to everybody (Veil.murk) ...
 const SEES_AT_NIGHT := 0.55
 const CLOUDS := {"islands": 860.0, "desert": 1200.0, "north": 1100.0, "jungle": 1200.0}
-const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day"}
+const MUSIC := {"blind": "chase", "cut": "chase", "low": "night", "raid": "boss", "sea": "chase", "beach": "storm", "guns": "boss", "drill": "chase", "intercept": "boss", "hunt": "chase", "escort": "day", "sat": "day", "lift": "day", "shuttle": "night", "bring": "day", "move": "day"}
 
 ## What stands along every runway: the enemy's airstrip without its guns (they depend on how strong the island is).
 const CAMP := [["tower", 112, 0, Bases.WEST], ["jet", 104, -108, Bases.WEST], ["jet", 104, -80, Bases.WEST], ["jet", 104, 52, Bases.WEST], ["jet", 104, 80, Bases.WEST],
@@ -28,7 +28,9 @@ static func give(w: Isles, o: Dictionary) -> void:
 	var i := int(o.at)
 	var plan: String = o.plan
 	var q: Dictionary = w.d.isles[i]
-	var from := w.base_for(i)
+	var from := w.base_for(i) if plan != "bring" else int(Supply.by_air(w, i)[0])
+	if plan == "move":
+		from = Supply.claw_from(w, i)
 	var home := from if from >= 0 and w.strip_ok(from) else w.haven_for(i)      # (ours, but in pieces: we start in the air and land somewhere else)
 	var guns := float(q.guns)
 	var land := w.area(i)
@@ -36,9 +38,11 @@ static func give(w: Isles, o: Dictionary) -> void:
 	data.merge({
 		"name": w.title(i), "brief": Isles.PLANS[plan].text, "near": q.site, "home": w.d.isles[home if home >= 0 else maxi(from, 0)].site, "music": MUSIC[plan],
 		"day": "noon", "clouds": CLOUDS[land], "skill": clampf(0.16 + 0.36 * guns + 0.03 * (int(w.d.no) - 1), 0.15, 0.8),
-		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"] else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
+		"start": "runway" if from >= 0 and w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill"] + Supply.CARRIES else "air", "out": 6500.0, "par": 420, "wide": true, "wing": plan != "low",
 	}, true)
 	data.erase("best")
+	if from >= 0 and not w.strip_ok(from) and not plan in ["sea", "low", "guns", "drill", "sat", "lift"]:
+		data["ruined"] = w.d.isles[from].site         # (a runway in pieces, nearer than home: not every plane minds)
 	data["isle"] = {"at": i, "plan": plan, "guns": guns, "force": int(w.d.force), "strip": w.strip_ok(i), "head": bool(q.head), "works": int(q.works) == 1, "last": w.count(1 - int(q.own)) == Isles.MANY - 1, "nowhere": home < 0, "others": _others(w, i, home)}
 	data.isle["tarmac"] = int(q.tarmac)
 	_sky(w, i, plan, o)
@@ -46,12 +50,23 @@ static func give(w: Isles, o: Dictionary) -> void:
 		data["jets"] = Supply.JETS + int(w.d.isles[home].hangar)
 	data.isle["gives"] = q.gives
 	data.isle["gear"] = Cover.gear(w, i)
-	if plan in ["sat", "lift"]:
+	if plan == "shuttle":
+		_shuttle(int(w.d.sky_theirs) > 0)
+	elif plan in ["sat", "lift"]:
 		_launch(plan)
 	elif plan == "escort" and o.get("auk", false):
 		_sail(w, i)
 	elif plan in ["hunt", "escort"]:
 		_run(w, plan, i, home)
+	elif plan == "bring":
+		data.isle["posts"] = Cover.posts(w, i)
+		data.isle["way"] = Cover.ways(q.site)[0]
+		_bring(w, i)
+	elif plan == "move":
+		Cover.settle(w, i)
+		data.isle["posts"] = Cover.posts(w, i)
+		data.isle["way"] = Cover.ways(q.site)[0]
+		_move(w, i, from)
 	elif plan == "intercept":
 		data.isle["posts"] = Cover.posts(w, i)
 		data.isle["way"] = Cover.ways(q.site)[0]
@@ -77,11 +92,11 @@ static func _sky(w: Isles, i: int, plan: String, o: Dictionary) -> void:
 	data["murk"] = 1.0
 	for k: String in ["night", "gusts", "says"]:
 		data.erase(k)
-	if plan in ["drill", "sat", "lift"]:
+	if plan in ["drill"] + Supply.CARRIES:
 		return
 	var sky := w.sky(i)
 	var night: bool = o.get("with", []).has("night") or plan in ["sea", "beach", "guns"] and bool(w.d.dark)
-	if plan in ["hunt", "escort", "intercept"]:       # (at first light)
+	if plan in ["hunt", "escort", "intercept", "bring", "move"]:       # (at first light)
 		data["day"] = "polar" if land == "north" else "dawn"
 	if sky != "clear":
 		data["day"] = (STORM if sky == "storm" else FOG)[land]
@@ -155,7 +170,7 @@ static func _attack(w: Isles, plan: String) -> void:
 		steps.append(up)
 	match plan:
 		"blind":
-			data["best"] = "harpy"
+			data["best"] = "magpie"
 			if int(isle.masts) > 0:
 				steps.append_array([{"say": "i4"}, {"goal": "DESTROY THE RADAR MASTS"}, {"clear": 0, "of": "mast"}, {"dark": "sam"}, {"heal": 20}])
 		"cut":
@@ -255,6 +270,24 @@ static func _run(w: Isles, plan: String, i: int, home: int) -> void:
 		{"goal": "BRING THEM THROUGH" if ours else ("SHOOT DOWN THE TRANSPORTS" if air else "SINK THE SUPPLY SHIPS")}, {"through": true}, {"wait": 1.0}, {"say": "i53" if ours else "i49"}, {"land": true}, {"win": true}])
 
 
+## STORK with its crates to an island of ours that is cut off: theirs lie all round it, and they have seen it start.
+static func _bring(w: Isles, i: int) -> void:
+	var hard := clampf(0.24 + 0.03 * int(w.d.day) + 0.04 * (int(w.d.no) - 1), 0.25, 0.7)
+	data.merge({"only": ["stork"], "best": "stork", "skill": hard, "name": w.title(i)}, true)
+	data["steps"] = [{"goal": "TAKE OFF"}, {"ours": true}, {"say": "st5"}, {"air": true}, {"goal": "FLY TO %s" % data.name}, {"trip": 4300.0}, {"goal": "CRATES TO THE RUNWAY"},
+		{"foes": {"viper": 1 + roundi(hard * 2.0)}, "side": "around", "far": 3000}, {"k": "crates", "of": int(Supply.by_air(w, i)[1])}, {"wait": 1.0}, {"say": "st6"}, {"land": true}, {"win": true}]
+
+
+## HORNBILL and one of our own guns: from where there are enough of them to where somebody needs one.
+static func _move(w: Isles, i: int, from: int) -> void:
+	Cover.settle(w, from)
+	var all := Cover.posts(w, from)
+	data.isle["stock"] = Supply.claw_stock(w, i, from).map(func(n: int) -> Array: return [all[n][0], all[n][1], all[n][2], n])
+	data.merge({"only": ["hornbill"], "best": "hornbill", "skill": clampf(0.20 + 0.03 * int(w.d.day) + 0.04 * (int(w.d.no) - 1), 0.2, 0.6), "name": w.title(i)}, true)
+	data["steps"] = [{"goal": "TAKE OFF"}, {"ours": true}, {"k": "stand"}, {"say": "hb3"}, {"air": true}, {"goal": "PICK UP ONE OF OUR GUNS"}, {"k": "hang"}, {"goal": "FLY TO %s" % data.name}, {"trip": 2600.0},
+		{"goal": "SET IT DOWN WHERE YOU WANT IT"}, {"foes": {"viper": 1}, "side": "around", "far": 3000}, {"k": "stands"}, {"wait": 1.0}, {"say": "hb4"}, {"land": true}, {"win": true}]
+
+
 ## The same with GREAT AUK: the long way round, through the open sea next to that land. As long as BEHEMOTH is afloat it comes last.
 static func _sail(w: Isles, i: int) -> void:
 	var to := int(w.d.isles[i].route)
@@ -295,6 +328,27 @@ static func _launch(plan: String) -> void:
 			continue
 		steps.append({"tb": {"say": "i37" if plan == "sat" else "i38"}, "tk": {"say": "i39" if plan == "sat" else "i40"}}.get(s.get("say", ""), s))
 	data["steps"] = steps
+
+
+## The small shuttle, from there and back to the runway of the same island: the sortie's own steps, with something else to do up there. theirs: they have a
+## satellite, and ours brings a little engine that pushes it down; otherwise it leaves one of ours. One try, as with the rocket.
+static func _shuttle(theirs: bool) -> void:
+	var its: Dictionary = Sorties.LIST.filter(func(s: Dictionary) -> bool: return s.id == "shuttle")[0]
+	data.merge({"start": "air", "home": data.near, "day": its.day, "clouds": its.clouds, "wing": false, "only": ["x37b"], "best": "x37b", "par": 660, "jets": 1, "skill": 0.1}, true)
+	data.erase("out")
+	data.isle["theirs"] = theirs
+	var all: Array = its.steps
+	var at := func(what: String) -> int: return all.find_custom(func(s: Dictionary) -> bool: return s.get("k", "") == what)
+	var night: int = all.find_custom(func(s: Dictionary) -> bool: return s.get("k", "") == "until" and float(s.at) > 0.4)
+	var steps: Array = all.slice(0, at.call("open") + 1)
+	if theirs:
+		steps.append_array([{"goal": "ROUND TO THEIR SATELLITE"}, {"hint": "kit_x37b_time"}, {"k": "until", "at": 0.14}, {"k": "meet"}, {"say": "i66"}, {"goal": "PUT OUR ENGINE ON THEIR SATELLITE"}, {"hint": "kit_x37b_jets"},
+			{"k": "bring"}, {"say": "i67"}, {"k": "far"}, {"goal": "ONCE ROUND THE EARTH"}, {"hint": "kit_x37b_time"}])
+	else:
+		steps.append_array(all.slice(at.call("open") + 1, at.call("until")))
+	steps.append_array(all.slice(night))
+	data["steps"] = steps.filter(func(s: Dictionary) -> bool: return s.get("say", "") != "ka").map(func(s: Dictionary) -> Dictionary:
+		return {"kb": {"say": "i65"}, "kf": {"say": "i68"}}.get(s.get("say", ""), s))
 
 
 ## Finds level, dry, open ground for n more of these round a runway, the nearest first, always the same for the same island.

@@ -18,6 +18,7 @@ const LOAD_S := 3.4               # seconds between two of his ...
 const CREW_S := 8.5               # ... and of the others' (foe.gd)
 const HIS := 66.0                 # what one shell does to a ship, his and the others'
 const THEIRS := 72.0
+const BURST := 12.0               # so near a plane (from its hull) his shell goes off by itself: who has timed it well needn't hit it exactly
 const NEAR_MISS := 15.0           # this close beside a ship it still tears holes
 const CROSS_S := 14.0             # a ship that has been hit from another side (Cover.CROSS) so shortly before is in crossfire ...
 const CROSS_MORE := 1.5           # ... and takes so much more
@@ -407,17 +408,17 @@ static func shot_at(from: Vector3, to: Vector3) -> Vector3:
 	return (to + Vector3.UP * 0.5 * Craft.G * secs * secs - from).normalized()
 
 
-## Where this ship will be when a shell gets there.
+## Where this ship, or this plane if it flies straight on, will be when a shell gets there.
 static func lead(from: Vector3, f: Foe) -> Vector3:
-	return f.position + f.vel * (from.distance_to(f.position) / FAST) + Vector3.UP * 5.0
+	return f.position + f.vel * (from.distance_to(f.position) / FAST) + Vector3.UP * (5.0 if f.kind == "sea" else 0.0)
 
 
-## Where his shell should come down: as far away as the ship that he aims ahead of (the crew measures it), else where he points.
+## Where his shell should come down: as far away as the ship or the plane that he aims ahead of (the crew measures it), else where he points.
 func _aimed_at(from: Vector3, way: Vector3) -> Vector3:
 	var close := deg_to_rad(1.6)
 	var far := 0.0
 	for f in g.foes:
-		if f.side == 1 and f.alive() and f.kind == "sea":
+		if f.side == 1 and f.alive() and f.kind in ["sea", "air", "path", "drone"]:
 			var to := lead(from, f) - from
 			if way.angle_to(to) < close:
 				close = way.angle_to(to)
@@ -493,6 +494,8 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 			if not s[4]:
 				eye.landed(s, q, f, true)
 			return true
+	if not s[4] and _bursts(s, a, b):
+		return true
 	var y := World.floor_y(b.x, b.z)
 	if b.y > y:
 		return false
@@ -512,6 +515,38 @@ func _lands(s: Array, a: Vector3, b: Vector3) -> bool:
 	if not s[4]:
 		eye.landed(s, at, null, near)
 	return true
+
+
+## His shell passes close by a plane: where it is nearest, it goes off. The nearer, the more it does, and to everybody who is that near.
+func _bursts(s: Array, a: Vector3, b: Vector3) -> bool:
+	var at := Vector3.INF
+	for f in g.foes:
+		if f.side != 1 or not f.alive() or f.kind not in ["air", "path", "drone"] or f.position.distance_squared_to(b) > 40000.0:
+			continue
+		var q := Geometry3D.get_closest_point_to_segment(f.position, a, b)
+		if q.distance_to(f.position) < _wide(f) + BURST and q.distance_squared_to(b) > 0.01:      # (else it is still getting nearer)
+			at = q
+			break
+	if at == Vector3.INF:
+		return false
+	g.fx.boom(at, 17.0)
+	g.fx.light(at, 140.0, 0.4)
+	g.bang(at, 1.2)
+	g.landed += 1
+	var best: Foe = null
+	for f in g.foes.duplicate():
+		if f.side == 1 and f.alive() and f.kind in ["air", "path", "drone"]:
+			var gap := maxf(at.distance_to(f.position) - _wide(f), 0.0)
+			if gap < BURST:
+				best = f
+				g.harm(f, float(s[6]) * lerpf(1.0, 0.7, gap / BURST), at, true)
+	eye.landed(s, at, best, true)
+	return true
+
+
+## Half of what one can hit of it, about.
+func _wide(f: Foe) -> float:
+	return minf(f.box.size.x, f.box.size.z) * 0.35
 
 
 ## Crossfire: a ship can turn its strong side to one gun, not to two. How much more this shell does because another one came from a different side just before.

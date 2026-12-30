@@ -76,7 +76,8 @@ func _eyes() -> void:
 		g.player.gear_out = false
 		_put_up(g.player, 190.0)
 	await wait(0.6)
-	check("no pointer on the screen, and the mouse cannot run into its edge", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (pad and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN))
+	var blind := DisplayServer.get_name() == "headless"      # (without a screen there is no pointer, and nothing to ask)
+	check("no pointer on the screen, and the mouse cannot run into its edge", blind or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (pad and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN))
 	if pad:                                           # Steam can turn a pad into a mouse at the same time
 		var head := g.pad.head as Vector2
 		await tap("flap_up", 0.05)
@@ -91,7 +92,7 @@ func _eyes() -> void:
 	await shot("map")
 	var f := s.air.fields
 	check("all eight runways are on it, the nearest first, one of them ours to land on", f.size() == 8 and f[0].far <= f[7].far and f.filter(func(q: Dictionary) -> bool: return q.home).size() == 1)
-	check("nor on the map", Input.mouse_mode == Input.MOUSE_MODE_HIDDEN)
+	check("nor on the map", blind or Input.mouse_mode == Input.MOUSE_MODE_HIDDEN)
 	await tap("no")
 	check("and back in the air", not s.up and not m.paused and g.state == "fly")
 	await tap("pause")
@@ -233,7 +234,8 @@ func _aimed() -> void:
 		g.kind = "smart"
 		var dropped := false
 		var full := house.hp
-		for i in 6000:
+		var t0 := g.clock                             # (seconds, not pictures: a Deck draws 90 of them)
+		while g.clock - t0 < 100.0:
 			await m.get_tree().process_frame
 			g.player.position.x = house.at.x + 180.0      # (we fly past it on one side: the bomb has to steer)
 			g.player.position.y = float(q[1])
@@ -262,7 +264,8 @@ func _aimed() -> void:
 	await wait(0.1)
 	g.arm = "missile"
 	g.choice.take(far)
-	for i in 60:
+	var t1 := g.clock
+	while g.clock - t1 < 1.1:
 		far.position = g.player.position + g.player.ahead() * 1100.0 + side * 230.0
 		near.position = g.player.position + g.player.ahead() * 900.0
 		await m.get_tree().process_frame

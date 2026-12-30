@@ -10,6 +10,7 @@ const NOZZLES: Array[float] = [0.0, 0.306, 0.612, 0.918]      # back, 30, 60 and
 var g: Game
 var click_t := 0.0                # the throttle rests at 100% before the afterburner
 var less_t := 0.0
+var strain_t := 0.0
 var over_t := 0.0
 var wheel_t := 0.0
 var creak_t := 0.0
@@ -82,6 +83,7 @@ func _whole(p: Craft) -> void:
 
 ## Repaired: what was torn off is back on.
 func mended() -> void:
+	g.wounds.heal()
 	flaps_gone = false
 	wheels_gone = false
 	g.player.stress = 0.0
@@ -102,6 +104,8 @@ func work(dt: float) -> void:
 	p.bare = Snd.full()
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
+	if g.kit.holds():                                 # (out in space none of this does anything)
+		return
 	_hop()
 	_power(dt)
 	_flap_keys(dt)
@@ -329,7 +333,7 @@ func _flap_keys(dt: float) -> void:
 	var p := g.player
 	var way: int = g.pad.flaps
 	g.pad.flaps = 0
-	if p.rotor:
+	if p.rotor or g.plane.has("shuttle"):
 		if way != 0:
 			say("IT HAS NO FLAPS", Pix.DIM)
 		return
@@ -371,7 +375,7 @@ func _flap_keys(dt: float) -> void:
 			say("NO FLAPS LEFT", Pix.RED)
 			Snd.play("empty", -6.0)
 		elif way > 0 and to > 0 and fast > float(max_of[to - 1]) and not p.bare:
-			say("TOO FAST FOR %s FLAPS: %d KM/H" % [STEPS[to], int(max_of[to - 1])], Pix.RED)
+			say("TOO FAST FOR %s FLAPS: %d MPH" % [STEPS[to], Pix.limit(max_of[to - 1])], Pix.RED)
 			Snd.play("empty", -6.0)
 		elif to != p.notch:
 			p.notch = to
@@ -438,7 +442,7 @@ func _wheel_keys(dt: float) -> void:
 		return
 	var most := float(g.plane.wheels)
 	var fast := p.ias * 3.6
-	if p.rotor:
+	if p.rotor or p.stays:
 		if g.pad.gear:
 			g.pad.gear = false
 			say("ITS SKIDS STAY OUT" if g.plane.id == "cobra" else "ITS WHEELS STAY OUT", Pix.DIM)
@@ -449,7 +453,7 @@ func _wheel_keys(dt: float) -> void:
 			say("NO WHEELS LEFT", Pix.RED)
 			Snd.play("empty", -6.0)
 		elif not p.gear_out and fast > most * 1.04 and not p.bare:
-			say("TOO FAST FOR THE WHEELS: %d KM/H" % int(most), Pix.RED)
+			say("TOO FAST FOR THE WHEELS: %d MPH" % Pix.limit(most), Pix.RED)
 			Snd.play("empty", -6.0)
 		else:
 			g._gear(not p.gear_out)
@@ -490,6 +494,10 @@ func _strain(dt: float) -> void:
 			Snd.play("creak", -9.0 + 7.0 * p.stress, randf_range(0.85, 1.15))
 	else:
 		p.stress = maxf(p.stress - dt * 0.5, 0.0)
+	if p.stress >= 0.6 and strain_t <= 0.0 and g.wounds.strained():      # first what sticks out into the wind
+		strain_t = 1.6
+		p.stress = 0.45
+	strain_t -= dt
 	if p.stress >= 1.0:
 		g.say_feed("WINGS TORN OFF" if p.rotor == null else "BLADES TORN OFF", Pix.RED)
 		Snd.play("rip", 2.0, 0.8)
@@ -556,7 +564,7 @@ func fly_rotor(s: Vector2) -> void:
 ## A helicopter's trigger is for rockets, the button beside it for missiles; the guns have gunners of their own, and a word for them.
 func arms() -> void:
 	var pad := g.pad
-	if pad.fire and not g.player.wheels and not g.pods.fire() and g.gun_t <= 0.0:
+	if pad.fire and not g.player.wheels and not g.kit.trigger(0.0) and not g.pods.fire() and g.gun_t <= 0.0:
 		g.gun_t = 3.0
 		g.say_feed("NO ROCKETS. LAND AT %s FOR MORE" % Sorties.home_name(g.home_at), Pix.RED)
 	if pad.swap or pad.swap_back:
@@ -589,12 +597,14 @@ func sounds(dt: float) -> void:
 		blades(near)
 	if g.plane.has("props"):
 		Snd.loop("props", -11.0 if near else (-20.0 if g.state == "fly" else -60.0), 0.85 + 0.25 * g.player.rpm)
-	Snd.loop("burner", -9.0 if near and g.player.boost else -60.0, 0.9 + push * 0.2)
+	if not g.kit.panel() and not g.trident.has():     # (two who ask for the same sound every moment, one of them for silence: that is silence, and the big rocket's roar was)
+		Snd.loop("burner", -9.0 if near and g.player.boost else -60.0, 0.9 + push * 0.2)
 	var rush := clampf(0.6125 * Craft.air(g.player.position.y) * g.player.speed * g.player.speed / 60000.0, 0.0, 1.0)
 	if g.plane.has("rocket"):
 		g.xplane.sounds()
 	if g.trident.has():
 		g.trident.sounds()
+	g.kit.sounds(dt)
 	Snd.loop("wind", -30.0 + rush * 14.0 + g.mist * 12.0 + (8.0 if g.state in ["chute", "eject"] else 0.0), 0.8 + push * 0.5)
 	var falling_one: bool = g.strike.watching and g.strike.eye != null and g.strike.eye.fuse < 0.0
 	Snd.loop("whistle", -13.0 if falling_one else -60.0, 1.25 - 0.5 * clampf(g.strike.eye.age / 11.0, 0.0, 1.0) if falling_one else 1.0)
@@ -602,13 +612,13 @@ func sounds(dt: float) -> void:
 	Snd.loop("warn", -13.0 if g.rockets_at_me() > 0 and g.state == "fly" else -60.0, 1.0)
 	Snd.loop("pull", -13.0 if g.pull_up and g.state == "fly" and not g.player.wheels else -60.0, 1.0)
 	Snd.loop("breath", -34.0 + 16.0 * smoothstep(5.0, 10.0, g.player.gee) if g.state == "fly" and g.player.gee > 5.0 else -60.0, 1.0)
-	Snd.loop("tyres", -30.0 + 18.0 * clampf(g.player.speed / 80.0, 0.0, 1.0) if g.player.wheels and g.player.speed > 2.0 else -60.0, 0.6 + g.player.speed / 130.0)
+	Snd.loop("tyres", -30.0 + 18.0 * clampf(g.player.speed / 80.0, 0.0, 1.0) if g.player.wheels and g.player.speed > 2.0 and not g.kit.afloat() else -60.0, 0.6 + g.player.speed / 130.0)
 	Snd.loop("alarm", -19.0 if g.state == "fly" and g.hull < g.plane.hull * 0.25 else -60.0, 1.0)
 	Snd.loop("seek", -26.0 if g.state == "fly" and g.choice.ready and g.lock < 1.0 else -60.0, 1.0)
 	# spray when we skim the sea
 	g.spray_t -= dt
 	var p := g.player.position
-	if g.player.visible and p.y < 34.0 and g.spray_t <= 0.0 and World.land(p.x, p.z) < 0.0:
+	if g.player.visible and p.y < 34.0 and g.spray_t <= 0.0 and World.land(p.x, p.z) < 0.0 and not g.kit.afloat():
 		g.spray_t = 0.03
 		for side: float in [-1.0, 1.0]:
 			g.fx.puff(Vector3(p.x, 0.5, p.z) + g.player.frame.x * side * 5.0 + g.player.frame.z * 12.0, g.player.frame.x * side * 9.0 + Vector3.UP * randf_range(5, 12), 1.4, 6.0, randf_range(0.6, 1.1), Color(0.95, 0.98, 1.0), 4, -6.0, 1.2)
@@ -661,12 +671,21 @@ func show_drogue(dt: float) -> void:
 ## A new control gets one line the first time it would help. told: what this player has read before (saved with the options).
 func teach() -> void:
 	var p := g.player
+	if g.hint_t <= 0.0 and not p.wheels and not g.landing and not g.strike.watching and not g.spy.on:
+		for q: Array in g.kit.tips():
+			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]):
+				Snd.opt.told[q[0]] = true
+				if g.used.has(q[0]):                  # (he has found out by himself)
+					continue
+				g.hint = q[0]
+				g.hint_t = 9.0
+				return
 	if p.rotor and not p.wheels and g.hint_t <= 0.0 and not g.landing and not g.strike.watching and not g.spy.on:
 		var tips := [["blades", 3.0], ["podfire", 12.0], ["crew", 22.0], ["steady", 34.0]]
 		if Snd.both():
 			tips = [["bothup", 1.5], ["bothtail", 11.0], ["bothstop", 21.0], ["podfire", 31.0], ["crew", 41.0]]
 		for q: Array in tips:
-			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]) and not (q[0] == "steady" and not Snd.aims()):
+			if air_time > float(q[1]) and not (Snd.opt.told as Dictionary).has(q[0]) and not (q[0] == "steady" and not Snd.aims()) and not (q[0] == "podfire" and not g.pods.has()):
 				Snd.opt.told[q[0]] = true
 				g.used.erase(q[0])
 				g.hint = q[0]

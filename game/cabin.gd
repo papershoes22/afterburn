@@ -38,6 +38,7 @@ func _ready() -> void:
 	if plans.is_empty():
 		plans = JSON.parse_string(FileAccess.get_file_as_string("res://data/cabins.json"))
 		plans.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/rotors_cabins.json")) as Dictionary)
+		plans.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/flock_cabins.json")) as Dictionary)
 	plan = plans[g.plane.get("cabin", g.plane.id)]          # (the big rocket has none: nobody ever sees this one)
 	sv = SubViewport.new()
 	sv.own_world_3d = true
@@ -56,7 +57,7 @@ func _ready() -> void:
 	yoke = g.plane.id in ["albatross", "vulture8", "pelican", "ac130"]      # (a helicopter has a stick between the knees, and so has the OSPREY)
 	hand = _part("cab_yoke" if yoke else "cab_stick")
 	power = _part("cab_throttle")
-	if g.player.rocket:
+	if g.plane.has("rocket"):
 		for q: Array in [["cab_pencil", Vector3(0.10, -0.33, -0.36)], ["cab_card", Vector3(-0.10, -0.33, -0.34)]]:
 			loose.append([_part(q[0]), q[1], Vector3.ZERO, Basis.from_euler(Vector3(1.4, 0.4, 0.2)), Fx.anywhere() * 0.25, q[1]])
 	board = SubViewport.new()
@@ -66,7 +67,11 @@ func _ready() -> void:
 	board.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	board.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(board)
-	var draws := [_map, _state, _ball, _engines, _bombs] if not g.player.rocket else [_chambers, _ball]
+	var draws := [_map, _state, _ball, _engines, _bombs] if not g.plane.has("rocket") else [_chambers, _ball]
+	var own := g.kit.pages()
+	for i in own.size():
+		if own[i] != null:
+			draws[i] = own[i]
 	for i in (plan.screens as Array).size():
 		var q: Array = plan.screens[i]
 		var c := _page(Rect2(i * S.x, 0, S.x, S.y), draws[i])
@@ -241,7 +246,7 @@ func _map(c: Control) -> void:
 
 
 func _state(c: Control) -> void:
-	_back(c, Bomb.KINDS[g.kind].one if g.arm == "bomb" else "MISSILES")
+	_back(c, Bomb.KINDS[g.kind].one if g.arm == "bomb" else g.kit.first_arm())
 	var share: float = g.hull / float(g.plane.hull)
 	var col := Color(0.18, 0.78, 0.42) if share > 0.6 else (Pix.GOLD if share > 0.3 else Pix.RED)
 	# our own shape from above
@@ -270,7 +275,8 @@ func _state(c: Control) -> void:
 		c.draw_rect(Rect2(q, Vector2(4, 16)), Color(0.05, 0.20, 0.14))
 		c.draw_rect(Rect2(q + Vector2(0, roundf(16.0 * (1.0 - full))), Vector2(4, roundf(16.0 * full))), LED if full >= 1.0 else Color(0.2, 0.55, 0.32))
 	var left: int = g.load_now.get(g.kind, 0) if g.arm == "bomb" else g.bombs
-	Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
+	if not (g.plane.has("laser") or g.plane.has("egg")):
+		Pix.text(c, Vector2(x, 31), "B %d" % left, LED if left > 0 else Pix.RED, 1, 0, false)
 	if not g.plane.gun.has("none"):
 		Pix.text(c, Vector2(x, 42), "GUN", LED, 1, 0, false)
 		c.draw_rect(Rect2(x, 52, 32, 4), Color(0.05, 0.20, 0.14))
@@ -332,8 +338,9 @@ func _ball(c: Control) -> void:
 	c.draw_rect(Rect2(o + Vector2(10, -1), Vector2(16, 2)), Pix.GOLD)
 	c.draw_rect(Rect2(o - Vector2(1, 1), Vector2(3, 3)), Pix.GOLD)
 	c.draw_rect(Rect2(0, 0, c.size.x, 10), Color(0, 0, 0, 0.55))
-	Pix.text(c, Vector2(3, 1), "%d" % int(p.speed * 3.6), Color.WHITE, 1, 0, false)
-	Pix.text(c, Vector2(S.x - 3, 1), "%d" % int(p.position.y), Color.WHITE, 1, 2, false)
+	Pix.text(c, Vector2(3, 1), "%d MPH" % Pix.mph(p.speed), Color.WHITE, 1, 0, false)
+	c.draw_rect(Rect2(0, S.y - 10, c.size.x, 10), Color(0, 0, 0, 0.55))      # (both in one line have no room with their units)
+	Pix.text(c, Vector2(S.x - 3, S.y - 9), "%d M" % int(p.position.y), Color.WHITE, 1, 2, false)
 
 
 func _engines(c: Control) -> void:
@@ -392,9 +399,9 @@ func _dial(c: Control, which: int) -> void:
 	var p := g.player
 	c.draw_circle(o, 23.5, Color(0.02, 0.02, 0.025))
 	var quick := g.plane.has("looks")                 # (Mach 3 has to fit on its dials)
-	var name_of: String = ["KM/H", "KM", "MACH", "G", "FT/S", "THR" if not p.rocket else "SKIN"][which]
+	var name_of: String = ["MPH", "KM", "MACH", "G", "M/S", "THR" if not p.rocket else "SKIN"][which]
 	if g.plane.has("rotors"):                         # slow and low: its dials end sooner
-		name_of = ["KM/H", "M UP", "PITCH", "G", "M/S", "BLADE"][which]
+		name_of = ["MPH", "M UP", "PITCH", "G", "M/S", "BLADE"][which]
 	var most: Array = [6000.0, 150000.0, 6.0, 3000.0] if p.rocket else ([4000.0, 32000.0, 4.0, 500.0] if quick else [2600.0, 24000.0, 3.0, 500.0])
 	var share: float = clampf([p.speed * 3.6 / most[0], p.position.y / most[1], p.mach / most[2], (p.gee + 4.0) / 20.0, 0.5 + p.vel.y / most[3], p.thrust if not p.rocket else g.xplane.skin / 800.0][which], 0.0, 1.0)
 	if g.plane.has("rotors"):

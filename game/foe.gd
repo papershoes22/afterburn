@@ -100,14 +100,25 @@ const TYPES := {
 	"diver": {"part": "hornet", "size": 1.75, "hp": 58, "grow": 4.0, "pts": 300, "go": [90.0, 135.0, 190.0], "turn": 0.9, "kind": "path", "boom": 16.0, "tint": Vector3(0.75, 0.80, 0.62),
 		"tips": Vector3(7.7, 0, 2.8), "flames": [Vector3(-2.5, 0.3, 8.9), Vector3(2.5, 0.3, 8.9)], "wide": 0.36, "title": "DIVE BOMBER"},
 	"leviathan": {"part": "leviathan", "size": 1.0, "hp": 99999, "grow": 0.0, "pts": 0, "go": [24.0, 30.0, 32.0], "turn": 0.05, "kind": "boss", "boom": 90.0, "camo": 0.12, "title": "LEVIATHAN"},
+	"boulder": {"part": "boulder", "size": 1.45, "hp": 9999, "grow": 0.5, "pts": 0, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "site", "boom": 14.0, "title": "BOULDER", "camo": 0.0, "heat": 0.1},      # (kit_hornbill.gd: in nobody's list, only the crane knows of it)
 	"lev_engine": {"part": "lev_engine", "size": 1.0, "hp": 180, "grow": 4.0, "pts": 500, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 30.0, "title": "ENGINE"},
 	"lev_gun": {"part": "turret", "size": 2.6, "hp": 55, "grow": 4.0, "pts": 150, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 14.0, "sting": 0.55, "title": "TURRET"},
 	"lev_core": {"part": "lev_core", "size": 1.6, "hp": 360, "grow": 5.0, "pts": 3000, "go": [0.0, 0.0, 0.0], "turn": 0.0, "kind": "part", "boom": 50.0, "title": "REACTOR"},
+	# ---- planes of ours that take orders (wingman.gd). bite, rounds, rest: their gun, darts: missiles, bay: a bomb, flares: how often they can throw some out
+	"roc": {"part": "cuckoo_ball", "size": 1.0, "hp": 1500, "grow": 0.0, "pts": 0, "go": [30.0, 46.0, 92.0], "turn": 0.1, "kind": "path", "boom": 60.0, "title": "ROC", "box": AABB(Vector3(-11, -11, -48), Vector3(22, 23, 98))},      # (what stands for our airship while he is out: kit_roc.gd)
+	"chick": {"part": "chick", "size": 1.6, "hp": 90, "grow": 3.0, "pts": 0, "go": [85.0, 200.0, 400.0], "turn": 0.50, "kind": "air", "boom": 8.0, "camo": 0.5, "tips": Vector3(2.05, 0, 1.2), "flames": [Vector3(0, 0, 2.5)], "wide": 0.13, "title": "DRONE",
+		"bite": 3.0, "rounds": 6, "rest": 1.2, "flares": 4, "darts": 3, "mini": 0.55},
+	"wing_merlin": {"part": "merlin", "size": 1.6, "hp": 110, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 380.0], "turn": 0.42, "kind": "air", "boom": 12.0, "tips": Vector3(6.7, -0.1, 5.7), "flames": [Vector3(-0.82, 0, 8.4), Vector3(0.82, 0, 8.4)], "wide": 0.5, "title": "MERLIN",
+		"bite": 2.0, "rounds": 6, "rest": 1.5, "flares": 2, "darts": 1, "bay": true},
+	"wing_swift": {"part": "swift", "size": 1.6, "hp": 85, "grow": 3.5, "pts": 0, "go": [95.0, 190.0, 370.0], "turn": 0.50, "kind": "air", "boom": 11.0, "tips": Vector3(4.9, 0.05, 3.7), "flames": [Vector3(0, 0.05, 7.1)], "wide": 0.62, "title": "SWIFT",
+		"bite": 2.0, "rounds": 6, "rest": 1.3, "flares": 2, "darts": 1, "bay": true},
 }
 
 const GROUND: Array[String] = ["site", "sea", "bot"]      # what bombs are for
 const BUILDINGS: Array[String] = ["shed", "tower", "barracks", "hq", "turbines", "cooler", "works", "bunker", "radome", "ammo", "pens", "store", "pump", "dam", "silo"]      # bullets chip them, and no more
 const BULLET_PROOF := 0.35        # ... so much of their strength no bullet can take
+const CLEAR_S := 1.4              # so long before they meet a fighter turns away from him ...
+const CLEAR_M := 34.0             # ... if it would pass nearer than this
 
 var type := ""
 var tag := ""                     # which group it belongs to, for the sortie's goals
@@ -161,6 +172,7 @@ var lead_k := 1.0                 # how well this burst is led
 var corner_v := 150.0
 var dizzy := 0.0                  # how long we have been going round in circles
 var knows := 0.0                  # so many seconds more it knows where the player is (veil.gd)
+var ducks := 0.0                  # so many seconds more its crew stays in cover: nobody shoots (kit_kite.gd)
 var level := 1                    # one of our guns: how good it is (Supply.RATE and the others)
 
 
@@ -323,6 +335,7 @@ func gap_to(at: Vector3) -> float:
 
 func think(g: Game, dt: float) -> void:
 	knows = maxf(knows - dt, 0.0)
+	ducks = maxf(ducks - dt, 0.0)
 	if mode == "led":                                 # somebody else moves it (sea_fight.gd, rival.gd, flagship.gd)
 		if side == 1 and g.flying() and not g.ship.aboard():      # (their light guns, when the jump jet comes near)
 			if type == "behemoth":
@@ -399,7 +412,7 @@ func _fighter(g: Game, dt: float) -> void:
 			prey = g.beach.any_post()
 			if prey == null:
 				tag = ""
-	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop") else (g.player as Craft)
+	var who: Craft = prey if is_instance_valid(prey) and (not hunt or type == "bishop" or prey is Wingman and prey.position.distance_to(position) < Wingman.FACES) else (g.player as Craft)
 	if side == 0:
 		who = g.mark_for(self)
 	if fled:
@@ -427,6 +440,8 @@ func _fighter(g: Game, dt: float) -> void:
 	boost = false
 	brake = false
 	effort = lerpf(0.62, 1.0, skill)
+	if side == 1 and g.flying():
+		_not_into(g.player)
 	match mode:
 		"dodge":
 			want = jink
@@ -457,7 +472,47 @@ func _fighter(g: Game, dt: float) -> void:
 	if g.gap_to_friend(self) < 40.0:
 		want.y = clampf(want.y + 0.6, -1, 1)
 	push = 1.0 if boost else 0.0
+	if type == "bishop":
+		_pulls_out()
 	fly(dt)
+	if type == "bishop" and position.y < _shelf():    # (the last few metres: nothing gets him down there)
+		position.y = _shelf()
+		vel = Vector3(vel.x, maxf(vel.y, speed * 0.06), vel.z).normalized() * speed
+		face(vel.normalized())
+
+
+## On its way right into him: off to the side, while there is time. Whoever stands in the air can't get out of the way, and one attack in forty ended with both of them gone (look_ram.tscn).
+func _not_into(who: Craft) -> void:
+	var to := who.position - position
+	var by := vel - who.vel
+	var soon := to.dot(by) / maxf(by.length_squared(), 1.0)
+	if soon < 0.0 or soon > CLEAR_S or ahead().dot(to) < 0.0:      # (whoever flies into it from behind has done that himself)
+		return
+	var off := to - by * soon                         # where he will be, seen from it, when they are nearest
+	if off.length() > CLEAR_M:
+		return
+	mode = "break"
+	mode_t = maxf(mode_t, 1.2)
+	burst = 0
+	break_dir = (ahead() + (att.y - off / CLEAR_M * 1.5).normalized() * 1.3).normalized()      # (the way its wings pull already, and away from him)
+	effort = 1.0
+
+
+## Bishop never crashes: so he breaks off every dive while there is room to pull out, or one would see him fly through the water and come out again.
+func _pulls_out() -> void:
+	var down := clampf(-vel.y / maxf(speed, 1.0), 0.0, 1.0)
+	var needs := speed * speed / (G * gmax * 0.42) * (1.0 - sqrt(1.0 - down * down)) + speed * down * 0.5 + 45.0
+	var low := 0.0
+	for i in 7:
+		var q := position + vel * i * 0.45
+		low = maxf(low, World.floor_y(q.x, q.z))
+	if position.y - low < needs:
+		aim_at(Vector3(ahead().x, 0, ahead().z).normalized() + Vector3.UP * 0.9, 3.6)
+		push = 1.0
+
+
+func _shelf() -> float:
+	return World.floor_y(position.x, position.z) + 12.0
 
 
 func _chase(g: Game, dt: float, who: Craft) -> void:
@@ -578,12 +633,22 @@ func _path(g: Game, dt: float) -> void:
 
 ## Everything on the ground stands on the ground, however uneven.
 func settle() -> void:
-	position.y = World.floor_y(position.x, position.z) + float({"parked": 3.7, "jet": 3.5, "runway": 0.4}.get(type, 0.2)) if kind != "sea" else 0.0
+	position.y = World.floor_y(position.x, position.z) + stands_at() if kind != "sea" else 0.0
+
+
+## So high its middle is over the ground when it stands there.
+func stands_at() -> float:
+	return float({"parked": 3.7, "jet": 3.5, "runway": 0.4}.get(type, 0.2))
 
 
 func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause: float, muzzle_v: float, who: Craft = null) -> void:
 	## A crew with a gun that swings: bombers, boats, the boss's turrets. who: at whom, if not at the player.
 	rest -= dt
+	if ducks > 0.0:
+		_in_cover(dt)
+		return
+	if who == null and side == 1:
+		who = g.kit.bait(self)
 	if who == null:
 		who = g.player
 		if not g.flying() or not g.veil.sees(self, reach * 1.25):
@@ -617,6 +682,17 @@ func _gunner(g: Game, dt: float, reach: float, rounds: int, every: float, pause:
 			lead_k = randf_range(0.50 + skill * 0.35, 1.12)
 			gap = 0.0
 			rest = pause * randf_range(0.8, 1.5) * (1.35 - skill * 0.6)
+
+
+## Nobody stands at these guns for a moment: the barrels sink, and when the crew is back it has to find its target again.
+func _in_cover(dt: float) -> void:
+	burst = 0
+	rest = maxf(rest, 0.5)
+	for n in guns:
+		var way := -n.global_basis.z.normalized()
+		var s := n.scale.x
+		var low := Basis.looking_at(Vector3(way.x, -0.35 * Vector2(way.x, way.z).length() - 0.01, way.z).normalized(), Vector3.UP if absf(way.y) < 0.97 else Vector3.BACK)
+		n.global_basis = Basis(n.global_basis.orthonormalized().slerp(low, 1.0 - exp(-3.0 * dt))).scaled_local(Vector3.ONE * s * (1.0 if n == body else float(t.size)))
 
 
 ## A ship with somewhere to go. "sail": to its goal, and there it stays ("ashore"). "stalk": after one of our landing ships.
@@ -723,15 +799,18 @@ func _site(g: Game, dt: float) -> void:
 		return
 	if not type in ["sam", "roof_sam"] or dark:
 		return
-	if not g.flying() or g.hidden() or not g.veil.sees(self, 2600.0):
-		return
-	var to := g.player.position - position
+	var who := g.kit.bait(self)
+	if who == null:
+		who = g.player
+		if not g.flying() or g.hidden() or not g.veil.sees(self, 2600.0):
+			return
+	var to := who.position - position
 	var yaw := atan2(-to.x, -to.z)
 	spin_part.rotation.y = lerp_angle(spin_part.rotation.y, yaw - body.rotation.y, 1.0 - exp(-2.5 * dt))
 	rocket_t -= dt * (1.0 if g.count("mast") + g.count("radome") > 0 else (0.7 if type == "roof_sam" else 0.45))
 	if rocket_t <= 0.0 and to.length() < 2100.0 and to.length() > 260.0 and g.rockets_at_me() < 2:
 		rocket_t = randf_range(14.0, 21.0) - skill * 3.0
-		g.foe_rocket(self, g.player, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
+		g.foe_rocket(self, who, position + Vector3.UP * (20.0 if type == "sam" else 8.0), (Vector3(to.x, 0, to.z).normalized() + Vector3.UP * 0.8).normalized())
 
 
 ## One of our guns that has been made better: it takes more, and there is more round it.

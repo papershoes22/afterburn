@@ -69,6 +69,10 @@ const AUK := 3                    # fuel GREAT AUK burns on one run (half a rock
 const DOCK := 0.12                # so much of her the dock mends in a night
 const WORN := 0.40                # with less than that left she stays there
 const LIFT := 6                   # crates that come down on a parachute
+const CARRIES: Array[String] = ["sat", "lift", "shuttle"]      # what the rocket can take up (the plans' names)
+const LIGHT := 4                  # fuel for the small shuttle: it is not that heavy
+const NEW_ONE := 4                # ... and crates to build it, if none stands ready
+const LONGER := 2                 # days it adds to what our satellite still has (none: it leaves one that lasts so long)
 const THEIR_PAUSE := 4
 
 
@@ -198,8 +202,20 @@ static func pad(w: Isles) -> int:
 	return -1
 
 
-## Why nothing can be launched today; "" = it can.
-static func why_no_launch(w: Isles) -> String:
+## Does a shuttle stand ready? (It came home in one piece the last time.)
+static func has_shuttle(w: Isles) -> bool:
+	return int(w.d.shuttle) > 0
+
+
+## What a launch costs: [fuel, crates].
+static func price(w: Isles, what: String) -> Array[int]:
+	if what == "shuttle":
+		return [LIGHT, 0 if has_shuttle(w) else NEW_ONE]
+	return [LAUNCH, 0]
+
+
+## Why this can't be launched today (one of CARRIES); "" = it can.
+static func why_no_launch(w: Isles, what := "sat") -> String:
 	var i := pad(w)
 	if i < 0 or not w.ours(i):
 		return "WE DON'T HOLD THE LAUNCH SITE"
@@ -208,8 +224,13 @@ static func why_no_launch(w: Isles) -> String:
 	if int(w.d.day) < int(w.d.pad):
 		var n := int(w.d.pad) - int(w.d.day)
 		return "THE NEXT ROCKET IS READY IN %d DAY%s" % [n, "S" if n > 1 else ""]
-	if int(isle(w, i).fuel) < LAUNCH:
-		return "IT NEEDS %d FUEL, THERE IS %d" % [LAUNCH, int(isle(w, i).fuel)]
+	var cost := price(w, what)
+	if int(isle(w, i).fuel) < cost[0]:
+		return "IT NEEDS %d FUEL, THERE IS %d" % [cost[0], int(isle(w, i).fuel)]
+	if int(isle(w, i).crates) < cost[1]:
+		return "A NEW SHUTTLE TAKES %d CRATES, THERE ARE %d" % [cost[1], int(isle(w, i).crates)]
+	if what == "shuttle" and not w.strip_ok(i):
+		return "IT NEEDS THE RUNWAY HERE, AND THAT IS BROKEN"
 	return ""
 
 
@@ -297,11 +318,33 @@ static func let_command(w: Isles, on: bool) -> void:
 
 # ---------------------------------------------------------------- the rocket
 
-## what: "sat" or "lift". stood: the booster came home. by_command: nobody of us was there.
-static func launched(w: Isles, what: String, stood: bool, by_command: bool, says: Array) -> void:
+## The rocket has gone up: what that took from the island.
+static func _pay(w: Isles, what: String) -> void:
 	var i := pad(w)
-	isle(w, i).fuel = maxi(int(isle(w, i).fuel) - LAUNCH, 0)
+	var cost := price(w, what)
+	isle(w, i).fuel = maxi(int(isle(w, i).fuel) - cost[0], 0)
+	isle(w, i).crates = maxi(int(isle(w, i).crates) - cost[1], 0)
+
+
+## It came to pieces on the way up, and what stood on it with it.
+static func burst(w: Isles, what: String, says: Array) -> void:
+	_pay(w, what)
+	if what == "shuttle":
+		w.d.shuttle = 0
+	w.d.pad = int(w.d.day) + PAUSE
+	says.append(["THE ROCKET IS LOST" + (", AND THE SHUTTLE WITH IT" if what == "shuttle" else ""), "bad"])
+
+
+## what: one of CARRIES. stood: the booster, or the shuttle, came home. by_command: nobody of us was there. did: the shuttle has done up there what it was sent for.
+static func launched(w: Isles, what: String, stood: bool, by_command: bool, says: Array, did := true) -> void:
+	_pay(w, what)
 	w.d.pad = int(w.d.day) + (PAUSE_LANDED if stood else PAUSE)
+	if what == "shuttle":
+		w.d.shuttle = int(stood)
+		if did:
+			_in_orbit(w, by_command, says)
+		says.append(["THE SHUTTLE IS HOME: ITS NEXT FLIGHT COSTS %d FUEL AND NOTHING ELSE" % LIGHT if stood else "THE SHUTTLE IS LOST: A NEW ONE COSTS %d CRATES" % NEW_ONE, "good" if stood else "bad"])
+		return
 	if what == "sat":
 		w.d.sky_ours = SEES if not by_command else SEES_LESS
 		says.append(["OUR SATELLITE IS UP: WE SEE EVERY GUN THEY HAVE", "good"])
@@ -314,11 +357,22 @@ static func launched(w: Isles, what: String, stood: bool, by_command: bool, says
 	says.append(["THE BOOSTER IS HOME: THE NEXT ROCKET IN %d DAYS" % PAUSE_LANDED if stood else "THE BOOSTER IS LOST: THE NEXT ROCKET IN %d DAYS" % PAUSE, "good" if stood else "plain"])
 
 
-## Command launches. The booster comes home only every other time, and the satellite lasts a day less. (A launch never takes a day: it goes up at
+## What the small shuttle does up there: if they have a satellite, that one falls out of the sky. If not, ours sees for longer.
+static func _in_orbit(w: Isles, by_command: bool, says: Array) -> void:
+	if int(w.d.sky_theirs) > 0:
+		w.d.sky_theirs = 0
+		says.append(["THEIR SATELLITE FELL OUT OF THE SKY: THEY DON'T SEE US ANY MORE", "good"])
+		return
+	var more := LONGER if not by_command else LONGER - 1
+	w.d.sky_ours = int(w.d.sky_ours) + more
+	says.append(["OUR SATELLITE LASTS %d DAY%s NOW: WE SEE EVERY GUN THEY HAVE" % [int(w.d.sky_ours), "" if int(w.d.sky_ours) == 1 else "S"], "good"])
+
+
+## Command launches. The booster (or the shuttle) comes home only every other time, and the satellite lasts a day less. (A launch never takes a day: it goes up at
 ## first light, and the day's mission comes after it.)
 static func command_launches(w: Isles, what: String) -> Array:
 	var says := []
-	if why_no_launch(w) == "":
+	if why_no_launch(w, what) == "":
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([int(w.d.seed), int(w.d.day), "rocket"])
 		launched(w, what, r.randf() < 0.5, true, says)
@@ -415,6 +469,76 @@ static func escorted(w: Isles, i: int, share: float, says: Array, with_her := fa
 		if n > 0:
 			got.append("%d %s" % [n, what.to_upper()])
 	says.append(["%s REACHED %s" % [" AND ".join(got), w.title(all[0])] if not got.is_empty() else "NOTHING REACHED %s" % w.title(all[0]), "good" if not got.is_empty() else "bad"])
+
+
+## Crates by air, for an island of ours that no convoy reaches because none of ours lies beside it: [which island they come from, how many], or [] = it doesn't need
+## any, or nobody has some. It moves what is there, it makes nothing. One flight a day, like every supply run.
+const HOLD_OF_STORK := 8
+
+
+static func by_air(w: Isles, i: int) -> Array:
+	if not w.ours(i) or not w.cut_off(i):
+		return []
+	var best := -1
+	for k in Isles.MANY:
+		if k != i and w.ours(k) and w.strip_ok(k) and int(isle(w, k).crates) > 0 and (best < 0 or w.place(k).distance_to(w.place(i)) < w.place(best).distance_to(w.place(i))):
+			best = k
+	var n := mini(HOLD_OF_STORK, room(w, i, "crates") - int(isle(w, i).crates))
+	return [best, mini(n, int(isle(w, best).crates))] if best >= 0 and n > 0 else []
+
+
+## So many of them came down where they should. What was aboard is gone from the store either way.
+static func brought(w: Isles, i: int, n: int, says: Array) -> void:
+	var all := by_air(w, i)
+	if all.is_empty():
+		return
+	n = clampi(n, 0, all[1])
+	isle(w, all[0]).crates = int(isle(w, all[0]).crates) - int(all[1])
+	_add(w, i, "crates", n)
+	says.append(["%d OF %d CRATES CAME DOWN ON %s" % [n, int(all[1]), w.title(i)] if n > 0 else "NOT ONE CRATE REACHED %s" % w.title(i), "good" if n * 2 >= int(all[1]) else "bad"])
+
+
+## A gun on HORNBILL's hook, from another island of ours to this one: where it comes from, or -1 (nobody has one that would still find room here). Costs nothing but the flight.
+const BY_CLAW: Array[String] = ["flak", "coast", "sam", "power"]
+
+
+static func claw_from(w: Isles, i: int) -> int:
+	var best := -1
+	if w.ours(i):
+		for k in Isles.MANY:
+			if k != i and w.ours(k) and w.strip_ok(k) and w.hit() != k and not claw_stock(w, i, k).is_empty() and (best < 0 or strength(w, k) > strength(w, best)):
+				best = k
+	return best
+
+
+## Which of the things that stand there (their numbers in its list) can be carried here.
+static func claw_stock(w: Isles, i: int, from: int) -> Array[int]:
+	var out: Array[int] = []
+	for n in isle(w, from).posts.size():
+		var kind: String = isle(w, from).posts[n][0]
+		if kind in BY_CLAW and many(w, i, kind) < int(KINDS[kind].most):
+			out.append(n)
+	return out
+
+
+## How that went: {"moved": its number, "to": [east, south]}, without "to" it is in pieces, {} = it still stands where it stood.
+static func carried(w: Isles, i: int, res: Dictionary, says: Array) -> void:
+	var from := claw_from(w, i)
+	if from < 0 or not res.has("moved") or int(res.moved) >= isle(w, from).posts.size():
+		says.append(["NO GUN CAME TO %s" % w.title(i), "bad"])
+		return
+	var p: Array = (isle(w, from).posts[int(res.moved)] as Array).duplicate()
+	isle(w, from).posts.remove_at(int(res.moved))
+	isle(w, from).guns = strength(w, from)
+	if not res.has("to"):
+		says.append(["THE %s FROM %s IS LOST" % [KINDS[p[0]].name, w.title(from)], "bad"])
+		return
+	p[1] = int(res.to[0])
+	p[2] = int(res.to[1])
+	isle(w, i).posts.append(p)
+	isle(w, i).guns = strength(w, i)
+	w.d.auto = false                                  # (he does it himself now)
+	says.append(["A %s FROM %s STANDS ON %s" % [KINDS[p[0]].name, w.title(from), w.title(i)], "good"])
 
 
 # ---- GREAT AUK, the last battleship. She lies where the refinery is, burns fuel like nothing else, and what is broken on her stays broken until the dock has

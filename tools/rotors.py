@@ -1,4 +1,4 @@
-"""Everything with rotors: COBRA (attack helicopter), HERON (transport helicopter with door guns) and OSPREY (its rotors tilt forward and it is a
+"""Everything with rotors: COBRA (attack helicopter), HERON (transport helicopter with door guns), HORNBILL (the crane) and OSPREY (its rotors tilt forward and it is a
 plane). Real sizes in metres, the mast (OSPREY: the line its engine pods turn about) at 0, 0. Written to files of their own, game/data/rotors*:
 blender -b --factory-startup -P tools/models.py -- rotors
 
@@ -338,6 +338,282 @@ def osprey():
     lamps(p, 2.88, -10.0, 3.70)
 
 
+def hornbill():
+    """Yours: the crane. A head with a bill and a casque, a thin back with two engines and a big wheel of six blades on it, long yellow legs, and between them nothing: that is where the load hangs.
+    A man sits with his back to the pilot behind a window and watches it."""
+    BLACK, DARKER, CREAM, YELLOW, BILL, RED = (.150, .165, .185), (.095, .100, .115), (.800, .780, .690), (.900, .640, .130), (.930, .720, .230), (.760, .230, .110)
+    p = Part('hornbill')
+    # ---- the head: the pilot's cabin, black, with a cream throat
+    p.loft([(7.30, .34, .30, .34, 0, -.62), (7.00, .66, .54, .58, 0, -.60), (6.40, .98, .84, .86, 0, -.52), (5.60, 1.18, 1.08, 1.04, 0, -.44), (4.60, 1.24, 1.18, 1.12, 0, -.40), (3.60, 1.16, 1.10, 1.06, 0, -.40), (3.05, .98, .92, .92, 0, -.38), (2.84, .70, .70, .70, 0, -.36)],
+           BLACK, 1.0, 22, 2.7)
+    p.loft([(6.85, .42, .10, .30, 0, -1.00), (6.20, .80, .12, .44, 0, -1.02), (5.00, 1.02, .12, .56, 0, -1.02), (3.80, .94, .12, .52, 0, -1.00), (3.10, .60, .10, .36, 0, -.96)], CREAM, 1.0, 18, 2.7)
+    canopy(p, [(6.86, .50, .16, .1, 0, -.26), (6.50, .84, .46, .1, 0, -.20), (6.00, 1.04, .74, .1, 0, -.14), (5.30, 1.17, .92, .1, 0, -.10), (4.60, 1.20, .96, .1, 0, -.08), (4.05, 1.14, .88, .1, 0, -.06)], DARKER, (18, 50, 90, 130, 162), (6.60, 5.30, 4.30), (4.72, BLACK), .07, 20, 2.7, .018)
+    for s in (-1, 1):
+        p.box(s * 1.215, 4.55, -.40, .05, .86, 1.10, DARKER)                                    # the doors
+        p.box(s * 1.245, 4.66, -.16, .02, .56, .52, GLASS, .5)
+        # ---- an eye with red lashes, and bare skin round it
+        for r, c, out in ((.35, YELLOW, .00), (.25, RED, .014), (.155, DARKER, .028)):
+            pts = [(s * (1.10 - .23 * (r * math.cos(2 * math.pi * k / 16) - .1) + out), 6.02 + r * math.cos(2 * math.pi * k / 16) * s, -.50 + r * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+            p.face([p.bm.verts.new(q) for q in pts], c, .75)
+        for k in range(4):
+            bar(p, (s * 1.10, 6.20 - k * .15, -.18 + .02 * k), (s * 1.24, 6.26 - k * .19, -.02 + .03 * k), .020, DARKER)
+    # ---- the bill, bent down, a dark line where it opens; and the casque over the roof
+    p.loft([(6.70, .60, .30, .30, 0, -.78), (7.30, .50, .30, .30, 0, -.80), (8.10, .39, .27, .26, 0, -.94), (8.90, .28, .22, .20, 0, -1.22), (9.60, .17, .15, .14, 0, -1.64), (10.05, .06, .06, .06, 0, -2.06)][::-1], BILL, 1.0, 16, 2.2, cols=[RED, YELLOW, BILL, BILL, BILL])
+    p.loft([(6.60, .54, .10, .24, 0, -1.16), (7.30, .44, .10, .22, 0, -1.20), (8.10, .33, .09, .18, 0, -1.34), (8.80, .23, .08, .13, 0, -1.60), (9.34, .10, .05, .06, 0, -1.92)][::-1], YELLOW, 1.0, 14, 2.2)
+    for s in (-1, 1):
+        for a, b in (((s * .52, 6.95, -1.06), (s * .44, 7.70, -1.12)), ((s * .44, 7.70, -1.12), (s * .32, 8.45, -1.34)), ((s * .32, 8.45, -1.34), (s * .20, 9.05, -1.66))):
+            bar(p, a, b, .026, DARKER)
+    p.loft([(2.60, .22, .10, .14, 0, .74), (3.40, .44, .30, .20, 0, .84), (4.60, .54, .46, .24, 0, .92), (5.80, .50, .44, .22, 0, 1.02), (6.80, .40, .34, .18, 0, 1.16), (7.60, .27, .22, .14, 0, 1.40), (8.15, .13, .11, .09, 0, 1.68), (8.40, .04, .04, .04, 0, 1.88)][::-1],
+           BILL, 1.0, 16, 2.3, cols=[RED, RED, ORANGE, YELLOW, BILL, BILL, DARKER])
+    # ---- behind the head: the window of the man who watches the load, his gun under it
+    p.box(0, 2.93, -.36, 1.36, .34, 1.16, DARKER)
+    p.box(0, 2.74, -.18, 1.16, .03, .70, GLASS, .5)
+    for x in (-.60, 0, .60):
+        p.box(x, 2.725, -.18, .05, .05, .76, BLACK)
+    p.box(0, 2.62, -.92, .54, .40, .26, SMOKE)
+    p.post(0, 2.60, -1.24, -1.02, .17, .22, SMOKE, .75, 12)
+    for s in (-1, 1):
+        bar(p, (s * .085, 2.56, -1.14), (s * .085, 1.36, -1.22), .034, STEEL)
+        p.tube(s * .085, -1.215, 1.30, 1.46, .05, .05, SMOKE, .75, 10)
+    # ---- the back: a beam, thin, from the head to the tail, and nothing under it
+    p.loft([(4.10, .48, .30, .30, 0, .56), (3.30, .60, .42, .40, 0, .66), (2.00, .66, .46, .42, 0, .74), (-1.60, .66, .46, .42, 0, .76), (-3.20, .56, .42, .38, 0, .80), (-5.60, .42, .36, .34, 0, .92), (-8.60, .32, .30, .28, 0, 1.12), (-11.20, .24, .26, .24, 0, 1.34), (-12.30, .16, .20, .18, 0, 1.46)],
+           BLACK, 1.0, 18, 3.0)
+    for s in (-1, 1):
+        for k in range(5):
+            p.box(s * (.655 - .012 * k), 1.6 - k * .95, .56, .03, .62, .22, DARKER)
+        p.loft([(-5.2, .03, .20, .20, s * .425, .92), (-6.6, .03, .22, .22, s * .385, 1.0), (-7.6, .03, .18, .18, s * .345, 1.06)], CREAM, 1.0, 10, 3.0)
+        mark(p, s * .435, -4.45, .88, .24)
+        # ---- the engines, bare, as on every crane: a mouth in front, a pipe that looks outward behind
+        x = s * .80
+        p.loft([(2.35, .34, .34, .34, x, 1.66), (2.15, .43, .43, .42, x, 1.66), (.90, .47, .46, .45, x, 1.66), (-.90, .44, .44, .43, x, 1.66), (-1.60, .34, .34, .34, x, 1.66)], BLACK, 1.0, 16, 2.3, cols=[YELLOW, BLACK, DARKER, BLACK])
+        p.loft([(2.37, .25, .25, .25, x, 1.66), (2.28, .26, .26, .26, x, 1.66)], RUBBER, .75, 14)
+        p.loft([(-1.45, .30, .30, .30, x + s * .02, 1.66), (-2.10, .33, .33, .33, x + s * .20, 1.70), (-2.50, .34, .33, .33, x + s * .42, 1.74)], SMOKE, .75, 14)
+        p.loft([(-2.52, .27, .26, .26, x + s * .43, 1.74), (-2.46, .28, .27, .27, x + s * .42, 1.74)], (.58, .20, .08), 0.0, 12)
+        for k in range(4):
+            p.box(x + s * .455, .55 - k * .33, 1.70, .03, .17, .36, DARKER)
+        p.box(x - s * .30, .4, 1.24, .30, 1.5, .30, DARKER)
+        # ---- the tanks on its flanks, folded wings with cream tips
+        p.loft([(2.30, .10, .14, .16, s * .98, .34), (1.80, .28, .36, .38, s * 1.02, .34), (.20, .34, .42, .44, s * 1.05, .34), (-1.90, .32, .38, .40, s * 1.04, .36), (-3.00, .20, .24, .24, s * .98, .44), (-3.80, .06, .08, .08, s * .92, .52)], DARKER, 1.0, 14, 2.6, cols=[BLACK, DARKER, DARKER, CREAM, CREAM])
+        for k in range(3):
+            p.box(s * (1.375 - .012 * k), .95 - k * 1.05, .50 - .16 * k, .03, .86, .11, BLACK)
+        # ---- the legs: long, yellow, with a knee; the load goes in between
+        bar(p, (s * .60, -.55, .66), (s * 2.55, -.75, -.42), .150, DARKER)
+        bar(p, (s * .60, -1.85, .70), (s * 2.52, -.95, -.40), .085, STEEL)
+        p.post(s * 2.62, -.80, -1.42, -.24, .16, .21, YELLOW, .75, 12)
+        p.post(s * 2.62, -.80, -.46, -.20, .25, .25, ORANGE, .75, 12)
+        p.post(s * 2.62, -.80, -2.62, -1.30, .105, .105, STEEL, .75, 10)
+        bar(p, (s * 2.62, -.62, -1.36), (s * 2.62, -.40, -1.95), .045, YELLOW)
+        bar(p, (s * 2.62, -.40, -1.95), (s * 2.62, -.74, -2.54), .045, YELLOW)
+        bar(p, (s * 2.30, -.80, -2.62), (s * 2.94, -.80, -2.62), .09, STEEL)
+        for q in (2.30, 2.94):
+            wheel(p, s * q, -.80, -2.62, .47, .26)
+    # ---- the nose wheel, under the chin
+    bar(p, (0, 5.05, -1.40), (0, 5.05, -2.60), .10, STEEL)
+    p.post(0, 5.05, -1.86, -1.36, .16, .20, YELLOW, .75, 12)
+    bar(p, (-.22, 5.05, -2.66), (.22, 5.05, -2.66), .07, STEEL)
+    for s in (-1, 1):
+        wheel(p, s * .22, 5.05, -2.66, .43, .20)
+    # ---- the winch in its cage, right under the mast
+    for y in (.62, -.62):
+        p.box(0, y, .22, 1.02, .12, .26, YELLOW)
+    q = Part('_')
+    q.post(0, 0, -.36, .36, .27, .27, STEEL, .75, 16)
+    for k in range(7):
+        q.post(0, 0, -.33 + k * .10, -.27 + k * .10, .30, .30, SMOKE, .75, 16)
+    q.turn(Matrix.Translation((0, 0, .10)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+    merge(p, q)
+    for s in (-1, 1):
+        p.box(s * .44, 0, .16, .09, 1.24, .42, YELLOW)
+    p.box(0, 0, -.22, .30, .30, .10, SMOKE)
+    # ---- the hump, the mast, its ring
+    p.loft([(2.30, .24, .16, .1, 0, 1.10), (1.50, .44, .52, .1, 0, 1.12), (.30, .56, .92, .1, 0, 1.14), (-1.00, .54, .86, .1, 0, 1.14), (-2.60, .36, .42, .1, 0, 1.12), (-4.20, .14, .14, .1, 0, 1.12)], BLACK, 1.0, 16, 2.6)
+    p.post(0, 0, 1.90, 2.86, .34, .20, STEEL, .75, 14)
+    p.post(0, 0, 1.94, 2.26, .62, .42, DARKER, 1.0, 14)
+    p.post(0, 0, 2.44, 2.56, .40, .40, SMOKE, .75, 14)
+    for a in range(6):
+        c, s = math.cos(a * 1.047 + .3), math.sin(a * 1.047 + .3)
+        bar(p, (c * .54, s * .54, 2.12), (c * .32, s * .32, 2.74), .038, STEEL)
+    # ---- the tail: a fin that leans back, its rotor on the left side of it, and a fan of cream feathers with a black band
+    p.slab([(0, -10.70, 1.46, .34), (0, -12.55, 4.10, .19), (0, -13.35, 4.14, .15), (0, -12.75, 1.30, .26)], BLACK, 1.0, (1, 0, 0))
+    p.slab([(0, -12.05, 3.40, .24), (0, -12.58, 4.14, .21), (0, -13.40, 4.18, .165), (0, -13.20, 3.40, .19)], ORANGE, 1.0, (1, 0, 0))
+    p.box(-.20, -12.75, 3.72, .40, .44, .40, SMOKE)
+    p.hinged('elev', [([(.10, -11.20, 1.62, .18), (1.60, -11.50, 1.72, .12), (1.60, -12.10, 1.72, .07), (.10, -12.10, 1.62, .10)], BLACK)])
+    for s in (-1, 1):
+        for k in range(4):
+            x0, x1 = .10 + k * .34, .24 + k * .62
+            for y0, y1, c in ((-12.05, -13.15, CREAM), (-13.15, -13.75, DARKER), (-13.75, -14.30, CREAM)):
+                f0, f1 = (-12.05 - y0) / 2.25, (-12.05 - y1) / 2.25
+                a0, a1 = x0 + (x1 - x0) * f0, x0 + (x1 - x0) * f1
+                w0, w1 = .30 + .24 * f0, .30 + .24 * f1
+                z0, z1 = 1.62 - .012 * k + .03 * f0, 1.62 - .012 * k + .03 * f1
+                p.slab([(s * a0, y0 + .06 + k * (.10 + .06 * f0), z0, .10), (s * (a0 + w0), y0 + .06 + k * (.10 + .06 * f0), z0, .10), (s * (a1 + w1), y1 + k * (.10 + .06 * f1), z1, .08), (s * a1, y1 + k * (.10 + .06 * f1), z1, .08)][::s], c, 1.0)
+    rotor(p, (-.52, -12.75, 3.72), (-1, 0, 0), 1.95, 4, (.31, .29), droop=0, twist=.22, root=.15, hubsize=.7)
+    # ---- small things: aerials, lamps, a searchlight under the throat
+    for x, y, z0, z1 in ((0, -7.2, 1.36, 1.98), (0, -9.4, 1.56, 2.10)):
+        bar(p, (x, y, z0), (x, y - .18, z1), .022, SMOKE)
+    p.box(.34, 6.10, -1.52, .26, .26, .22, SMOKE)
+    p.box(.34, 6.24, -1.54, .20, .03, .15, (1.5, 1.35, 1.0), 0.0)
+    lamps(p, 1.41, .30, .34)
+    p.box(0, -13.10, 4.22, .11, .18, .09, (2.2, .25, .20), 0.0)
+    rotor(p, (0, 0, 2.92), (0, 0, 1), 9.70, 6, (.60, .58), tip=YELLOW, droop=.030, hubsize=1.7)
+
+
+def facets(p, secs, cols, a=1.0):
+    """A body of flat plates: secs = [(y, half width at the edge, z of the edge, half width of the roof, z of the roof, half width of the keel, z of the keel)], front first. cols: roof, upper side, lower side, keel."""
+    rows = [[(-w, y, z), (-r, y, zr), (r, y, zr), (w, y, z), (k, y, zk), (-k, y, zk)] for y, w, z, r, zr, k, zk in secs]
+    for m, (f, b) in enumerate(zip(rows[:-1], rows[1:])):
+        for i, c in ((0, cols[1]), (1, cols[0]), (2, cols[1]), (3, cols[2]), (4, cols[3]), (5, cols[2])):
+            n = (i + 1) % 6
+            p.solid([f[i], f[n], b[n], b[i]], [[0, 1, 2, 3]], c, a)
+    p.solid(rows[0], [[5, 4, 3, 2, 1, 0]], cols[1], a)
+    p.solid(rows[-1], [[0, 1, 2, 3, 4, 5]], cols[2], a)
+
+
+def potoo():
+    """Yours: the ghost bird. Nobody sees it sitting there, until it opens its mouth. Flat plates the colour of bark, two rotors in rings that turn like OSPREY's, three guns out of its left side,
+    eight missiles behind the lips."""
+    BARK, DARK, PALE, SOOT = (.430, .385, .325), (.300, .268, .232), (.585, .535, .455), (.150, .142, .138)
+    EYE = (1.25, .82, .16)
+    p = Part('potoo')
+    facets(p, [(7.30, .55, -.42, .18, -.26, .28, -.62), (6.40, 1.42, -.40, .52, .22, .82, -.92), (5.20, 1.86, -.34, .78, .86, 1.16, -1.16), (3.60, 2.02, -.26, .92, 1.30, 1.34, -1.26), (1.00, 2.02, -.18, .98, 1.46, 1.36, -1.28), (-2.60, 1.92, -.10, .92, 1.44, 1.26, -1.18),
+               (-5.60, 1.44, .10, .62, 1.22, .86, -.72), (-8.60, .82, .40, .32, 1.02, .44, -.02), (-10.80, .34, .66, .12, .90, .16, .46)], (BARK, DARK, BARK, SOOT))
+    # ---- a broken line between two shades of bark along its flanks, like feathers
+    for s in (-1, 1):
+        for k in range(9):
+            y = 4.6 - k * 1.25
+            w = 1.99 - max(0, -y - 2.4) * .16
+            p.solid([(s * (w + .012), y, -.27 + .035 * k), (s * (w + .012), y - .95, -.24 + .035 * k), (s * (w * .86 + .012), y - .62, .18 + .03 * k), (s * (w * .84 + .012), y - .10, .15 + .03 * k)], [[0, 1, 2, 3]] if s > 0 else [[3, 2, 1, 0]], PALE if k % 2 else SOOT, 1.0)
+        # ---- the eyes: two big round windows that look forward and to the side, and shine
+        c0 = Vector((s * 1.13, 5.55, .30))
+        out = Vector((s * .64, .44, .63)).normalized()
+        a, b = out.orthogonal().normalized(), None
+        b = out.cross(a)
+        q = Part('_')                                   # each sits on a socket of its own
+        q.post(0, 0, -.62, .14, .60, .74, SOOT, .75, 18)
+        q.turn(Matrix.Translation(c0) @ Vector((0, 0, 1)).rotation_difference(out).to_matrix().to_4x4())
+        merge(p, q)
+        for r, col, up, al in ((.66, SOOT, .15, .75), (.60, EYE, .17, .75), (.37, GLASS, .19, .5), (.10, (1.6, 1.5, 1.2), .205, 0.0)):
+            shift = (a * .16 + b * .14) if r < .2 else Vector((0, 0, 0))
+            pts = [c0 + out * up + shift + a * (r * math.cos(2 * math.pi * k / 18)) + b * (r * math.sin(2 * math.pi * k / 18)) for k in range(18)]
+            p.face([p.bm.verts.new(tuple(q)) for q in pts], col, al)
+        for k in range(5):                              # brows
+            t = .5 + .42 * k
+            q = c0 + a * (.70 * math.cos(t)) + b * (.70 * math.sin(t)) + out * .06
+            bar(p, tuple(q), tuple(q + (a * math.cos(t) + b * math.sin(t)) * .26 + out * .10), .034, PALE if k % 2 else DARK)
+    # ---- the pilot's glass between the eyes: narrow, gold like theirs
+    p.solid([(-.34, 6.22, .27), (.34, 6.22, .27), (.62, 5.05, .955), (-.62, 5.05, .955)], [[0, 1, 2, 3]], GLASS, .5)
+    p.solid([(-.62, 5.03, .965), (.62, 5.03, .965), (.72, 4.05, 1.225), (-.72, 4.05, 1.225)], [[0, 1, 2, 3]], GLASS, .5)
+    for x in (-.02, .02):
+        bar(p, (x, 6.22, .285), (x, 4.05, 1.24), .026, DARK)
+    # ---- the mouth: two doors under the nose; behind them, red like a throat, eight missiles
+    p.box(0, 4.30, -.98, 1.90, 3.10, .30, (.62, .20, .16))
+    for i in range(4):
+        for h in (0, 1):
+            x, z = -.63 + .42 * i, -1.02 - .19 * h
+            p.loft([(5.62, .01, .01, .01, x, z), (5.50, .07, .07, .07, x, z), (3.30, .075, .075, .075, x, z), (3.22, .05, .05, .05, x, z)], (.30, .32, .28), .75, 8, cols=[AMBER, (.30, .32, .28), SMOKE])
+    for s in (-1, 1):
+        with p.moving('lip', ((s * 1.24, 5.9, -1.06), (s * 1.24, 2.7, -1.20)), s):
+            p.slab([(s * .02, 5.90, -1.30, .06), (s * 1.24, 5.90, -1.10, .06), (s * 1.34, 2.70, -1.27, .06), (s * .02, 2.70, -1.40, .06)][::s], DARK, 1.0)
+            for k in range(4):                          # bristles round the lips
+                bar(p, (s * (.30 + .26 * k), 5.88, -1.24 + .04 * k), (s * (.34 + .28 * k), 6.16, -1.34 + .05 * k), .018, SOOT)
+    # ---- the guns: three ports in its left side, each behind a plate that has slid open
+    for y, r, long in ((2.10, .055, 1.05), (.40, .085, 1.25), (-1.60, .135, 1.55)):
+        p.box(-1.93, y, -.10, .16, .86, .74, SOOT)
+        p.box(-2.02, y - .74, -.02, .05, .62, .66, DARK)
+        q = Part('_')
+        q.post(0, 0, 0, long, r, r * .92, STEEL, .75, 12)
+        q.post(0, 0, long * .80, long * 1.02, r * 1.5, r * 1.5, SMOKE, .75, 12)
+        q.post(0, 0, 0, long * .34, r * 1.9, r * 1.7, SMOKE, .75, 12)
+        q.turn(Matrix.Translation((-1.72, y, -.12)) @ Vector((0, 0, 1)).rotation_difference(Vector((-1, 0, -.16)).normalized()).to_matrix().to_4x4())
+        merge(p, q)
+    if True:                                            # five more barrels round the thin one: it turns
+        for k in range(5):
+            c, s = math.cos(k * 1.257) * .085, math.sin(k * 1.257) * .085
+            bar(p, (-1.95, 2.10 + c, -.15 + s), (-2.78, 2.10 + c, -.27 + s), .026, STEEL)
+    for s in (-1, 1):                                   # the corners of the mouth reach far back
+        for q0, q1 in (((.42, 7.22, -.50), (1.36, 6.42, -.52)), ((1.36, 6.42, -.52), (1.86, 5.10, -.47)), ((1.86, 5.10, -.47), (2.00, 3.95, -.36))):
+            bar(p, (s * q0[0], q0[1], q0[2]), (s * q1[0], q1[1], q1[2]), .050, (.62, .17, .13))
+    # ---- the ball with its eyes under the chin
+    p.post(0, 6.30, -1.08, -.70, .20, .26, SOOT, .75, 12)
+    p.box(0, 6.47, -.92, .22, .05, .16, (.70, .25, .10), .5)
+    # ---- the wing: short, swept, with the engines hidden in its root
+    p.pair([(.90, 1.95, .98, .56), (5.10, .95, 1.42, .36), (5.10, -1.05, 1.42, .28), (.90, -2.10, .98, .48)], BARK)
+    p.hinged('flap', [([(1.75, -1.76, 1.07, .34), (4.95, -.98, 1.40, .24), (4.95, -1.72, 1.40, .05), (1.75, -2.65, 1.07, .07)], DARK)])
+    for s in (-1, 1):
+        p.solid([(s * 1.05, 2.60, 1.44), (s * 1.85, 2.30, 1.14), (s * 1.85, 1.60, 1.36), (s * 1.05, 1.80, 1.74)], [[0, 1, 2, 3]] if s > 0 else [[3, 2, 1, 0]], SOOT, .75)
+        for k in range(4):
+            p.box(s * 1.22, -2.4 - k * .42, 1.36 - .03 * k, .74, .16, .05, SOOT)
+        roundel(p, s * 3.55, .05, 1.47, .34)
+    # ---- the rings, each with its rotor in it, and a spike through the middle
+    for s in (-1, 1):
+        x = s * 7.75
+        with p.moving('pod', ((x - .5, 0, 1.46), (x + .5, 0, 1.46)), s) as pod:
+            n = 24
+            for k in range(n):                          # a ring of flat plates: thick at the lip, thin behind
+                a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+                ring = []
+                for aa in (a0, a1):
+                    c, d = math.cos(aa), math.sin(aa)
+                    ring += [(x + c * r, y, 1.46 + d * r) for r, y in ((2.62, .98), (2.98, .74), (2.90, -.98), (2.68, -1.02), (2.56, .40))]
+                p.solid(ring, [[i, (i + 1) % 5, 5 + (i + 1) % 5, 5 + i] for i in range(5)], [BARK, DARK, BARK, PALE][k % 4] if k % 8 < 4 else [DARK, BARK, SOOT, BARK][k % 4], 1.0)
+            p.loft([(1.75, .02, .02, .02, x, 1.46), (1.25, .22, .22, .22, x, 1.46), (.60, .42, .42, .42, x, 1.46), (-.60, .44, .44, .44, x, 1.46), (-1.70, .16, .16, .16, x, 1.46)], DARK, 1.0, 8, 2.0)
+            for k in range(3):                          # what holds it in the ring
+                aa = math.pi / 2 + k * 2.094
+                bar(p, (x + math.cos(aa) * .40, -.45, 1.46 + math.sin(aa) * .40), (x + math.cos(aa) * 2.64, -.55, 1.46 + math.sin(aa) * 2.64), .085, SOOT)
+            p.box(x - s * 2.86, 0, 1.46, .52, 1.10, .46, DARK)
+        rotor(p, (x, .66, 1.46), (0, 1, 0), 2.50, 5, (.52, .40), on=pod, droop=0, twist=.50, root=.17, hubsize=.9, way=s, tip=SOOT)
+    # ---- the tail: two leaning fins, long feathers behind them
+    for s in (-1, 1):
+        p.slab([(s * .30, -8.40, .92, .16), (s * 1.92, -9.90, 2.62, .10), (s * 1.98, -10.80, 2.62, .08), (s * .34, -10.40, .86, .13)][::s], BARK, 1.0, (s, 0, -.6))
+        p.slab([(s * 1.64, -9.62, 2.32, .13), (s * 1.95, -9.92, 2.66, .12), (s * 2.01, -10.82, 2.66, .10), (s * 1.74, -10.74, 2.32, .11)][::s], ORANGE, 1.0, (s, 0, -.6))
+    p.hinged('elev', [([(.10, -10.30, .74, .14), (1.55, -10.30, .74, .09), (1.70, -12.60, .78, .05), (.10, -12.90, .78, .06)], DARK)])
+    for s in (-1, 1):
+        for k in range(3):
+            p.box(s * (.34 + .46 * k), -11.55, .815, .30, 1.7 - .25 * k, .02, PALE if k % 2 else SOOT)
+    lamps(p, 2.04, .2, .1)
+
+
+def claw():
+    """What hangs on HORNBILL's cable: a block with a wheel, and four talons, open and shut. The cable comes in at 0, 0, 0; the talons' tips are what grips."""
+    GOLD, IRON = (.900, .640, .130), (.300, .320, .350)
+    for name, wide in (('claw', 1.0), ('claw_shut', .34)):
+        p = Part(name)
+        p.post(0, 0, -.16, .0, .05, .09, STEEL, .75, 8)
+        for s in (-1, 1):
+            p.box(s * .13, 0, -.40, .06, .46, .56, ORANGE)
+        q = Part('_')
+        q.post(0, 0, -.10, .10, .22, .22, IRON, .75, 14)
+        q.turn(Matrix.Translation((0, 0, -.38)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+        merge(p, q)
+        p.post(0, 0, -.98, -.66, .30, .20, IRON, .75, 12)
+        p.post(0, 0, -1.04, -.94, .36, .36, GOLD, .75, 12)
+        for k in range(4):
+            c, s = math.cos(k * math.pi / 2 + math.pi / 4), math.sin(k * math.pi / 2 + math.pi / 4)
+            line = [(.28, -.96), (.28 + .52 * wide, -1.20), (.28 + .74 * wide, -1.62), (.28 + .60 * wide, -2.05), (.16 + .30 * wide, -2.36)]
+            for i, (a, b) in enumerate(zip(line[:-1], line[1:])):
+                bar(p, (c * a[0], s * a[0], a[1]), (c * b[0], s * b[0], b[1]), .115 - .016 * i, GOLD if i < 3 else (.12, .12, .13))
+
+
+def boulder():
+    """A rock as big as a truck: something to lift where nothing else is left. Its foot is at 0."""
+    rng = __import__('random').Random(5)
+    p = Part('boulder')
+    n, rows = 11, []
+    for h, r in ((0, .74), (.16, 1.0), (.42, 1.06), (.68, .86), (.88, .56), (1.0, .20)):
+        rows.append([(1.75 * r * math.cos(2 * math.pi * k / n + h) * (1 + rng.uniform(-.13, .13)), 1.45 * r * math.sin(2 * math.pi * k / n + h) * (1 + rng.uniform(-.13, .13)), 2.7 * h + rng.uniform(-.10, .10) * (0 if h == 0 else 1)) for k in range(n)])
+    STONE, MOSS = ((.46, .44, .41), (.40, .385, .37), (.52, .49, .44)), (.34, .40, .22)
+    for j, (a, b) in enumerate(zip(rows[:-1], rows[1:])):
+        for k in range(n):
+            m = (k + 1) % n
+            c = MOSS if j >= 3 and rng.random() < .6 else STONE[rng.randrange(3)]
+            p.face([p.bm.verts.new(q) for q in (a[k], a[m], b[m])], c, .75)
+            p.face([p.bm.verts.new(q) for q in (a[k], b[m], b[k])], c, .75)
+    top = (0, 0, 2.74)
+    for k in range(n):
+        p.face([p.bm.verts.new(q) for q in (rows[-1][k], rows[-1][(k + 1) % n], top)], MOSS, .75)
+        p.face([p.bm.verts.new(q) for q in (rows[0][(k + 1) % n], rows[0][k], (0, 0, 0))], STONE[1], .75)
+
+
 def door_gun():
     """What a door gunner sees of the gun: six barrels in a ring, two handles, a chute full of rounds. (seats.gd hangs it before the camera.)"""
     IRON, DULL = (.150, .160, .172), (.235, .245, .255)
@@ -408,6 +684,10 @@ def make_all():
     cobra()
     heron()
     osprey()
+    hornbill()
+    potoo()
+    claw()
+    boulder()
     door_gun()
     door_frame()
 
@@ -418,5 +698,9 @@ def cabins(cabin):
           mfds=((-.215, -.375, .195, .185), (.215, -.375, .195, .185), (0, -.450, .165, .150)), dials=((-.372, -.330, .036), (.372, -.330, .036), (-.372, -.420, .036), (.372, -.420, .036)))
     cabin('heron', wide=.88, bow=.70, top=.50, sill=-.300, inside=(.27, .30, .28), trim=(.38, .42, .39), dash=-.235, flight_deck=True,
           mfds=((-.285, -.375, .205, .175), (.285, -.375, .205, .175), (0, -.375, .205, .175), (-.565, -.375, .170, .160), (.565, -.375, .170, .160)), dials=((-.735, -.345, .037), (.735, -.345, .037), (-.735, -.435, .037), (.735, -.435, .037)))
+    cabin('hornbill', wide=.90, bow=.72, top=.50, sill=-.300, inside=(.20, .21, .23), trim=(.86, .62, .16), dash=-.235, flight_deck=True,
+          mfds=((-.290, -.375, .205, .175), (.290, -.375, .205, .175), (0, -.375, .205, .175), (-.575, -.375, .170, .160), (.575, -.375, .170, .160)), dials=((-.745, -.345, .037), (.745, -.345, .037), (-.745, -.435, .037), (.745, -.435, .037)))
+    cabin('potoo', wide=.86, bow=.66, top=.44, sill=-.270, inside=(.16, .15, .15), trim=(.42, .36, .28), dash=-.215, flight_deck=True,
+          mfds=((-.300, -.360, .220, .190), (.300, -.360, .220, .190), (0, -.360, .220, .190), (-.585, -.360, .175, .165), (.585, -.360, .175, .165)), dials=((-.760, -.330, .036), (.760, -.330, .036), (-.760, -.418, .036), (.760, -.418, .036)))
     cabin('osprey', wide=.92, bow=.70, top=.49, sill=-.280, inside=(.29, .32, .36), trim=(.40, .45, .50), dash=-.220, flight_deck=True,
           mfds=((-.300, -.365, .220, .190), (.300, -.365, .220, .190), (0, -.365, .220, .190), (-.590, -.365, .180, .170), (.590, -.365, .180, .170)), dials=((-.770, -.335, .037), (.770, -.335, .037), (-.770, -.425, .037), (.770, -.425, .037)))

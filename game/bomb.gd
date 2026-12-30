@@ -21,10 +21,20 @@ const KINDS := {
 		"text": "There is only one. Drop it from high up"},
 	"rocket": {"name": "ROCKETS", "one": "ROCKETS", "part": "missile", "size": 1.0, "power": 0.0, "hard": 0.0, "wide": 20.0, "ring": 14.0, "col": Color(1.0, 0.76, 0.40),
 		"text": "Off with the trigger, one after another (pods.gd)"},
+	"men": {"name": "PARATROOPERS", "one": "MEN", "part": "pilot", "size": 0.7, "power": 0.0, "hard": 1.0, "wide": 300.0, "ring": 110.0, "col": Color(0.60, 0.86, 1.0),
+		"text": "They jump by tens, and storm what stands near (kit_stork.gd)"},
+	"crate": {"name": "CRATES", "one": "CRATES", "part": "crate", "size": 1.25, "power": 0.0, "hard": 0.0, "wide": 40.0, "ring": 16.0, "col": Color(1.0, 0.82, 0.48),
+		"text": "Supplies on a parachute (kit_stork.gd)"},
 	"bomblet": {"name": "", "one": "", "part": "bomblet", "size": 1.8, "power": 0.45, "hard": 0.0, "wide": 34.0, "ring": 30.0, "col": Color.WHITE, "text": ""},
+	"fish": {"name": "TORPEDO", "one": "TORPEDO", "part": "tin_fish", "size": 1.6, "power": 0.0, "hard": 0.0, "wide": 20.0, "ring": 14.0, "col": Color(0.72, 0.86, 0.80),
+		"text": "Runs through the water by itself (tin_fish.gd)"},
+	"depth": {"name": "DEPTH CHARGES", "one": "DEPTH", "part": "depth_charge", "size": 1.6, "power": 0.6, "hard": 0.0, "wide": 40.0, "ring": 105.0, "col": Color(0.98, 0.80, 0.30),
+		"text": "Sinks, and then goes off. For submarines"},
 }
 
 const OPENS := 175.0              # how high above the ground a cluster bomb comes apart
+const NEAR := 45.0                # so near the target a hillside does no harm any more
+const SINKS := 1.5                # so long a depth charge sinks before it goes off
 
 var kind := "iron"
 var vel := Vector3.ZERO
@@ -72,6 +82,24 @@ func left() -> float:
 
 static func fall(v: Vector3, dt: float) -> Vector3:
 	return v + (Vector3.DOWN * Craft.G - v * v.length() * DRAG) * dt
+
+
+## Is the way free for a guided one let go now? It bends to the target all the way down (_steer), so it comes down somewhere else than one that only falls: `end` = where that would be (aim).
+static func way_free(at: Vector3, v: Vector3, end: Array, to: Vector3) -> bool:
+	var whole := maxf(float(end[1]), 0.25)
+	var off := to - (end[0] as Vector3)
+	off.y = 0.0
+	var t := 0.0
+	while t < whole + 2.0:
+		v = fall(v, 0.12)
+		at += v * 0.12
+		t += 0.12
+		var p := at + off * (t / whole) * (t / whole)
+		if Vector2(p.x - to.x, p.z - to.z).length() < NEAR:
+			return true
+		if p.y < World.solid_y(p.x, p.z) + 6.0:
+			return false
+	return true
 
 
 ## Where a bomb let go now would land: [place, seconds].

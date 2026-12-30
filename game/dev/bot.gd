@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test pilot (--bot): flies a sortie by itself, takes pictures, prints what happened. Never part of a player's game.
-##   --sortie N (0-12 air campaign, 13-32 the war (30 = the X-1B, 31 = the big rocket, 32 = the battleship), 33 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
+##   --sortie N (0-12 air campaign, 13-33 the war (30 = the X-1B, 31 = the big rocket, 32 = the battleship, 33 = the small shuttle), 34 free fire, -1 endless; or its id: --sortie dam)  --place 0-3 (free fire: which town)  --kind iron|cluster|fire|deep|smart|giant  --bombcam  --camonly  --view chase|cockpit|top|sight|cycle  --shots DIR,EVERY_S
 ##   --climb 62 (the X-1B: how steep)  --seat 1 (into a gunner's seat)  --waves N (free fire: goes home after so many)  --fast N  --secs S  --lose  --god  --stick (assisted)  --easy  --full (full real); without one of those three it flies by the circle (AIM)  --tv (the gunship's picture in colour)
 ##   the island war: --isle airstrip,blind,0.5 (which place, which order, how strong it is; after that "f" = a factory, "h" = their headquarters, "x" = the runway is broken, or a number = so many ships come)
 ##   --sky storm | fog | clear, --with night, --dark (they come at night), --watch (to defend: no planes, and he only looks on, on the runway (beach) or at a flak gun (guns): what the coast guns' crews do alone)
@@ -9,6 +9,12 @@ extends RefCounted
 
 var m: Main
 var rotors: RefCounted = preload("res://dev/bot_rotors.gd").new(self)      # ... in a helicopter
+var thief: RefCounted = preload("res://dev/bot_magpie.gd").new(self)      # ... in MAGPIE
+var shuttle: RefCounted = preload("res://dev/bot_shuttle.gd").new(self)    # ... in the small shuttle
+var trick: RefCounted = preload("res://dev/bot_dives.gd").new(self)      # ... in KITE and SWALLOW
+var wing: RefCounted = preload("res://dev/bot_wing.gd").new(self)          # ... and leading others: GOSHAWK, OWL
+var boats: RefCounted = preload("res://dev/bot_boats.gd").new(self)        # ... with torpedoes, and in a flying boat
+var own: RefCounted               # ... and in a plane that is flown in a way of its own, or used for something else: bot_NAME.gd, if there is one
 var started := false
 var clock := 0.0
 var last_shot := -99.0
@@ -42,6 +48,11 @@ var want_speed := 0.0
 var flap_t := 0.0
 var heading := Vector3.FORWARD
 var shell_t := 0.0
+var behind_t := 0.0                # so long a hill has stood before POTOO's sight
+var hurt_t := 0.0
+var block_t := 0.0
+var idle_t := 0.0                  # so long nobody has been near enough for its guns
+var hull_was := 0.0
 var prey: Foe
 var block: Town.Block
 var stick_t := 0.0
@@ -69,6 +80,8 @@ func _init(main: Main) -> void:
 	for i in Sorties.LIST.size():
 		if o.get("sortie", "") == Sorties.LIST[i].id:
 			o.sortie = str(i)
+	if ResourceLoader.exists("res://dev/bot_%s.gd" % m.save.plane) and not o.has("lose"):
+		own = (load("res://dev/bot_%s.gd" % m.save.plane) as GDScript).new(self)
 	var given: Array = Sorties.LIST[int(o.sortie)].get("only", []) if o.has("sortie") and int(o.sortie) >= 0 else []
 	if not given.is_empty() and not m.save.plane in given:      # (what only one plane is made for can't be flown with another: the rocket's sortie even crashes)
 		m.save.plane = given[0]
@@ -94,7 +107,7 @@ func _one_isle(a: PackedStringArray) -> void:
 		if war.d.isles[i].site == a[0]:
 			at = i
 	var q: Dictionary = war.d.isles[at]
-	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept", "sat", "lift"]
+	var hold: bool = a[1] in ["sea", "beach", "guns", "drill", "escort", "intercept"] + Supply.CARRIES + ["bring", "move"]
 	q.merge({"site": a[0], "own": 0 if hold else 1, "guns": float(a[2]) if a.size() > 2 else 0.5, "works": 1 if a.has("f") else 0, "head": a.has("h"), "strip": 0.0 if a.has("x") else 1.0}, true)
 	if hold:                                          # what command would have built with so much time, or what --posts flak:4,coast:2,power:1 says
 		q["posts"] = []
@@ -109,6 +122,10 @@ func _one_isle(a: PackedStringArray) -> void:
 				q.posts.append([k, 0, 0])
 		q.guns = Supply.strength(war, at)
 		q.fuel = 9
+	if a[1] == "bring":                               # nobody of ours beside it, and eight crates at Haven
+		war.d.links = war.d.links.filter(func(l: Array) -> bool: return not (0 in l and at in l))
+		q.crates = 0
+		war.d.isles[0].crates = 8
 	if o.has("gives"):
 		q["gives"] = o.gives
 	if a[1] in ["escort", "hunt"]:                    # to or from an island beside it that is on the same side
@@ -120,6 +137,8 @@ func _one_isle(a: PackedStringArray) -> void:
 		q.crates = 9
 	if o.has("seen"):
 		war.d.sky_ours = 2
+	if o.has("theirs"):                               # --theirs: their satellite is up there (for the order "shuttle")
+		war.d.sky_theirs = 2
 	war.d.raid_in = 1
 	war.d.raid = at if a[1] in ["sea", "beach", "guns"] else -1
 	war.d.force = int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 3
@@ -180,6 +199,8 @@ func left_stick() -> Vector2:
 
 ## Everything he steers by goes through here: with the circle that is where it has to lie, otherwise it becomes the stick (_raw).
 func _to(g: Game, dir: Vector3, sharp := 2.4) -> void:
+	if g.plane.has("boat"):
+		dir = boats.gentle(g, dir)
 	heading = dir.normalized()
 	g.player.aim_at(dir, sharp)
 
@@ -195,7 +216,7 @@ func play(g: Game, dt: float) -> void:
 	want_push = 0.0
 	want_brake = false
 	_play(g, dt)
-	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts:
+	if started and g.state == "fly" and not g.strike.watching and not g.seats.gunning() and not g.player.rocket and not g.player.rotor and not rotors.tilts and not (own and own.throttles):
 		_give(g, dt * fast)
 
 
@@ -232,7 +253,7 @@ func _give(g: Game, dt: float) -> void:
 	if step != me.notch:
 		p.flaps = signi(step - me.notch)
 		flap_t = 0.5
-	if me.gear_out and not me.wheels and me.air_t > 2.5 and not g.landing and not home:       # in full real nobody else pulls them up
+	if me.gear_out and not me.stays and not me.wheels and me.air_t > 2.5 and not g.landing and not home:       # in full real nobody else pulls them up
 		p.gear = true
 		flap_t = 0.5
 
@@ -294,15 +315,22 @@ func _play(g: Game, dt: float) -> void:
 	elif g.view != want_view and g.state == "fly" and g.view_t >= 1.0 and not (want_view == "sight" and (g.landing or home or not "sight" in g.views())):
 		p.view = true
 	if g.state == "fly" and g.player.rotor:
-		rotors.play(g, dt * fast)
-	elif g.state == "fly" and not rotors.tilting(g, dt * fast):
+		if own == null or not own.play(g, dt * fast):
+			rotors.play(g, dt * fast)
+	elif g.state == "fly" and own and own.play(g, dt * fast):
+		pass
+	elif g.state == "fly" and not wing.play(g, dt * fast) and not rotors.tilting(g, dt * fast):
 		_fly_it(g, dt)
+		if g.plane.id == "magpie":
+			thief.play(g, dt * fast)
 		if g.player.pods and not g.seats.gunning():       # (its trigger is a word to the gunners)
 			p.fire = false
 
 
 func _fly_it(g: Game, dt: float) -> void:
 	var p := g.pad
+	if g.plane.has("fish") and boats.flies(g, dt * fast):
+		return
 	if g.player.wheels and not g.landing and not home:
 		want_push = 1.0 if g.state_t > 1.0 else 0.0
 		p.steer = Vector2(0, 0.6 if g.player.speed > 64.0 else 0.0)
@@ -311,8 +339,13 @@ func _fly_it(g: Game, dt: float) -> void:
 		home = true
 	if home and not o.has("land") and not g.player.wheels and g.bombs >= Planes.bombs(g.plane):      # a new jet came with new bombs
 		home = false
+	if o.has("at") and not shuttle.jumped and g.plane.has("shuttle"):
+		shuttle._jump(g)
 	if g.state == "fly" and g.trident.has():
 		_trident(g, dt * fast)
+		return
+	if g.state == "fly" and g.plane.has("shuttle"):
+		shuttle.play(g, dt * fast)
 		return
 	if g.state == "fly" and g.player.rocket:
 		_space(g, dt * fast)
@@ -332,8 +365,7 @@ func _fly_it(g: Game, dt: float) -> void:
 	if o.has("seat") and g.plane.has("seats") and not g.plane.has("gunship") and g.player.air_t > 6.0 and g.seats.since > 3.0 and not g.player.wheels:      # --seat top: into that one
 		p.seat = true
 		return
-	if g.plane.has("gunship") and not g.player.wheels and g.player.air_t > 6.0 and not o.has("pilot") and g.seats.since > 3.0:
-		p.seat = true
+	if _to_the_guns(g):
 		return
 	if g.goal_of == "raze":
 		_raze(g, dt * fast)
@@ -386,16 +418,19 @@ func _fly_it(g: Game, dt: float) -> void:
 		if not p.look:
 			watch = 0.0
 		return
+	if trick.flips_now(g, dt * fast) or not o.has("nobombs") and trick.dives(g, who, dt * fast):
+		return
 	var bombs_for: bool = who != null and (who.kind == "site" or who.type in ["dock", "lander_x", "strider", "colossus", "lorry", "tanker", "crawler", "panzer", "gun_truck"] or (who.type == "gunboat" and g.plane.gun.has("none")) or (who.type == "marcher" and g.siege.on))
 	if who and who.type == "mast":
 		bombs_for = g.data.has("isle") and g.bombs > 0
 	if bombs_for and not o.has("nobombs") and not (who.kind == "bot" and (g.bombs <= 0 or g.data.has("low"))):      # (down in the canyon: with the gun)
-		if g.bombs <= 0 and who.t.has("armor") and not g.plenty:
+		var drops := g.bombs - int(g.load_now.get("fish", 0))      # (a torpedo is no bomb: bot_boats.gd)
+		if drops <= 0 and who.t.has("armor") and not g.plenty:
 			if not empty:                             # (said once, not in every picture: a plane without bombs of its own never gets there)
 				print("AB %6.1f out of bombs, going home" % g.clock)
 			empty = true
 			home = true
-		elif g.bombs > 0:
+		elif drops > 0:
 			if g.siege.on and not g.big_plane():
 				_dive(g, who, dt * fast)
 			else:
@@ -429,8 +464,8 @@ func _fly_it(g: Game, dt: float) -> void:
 	dodge -= dt * fast
 	out -= dt * fast
 	var flat := who.kind in ["sea", "site", "part", "bot"]
-	if me.ahead().angle_to(lead) > (0.9 if flat else 1.3) and dist < (1200.0 if flat else 240.0) and out < (-5.0 if flat else -4.0):
-		out = (8.5 if who.type in ["mast", "destroyer"] else 5.5) if flat else 3.2                                     # too close to turn on: fly out and come back
+	if me.ahead().angle_to(lead) > (0.9 if flat else 1.3) and dist < ((1200.0 if not g.plane.has("laser") else 2100.0) if flat else 240.0) and out < (-5.0 if flat else -4.0):
+		out = (12.0 if g.plane.has("laser") and flat else 0.0) + (8.5 if who.type in ["mast", "destroyer"] else 5.5) if flat else 3.2                                     # too close to turn on: fly out and come back
 	if out > 0.0:
 		_to(g, Vector3(me.ahead().x, 0.10 if me.position.y < 420.0 else 0.0, me.ahead().z), 1.5)
 	elif dodge > 0.0:
@@ -445,7 +480,13 @@ func _fly_it(g: Game, dt: float) -> void:
 	if o.has("log") and int(clock / 2.0) != int((clock - dt * fast) / 2.0):
 		print("AB  t%4d %s d%5d nose %3d  me %3d m/s %4.1fG h%5d aoa %2d thr %.2f brk %s | he %3d m/s %4.1fG h%5d %s" % [int(clock), who.type, int(dist), int(rad_to_deg(nose)), int(me.speed), me.gee, int(me.position.y), int(rad_to_deg(me.aoa)), me.lever, me.brake, int(who.speed), who.gee, int(who.position.y), who.mode])
 	p.fire = nose < 0.09 and dist < 950.0 and not g.jammed and g.heat < 0.9
+	if g.plane.has("laser"):
+		p.fire = g.kit.next != null and not g.kit.hot and g.kit.heat < 0.93
+		p.trick = 1 if not g.kit.guard else 0
 	p.rocket = g.lock >= 1.0 and g.rack >= 1.0 and nose < 0.35 and dist < 1300.0 and dist > 200.0 and randf() < 0.03
+	if g.plane.has("egg") and not o.has("noegg"):
+		p.release = g.kit.next != null and dist < 1100.0
+		p.rocket = p.release and g.kit.wait <= 0.0 and g.kit.id != "" and (g.kit.id != "blunder" or dist < 600.0)
 	want_push = 1.0 if dist > 1300.0 or me.speed < 170.0 else 0.0
 	want_brake = dist < 450.0 and nose < 0.6 and (me.vel - who.vel).dot(lead.normalized()) > 45.0
 	for r in g.rockets:
@@ -748,6 +789,41 @@ func _dive(g: Game, who: Foe, dt: float) -> void:
 		p.rocket = on
 
 
+## The gunship: up from the sticks and to its guns. POTOO flies there first: it hangs where it stops.
+func _to_the_guns(g: Game) -> bool:
+	if not g.plane.has("gunship") or g.player.wheels or o.has("pilot"):
+		return false
+	if g.plane.id != "potoo":
+		g.pad.seat = g.player.air_t > 6.0 and g.seats.since > 3.0
+		return g.pad.seat
+	var it := _worth_it(g, g.player.position)
+	if it == null and g.goal_of != "raze" or g.goal_of == "trip":
+		return false
+	var at: Vector3 = it.position if it else g.town.centre      # (or the houses)
+	var to := (at - g.player.position) * Vector3(1, 0, 1)
+	g.pad.seat = to.length() < 1250.0 and g.seats.since > 3.0
+	var low := at.y
+	for i in range(1, 12):
+		var q := g.player.position + to.normalized() * i * 160.0
+		low = maxf(low, World.solid_y(q.x, q.z))
+	_to(g, to.normalized() + Vector3.UP * clampf((low + 420.0 - g.player.position.y) / 700.0, -0.22, 0.32), 1.8)
+	_hands(g)
+	return true
+
+
+## The nearest thing on the ground for POTOO's guns, what the mission is about first.
+func _worth_it(g: Game, from: Vector3) -> Foe:
+	var best := 1e9
+	var it: Foe = null
+	for f in g.foes:
+		if f.side == 1 and f.alive() and not f.shut and f.kind in Foe.GROUND and (not f.t.has("flat") or f.meant(g.goal_of)):
+			var d := f.position.distance_to(from) * (0.4 if f.meant(g.goal_of) else 1.0)
+			if d < best:
+				best = d
+				it = f
+	return it
+
+
 ## At the gunship's guns: the sight on the worst of them, the gun that fits.
 func _gunner(g: Game, dt: float) -> void:
 	if g.seats.at == "post":
@@ -763,20 +839,32 @@ func _gunner(g: Game, dt: float) -> void:
 		prey = null
 		var best := 1e9
 		for f in g.foes:
-			if f.side == 1 and f.alive() and (f.kind in Foe.GROUND or f.type == "heli") and not f.t.has("flat"):
+			if f.side == 1 and f.alive() and (f.kind in Foe.GROUND or f.type == "heli") and (not f.t.has("flat") or f.meant(g.goal_of)):
 				var d: float = f.position.distance_to(s.spot) * (0.5 if f.meant(g.goal_of) else 1.0) * (0.6 if f.type in ["strider", "hive"] else 1.0)
 				if d < best:
 					best = d
 					prey = f
 	if g.rockets_at_me() > 0 and randf() < 0.05:
 		p.roll = true
+	if g.plane.id == "potoo":                         # nobody near: back to the sticks, and on
+		var at: Vector3 = prey.position if prey else (g.town.centre if g.goal_of == "raze" else Vector3(1e6, 0, 0))
+		var off := ((at - g.player.position) * Vector3(1, 0, 1)).length()
+		idle_t = idle_t + dt if off > 1500.0 else 0.0
+		if idle_t > 4.0 and s.since > 3.0:
+			idle_t = 0.0
+			p.seat = true
+			return
 	if prey == null:
 		if g.goal_of == "raze":                       # houses, then: the tallest near the sight
-			if block == null or block.hp <= 0.0:
+			block_t += dt
+			if block == null or block.hp <= 0.0 or block_t > 20.0:      # (it may stand behind another one, and POTOO hangs still)
+				var last := block if block and block.hp > 0.0 else null
+				block_t = 0.0
+				block = null
 				var best := INF
 				for q in g.town.around(s.spot, 420.0):  # small ones first: the 40 mm is enough for those
 					var d := q.at.distance_to(s.spot) + (0.0 if q.full <= 200.0 else 900.0)
-					if d < best and not q.ours and q.kind != "c_trees":
+					if d < best and not q.ours and q.kind != "c_trees" and q != last and q.hp > 0.0:
 						best = d
 						block = q
 				if block == null or block.hp <= 0.0:
@@ -784,12 +872,31 @@ func _gunner(g: Game, dt: float) -> void:
 			_lay(g, block.at + Vector3.UP * minf(block.tall * 0.3, 20.0), 2 if s.left[2] > 0 else 1)
 		return
 	var gun := 1
-	if prey.type in ["hive", "strider", "colossus", "crawler"] or prey.kind == "sea" or float(prey.t.get("armor", 1.0)) < 0.5:
+	if prey.type in ["hive", "strider", "colossus", "crawler"] or prey.t.has("flat") or prey.kind == "sea" or float(prey.t.get("armor", 1.0)) < 0.5:
 		gun = 2 if s.left[2] > 0 or s.wait[2] < 0.8 else 1
 	elif prey.type == "heli" or (prey.type == "marcher" and s.left[1] == 0):
 		gun = 0
 	var far := prey.position.distance_to(s.eye)
 	_lay(g, prey.position + prey.vel * (far / float(Seats.GUNS[gun].fast)) + Vector3.UP * minf(prey.box.size.y * 0.25, 8.0), gun)
+	if g.plane.id == "potoo":
+		_hangs_there(g, dt)
+
+
+## POTOO hangs where it stopped: is there a hill in the way, up and round it. And away to the side when somebody hits it.
+func _hangs_there(g: Game, dt: float) -> void:
+	var s := g.seats
+	var angle := (s.spot - s.eye).angle_to(prey.position - s.eye)
+	var short := prey.position.distance_to(s.eye) - s.spot.distance_to(s.eye)
+	behind_t = behind_t + dt if short > 60.0 and angle < 0.08 else maxf(behind_t - dt * 0.5, 0.0)
+	hurt_t = 7.0 if g.hull < hull_was - 1.0 else hurt_t - dt
+	hull_was = g.hull
+	var way := Vector2(1.0 if hurt_t > 0.0 or behind_t > 14.0 else 0.0, 1.0 if behind_t > 1.0 else 0.0)
+	g.pad.steer = Vector2(way.x, -way.y if Snd.opt.invert else way.y)
+	if s.gun == 1 and g.rack >= 1.0 and prey.hp > 60.0 and s.spot.distance_to(prey.position) < 30.0 and randf() < dt * 0.3:
+		g.pad.rocket = true
+	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
+		print("AB  t%4d GUNS %d  %s %4d m off (hp %d), sight %4d m from it, %.3f beside, %4d m short, sees it %.2f, hull %d, missiles %.0f, up %d" % [int(clock), s.gun, prey.type, int(prey.position.distance_to(s.eye)), int(prey.hp),
+			int(s.spot.distance_to(prey.position)), angle, int(short), g.veil.now, int(g.hull), g.rack, int(g.player.position.y)])
 
 
 func _lay(g: Game, at: Vector3, gun: int) -> void:
@@ -876,6 +983,9 @@ func _kind_for(g: Game, who: Foe) -> String:
 func _land(g: Game, dt: float) -> void:
 	var me := g.player
 	var p := g.pad
+	if g.seats.at == "guns":                          # (up from the guns first, or it goes on flying its circle)
+		p.seat = g.seats.since > 1.0
+		return
 	if me.wheels:
 		want_brake = true
 		p.steer = Vector2(clampf((g.field.x - me.position.x) * 0.05 * -signf(me.ahead().z) - me.ahead().x * -signf(me.ahead().z) * 2.0, -0.5, 0.5), 0)
@@ -893,7 +1003,7 @@ func _land(g: Game, dt: float) -> void:
 	if o.has("log") and int(clock / 3.0) != int((clock - dt) / 3.0):
 		print("AB  land final %s lane %d d %6d x %5d h %4d  %3d m/s sink %.1f aoa %2d gear %.1f bank %3d" % [final, int(lane), int(d), int(x), int(me.position.y - g.field.y), int(me.speed), -me.vel.y, int(rad_to_deg(me.aoa)), me.gear, int(rad_to_deg(me.bank))])
 	if not final:
-		if me.gear_out and me.ias * 3.6 > float(g.plane.wheels) * 0.85:       # going round again: put them away
+		if me.gear_out and not me.stays and me.ias * 3.6 > float(g.plane.wheels) * 0.85:       # going round again: put them away
 			p.gear = true
 		var start := g.field + Vector3(0, 330, lane * (470.0 + 4300.0))
 		var to := start - me.position
@@ -922,7 +1032,7 @@ func _land(g: Game, dt: float) -> void:
 	if d < 700.0:                                     # over the last trees: by how fast we sink
 		var high := me.position.y - me.leg - g.field.y - 0.8
 		var path := maxf(d + 60.0, 0.0) * 0.0612
-		var sink := clampf(5.0 + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
+		var sink := clampf(minf(5.0, me.speed * 0.0612) + (high - path) * 0.35, 1.5, 8.0) if d > 60.0 else clampf(high * 0.42, 1.6, 6.0)
 		dir = Vector3(goal.x - me.position.x, 0, goal.z - me.position.z).normalized() + Vector3.UP * (me.aoa * 0.97 - sink / maxf(me.speed, 50.0))
 	_to(g, dir, 4.0)
 	if d < -700.0 or (d < 900.0 and absf(x) > 90.0):            # missed it: round again

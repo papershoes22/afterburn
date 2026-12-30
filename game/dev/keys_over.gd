@@ -1,4 +1,4 @@
-extends "res://dev/keys_rotors.gd"
+extends "res://dev/keys_flock.gd"
 ## The part of the control test (keys.gd) about changing over: from one way of flying, one view, one seat or one page to another. What was held, or
 ## remembered, from before must not go on working afterwards. (Every check here stood for a real fault once: 12-27.)
 
@@ -8,6 +8,7 @@ func _over() -> void:
 	Snd.opt.steer = 3
 	Snd.opt.pull = false
 	_pages_fit()
+	_units()
 	if pad:
 		await _over_views()
 		await _over_hands()
@@ -44,8 +45,10 @@ func _pages_fit() -> void:
 		Snd.opt.steer = how
 		for pull: bool in [false, true]:
 			Snd.opt.pull = pull
-			for n in 5:
+			for n in s.SHEETS.size():
 				s.sheet = n
+				if s.sheet_rows().size() > 15:
+					over.append([s.SHEETS[n], "%d lines" % s.sheet_rows().size()])
 				for r: Array in s.sheet_rows():
 					if mid - 112.0 + Pix.wide(r[1]) > 427.0 or mid - 130.0 - Pix.wide(r[0]) < 0.0:
 						over.append(r)
@@ -53,6 +56,20 @@ func _pages_fit() -> void:
 	Snd.opt.steer = 3
 	Snd.opt.pull = false
 	check("every line of the CONTROLS pages fits a Deck's screen: %s" % [over], over.is_empty())
+
+
+## Every speed he reads is in miles an hour and says so (hud.gd, picker.gd): what the hangar says about each plane, and how fast it really goes.
+func _units() -> void:
+	var bad := []
+	for p: Dictionary in Planes.LIST:
+		if p.has("trident") or p.has("sea"):
+			continue
+		var words := " ".join(m.screens.picker._limits(p).map(func(r: Array) -> String: return " ".join(r))).to_upper()
+		if "KM/H" in words or not ("MPH" in words or "HOVERS" in words):
+			bad.append([p.name, words])
+	check("the hangar gives every speed in MPH: %s" % str(bad), bad.is_empty())
+	check("100 m/s are %d mph; a limit of 850 km/h is shown as %d" % [Pix.mph(100.0), Pix.limit(850.0)], Pix.mph(100.0) == 223 and Pix.limit(850.0) == 525)
+	check("the fastest there is has room on the panel (%d of 47 wide)" % Pix.wide("4000 MPH"), Pix.wide("4000 MPH") <= 47)
 
 
 func _over_views() -> void:

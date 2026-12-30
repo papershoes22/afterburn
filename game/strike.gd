@@ -76,14 +76,18 @@ func hands(dt: float) -> void:
 	pick = null
 	if g.arm != "bomb" or g.player.wheels:
 		return
-	g.drop_at = Bomb.aim(g.player.position + Vector3.DOWN * 2.0, g.player.vel)
+	if g.kind == "fish" and int(g.load_now.get("fish", 0)) > 0:      # (a torpedo doesn't fall on anything: it has a sight of its own, fish_kit.gd)
+		if g.pad.rocket and gap_t <= 0.0:
+			g.kit.release()
+		return
+	g.drop_at = g.kit.falls(Bomb.aim(g.player.position + Vector3.DOWN * 2.0, g.player.vel))
 	if g.kind == "smart":
 		pick = _best_for_guided(g.drop_at[0])
 	var is_on := on_target() == 2
 	if is_on and not ready_was and g.view == "sight":
 		Snd.play("locked", -11.0)
 	ready_was = is_on
-	if not g.pad.release or gap_t > 0.0:
+	if not g.pad.release or gap_t > 0.0 or g.pad.rocket and g.kit.release():
 		return
 	if int(g.load_now.get(g.kind, 0)) <= 0:
 		if g.pad.rocket and g.bombs > 0:               # that kind is used up: take the next one that is left
@@ -113,6 +117,7 @@ func hands(dt: float) -> void:
 	b.basis = g.player.att
 	b.set_meta("tally", {"hit": false})
 	drops.append(b)
+	g.kit.dropped(b)
 	dart_last = false
 	Snd.play("release", -2.0, randf_range(0.95, 1.05) * (0.7 if g.kind == "giant" else 1.0))
 	if not g.used.has("bombcam"):
@@ -211,6 +216,13 @@ func _fall(dt: float) -> void:
 			g.fx.sparks(at, 8, 34.0)
 			Snd.at("hit", at, g.cam, 4.0)
 			continue
+		if b.kind == "depth" and b.fuse == -1.0 and house == null and not roofed and World.wet(at.x, at.z):      # and this one sinks first
+			b.fuse = Bomb.SINKS
+			b.visible = false
+			b.position = at
+			g.fx.splash(Vector3(at.x, World.floor_y(at.x, at.z) + 1.0, at.z), 9.0)
+			Snd.at("splash", at, g.cam, -2.0)
+			continue
 		drops.erase(b)
 		_burst(b, at, house != null or roofed or b.roof)
 		b.queue_free()
@@ -252,10 +264,10 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 		hit_age = 0.0
 		hit_kind = b.kind
 	if not wet:
-		g.ground.burn(at, {"iron": 24.0, "smart": 22.0, "bomblet": 9.0, "fire": 26.0, "deep": 20.0, "giant": 150.0}[b.kind], 1.0 if b.kind != "bomblet" else 0.7)
+		g.ground.burn(at, {"iron": 24.0, "smart": 22.0, "bomblet": 9.0, "fire": 26.0, "deep": 20.0, "giant": 150.0, "depth": 18.0}[b.kind], 1.0 if b.kind != "bomblet" else 0.7)
 		if b.kind != "bomblet":
 			fx.debris(at + Vector3.UP * 2.0, 14 if b.kind != "giant" else 90, 40.0 if b.kind != "giant" else 95.0, 1.5 if b.kind != "giant" else 2.6, Color(0.40, 0.34, 0.27), Vector3(6, 2, 6))
-	if wet and b.kind != "giant":
+	if wet and b.kind != "giant" and b.kind != "depth":
 		fx.splash(Vector3(at.x, ground + 1.0, at.z), 10.0 if b.kind == "bomblet" else 26.0)
 		Snd.at("splash", at, g.cam, 2.0)
 	match b.kind:
@@ -282,6 +294,14 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 			Snd.at("boom3", at, g.cam, 4.0)
 			if not roof and not wet:
 				_scar("crater", at, 1.4)
+		"depth":
+			g.bang(at, 1.2)
+			if wet:                                   # the sea jumps up
+				g.ship.sea.column(at, 44.0, Color.WHITE)
+				fx.puff(at + Vector3.UP, Vector3.ZERO, 20.0, 74.0, 1.3, Color(0.90, 0.97, 1.0), 2)
+				Snd.at("splash", at, g.cam, 5.0)
+			else:
+				fx.crater(at, 18.0)
 		"giant":
 			fx.giant(at, wet)
 			g.bang(at, 4.0)
@@ -298,12 +318,13 @@ func _burst(b: Bomb, at: Vector3, roof: bool) -> void:
 					q.y = World.floor_y(q.x, q.z)
 					if q.y > 0.05:
 						fires.append([q, randf_range(5.0, 9.0), randf_range(30.0, 60.0), 0.0])
+	var under := g.convoy.subs.shaken(at, b.blast, true) if b.kind == "depth" and wet else 0
 	var hits := blast(at + (Vector3.DOWN * 12.0 if b.kind == "deep" and roof else Vector3.ZERO), b.blast * float(k.power), b.blast * float(k.hard), k.wide, b.kind == "giant")
 	var tally: Dictionary = b.get_meta("tally")
-	if (not hits.is_empty() or razed_now > 0) and not tally.hit:
+	if (not hits.is_empty() or razed_now > 0 or under > 0) and not tally.hit:
 		tally.hit = true
 		g.bombs_in += 1
-	if hits.is_empty() and razed_now == 0 and b.kind != "bomblet" and b.kind != "fire":
+	if hits.is_empty() and razed_now == 0 and under == 0 and b.kind != "bomblet" and b.kind != "fire":
 		_missed(at)
 	var me := g.player.position.distance_to(at)
 	var reach: float = float(k.wide) * 1.1
@@ -369,11 +390,15 @@ func _count_houses(n: int) -> void:
 
 # ---------------------------------------------------------------- missiles and rockets, for the camera
 
-const DARTS := {"missile": "MISSILE", "rocket": "ROCKET"}
+const DARTS := {"missile": "MISSILE", "rocket": "ROCKET", "fish": "TORPEDO"}
 const LETS_GO := 0.42             # so many seconds before the end the camera stays back
 
 
-## He has fired one: a missile at `to` (or at nobody), or a rocket that should come down at `aim`.
+static func sort_of(o: Object) -> String:
+	return "missile" if o is Missile else ("fish" if o is TinFish else "rocket")
+
+
+## He has fired one: a missile at `to` (or at nobody), a rocket that should come down at `aim`, or a torpedo that runs wherever it runs.
 func sent(o: Object, to: Foe, aim: Vector3) -> void:
 	dart = o
 	dart_to = to
@@ -395,7 +420,7 @@ func arrived(o: Object, at: Vector3, who: Foe) -> void:
 	if not dart_last and not with_dart:               # he has let go of a bomb since: that is what he wants to see
 		dart = null
 		return
-	hit_kind = "missile" if o is Missile else "rocket"
+	hit_kind = sort_of(o)
 	dart = null
 	hit_at = at
 	hit_age = 0.0
@@ -416,6 +441,9 @@ func _where_is_it() -> void:
 	elif dart is Shot:
 		head = (dart as Shot).pos
 		speed = (dart as Shot).vel
+	elif dart is TinFish:
+		head = (dart as TinFish).position
+		speed = (dart as TinFish).vel
 
 
 ## Metres to go. INF: nobody knows, it flies straight on.
@@ -449,6 +477,8 @@ func _darts() -> void:
 
 func _beside_it() -> Vector3:
 	var way := speed.normalized()
+	if dart is TinFish:                               # (further off: one wants to see its wake, and where it is going)
+		return head - way * 30.0 + Vector3.UP * 12.0 + way.cross(Vector3.UP).normalized() * 7.0
 	return head - way * 15.0 + Vector3.UP * 4.2 + way.cross(Vector3.UP).normalized() * 4.0
 
 
@@ -563,10 +593,11 @@ func wreck(f: Foe) -> void:
 	if crowd > 3.0:                                   # many at once: fewer bangs for each
 		many = 2
 	crowd += 1.0
+	var boom := float(f.t.boom) * 0.45                # (asked now: by the time of the last bang it may be gone)
 	for i in many:                                    # one bang after another, all over it
 		var q := at + b * Vector3(randf_range(-0.4, 0.4) * size.x, randf_range(0.1, 0.6) * size.y, randf_range(-0.4, 0.4) * size.z)
 		_later(i * randf_range(0.06, 0.16), func() -> void:
-			g.fx.boom(q, float(f.t.boom) * 0.45)
+			g.fx.boom(q, boom)
 			g.bang(q, 0.8))
 	var ruin: String = f.t.get("ruin", "")
 	if ruin != "":
@@ -707,6 +738,8 @@ func _take_offs(dt: float) -> void:
 		launch = {}
 		g.say_feed("THE RUNWAY IS CUT", Pix.GREEN)
 		return
+	if g.kit.sits_there():                            # (our men stand on it)
+		launch.t = maxf(launch.t, 6.0)
 	if launch.t > 0.0:
 		return
 	launch.t = float(launch.every)
@@ -1033,8 +1066,8 @@ func fly_on() -> void:
 		var q := p.position + p.vel * i * 0.7
 		low = maxf(low, World.solid_y(q.x, q.z))
 	var f := Vector3(p.ahead().x, 0, p.ahead().z).normalized()
-	if eye == null and dart == null:
-		var to := hit_at - p.position
+	if eye == null and (dart == null or dart is TinFish):      # (a torpedo takes its time: he waits near it)
+		var to := (hit_at if dart == null else head) - p.position
 		to.y = 0.0
 		if to.length() > 1300.0:
 			f = to.normalized().rotated(Vector3.UP, 1.0 if to.cross(f).y > 0.0 else -1.0)

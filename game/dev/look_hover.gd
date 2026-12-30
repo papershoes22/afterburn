@@ -39,6 +39,9 @@ func _ready() -> void:
 		_away(15.0, 99.0)
 		_away(600.0, 60.0)
 		_away(600.0, 150.0)
+		if int(how) == 3:
+			for down: float in [0.02, 0.04, 0.08]:
+				_away_down(down)
 		if int(how) != 0:
 			_hands()
 		else:
@@ -137,6 +140,23 @@ func _away(h: float, at: float) -> void:
 		print("AB !!    too low")
 
 
+## FLY with the circle a little under the horizon: it sinks as he wants it to, and the nozzles go all the way nevertheless.
+func _away_down(by: float) -> void:
+	up_there(0.0, 1500.0)
+	g.hands._hop_key(1)
+	p.nozzle = 0.918
+	p.thrust = 0.8
+	run(3.0)
+	g.hands._hop_key(-1)
+	var secs := 0.0
+	while p.hop == 2 and secs < 60.0:
+		g.aim.pitch = g.aim.lifted - by
+		tick()
+		secs += DT
+	say("FLY, the circle %.1f degrees down: on its wing after" % rad_to_deg(by), secs, "s", 0.5, 24, "%d km/h, %.1f m/s" % [int(p.speed * 3.6), p.vel.y])
+	g.aim.pitch = 0.0
+
+
 ## Simple steering: the left stick turns it, and up is up; the trigger is how fast ahead.
 func _simple() -> void:
 	up_there(0.0, 300.0)
@@ -171,6 +191,11 @@ func _hands() -> void:
 	t.r.y = 1.0
 	run(9.0)
 	say("right stick away, 9 s", rel().y, "km/h", 85, 125, "aside %.0f, turned %.0f, height %+.1f" % [rel().x, wrapf(bearing() - b, -180, 180), p.vel.y])
+	t.l.y = 0.6
+	run(6.0)
+	say("... and the left one up as well, 6 s: climbs", p.vel.y, "m/s", 1.0, 11, "%.0f km/h ahead" % rel().y)
+	t.l.y = 0.0
+	run(3.0)
 	t.r.y = 0.0
 	run(8.0)
 	say("... let go, 8 s later", p.speed * 3.6, "km/h", 0, 6)

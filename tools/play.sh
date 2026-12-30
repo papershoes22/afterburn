@@ -11,4 +11,5 @@ while [ $# -gt 0 ]; do
 	shift
 done
 tools/run.sh "$T" "$W" "$H" ${AB_GODOT:-} -- ${AB_WHO:---bot} --quiet "${A[@]}" 2>&1 | grep -E "^AB|SCRIPT|ERROR|WARNING|at:" | grep -viE "wayland|setup2|Gamescope|main.cpp" | awk '!seen[$0]++' | head -"${LINES_MAX:-70}"
-if [ -d "$D" ] && ls "$D"/s*.png >/dev/null 2>&1; then montage $(ls "$D"/s[0-9]*.png) -tile "${TILE:-3x}" -geometry "${GEO:-640x400}+3+3" -background '#222' "$D/sheet.png" 2>/dev/null; ls "$D" | wc -l; fi
+# (all pictures on one sheet, but not hundreds of them: 457 took 9.5 GB of memory)
+if [ -d "$D" ] && ls "$D"/s*.png >/dev/null 2>&1 && [ "$(ls "$D"/s[0-9]*.png | wc -l)" -le 60 ]; then montage $(ls "$D"/s[0-9]*.png) -tile "${TILE:-3x}" -geometry "${GEO:-640x400}+3+3" -background '#222' "$D/sheet.png" 2>/dev/null; ls "$D" | wc -l; fi

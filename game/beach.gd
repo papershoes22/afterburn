@@ -436,7 +436,7 @@ func _take() -> void:
 	g.banner = "%s IS OURS" % g.data.name
 	g.banner_t = 4.5
 	Snd.sting("win")
-	if not runway_gone() and not g.player.wheels:     # ours to land on, with their sheds still beside it. (Unless he stands on our old one.)
+	if not no_strip() and not g.player.wheels:        # ours to land on, with their sheds still beside it. (Unless he stands on our old one.)
 		g.settle_home(g.data.near, g.middle)
 		g.strip.visible = false
 
@@ -451,7 +451,7 @@ func _they_leave() -> void:
 				f.goal = off(room())
 
 
-## Every runway of ours that is whole: [site, where].
+## Every runway of ours that is whole (or good enough for this plane): [site, where].
 func our_runways() -> Array:
 	var isle: Dictionary = g.data.get("isle", {})
 	if isle.is_empty():
@@ -461,9 +461,9 @@ func our_runways() -> Array:
 	if not isle.nowhere:
 		out.append([g.data.home, World.near(Stage.site_at(g.data.home), me)])
 	for q: Array in isle.others:
-		if int(q[1]) == Isles.OURS and q[2] and q[0] != g.data.home:
+		if int(q[1]) == Isles.OURS and (q[2] or g.kit.any_strip()) and q[0] != g.data.home:
 			out.append([q[0], World.near(Stage.site_at(q[0]), me)])
-	if g.data.near != g.data.home and not runway_gone() and (taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"]):
+	if g.data.near != g.data.home and not no_strip() and (taken or not isle.plan in ["blind", "cut", "low", "raid", "hunt"]):
 		out.append([g.data.near, g.middle])
 	return out
 
@@ -511,6 +511,11 @@ func runway_gone() -> bool:
 	if not g.data.isle.plan in ["blind", "cut", "low", "raid"]:
 		return not g.data.isle.strip or g.base_hits >= bombs_it_takes()
 	return not g.data.isle.strip or g.count("runway") <= 2
+
+
+## ... not even with this plane.
+func no_strip() -> bool:
+	return runway_gone() and not g.kit.any_strip()
 
 
 # ---------------------------------------------------------------- every frame
@@ -772,7 +777,7 @@ func _crates(dt: float) -> void:
 ## Has the day been won, whatever happens to the player afterwards?
 func reached() -> bool:
 	if rocket():
-		return g.trident.land_v > 0.0
+		return g.trident.land_v > 0.0 if g.data.isle.plan != "shuttle" else g.kit.home
 	if g.ship.on:
 		return g.ship.sea.over() and g.ship.sea.won()
 	if g.data.isle.has("run"):
@@ -781,7 +786,7 @@ func reached() -> bool:
 		return g.raiders.won()
 	if on != "" and fate.count("") == 0 and (fate.count("ashore") < lose_at() if on == "invasion" else fate.count("ashore") > 0):
 		return true
-	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0
+	return taken or held or g.data.isle.plan == "raid" and bool(g.data.isle.works) and g.count("works") == 0 or g.kit.reached()
 
 
 ## Only practice?
@@ -791,7 +796,12 @@ func drill() -> bool:
 
 ## Is this day about the big rocket?
 func rocket() -> bool:
-	return g.data.isle.plan in ["sat", "lift"]
+	return g.data.isle.plan in Supply.CARRIES
+
+
+## Is what the rocket was for done, whatever comes home?
+func up_there() -> bool:
+	return g.trident.dropped if g.data.isle.plan != "shuttle" else g.kit.sent
 
 
 func _in_ruins(type: String) -> bool:
@@ -799,6 +809,8 @@ func _in_ruins(type: String) -> bool:
 
 
 func outcome() -> String:
+	if g.data.isle.plan == "shuttle":
+		return ("THEIR SATELLITE IS GONE" if g.data.isle.theirs else "OUR SATELLITE LASTS LONGER") + (", THE SHUTTLE IS LOST" if not g.kit.home else "") if g.kit.sent else "THE SHUTTLE IS HOME"
 	if rocket():
 		return ("THE SATELLITE IS UP" if g.data.isle.plan == "sat" else "THE CRATES ARE ON THEIR WAY") + (", THE BOOSTER IS LOST" if g.trident.land_v <= 0.0 else "")
 	if g.data.isle.has("run"):
@@ -815,6 +827,7 @@ func report(won: bool) -> Dictionary:
 	var out := {"won": won, "ships": 0, "of": 0, "planes": came, "guns": 0.0, "works": false, "cut": false}
 	if rocket():
 		out["up"] = g.trident.dropped
+		out["did"] = up_there()
 		return out
 	if g.ship.on:
 		return g.ship.sea.report(won)
@@ -833,6 +846,7 @@ func report(won: bool) -> Dictionary:
 			if not is_instance_valid(posts[i]) or not posts[i].alive():
 				gone.append(i)
 		out["posts"] = gone
+		out.merge(g.kit.report(), true)
 		return out
 	if ships.size() > 0:
 		out.ships = fate.count("ashore")
@@ -845,4 +859,5 @@ func report(won: bool) -> Dictionary:
 	out.works = bool(isle.works) and g.count("works") == 0
 	out.cut = bool(isle.strip) and g.count("runway") <= 2
 	out["site"] = isle.gives != "" and g.count(Cover.GEAR[isle.gives][0][0]) == 0
+	out.merge(g.kit.report(), true)
 	return out

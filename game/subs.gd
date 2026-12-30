@@ -10,6 +10,7 @@ const UP_S := 17.0                # so long it stays up
 const DOWN_S := 26.0              # ... and at least so long under water again
 const FAST := 36.0                # a torpedo
 const HURT := 215.0
+const CRACKS := 115.0             # a depth charge as near as this breaks its hull (a bomb has to come down within 50 m for that)
 
 var g: Game
 var all: Array[Foe] = []
@@ -43,14 +44,23 @@ func _once(id: String) -> void:
 		g.say(id)
 
 
-## A bomb has gone off: under water that is worse than above.
-func shaken(at: Vector3, reach: float) -> void:
+## A bomb has gone off: under water that is worse than above. deep: a depth charge, which goes off beside them. Near enough (CRACKS) that is the end of one, and further
+## out it still does more than a bomb. Returns how many have felt it.
+func shaken(at: Vector3, reach: float, deep := false) -> int:
+	var n := 0
 	for f in all.duplicate():
-		if is_instance_valid(f) and f.alive() and f.shut and Vector2(f.position.x - at.x, f.position.z - at.z).length() < maxf(reach * 0.7, 55.0):
+		if not is_instance_valid(f) or not f.alive() or not f.shut:
+			continue
+		var off := Vector2(f.position.x - at.x, f.position.z - at.z).length()
+		if off < maxf(reach * 0.7, 55.0):
+			n += 1
 			f.shut = false
-			g.harm(f, 95.0, f.position)
+			g.harm(f, 95.0 if not deep else (400.0 if off < CRACKS else 130.0), f.position)
 			if f.alive():
 				f.rest = 0.0                          # it has to come up
+			if deep:
+				g.strike._note(f)
+	return n
 
 
 func tick(dt: float) -> void:

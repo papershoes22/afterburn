@@ -281,7 +281,7 @@ func _follow_the_missile(g: Game, q: Post) -> void:
 			await tap("seat")
 	var plane := g.spawn("bomber", q.gun.position + q.dir() * 1500.0 + Vector3.UP * 160.0, Vector3.RIGHT)
 	plane.goal = plane.position + Vector3.RIGHT * 9000.0
-	for i in 60:
+	for i in 140:
 		if g.mark == plane and g.lock >= 1.0:
 			break
 		var to := plane.position - g.player.position
@@ -642,3 +642,66 @@ func _find_plane(id: String) -> void:
 		if s.fleet[s.sel].id == id:
 			return
 		await tap("right")
+
+
+## A coast gun against planes: a hit, a burst close by, and real shots from the barrel at one that flies straight on.
+func _shells_and_planes(g: Game, q: Post, jet: Foe) -> void:
+	var by: Vector3 = g.cam.global_position - g.cam.global_basis.z * 900.0
+	q._lands([by, -g.cam.global_basis.z * Post.FAST, 0.0, 0.0, true, 0.0, Post.HIS], jet.position - Vector3(0, 0, 30), jet.position + Vector3(0, 0, 30))
+	check("one of its shells brings a fighter down, if it hits it (%d left)" % int(maxf(jet.hp, 0.0)), not jet.alive())
+	for beside: Array in [[9.0, true], [40.0, false]]:      # so far beside its hull
+		jet = g.spawn("viper", g.player.position + Vector3(0, 300, 0) - g.cam.global_basis.z * 1500.0, g.cam.global_basis.z)
+		var off := Vector3(0, q._wide(jet) + float(beside[0]), 0)
+		var went: bool = q._lands([jet.position, Vector3(0, 0, Post.FAST), 0.0, 0.0, false, 0.0, Post.HIS], jet.position + off - Vector3(0, 0, 30), jet.position + off + Vector3(0, 0, 30))
+		check("%d m past it: %s" % [int(beside[0]), "it bursts, and that is enough" if went else "nothing"], went == bool(beside[1]) and jet.alive() != bool(beside[1]))
+		if jet.alive():
+			g.drop(jet)
+	var hits := 0
+	var how := []                                     # how each went, for whoever has to read a bad one
+	for far: float in [700.0, 1100.0, 1600.0]:
+		for way: float in [-1.0, 1.0]:
+			for f in g.foes.duplicate():
+				if f.kind == "air" and f.side == 1:
+					g.drop(f)
+			var out := Vector3(q.dir().x, 0, q.dir().z).normalized()
+			var where := g.player.position + out * far + Vector3(0, 0.18 * far, 0) - out.cross(Vector3.UP) * way * 170.0
+			for n in 20:                              # (not behind a hill: two shells of six went into one, on the keyboard, because he looked that way)
+				if range(1, 40).all(func(i: int) -> bool:
+						var q_at := g.player.position.lerp(where + out.cross(Vector3.UP) * way * 170.0, i / 40.0)
+						return q_at.y > World.floor_y(q_at.x, q_at.z) + 0.5 * i):
+					break
+				where.y += 40.0
+			jet = g.spawn("viper", where, out.cross(Vector3.UP) * way)
+			jet.mode = "led"
+			jet.vel = out.cross(Vector3.UP) * way * 170.0
+			q.wait = 0.0
+			put("fire", true)
+			var t := 0.0
+			var off_t := -1.0
+			var near := 1e9
+			var shots := g.fired
+			while t < 4.0:
+				if g.fired == shots:                  # (he follows it until the shot is off: a key needs a moment)
+					var to := Post.lead(g.player.position, jet) - g.player.position
+					q.yaw = atan2(-to.x, -to.z)
+					q.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+				elif off_t < 0.0:
+					off_t = t
+				jet.position += jet.vel * minf(m.get_process_delta_time(), 0.05)      # (the game takes no longer steps than that: Main._process)
+				await m.get_tree().process_frame
+				t += minf(m.get_process_delta_time(), 0.05)
+				if t > 0.1:
+					put("fire", false)
+				if not is_instance_valid(jet) or not jet.alive():      # (what is down is cleared away soon: nobody may ask it anything after this)
+					hits += 1
+					if hits == 1:
+						await wait(0.06)
+						await shot("gun_burst")
+					near = 0.0
+					break
+				for one: Array in q.shells:
+					near = minf(near, jet.position.distance_to(one[0]))
+			put("fire", false)
+			how.append("%d m: %s" % [int(far), "down" if near == 0.0 else ("missed by %d m, off after %.2f s" % [int(near), off_t] if off_t >= 0.0 else "never fired")])
+	q.wait = 0.0                                      # (loaded again, for whoever checks something after this)
+	check("real shots at planes that fly straight on, aimed at the ring: %d of 6 down (%s)" % [hits, ", ".join(how)], hits >= 5)

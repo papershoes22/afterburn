@@ -16,7 +16,7 @@ func begin(which: int) -> void:
 	jets = 3
 	if which >= 0:
 		data = Sorties.LIST[which] if which != Sorties.ISLE else Orders.data
-		data = SeaFight.mission(data)                 # (the battleship's: through the waters he picked)
+		data = kit.mission(SeaFight.mission(data))    # (the battleship's: through the waters he picked; and some planes fly it in a way of their own)
 		if which == Sorties.FREE:                     # ... in the town he picked
 			data = data.duplicate()
 			data.merge(Sorties.PLACES[Sorties.place], true)
@@ -70,7 +70,7 @@ func begin(which: int) -> void:
 			player.position = from
 		if plane.has("gunship"):                      # it is slow: it starts nearer, and higher
 			from = middle + (from - middle).limit_length(1900.0)
-			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + 900.0
+			from.y = maxf(World.floor_y(from.x, from.z), World.floor_y(middle.x, middle.z)) + float(plane.get("perch", 900.0))
 			player.position = from
 		if player.rotor and not data.has("back"):     # slow, and at home close to the ground: it starts nearer, and low
 			if not data.has("from") and not data.has("from_sea"):
@@ -81,7 +81,7 @@ func begin(which: int) -> void:
 		player.face(Vector3(middle.x - from.x, 0, middle.z - from.z).normalized() * (1.0 if not data.has("high") else -1.0))      # (an invasion comes from the sea)
 		if plane.has("gunship") and not data.has("back"):         # already on its circle
 			var out := ((from - middle) * Vector3(1, 0, 1)).normalized()
-			player.position = middle + out * 1150.0 + Vector3.UP * (from.y - middle.y)
+			player.position = middle + out * (1150.0 if not plane.has("perch") else 850.0) + Vector3.UP * (from.y - middle.y)
 			player.face(out.rotated(Vector3.UP, PI * 0.5))
 		Snd.bladed = player.rotor != null
 		hands.fresh_in_the_air()
@@ -120,6 +120,9 @@ func _crew_in() -> void:
 	add_child(raiders)
 	crew = Crew.new(self)
 	pods = Pods.new(self)
+
+
+var table_cam := Turntable.new()  # ... seen from here
 
 
 ## The hangar shows this plane. (Only behind the menus.)
@@ -203,6 +206,7 @@ func tick(dt: float) -> void:
 	_pieces(dt)
 	_shots(dt)
 	_rockets(dt)
+	kit.always(dt)
 	strike.tick(dt)
 	town.tick(dt)
 	machines.tick(dt)
@@ -256,12 +260,17 @@ func _fly(dt: float) -> void:
 		return
 	if not seats.gunning():
 		_view_keys()
-	var s: Vector2 = pad.steer
+	var s: Vector2 = kit.stick(pad.steer)
+	if int(pad.trick) > 0:
+		used["trick"] = true
+		kit.trick(int(pad.trick) == 2)
+		pad.trick = 0
 	if s.length() > 0.5 or (Snd.aims() and (pad.aim as Vector2).length() + (pad.aim_mouse as Vector2).length() * 40.0 > 0.4):
 		used["steer"] = true
 	aim.tick(dt)
 	if strike.watching or seats.gunning():
 		player.by_lever = false                       # nobody has his hands on anything: it flies on by itself
+		player.low = player.position.y - player.leg - World.floor_y(player.position.x, player.position.z)
 	else:
 		hands.work(dt)
 		hands.teach()
@@ -307,8 +316,10 @@ func _fly(dt: float) -> void:
 				say_feed("MISSILE DODGED", Pix.BLUE)
 	if xplane.held:                                   # still hanging under the bomber
 		xplane.carry(dt)
-	else:
+	elif not kit.flies(dt):
 		player.fly(dt)
+	kit.tick(dt)
+	wounds.tick(dt)
 	if data.has("gusts") and not player.wheels:
 		_gusts(dt)
 	xplane.tick(dt)
@@ -322,8 +333,10 @@ func _fly(dt: float) -> void:
 		_tail_gunner(dt)
 	strike.hands(dt)
 	_refill(dt)
-	_touch(dt)
-	_ground_crew(dt)
+	if not kit.touch():
+		_touch(dt)
+	if state == "fly":
+		_ground_crew(dt)
 	if state != "fly":
 		return
 	if absf(player.drop_side) > 0.25:
@@ -408,7 +421,7 @@ func _look_ahead() -> void:
 
 ## Wheels out (or standing on its engine), slowly down, and level ground below: that is a landing, nobody has to shout.
 func _comes_down_softly(at: Vector3) -> bool:
-	if player.vel.y < -7.0 or not (player.gear_out or player.hover > 0.5):
+	if player.vel.y < -7.0 or not (player.gear_out or player.hover > 0.5 or kit.soft(at)):
 		return false
 	var on := at + Vector3(player.vel.x, 0, player.vel.z).limit_length(60.0)
 	return town.inside(at) == null and absf(World.solid_y(on.x, on.z) - World.solid_y(at.x, at.z)) < 3.0
@@ -469,9 +482,14 @@ func _touch(dt: float) -> void:
 		return
 	if p.y < 720.0 and not (player.gear > 0.2 and player.air_t < 2.5):        # (just off the runway the tail hangs low)
 		var back := player.vel * dt * 0.5
-		for c in _corners():
+		var all := _corners()
+		for i in all.size():
 			for k in 2:                               # and where it was half a moment ago: a thin ridge at Mach 1
-				var q := c - back * k
+				var q := all[i] - back * k
+				if i > 2 and (q.y < World.roof_y(q.x, q.z) or _in_a_building(q) or town.inside(q) != null) and wounds.clips(1 if i == 3 else -1, q):      # only a wing tip
+					if state != "fly":
+						return
+					break
 				if _in_a_building(q):
 					_smash(q, false)
 					return
@@ -488,7 +506,7 @@ func _touch(dt: float) -> void:
 					if state != "fly":
 						return
 	for f in foes:
-		if not f.alive() or f.t.has("flat") or (f == ship.foe and ship.jet.over_pad(p)):
+		if not f.alive() or f.t.has("flat") or (f == ship.foe and ship.jet.over_pad(p)) or kit.on_us(f):
 			continue
 		var d := f.position.distance_to(p)
 		if not f.big():
@@ -609,15 +627,15 @@ func _gusts(dt: float) -> void:
 ## Standing still at Haven: repaired, reloaded, and off again.
 func _ground_crew(dt: float) -> void:
 	var p := player.position
-	var home := player.wheels and player.speed < 4.0 and absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0
-	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing
+	var home := player.wheels and player.speed < 4.0 and (kit.mends() > 0.0 or kit.berth() != Vector3.INF or absf(p.x - field.x) < 70.0 and absf(p.z - field.z) < 560.0)      # (whoever has a berth is only `wheels` when he lies there)
+	var needs := hull < float(plane.hull) or bombs < Planes.bombs(plane) or landing or kit.needs() or wounds.on and wounds.hurt()
 	var off := player.lever > (0.12 if not player.rotor else 0.60) if player.by_lever else player.push > 0.0
 	if not home or clock < 1.0 or off or (service == 0.0 and not needs):
 		service = 0.0 if not home else service
 		return
 	if service < 0.0:
 		return
-	service += dt / 3.2
+	service += dt / 3.2 * (kit.mends() if kit.mends() > 0.0 else 1.0)
 	if service >= 1.0:
 		service = -1.0
 		_like_new()
@@ -641,12 +659,12 @@ func _tail_gunner(dt: float) -> void:
 	for f in foes:
 		if f.kind == "air" and f.side == 1 and f.alive():
 			var to := f.position - player.position
-			if to.length() < far and player.ahead().dot(to.normalized()) < domes:
+			if to.length() < far and player.ahead().dot(to.normalized()) < domes and kit.covers(to):
 				far = to.length()
 				best = f
 	if best == null or fmod(clock, 1.9) > 1.1:
 		return
-	var from := player.position + player.att.z * float(plane.tail) * 1.5 + player.att.y * 2.0
+	var from := player.position + player.att * ((plane.rear_seat as Vector3) * float(plane.size) if plane.has("rear_seat") else Vector3(0, 2, float(plane.tail) * 1.5))
 	if plane.has("top_seat") and player.ahead().dot((best.position - player.position).normalized()) > -0.5:
 		from = player.position + player.att * ((plane.top_seat if best.position.y > player.position.y else plane.belly_seat) as Vector3) * float(plane.size)
 	var lead := best.position - from + (best.vel - player.vel) * (far / 800.0)
@@ -665,6 +683,8 @@ func _meet_ground(at: Vector3, y: float) -> void:
 	var up := Vector3(World.solid_y(at.x - 8, at.z) - World.solid_y(at.x + 8, at.z), 16.0, World.solid_y(at.x, at.z - 8) - World.solid_y(at.x, at.z + 8)).normalized()
 	var into := -player.vel.dot(up)
 	var wet := y <= 0.05
+	if plane.has("boat") and World.wet(at.x, at.z):   # (a flying boat's tail and floats may touch it: hull.gd)
+		return
 	var tilt := absf(atan2(player.att.x.y, player.att.y.y))
 	if into > (13.0 if not wet else 10.0) or tilt > 0.8 or at.y < y - 10.0 or y > World.floor_y(at.x, at.z) + 3.0:
 		_smash(at, wet)
@@ -723,7 +743,7 @@ func _smash(at: Vector3, wet: bool, into := "ground") -> void:
 	fx.crash(wreck, player.vel, wet)
 	_scatter(at, player.vel, 13)
 	if jets > 0:
-		say(["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn"))
+		say(kit.loss(false) if kit.loss(false) != "" else (["crash1", "crash2"].pick_random() if not trident.has() else ("tl" if trident.act == "home" else "tn")))
 
 
 ## Pieces of a jet, tumbling and smoking.
@@ -735,9 +755,9 @@ func _crashed(dt: float) -> void:
 		fx.puff(wreck + o, Vector3.UP * 7.0, 3.5, 6.5, 0.7, Color.WHITE, 1, 7.0, 1.0)
 		fx.puff(wreck + o + Vector3.UP * 7.0, Vector3.UP * 11.0 + Vector3(2, 0, 1), 6.0, 24.0, 3.6, Color(0.13, 0.12, 0.14), 0, 11.0, 0.5)
 	var quick: bool = pad.fire or pad.rocket or pad.roll
-	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away:      # (the ship fishes him out: deck_jet.gd)
+	if state == "crash" and state_t > (4.2 if not quick else 1.5) and not ship.away and not kit.fishes():      # (the ship fishes him out: deck_jet.gd, kit_roc.gd)
 		if jets <= 0:
-			lose("lost" if not trident.has() else "tm")
+			lose(kit.loss(true) if kit.loss(true) != "" else ("lost" if not trident.has() else "tm"))
 		else:
 			_fresh_jet()
 
@@ -778,6 +798,7 @@ func _fresh_jet() -> void:
 	say_feed("NEW JET  %d LEFT" % (jets - 1) if jets > 1 else "LAST JET", Pix.BLUE if jets > 1 else Pix.RED)
 	xplane.again()
 	trident.again()
+	kit.again()
 
 
 func _guns(dt: float) -> void:
@@ -788,6 +809,9 @@ func _guns(dt: float) -> void:
 		jammed = false
 	if plane.has("rotors"):
 		hands.arms()
+		return
+	if pad.fire and not player.wheels and kit.trigger(dt):
+		used["gun"] = true
 		return
 	if pad.fire and plane.has("gunship"):
 		if gun_t <= 0.0:
@@ -874,7 +898,7 @@ func _foes(dt: float) -> void:
 			if f.kind == "air" and f.side == 1 and f.alive():
 				near.append(f)
 		near.sort_custom(func(a: Foe, b: Foe) -> bool: return a.position.distance_squared_to(player.position) < b.position.distance_squared_to(player.position))
-		var n := 1 + int(skill * 1.9)
+		var n := 1 + int(skill * 1.9) + kit.hunted()
 		for f in near:
 			f.hunt = n > 0 or f.type == "vulture"
 			n -= 1
@@ -928,7 +952,7 @@ func foe_shoots(f: Foe, from: Vector3, dir: Vector3, fast: float, heavy := false
 	s.mine = f.side == 0
 	s.credit = false
 	s.by = f.type
-	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() if f.side == 1 else 0.02
+	var loose := (lerpf(0.030, 0.012, skill) + (0.008 if heavy else 0.0)) * veil.blur() * kit.blur(f) if f.side == 1 else 0.02
 	s.vel = (dir + Fx.anywhere() * loose).normalized() * fast
 	s.life = 1.9 if heavy else 1.4
 	s.dmg = (3.6 + 1.4 * skill) * float(f.t.get("sting", 1.0)) if f.side == 1 else (2.0 if f.kind != "site" else 5.0)      # (ours: Bishop, and the flak on our islands)
@@ -1053,7 +1077,7 @@ func _rockets(dt: float) -> void:
 				if f.side == 1 and f.dying < 0.0 and f.position.distance_squared_to(at) < 40000.0:
 					var hit: Variant = f.struck(was, at + m.vel.normalized() * 6.0)
 					if hit == null and not f.big() and at.distance_to(f.position) < 16.0:
-						hit = at
+						hit = at if m.punch <= 0.0 or not f.kind in Foe.GROUND else f.position + Vector3.UP * f.foot.get_center().y      # (one made for tanks bursts on it, not 16 m before it: that cost it up to half of what it does, more or less from picture to picture)
 					if hit != null:
 						done = true
 						at = hit
@@ -1061,13 +1085,13 @@ func _rockets(dt: float) -> void:
 						if not f.shut and f.kind != "boss" and m.punch > 0.0 and f.kind in Foe.GROUND:      # made against tanks: thick walls count for little
 							strike.blast(at, m.punch, m.punch * 1.9, 15.0, false, 0.4)
 						elif not f.shut and f.kind != "boss":
-							harm(f, (62.0 if m.punch <= 0.0 else 40.0) * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
+							harm(f, (62.0 if m.punch <= 0.0 else 40.0) * m.small * lerpf(float(f.t.get("armor", 1.0)), 1.0, 0.4), at, m.credit)
 						break
 		elif is_instance_valid(m.target) and not m.lost and at.distance_to(m.target.position) < (13.0 if m.target == player else 26.0):
 			done = true
 			if m.target == player:
 				if state == "fly":
-					hit_me(24.0, was, false, m.by + " rocket")
+					hit_me(24.0 * lerpf(0.2, 1.0, m.small), was, false, m.by + " rocket")
 			elif m.target is Foe:
 				harm(m.target as Foe, 34.0, at, false)
 		var wall := town.struck(was, at)
@@ -1075,13 +1099,13 @@ func _rockets(dt: float) -> void:
 			if not wall.is_empty():
 				at = wall[1]
 			if m.mine:
-				strike.blast(at, maxf(70.0, m.punch), maxf(20.0, m.punch * 1.9), 16.0, false, 0.4)
+				strike.blast(at, maxf(70.0, m.punch) * m.small, maxf(20.0, m.punch * 1.9) * m.small, 16.0 * m.small, false, 0.4 * m.small)
 			else:
 				town.blast(at, 60.0, 14.0, 0.2, false)
 			done = true
 		if done:
-			fx.boom(at, 7.0, m.vel * 0.1)
-			bang(at, 0.6)
+			fx.boom(at, 7.0 * lerpf(0.3, 1.0, m.small), m.vel * 0.1)
+			bang(at, 0.6 * lerpf(0.3, 1.0, m.small))
 			strike.arrived(m, at, who)
 			rockets.erase(m)
 			m.queue_free()
@@ -1109,6 +1133,8 @@ func harm(f: Foe, dmg: float, at: Vector3, credit := true) -> void:
 	f.hp -= dmg
 	f.blink = 1.0
 	f.soot(clampf(1.0 - f.hp / f.full, 0.0, 1.0) * 0.8)
+	if f.kind in ["air", "path"] and f.hp < f.full * 0.45 and (f.hp <= 0.0 or f.hp + dmg >= f.full * 0.45) and randf() < (0.8 if f.hp <= 0.0 else 0.4):
+		Wounds.rip(self, f, f.hp > 0.0)
 	Snd.at("hit", at, cam, -7.0)
 	if f.type == "vulture":
 		f.hp = maxf(f.hp, f.full * 0.10 if data.get("id", "") == "sable" else 0.0)
@@ -1253,6 +1279,10 @@ func hit_me(dmg: float, from: Vector3, crash := false, by := "crash") -> void:
 	Snd.play("hurt" if not crash else "crash", -2.0, randf_range(0.9, 1.1))
 	Snd.rumble(0.5, 1.0, 0.18 + dmg * 0.006)
 	fx.sparks(player.position, 5, 50.0, player.vel)
+	if not crash and hull > 0.0 and not beach.post.on():
+		wounds.hit(dmg, from)
+		if state != "fly":
+			return
 	if hull <= 0.0 and beach.post.on():
 		beach.post.gone()
 	elif hull <= 0.0:
@@ -1288,6 +1318,8 @@ func _go_down() -> void:
 	old.set_up("bishop", 0.0)
 	old.redress(plane)
 	old.soot(1.0)
+	if wounds.on and player.torn:
+		Wounds.dress(old.mats, wounds._cuts())
 	old.side = 0
 	old.position = player.position
 	old.frame = player.frame
@@ -1473,7 +1505,8 @@ func _cruise(dt: float) -> void:
 	if player.hover > 0.1:                            # we won standing still in the air: stay there
 		player.want = Vector2.ZERO
 		player.push = 0.0
-	player.fly(dt)
+	if not kit.flies(dt):
+		player.fly(dt)
 	if state == "won" and state_t > 5.0 and state_t - dt <= 5.0:
 		over.emit(result(true))
 
@@ -1496,7 +1529,7 @@ func lose(why: String) -> void:
 	radio.clear()
 	say(why)
 	banner = "SORTIE FAILED" if sortie >= 0 else "SHOT DOWN"
-	if data.has("isle") and (beach.reached() or beach.rocket() and trident.dropped):      # the last jet, but the day is won all the same
+	if data.has("isle") and (beach.reached() or beach.rocket() and beach.up_there()):      # the last jet, but the day is won all the same
 		banner = beach.outcome()
 	banner_t = 6.0
 	Snd.sting("lose")
@@ -1508,18 +1541,18 @@ func result(won: bool) -> Dictionary:
 	var g := 100.0 - 16.0 * lost_jets - clampf((clock - par) / maxf(par, 1.0), 0.0, 1.0) * 30.0 - 8.0 * base_hits + (6.0 if acc > 0.35 else 0.0) - (1.0 - clampf(hull / float(plane.hull), 0.0, 1.0)) * 8.0
 	if landed_ok:
 		g += 5.0
-	if trident.has():
-		g -= trident.faults()
+	g -= trident.faults() if trident.has() else kit.faults()
 	if ship.on:
 		g = ship.grade()
 	var out := {"won": won, "grade": Sorties.grade(g) if won else "-", "sortie": sortie, "score": score, "time": clock, "kills": kills, "accuracy": acc, "jets_lost": lost_jets, "wave": wave}
 	out.merge({"razed": razed, "broken": broken, "damage": damage, "bombs_out": bombs_out, "bombs_in": bombs_in})
 	out.merge({"waves": siege.beaten if siege else 0, "tons": town.tons if town else 0.0, "wrecked": town.wrecked if town else {}})
 	if data.has("isle"):
-		out["isle"] = beach.report(won)
+		out["isle"] = beach.report(won).merged(kit.report())
 	out.rocket = [xplane.peak, xplane.fastest, xplane.hottest] if plane.has("rocket") else []
 	out.ship = ship.tally() if ship.on else []
 	out.booster = [trident.peak, trident.land_v, trident.land_off] if trident.has() else []
+	kit.tally(out)
 	return out
 
 
@@ -1613,8 +1646,8 @@ func _step(s: Dictionary) -> bool:
 		raise_boss()
 	elif s.has("targets"):
 		strike.build(s)
-	elif s.has("x"):
-		return xplane.step(s)
+	elif s.has("x") or s.has("k"):
+		return xplane.step(s) if s.has("x") else kit.step(s)
 	elif s.has("t") or s.has("s"):
 		return trident.step(s) if s.has("t") else ship.step(s)
 	elif s.keys()[0] in WAR_STEPS:
@@ -1627,7 +1660,7 @@ func _step(s: Dictionary) -> bool:
 		strike.clock_left = s.timer
 		strike.clock_of = s.of
 	elif s.has("land"):
-		if data.has("isle") and (data.isle.nowhere and (not beach.taken or beach.runway_gone()) or data.home == data.near and beach.runway_gone()):      # there is nothing left to land on
+		if data.has("isle") and (data.isle.nowhere and (not beach.taken or beach.no_strip()) or data.home == data.near and beach.no_strip()):      # there is nothing left to land on
 			return true
 		if not landing:
 			landing = true
@@ -1805,6 +1838,9 @@ func rig(which: String) -> Array:
 		return trident.rig()
 	if ship.aboard():
 		return ship.rig()
+	var its := kit.rig(which)
+	if not its.is_empty():
+		return its
 	match which:
 		"cockpit":
 			var b := player.pose()
@@ -1825,10 +1861,7 @@ func rig(which: String) -> Array:
 			var q := seat.position - pick_dir * 62.0 + Vector3.UP * (9.0 - state_t * 6.0)
 			return [q, Basis.looking_at(seat.position - q + Vector3.DOWN * 9.0, Vector3.UP), 64.0]
 		"hangar":
-			var a := orbit * 0.30 + 0.9
-			var far: float = maxf(plane.nose + plane.tail, (plane.tips as Vector3).x * 1.6) * 2.35
-			var q := p + Vector3(cos(a) * far, far * 0.30 + 3.0 * sin(orbit * 0.4), sin(a) * far)
-			return [q, Basis.looking_at(p + Vector3.DOWN * far * 0.165 - q, Vector3.UP), 44.0]
+			return table_cam.rig(self)
 		"title":
 			var a := orbit * 0.11 + 0.5
 			var q := p + Vector3(cos(a) * 46.0, 9.0 + 7.0 * sin(orbit * 0.17), sin(a) * 46.0)
@@ -1845,11 +1878,12 @@ func rig(which: String) -> Array:
 	var far_k: float = float(plane.get("look", plane.nose)) / 9.6
 	var turn := Basis(Vector3.UP, -head.x * 1.15) * Basis(Vector3.RIGHT, clampf(head.y, -0.9, 0.9))      # look around the jet
 	var over := over_k                                # with the bomb sight on, look over the plane at the ground
+	var low := Basis(Vector3.RIGHT, -kit.dips())
 	if choice.shown():
 		return choice.rig()
 	if Snd.aims() and state == "fly" and not player.wheels:                     # AIM: the camera looks at the circle, the jet turns in front of it
 		var e := aim.eye.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k)) * turn * Basis(Vector3.RIGHT, -0.13 * over)
-		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
+		return [p + e * Vector3(0, (11.0 + 9.0 * over) * far_k, back * far_k), e * low, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.40, aim.zoom)]
 	var behind := a_lag if hop_k <= 0.0 else a_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))
 	var at := p + behind * (turn * Vector3(0, (11.5 + 11.0 * over) * far_k, back * far_k))
 	turn = turn * Basis(Vector3.RIGHT, -0.20 * over)
@@ -1857,7 +1891,7 @@ func rig(which: String) -> Array:
 		var to := (mark.position - p).normalized()
 		var from := p - to * 46.0 + Vector3.UP * 14.0
 		return [from, Basis.looking_at(mark.position - from, Vector3.UP if absf(to.y) < 0.95 else Vector3.BACK), 62.0]
-	return [at, (b_lag if hop_k <= 0.0 else b_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))) * turn, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
+	return [at, (b_lag if hop_k <= 0.0 else b_lag.slerp(hop_eye, smoothstep(0.0, 1.0, hop_k))) * turn * low, (60.0 + clampf((player.speed - 150.0) * 0.045, 0.0, 14.0) + (5.0 if player.boost else 0.0)) * lerpf(1.0, 0.42, aim.zoom)]
 
 
 func head_turn() -> Basis:
@@ -1943,56 +1977,3 @@ func _camera(dt: float) -> void:
 	world.view(cam.fov, tall_px, cam.position)
 	_see_from_inside(inside())
 	mist = lerpf(mist, 1.0 if world.in_cloud(at + b * Vector3(0, 0, -6)) else 0.0, 1.0 - exp(-9.0 * dt))
-
-
-## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
-func _see_from_inside(on: bool) -> void:
-	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane() and not spy.on
-	var e: Vector3 = plane.eye
-	for m in player.mats:
-		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
-		m.set_shader_parameter("cut_size", plane.get("cut", Vector3(0.62, 1.25, 0.95)))
-		m.set_shader_parameter("shade", sun_here)
-		if m.next_pass:
-			(m.next_pass as ShaderMaterial).set_shader_parameter("cut", Vector4(0, 0, 0, 1.0 if on else 0.0))
-
-
-## How far the bomb sight's eyepiece is open: 0 = we are not looking through it.
-func scoped() -> float:
-	if state != "fly" or view != "sight" or player.wheels or strike.watching or seats.gunning():
-		return 0.0
-	return smoothstep(0.55, 1.0, view_t)
-
-
-## How far the cockpit has come up around us: 0 outside, 1 seated.
-func seated() -> float:
-	if state != "fly" or strike.watching or seats.gunning() or spy.on:
-		return 0.0
-	var k := smoothstep(0.55, 1.0, view_t)
-	if view == "cockpit":
-		return k
-	return 1.0 - smoothstep(0.0, 0.35, view_t) if view_was == "cockpit" else 0.0
-
-
-## (Counted from the seat: in a long plane that is far from its middle.)
-func inside() -> bool:
-	return state == "fly" and cam.position.distance_to(player.position + player.pose() * (plane.eye as Vector3) * float(plane.size)) < 7.0
-
-
-func _shadow() -> void:
-	shade.visible = player.visible and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
-	if not shade.visible:
-		return
-	var s := world.sun()
-	var p := player.position
-	var y := World.floor_y(p.x, p.z)
-	for i in 3:
-		var at := p - s * (p.y - y) / maxf(s.y, 0.55)
-		y = World.floor_y(at.x, at.z)
-	shade.global_transform = player.body.global_transform
-	for q: Array in shade_parts:
-		(q[0] as Node3D).transform = (q[1] as Node3D).transform
-	var wet := y <= 0.05
-	(shade.material_override as ShaderMaterial).set_shader_parameter("ground", y + (0.8 if wet else 3.0))
-	var dark := Vector3(0.04, 0.16, 0.42) if wet else Vector3(0.10, 0.24, 0.10)
-	(shade.material_override as ShaderMaterial).set_shader_parameter("ink", dark * (0.45 if world.day == "night" else 1.0))

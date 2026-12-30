@@ -75,14 +75,58 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   nose on to the circle (`near_by`, `yaw_to`): `look_circle.tscn`.
 - `Strike.sent` / `arrived` / `with_dart` = the bomb camera goes with a missile or a rocket, too. Whoever fires something he may want to follow has to call `sent`.
 - OSPREY is KINGFISHER with other engines: `jump` plus `pods`. `nozzle` 0 to .918 turns the pods, near the ground never further forward than the rotors have room.
-- `crew.gd` (`game.crew`) = gunners who shoot by themselves (`crew` in `planes.gd`: how fast, how hard, how far), each in the arc of his seat in `Seats.DOMES`.
+- `crew.gd` (`game.crew`) = gunners who shoot by themselves (`crew` in `planes.gd`: how fast, how hard, how far), each in the arc of his seat in `Seats.DOMES`. `fire()` = the pilot's own trigger (PETREL, ROC): all who
+  can turn there, at his target, without a pause. A gun with `shell` fires one of `Seats.GUNS` (`Seats.shell_to`): ROC's heavy one, for walls, and for houses when houses have to go.
   `pods.gd` (`game.pods`) = rockets without guidance: `load.rocket` counts them, `ring` = where one would land and whether something is there by then.
   Trigger = rockets, release button = missile, next weapon = a word to the gunners (`Hands.arms`).
 - Their models: `tools/rotors.py`, alone with `-- rotors`, in `data/rotors.bin.gz` with `rotors_moves.json` and `rotors_cabins.json`. A rotor is a hub, blades (seen when it
   turns slowly) and a `disc` (`rotor.gdshader`: what is left of the blades at full speed).
+- `kit.gd` (`game.kit`) = what only one plane can do. Ten planes have a file of their own for it, `kit_NAME.gd` (found by the plane's id), every other plane has the empty one. The game asks it at fixed
+  places (`flies`, `tick`, `always`, `trigger`, `release`, `touch`, `rig`, `draw`, `tips`, `seen` ...) and knows no plane by name. The trick = the seat button (L3, N), tapped or held; `card` in
+  `planes.gd` = its one line in the hangar. Their checks: `dev/flock_NAME.gd`, run by `--part flock` (`--only NAME`). Their models: `tools/flock.py`, alone with `-- flock`, in `data/flock.bin.gz` with
+  `flock_moves.json` and `flock_cabins.json`.
+  - `kit_x37b.gd` = the small shuttle: its mission's steps (`{"k": ...}`), orbit, braking, the way down; the launch is TRIDENT's (`Trident.rides`), the glide `craft.gd`'s. In the island war: the order
+    `shuttle`, rules in `supply.gd`. `Stage.by_itself()` = nobody's sticks but the kit's. `look_shuttle.tscn` flies the way home in all four ways of steering.
+  - `kit_magpie.gd` = jammer and turned missiles (`Kit.blur`, `seen`). `kit_kite.gd` = dive, siren (`Foe.ducks`), pull-out; `kit_swallow.gd` = the flip: `Kit.nose()` is where the guns point, `player.ahead()` stays
+    where it flies. `look_kite.tscn`, `look_swallow.tscn`, `look_tricks.tscn`.
+  - `kit_sunbird.gd` = the laser: `ray.gd` / `ray.gdshader` = a ray of light from here to there (drawn once at the start of a flight, or the picture stands still at the first shot), `_ends` = what stops it
+    (ground, wall, cloud), `NEAR_NOSE` = how far to the side its mirror turns. With 7 degrees it needed six times as long for BLUE PATROL as MERLIN: a slow plane gets nobody before its nose.
+    Its bill is the moving part `bill` (`Craft.doors`), the glowing gills are `hot`. `look_sunbird.tscn` = big pictures.
+  - `kit_cuckoo.gd` = eight prototype weapons (`EGGS`: how rare, how many shots, how often one does what it likes; `fire(what, odd)`), another at every take-off. Their things fly in `always`. `pit.gdshader` = the
+    black hole. After a change `look_eggs.tscn`: how often each comes, and what it does to four enemies in 40 seconds (3 to 4 of them, all eight); `--far` = what each does at six distances
+    (the BLUNDERBUSS did nothing beyond 800 m), `--shots` = every single shot in real fights.
+  - `kit_roc.gd` = the airship and WREN, the small fighter in its claws. `Stage.change_over` puts him into another plane in the middle of a flight and back; the kit stays (`g.kit` is ROC's while he flies WREN), the
+    cockpit is built anew (`new_seat`, main.gd). While he is out the ship is `big` (a Craft the kit moves) and `stand_in` (a Foe of our side that can be shot at). `fishes` = a crash of the small one is none.
+    `bot_roc.gd` flies it. Its model alone: `look_sunbird.tscn -- --plane roc`.
+  - `kit_hornbill.gd` = the crane: a weight on a rope (`_swing`), what it can hold and how heavy that is (`MASS`), how hard it falls (`_smash`), boulders (`rocks`: Foes in nobody's list), pilots on the ground
+    (`men`), our own guns in the order `move` (`Supply.claw_from`, `carried`). What hangs there is `shut` and `led`, and `Kit.on_us` keeps him from crashing into it. The weight goes into the blades' own numbers
+    (`_weigh`). `bot_hornbill.gd` flies it (`play.sh ... --isle airstrip,move,0.3 --posts flak:1 --plane hornbill`).
+  - `kit_potoo.gd` = OSPREY plus the AC-130 plus stealth: at its guns the kit moves it itself (`_hang`), the guns are `seats.gd`'s; `Kit.bang` = how much of a gunshot each gives away (veil.gd).
+  - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
+  - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
+    `look_seabirds.tscn`.
+  - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `_over` = the computer that lifts it over
+    land, towers and ships when nobody does (as late as it can: up there it is seen), `_wall` = what is too steep for that. `look_petrel.tscn` flies it 176 times straight at a coast: 3 lost with nobody at the stick,
+    2 with somebody who heeds the warning (170 and 95 before that computer). Its big missile (`Skimmer`) takes what he has picked, without a lock.
+  - `kit_stork.gd` = paratroopers and crates; an
+    island from the air goes through the same orders (`Kit.mission` changes the steps, `report` says what came of it), the order `bring` is new.
+    STORK has to take an island alone: `bot_stork.gd` flies it (`play.sh ... --isle seal+island,blind,0.9 --plane stork --high 1600 --fast 4`, `--wide 350` = a pilot who can't aim); before the men opened their parachutes
+    low and went on from gun to gun by themselves it won two of six. `look_petrel.tscn`, `look_stork.tscn`, `bot_petrel.gd`, `bot_stork.gd`.
+  - Slow planes need numbers of their own in `planes.gd`: `firm_at` (how much air the tail needs: without it nothing flies level below about 250 km/h), `sag`, `off_at`, `lands`.
 - Moving parts (flaps, ailerons, tails, rudders, air brakes, swinging wings, nozzles): `with p.moving(...)` or `p.hinged(...)` in `models.py` tags the
   faces; the script writes the whole plane (`merlin`: shadows, wingmen, wrecks), the body without them (`merlin_b`), each part (`merlin_m1` ...) and
   `data/moves.json` with their hinges. `Craft.dress_plane` puts them together, `_show_surfaces` turns them.
+- `wounds.gd` (`game.wounds`) = what has been shot off the player's plane: which part a hit goes to (`_where`), what each can take (`SHARE`), what flies off (`let_fly`), a wing tip in a tree (`clips`),
+  the small picture. `Craft` flies by the numbers it writes (`area`, `ail_k`, `tail_k`, `fin_k`, `eng_k`: `_with_what_is_left`, `_torn`, `more_lift`). No plane has a model for it: the shaders leave
+  out what is missing (`wound.gdshaderinc`, in the model's own metres; `inside.gdshader` = the hollow behind it), and `Wounds.dress` tells any plane's materials. `rip` = an enemy loses a wing.
+  Where to cut comes from the moving parts (`moves.json`): a new plane needs nothing, or `torn` in `planes.gd` where the usual place would leave something hanging in the air (PUFFIN's float stayed behind when
+  its struts went with the wing tip): `look_wounds.tscn -- --list | grep CUT | tools/torn.py` says so for all of them. And look at it: `look_wounds.tscn -- --list` = what each can lose, `--fly` = does each still fly in every way of
+  steering, `--out DIR --three` = pictures. Checks: `--part wounds` (`dev/keys_wounds.gd`); `--step hitch` = does the picture stand still when the first piece comes off (55 ms on a Deck, until
+  `Wounds.warm_up` drew that shader once at the start of a flight: whatever has a shader of its own and turns up in the middle of a fight needs that).
+- `picker.gd` = THE BOARD, the page where a plane is picked: shelves (`KINDS` in `planes.gd`: a new plane has to stand on one of them), details on X (`how` in `planes.gd` = how to use it, line by line, `{seat}` = the button).
+  `album.gd` = its small pictures, taken from the models while the game starts and the screen is still black: nothing to paint. `turntable.gd` = the camera round the plane there. Checks: `--part board`.
+- GOSHAWK's drones have small missiles (`darts`, `mini` in `Foe.TYPES`, `Missile.small`) that load again beside him; their panel says what the button would do now (`kit_goshawk.gd: _would`). One down, they take the next one (`_goes_on`). Measure for its strength: its two drones alone are as good as OWL's four fighters
+  (four enemies at once, nearly all of them down in a minute). After a change: `look_wing.tscn -- --only goshawk --fights`, and `owl` beside it.
 - `stage.gd` = what a sortie is made of (spawning, questions about it); `game.gd` builds on it: one sortie's rules, guns, crashes, landing,
   cameras, and the step runner that plays a sortie's story. `sorties.gd` = every radio line and every sortie as a list of steps; from number
   `STRIKES` on they are THE WAR (all open from the start), the last one (`FREE`) is free fire. `only` = the planes a sortie can be flown with.
@@ -203,12 +247,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Make the parts: `world_gen.py` (uses `lands.py`; needs `zstd`, about 4 GB and a few minutes), `noise_gen.py` (maps, mountain shadows, enemy bases, the city's ground), `models.sh` (Blender: `models.py` =
   machines and cockpits, `buildings.py` = the bases, `city.py` = the city, its ruins, its streets and where everything stands, `towns.py` = the same for
   the three other towns, and the refinery, the silos, the dam, `robots.py`,
-  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON and OSPREY, alone with `-- rotors`, `dread.py` = the battleships, their planes and boats, alone with `-- dread`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
+  `fleet.py` = the bombers, stealth planes and the X-1B, `prizes.py` = the enemy's fighters as the player flies them, `forts.py` = the coast gun and the generator, alone with `-- forts`, `trident.py` = the big rocket and its platforms, alone with `-- trident`, `rotors.py` = COBRA, HERON, HORNBILL, OSPREY and POTOO, alone with `-- rotors`, `dread.py` = the battleships, their planes and boats, alone with `-- dread`, `army.py` = tanks, helicopters, roof guns, `shapes.py` = what all use; at the end `rooms.py`, which can also run alone in two seconds), `faces.py` (uses `cockpit.py`; strip the pictures afterwards, Blender writes paths into them), `font.py`, `sfx.py`,
   `music.py`, `voice.py` (Kokoro; rerun with a line's id after changing it).
+- `gaps.py` = does a piece of a plane hang in the air? (Reads the finished models; run it after changing or adding a plane. What hangs under a wing needs a `pylon`.) `names.py` (part of `lint.sh`) = does one name stand
+  for two things? Two branches that do that merge without a word, and then a whole file doesn't load: it happened five times when the ten planes were joined.
 - `lint.sh` must say "all clean". `build.sh` = build/afterburn, `build.sh Test` = the same with the test pilot in it. A new class file needs
   `tools/run.sh import` before the game finds it.
 - `play.sh SECS W H --sortie N --plane swift --view cycle --shots 4` flies and takes pictures (N counts from 0, or is
-  a sortie's id; 13 to 32 = the war, 33 = free fire, 34 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
+  a sortie's id; 13 to 33 = the war, 34 = free fire, 35 = the island war (use `--isle` or `--war`); free fire with `--place 0` to `3` = which town; -1 = Endless). It flies by the circle; `--stick`, `--full` and `--easy` = the other three ways. More: `--log`, `--easy`, `--up 20000`, `--dive`, `--land`, `--head 0.4,0`, `--from S`, `--view sight`, `--kind fire`, `--bombcam`
   (holds the bomb camera after each drop), `--camonly` (pictures only then), `--waves 5` (Free Fire: goes home after so many). `tour.sh "0 1 2" "1 2" --plane condor` flies many and prints one line each.
   `AB_WHO="--keys pad" tools/play.sh 1200 1280 800 --shots 1` presses every control, `--part trident` (or `ship`) after it only that piece, `--keys keys` the same by keyboard and mouse (start with an empty AB_DATA folder). `soak.sh 720` watches memory.
 - `res://dev/look_flight.tscn` prints every plane's speeds, turns, climb and stall; `look_aim.tscn` how each flies to the circle, and the gunship's
@@ -255,6 +301,7 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - The engine's extra depth pass drew the land twice (its shader walks a ray for every pixel). It is off in `project.godot`; leave it off.
 - `Dictionary` steps in `sorties.gd` are read-only, and a lambda that runs later must not hold a `Foe`: it may be gone by then.
 - The player's VULTURE is `vulture8` in the code: the enemy's ace was `vulture` first. Two models must not share a name.
+- Bishop can't be killed, so nothing tells you when he does what would kill anybody else: he flew 400 m under the sea. `Foe._pulls_out` keeps him up, `look_bishop.tscn` measures it.
 - A plane that has to be asked for (`special`) is not in `Planes.fleet([])`. Loops over the hangar go through `Screens.fleet`, not `Planes.LIST`.
 - After adding a class file, one import; before that every script that names it fails to parse.
 - Everything a blast sets off at once has to share a budget (`Havoc.BUSY`): wounds wait in `Town.jobs`, the rest of a frame belongs to the game.
@@ -297,8 +344,18 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - Off from the hover (`Craft.hop` 2) the wing leads and the engine gives what is left (`_leads`, `wing_now`). The other way round each waited for the other, and it sank.
   `hop_way` = where he wants to go meanwhile by the circle, `Aim.lifted` = how much of the circle's height is only the wing's angle.
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
+- Whoever stands in the air can't get out of the way: fighters broke off their attack a moment before him in any direction, and one pass in forty ended inside him (a HERON lost a whole mission to it, a
+  hovering AC-130 pilot three planes). `Foe._not_into` turns them away in time; `look_ram.tscn -- --craft cobra --secs 600` counts passes, hits and how near they came. New enemies that attack by flying at him need it, too.
+- Never smooth what is already limited: PETREL's missile turned by so many degrees a frame, and then only a fourteenth of that went into its flight. It flew past everything that did not lie right ahead, and the check with a
+  ship straight before it said ok. Whoever checks a missile has to let it turn, too.
+- A guided bomb comes down somewhere else than one that only falls: ask `Bomb.way_free` whether a hill stands in its way.
+- A missile that bursts "near enough" does what the last picture before it left of the way: one made for tanks took between a third and two thirds of one, by luck. It bursts on what it was meant for (`Game._rockets`).
+- In the control test "AB lost" says when, where and by what a plane was lost. A row of bad checks that make no sense begins with such a line.
 - A ring on the ground says where something lands in two seconds. Whoever asks "is somebody there?" has to ask where they will be by then.
 - A see-through shader that throws pixels away still pays for all of them: whatever hardly changes across it (haze) belongs in `vertex()`.
+- A number on the screen says what it is: speeds are MPH and go through `Pix.mph` (m/s) or `Pix.limit` (the km/h in `planes.gd`), heights are M. Inside the game everything stays in metres and seconds.
+- A camera that is nowhere (`Vector3.INF`) for one moment poisons whatever is only ever moved a little towards a new value: the haze stayed "not a number" for the rest of the flight, a black world with
+  one white patch. Whoever gives a camera its place has to have one from the first moment.
 - A sound that lives below 80 Hz is silence on a Steam Deck's speakers: give it something between 100 and 2000 Hz as well.
 
 ## Making a release
@@ -339,4 +396,9 @@ The helicopters and OSPREY, same chip, flat out, the same mission over the city 
 every pixel; now it does that at its corners and costs nothing that can be measured. Not measured on a Deck.
 The battleship's fight, same chip, flat out: 0.18 to 0.20 ms at 1280 x 800, at 3440 x 1440 0.58 on MEDIUM and 2.8 to 3.1 on HEAVY (an old mission beside them: 0.19, 0.67, 3.3).
 Not measured on a Deck.
+The ten new planes on a Steam Deck, eleven flights of 50 s at 1280 x 800, NORMAL: 88 to 90 frames a second in every single second, graphics 2.8 to 4.3 ms a frame (MERLIN beside them 3.6). MEDIUM, four
+of them: 88 to 90, graphics 9.6 to 9.7 ms (MERLIN 9.4); GOSHAWK over an air base got one step coarser by itself.
+HORNBILL and POTOO, same chip, flat out, 28 s of the same mission, with HERON, OSPREY and the AC-130 beside them: NORMAL at 1280 x 800 0.24 and 0.21 ms a frame (0.19, 0.22, 0.19), MEDIUM 0.68
+and 0.52 (0.52, 0.58, 0.57), HEAVY at 3440 x 1440 3.6 and 3.0 (2.6, 2.5, 2.8). HORNBILL's model costs nothing extra: flown the same way as HERON it needs the same (2.5 and 2.5, 0.52 and 0.52). It hangs lower,
+and its camera looks down at the claw, so there is more land in the picture. Not measured on a Deck.
 Never rebuild a game file while a test is running from it: it reads its sounds and pictures from that file as it goes.

@@ -22,6 +22,8 @@ var spy: Spy                      # his binoculars
 var seats: Seats                  # pilot, tail gunner, the gunship's gunner
 var veil: Veil                    # how well they see us
 var xplane: XPlane                # the rocket plane's own rules
+var kit: Kit                      # what only this plane can do (kit.gd)
+var wounds: Wounds                # what has been shot off it (wounds.gd)
 var ship: Flagship                # the last battleship and the fight round her
 var trident: Trident              # the big rocket and its sortie
 var sun_cam: SunCam
@@ -58,7 +60,7 @@ var rockets: Array[Missile] = []
 
 # what the player is holding (main.gd or a test fills this in)
 var pad := {"steer": Vector2.ZERO, "fire": false, "rocket": false, "brake": false, "roll": false, "head": Vector2.ZERO, "view": false, "next": false, "next_held": false, "look": false, "swap": false, "swap_back": false, "gear": false, "release": false,
-	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "gun_1": false, "gun_2": false, "gun_3": false}
+	"more": 0.0, "less": 0.0, "left": Vector2.ZERO, "near": 0.0, "rudder": 0.0, "flaps": 0, "aim": Vector2.ZERO, "aim_mouse": Vector2.ZERO, "wheel": 0.0, "zoom": false, "seat": false, "trick": 0, "trick_on": false, "gun_1": false, "gun_2": false, "gun_3": false}
 
 var plane: Dictionary = Planes.LIST[0]
 var state := "fly"                # runway fly eject chute pickup crash lost won demo
@@ -159,6 +161,7 @@ var wreck := Vector3.ZERO          # where the last jet went in
 var wreck_way := Vector3.FORWARD
 var in_pieces := false
 var bits: Array = []              # wreckage in the air: [node, speed, tumble]
+var new_seat := false             # he sits in another plane now (change_over): it needs its own cockpit (main.gd)
 var cut := 0.0                    # black between a crash and the next jet
 var launched := -9.0              # when the last missile left a helicopter
 var arm := "missile"              # what the release button lets go: missile or bomb
@@ -224,6 +227,7 @@ func _ready() -> void:
 	ship = Flagship.new(self)
 	add_child(ship)
 	player = _new_jet()
+	Wounds.warm_up(self as Game)
 	aim.reset()
 	sun_cam = SunCam.new(self)
 	add_child(sun_cam)
@@ -254,11 +258,40 @@ func dress_shade() -> void:
 			shade_parts.append([n, m.node])
 
 
-func _new_jet() -> Craft:
+## Into another plane in the middle of a flight, and out of it again: the kit stays, everything else is that plane's own. old = what this returned when he left it: then it is the same
+## one, as he has left it. The one he leaves stays where it is, and whoever called this looks after it, or lets go of it (it is freed when he gets back into an old one).
+func change_over(id: String, old := {}) -> Dictionary:
+	var was := {"craft": player, "wounds": wounds, "vapor": vapor, "hull": hull, "rack": rack, "load": load_now}
+	for a: Array in player.trail_a:
+		a.clear()
+	plane = Planes.find(id)
+	if old.is_empty():
+		player = _new_jet(true)
+	else:
+		player = old.craft
+		wounds = old.wounds
+		vapor = old.vapor
+		hull = old.hull
+		rack = old.rack
+		load_now = old.load
+		seats.reset()
+		(was.craft as Craft).queue_free()
+	heat = 0.0
+	jammed = false
+	mark = null
+	lock = 0.0
+	arm = "bomb" if big_plane() else "missile"
+	new_seat = true
+	dress_shade()
+	return was
+
+
+## keep: the kit that is there stays.
+func _new_jet(keep := false) -> Craft:
 	var c := Craft.new()
 	add_child(c)
 	c.set_wings(plane)
-	c.slow = 95.0
+	c.slow = plane.get("slow", 95.0)
 	c.dress_plane(plane)
 	c.light_up(plane.flames, plane.wide)
 	c.leg = float(plane.leg) * float(plane.size)
@@ -268,6 +301,13 @@ func _new_jet() -> Craft:
 	arm = "bomb" if big_plane() else "missile"
 	kind = plane.load.keys()[0] if not (plane.load as Dictionary).is_empty() else "iron"
 	seats.reset()
+	if not keep:
+		if kit:
+			kit.away()
+			kit.queue_free()
+		kit = Kit.of(self as Game, plane.id)
+		add_child(kit)
+	wounds = Wounds.new(self as Game, c)
 	_wheels_on(c)
 	vapor = MeshInstance3D.new()
 	vapor.mesh = Fx.cone_mesh()
@@ -462,7 +502,7 @@ func slope() -> float:
 
 
 func flying() -> bool:
-	return state == "fly" and not player.wheels
+	return state == "fly" and (not player.wheels or kit.afloat())
 
 
 ## Too low for their radar? (Only in sorties that say how low that is.)
@@ -513,7 +553,7 @@ func gap_to_friend(me: Foe) -> float:
 
 
 func mark_for(friend: Foe) -> Craft:
-	if state == "demo" or player.wheels:
+	if state == "demo" or player.wheels and not kit.afloat():
 		return null
 	var best: Foe = null
 	var far := 2600.0
@@ -529,8 +569,9 @@ func mark_for(friend: Foe) -> Craft:
 func _corners() -> Array[Vector3]:
 	var b := player.pose() * float(plane.size)
 	var w: Vector3 = plane.tips
+	var r := Vector2(wounds.reach(1), wounds.reach(-1)) if wounds.on else Vector2.ONE      # (a wing that has lost its tip doesn't touch with it any more)
 	var out: Array[Vector3] = []
-	for c: Vector3 in [Vector3(0, -0.2, -float(plane.nose)), Vector3(0, -0.8, 0), Vector3(0, 0, float(plane.tail)), w * 0.94, Vector3(-w.x, w.y, w.z) * 0.94]:
+	for c: Vector3 in [Vector3(0, -0.2, -float(plane.nose)), Vector3(0, -0.8, 0), Vector3(0, 0, float(plane.tail)), w * 0.94 * r.x, Vector3(-w.x, w.y, w.z) * 0.94 * r.y]:
 		out.append(player.position + b * c)
 	return out
 
@@ -597,6 +638,8 @@ func _like_new() -> void:
 	jammed = false
 	rack = plane.rack
 	load_now = (plane.load as Dictionary).duplicate()
+	kit.fresh()
+	wounds.heal()
 
 
 ## Whoever is not the pilot shoots along his own line of sight.
@@ -611,7 +654,7 @@ func sight_dir() -> Vector3:
 		return aim.dir()
 	if seats.at == "ship":
 		return ship.dir()
-	return player.ahead()
+	return kit.nose()
 
 
 ## The camera that follows a big shell: that of our island's guns, or the battleship's.
@@ -622,7 +665,7 @@ func shell_eye() -> ShellCam:
 ## What the two sticks do right now (main.gd): "stick" = fly by hand, "point" = move the circle (AIM), "gun" = both hands on a gun or a camera,
 ## "both" = a helicopter with both sticks (rotor.gd), "hover" = the same for something that stands on its engine (Hands._hop).
 func grip() -> String:
-	if state != "fly" or trident.has():
+	if state != "fly" or by_itself():
 		return "stick"
 	if strike.watching or seats.gunning():
 		return "gun"
@@ -631,6 +674,11 @@ func grip() -> String:
 	if hovers():
 		return "hover"
 	return "point" if Snd.aims() and view in ["chase", "cockpit"] else "stick"
+
+
+## The big rocket, or the shuttle out in space: the left stick moves it, up is up, and the four ways of steering don't count.
+func by_itself() -> bool:
+	return trident.has() or kit.holds()
 
 
 ## Standing on its engine, and both sticks are a helicopter's.
@@ -646,7 +694,7 @@ func stands_by_pad() -> bool:
 
 ## A helicopter's pilot with both sticks: these are his buttons (Main._buttons), also in the overhead view.
 func has_both() -> bool:
-	return state == "fly" and Snd.both() and not trident.has() and not strike.watching and not seats.gunning()
+	return state == "fly" and Snd.both() and not by_itself() and not strike.watching and not seats.gunning()
 
 
 ## Is it flown from above now? On its wheels that view is the one from behind (Game._camera), so the sticks are, too.
@@ -656,7 +704,7 @@ func from_above() -> bool:
 
 ## The two that are made for bombing.
 func big_plane() -> bool:
-	return Planes.bombs(plane) > 6 and not plane.has("rotors")
+	return Planes.bombs(plane) > 6 and not plane.has("rotors") and not plane.has("boat") and not plane.has("drops")
 
 
 ## The views this plane has: those that carry many bombs, or very good ones, also have a bomb sight.
@@ -666,7 +714,7 @@ func views() -> Array[String]:
 
 ## On to the next weapon: missiles, then each kind of bomb that is left.
 func next_arm(way: int) -> void:
-	var all := ["missile"] if (view != "sight" and int(plane.rack) > 0) or bombs == 0 else []       # (through the bomb sight there are only bombs)
+	var all := ["missile"] if (view != "sight" and (int(plane.rack) > 0 or kit.first_arm() == "GUNS")) or bombs == 0 else []       # (through the bomb sight there are only bombs)
 	for k: String in load_now:
 		if int(load_now[k]) > 0:
 			all.append(k)
@@ -679,7 +727,7 @@ func next_arm(way: int) -> void:
 		kind = to
 	Snd.play("tick", -6.0)
 	feed.erase(arm_line)                              # one line for this, however often it is pressed
-	say_feed("MISSILES" if arm == "missile" else "%s  %d" % [Bomb.KINDS[kind].name, load_now[kind]], Pix.PAPER if arm == "missile" else Bomb.KINDS[kind].col)
+	say_feed(kit.first_arm() if arm == "missile" else "%s  %d" % [Bomb.KINDS[kind].name, load_now[kind]], Pix.PAPER if arm == "missile" else Bomb.KINDS[kind].col)
 	arm_line = feed.back()
 
 
@@ -711,6 +759,7 @@ func heal(n: float) -> void:
 	if state == "fly" and hull < plane.hull:
 		hull = minf(hull + n * float(plane.hull) / 100.0, plane.hull)
 		player.soot(clampf(1.0 - hull / float(plane.hull), 0.0, 1.0) * 0.8)
+		wounds.patch(n / 100.0)
 		say_feed("HULL +%d" % int(n), Pix.GREEN)
 
 
@@ -753,6 +802,8 @@ func _clear_of(from: Vector3, to: Vector3, room: float) -> float:
 
 ## One of our missiles leaves, for whatever is locked.
 func missile_away() -> void:
+	if kit.release():
+		return
 	if rack < 1.0:
 		Snd.play("empty", -8.0)
 		return
@@ -783,3 +834,59 @@ func missile_away() -> void:
 	player.doors_t = 1.3                              # (if it has a bay, they come out of it)
 	veil.noise(1.6)
 	Snd.play("missile", -3.0)
+
+
+# ---------------------------------------------------------------- what he sees of his own plane
+
+## From the seat we see our own wings and tail, but not the part of the jet we are sitting in.
+func _see_from_inside(on: bool) -> void:
+	player.body.visible = not (view == "sight" and view_t > 0.6 and state == "fly" and not player.wheels and not strike.watching) and not seats.hides_plane() and not spy.on
+	var e: Vector3 = plane.eye if not seats.at in ["rear", "back"] else plane[seats.at + "_seat"]
+	var room: Vector3 = plane.get("cut", Vector3(0.62, 1.25, 0.95)) if seats.at != "back" else Vector3(0.75, 0.75, 0.75)      # (his glass dome, not the wing it stands on)
+	for m in player.mats:
+		m.set_shader_parameter("cut", Vector4(e.x, e.y, e.z, 1.0 if on else 0.0))
+		m.set_shader_parameter("cut_size", room)
+		m.set_shader_parameter("shade", sun_here)
+		if m.next_pass:
+			(m.next_pass as ShaderMaterial).set_shader_parameter("cut", Vector4(0, 0, 0, 1.0 if on else 0.0))
+
+
+## How far the bomb sight's eyepiece is open: 0 = we are not looking through it.
+func scoped() -> float:
+	if state != "fly" or view != "sight" or player.wheels or strike.watching or seats.gunning():
+		return 0.0
+	return smoothstep(0.55, 1.0, view_t)
+
+
+## How far the cockpit has come up around us: 0 outside, 1 seated.
+func seated() -> float:
+	if state != "fly" or strike.watching or seats.gunning() or spy.on:
+		return 0.0
+	var k := smoothstep(0.55, 1.0, view_t)
+	if view == "cockpit":
+		return k
+	return 1.0 - smoothstep(0.0, 0.35, view_t) if view_was == "cockpit" else 0.0
+
+
+## (Counted from the seat: in a long plane that is far from its middle.)
+func inside() -> bool:
+	return state == "fly" and (cam.position.distance_to(player.position + player.pose() * (plane.eye as Vector3) * float(plane.size)) < 7.0 or seats.at == "back" and seats.since > 0.2)
+
+
+func _shadow() -> void:
+	shade.visible = player.visible and player.position.y - World.floor_y(player.position.x, player.position.z) < 260.0 and not sun_cam.covers(player.position)
+	if not shade.visible:
+		return
+	var s := world.sun()
+	var p := player.position
+	var y := World.floor_y(p.x, p.z)
+	for i in 3:
+		var at := p - s * (p.y - y) / maxf(s.y, 0.55)
+		y = World.floor_y(at.x, at.z)
+	shade.global_transform = player.body.global_transform
+	for q: Array in shade_parts:
+		(q[0] as Node3D).transform = (q[1] as Node3D).transform
+	var wet := y <= 0.05
+	(shade.material_override as ShaderMaterial).set_shader_parameter("ground", y + (0.8 if wet else 3.0))
+	var dark := Vector3(0.04, 0.16, 0.42) if wet else Vector3(0.10, 0.24, 0.10)
+	(shade.material_override as ShaderMaterial).set_shader_parameter("ink", dark * (0.45 if world.day == "night" else 1.0))

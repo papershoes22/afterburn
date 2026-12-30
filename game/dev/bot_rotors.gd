@@ -385,6 +385,10 @@ func tilting(game: Game, dt: float) -> bool:
 
 func _tilts() -> bool:
 	var coming: bool = g.landing or b.home
+	if g.seats.at == "guns":                          # (POTOO: there the gunship's pilot works, bot.gd; to go home he gets up)
+		if coming and g.seats.since > 1.0:
+			p.seat = true
+		return coming
 	var to := g.field - me.position
 	var far := Vector2(to.x, to.z).length()
 	if coming and me.wheels:
@@ -393,7 +397,7 @@ func _tilts() -> bool:
 			b.home = false
 			print("AB %6.1f loaded up again, bombs %d" % [g.clock, g.bombs])
 		return true
-	if not coming:
+	if not coming or far > 2600.0 and me.nozzle_to >= 0.1:      # (from POTOO's guns it is a long way home: as a plane, not hovering)
 		if me.wheels:
 			p.more = 1.0
 			p.steer = Vector2(0, 1.0) if Snd.easy() else Vector2.ZERO
@@ -422,7 +426,7 @@ func _tilts() -> bool:
 	if far > 2600.0 and me.nozzle_to < 0.1:
 		return false
 	# ---- home: slow down, the rotors up a step at a time as the speed allows, and over the field like a helicopter
-	if not Snd.easy() and not me.bare and me.hop != 1 and step_t <= 0.0 and me.wheels == false and far < 60.0 + me.speed * 6.5:
+	if not Snd.easy() and not me.bare and me.hop != 1 and step_t <= 0.0 and me.wheels == false and (far < 60.0 + me.speed * 6.5 or me.speed < 72.0):
 		p.flaps = 1
 		step_t = 2.0
 	elif me.bare and step_t <= 0.0 and me.nozzle_to < 0.9 and me.speed < [100.0, 78.0, 58.0, 0.0][int(roundf(me.nozzle_to / 0.306))]:

@@ -14,6 +14,16 @@ const PANEL := Color(0.05, 0.06, 0.11, 0.80)
 static var font: Texture2D = preload("res://art/font.png")
 
 
+## Metres a second as miles an hour: every speed on the screen goes through here, and has MPH behind it.
+static func mph(v: float) -> int:
+	return int(v * 2.23694)
+
+
+## A limit from planes.gd (km/h) as miles an hour, rounded down to fives: who keeps to it is on the safe side.
+static func limit(kmh: float) -> int:
+	return int(kmh / 1.609344 / 5.0 + 0.001) * 5
+
+
 static func wide(s: String, size := 1) -> int:
 	return maxi(s.length() * 6 - 1, 0) * size
 

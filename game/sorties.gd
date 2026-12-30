@@ -215,6 +215,10 @@ const LINES := {
 	"i62": ["HAVEN", "Bombers, high up, and they want our hangars. Get up there, Kestrel. Our own guns take whatever you let through."],
 	"i63": ["HAVEN", "That was half of them, right on top of us. Come down where you still find a runway. We'll sweep up."],
 	"i64": ["HAVEN", "That's the last of them. The hangars are standing, the coffee is hot, and it isn't even breakfast time."],
+	"i65": ["HAVEN", "The small shuttle is on top of Trident, and nobody is in it. Take it up, do its work, and bring it back to our runway. Another one would cost us dearly."],
+	"i66": ["BISHOP", "There it is, the thing that has been counting our planes. Fly up close and let our little engine go. It knows where to hold on."],
+	"i67": ["HAVEN", "It's burning, and their satellite is on its way down. Half of Corvane has just gone blind. Now bring our shuttle home."],
+	"i68": ["HAVEN", "It's awake, and it sees every gun they have. Close to the ground nobody will thank you, Kestrel, so I do. Now the long way home."],
 	"a01": ["MARLOW", "Captain on the bridge! I gave the tours on this ship for nineteen years, so if you get lost, ask me. The big guns are at the front."],
 	"a02": ["MARLOW", "All ships report ready. They only know one speed, so nobody is going to outrun anything today. Let's see them home."],
 	"a03": ["BISHOP", "Bishop here. I could see you from the moon, old girl. I'll keep their planes busy for you."],
@@ -280,6 +284,26 @@ const LINES := {
 	"tl": ["BISHOP", "That one won't need washing. They're rolling out another booster. Try again, kid."],
 	"tm": ["HAVEN", "That was the last booster we had. Come in, Kestrel. We'll build some more."],
 	"tn": ["HAVEN", "We lost her. There was nobody on board but us and the radio. The next Trident is on its way to the platform."],
+	"ka": ["HAVEN", "Good morning, Kestrel. Look at the top of Trident today. That white thing up there is a shuttle, and there is nobody in it. You have the best seat: the desk, and the coffee."],
+	"kb": ["BISHOP", "So if it burns up, nobody gets hurt. We only lose the paint, the wings, and three years of work. No pressure, kid. Light it when you like."],
+	"kc": ["HAVEN", "Liftoff! Keep the dot inside the ring. The wind has something to push against today: there are wings on top."],
+	"kd": ["HAVEN", "Engine off. She's in orbit, a hundred and forty kilometers up. The rocket has done its part. Let go of it."],
+	"ke": ["HAVEN", "Now open her back. The satellite is lying in there, and the panel needs some sun."],
+	"kf": ["HAVEN", "It's out, and its wings are coming. That one will tell us tomorrow's weather for the next ten years. And now for the long way home: once around the world."],
+	"kg": ["BISHOP", "Something ahead of you, and it isn't ours. Black wings, one big eye. So that is who has been looking into our windows. Go and say hello. We want pictures."],
+	"kh": ["BISHOP", "Smile. Got it. Leave it alone now, we're only visiting."],
+	"ki": ["HAVEN", "There goes the sun. Half a world in the dark, and the only light on it is you."],
+	"kj": ["HAVEN", "Time to think of home. Fold the panel in and close the bay. If that stays open, the heat comes in and she burns from the inside."],
+	"kk": ["HAVEN", "She turns her tail forward, so that the engine can brake. The mark on the globe is where you would come down. When it lies on us, light it, and hold it for eight seconds."],
+	"kl": ["HAVEN", "Engine off. From here on there is no way back up. She's falling, and she is falling towards us."],
+	"km": ["HAVEN", "Nose up, belly first. The ring knows the way. Stay in it. In a minute we lose you in the fire. No radio, no nothing. See you on the other"],
+	"kn": ["BISHOP", "We just went by underneath. Did you wave? Well, it's only forty thousand kilometers to the next try."],
+	"ko": ["HAVEN", "Shuttle, Haven. Shuttle, Haven. There you are! We see you on the radar. You are glowing like a horseshoe."],
+	"kp": ["HAVEN", "She's a glider now, and not a good one. Follow the gates, one turn, and down to the runway. Wheels late. There is no second try."],
+	"kq": ["BISHOP", "Once around the world, and she stops right in front of the hangar. Don't touch her yet, kid. She's still hot. I'll bring marshmallows."],
+	"kr": ["BISHOP", "There it goes, and we have nothing to show. Never mind, kid. It'll be back tomorrow, and so will we."],
+	"ky": ["HAVEN", "We've lost the signal. She's gone. Nobody was aboard, so nobody cries. There is another one in the hangar."],
+	"kz": ["HAVEN", "That was the last one. Nobody is hurt. We build a new shuttle, and you get some sleep, Kestrel."],
 	"rf1": ["HAVEN", "Every bomber they fly drinks from that refinery, Kestrel. The three cracking towers are its heart. Break them, and the rest burns by itself."],
 	"rf2": ["BISHOP", "Look at it go! Careful with the smoke, I can't see a thing in there."],
 	"rf3": ["HAVEN", "That's the towers. Now the gas spheres, over on the west side. Stay high. When those go, you don't want to be near them."],
@@ -308,6 +332,22 @@ const LINES := {
 	"lp5": ["HAVEN", "All three are rolling. That's everybody, Kestrel. Nobody is left behind on that strip."],
 	"own2": ["HAMMER", "Check your fire! Those are our planes!"],
 	"lostp": ["HAVEN", "We lost the transports. All of them. Pull back, there's nobody left to cover."],
+	"pf1": ["HAVEN", "One of ours is down in the water, Kestrel. Orange smoke. Set that boat of yours down beside him."],
+	"pf2": ["HAVEN", "You've got him! There's a bed and a hot soup waiting for that man. Well done, Kestrel."],
+	# ---- STORK (kit_stork.gd)
+	"st1": ["HAVEN", "The guns first. Stay high, the flak can't reach you up there. Put them down anywhere near a gun, they find the next one by themselves."],
+	"st2": ["HAVEN", "That's their headquarters. Put two sticks down beside it, and let them knock."],
+	"st3": ["HAVEN", "The guns are silent. Now everybody out over the runway. When enough of them stand there, the island is ours. No ship needed."],
+	"st4": ["BISHOP", "That was the last one out of the door, and there aren't enough of them down there. Go home, kid. A hundred more are waiting."],
+	"st5": ["HAVEN", "They opened the last tin down there yesterday, and no ship gets through. Eight crates in the back, Kestrel. Slow down over the runway, and mind the wind."],
+	"st6": ["HAVEN", "They're prying the first one open already. That island holds for another week. Come home."],
+	"st8": ["HAVEN", "Put your men down on their runway. As long as they sit there, nobody takes off. And we get it in one piece."],
+	"hb1": ["HAVEN", "One of ours has been sitting out there since last night, Kestrel. Look for the orange smoke. Put that claw down beside him, and he'll hold on."],
+	"hb2": ["HAVEN", "He's in! He says the view from down there beats any cockpit. Good work, Kestrel."],
+	"hb3": ["HAVEN", "They need a gun over there more than we do. Take whichever you like, Kestrel. And please don't swing it into my tower."],
+	"hb4": ["HAVEN", "It stands, and its crew is already painting a name on it. Come home, Kestrel."],
+	"hb5": ["HAVEN", "There goes a lot of good steel. Nobody was hurt. Come home, Kestrel, and we won't talk about it."],
+	"st7": ["HAVEN", "Every last crate in the sea. The fish say thank you. Come home, we try again tomorrow."],
 }
 
 ## Our airfields: what data/sites.json calls them, and what we do.
@@ -340,13 +380,14 @@ static var place := 0             # which of them is chosen
 ## the player has had enough: siege.gd).
 ## x: the X-1B's own steps (xplane.gd): hang, ready, dropped, lit, above, spent, space, face, below.
 ## t: the big rocket's own steps (trident.gd): base, ready, lit, off, above, dry, drop, home, now, down, orbit.
+## k: the small shuttle's own steps (kit_x37b.gd): ride, orbit, off, open, drop, until, meet, look, bring, far, shut, turn, brake, fire, through, glide, home.
 ## flood (the water has come this far). home (of the sortie itself): the airfield that is ours, if not Haven (HOMES). from: where we come
 ## from, [east, south of it, metres up]. low: flying lower than this over the ground, their launchers can't see us.
 ## The first STRIKES of the list are the old air campaign, one after another; then THE WAR, all open from the start; the last one is the
 ## city, with waves of enemies in it and bombs without end (FREE).
 const STRIKES := 13
-const FREE := 33
-const ISLE := 34                 # a mission of the island war: orders.gd writes it when it is needed
+const FREE := 34
+const ISLE := 35                 # a mission of the island war: orders.gd writes it when it is needed
 
 const LIST := [
 	{
@@ -654,6 +695,19 @@ const LIST := [
 		"brief": "Five transports have to get through, and a museum is all that is left to go with them. Take GREAT AUK out: guns, flak and the wheel are yours, and the way through is your choice.",
 		"steps": [
 			{"s": "begin"}, {"goal": "BRING THE CONVOY THROUGH"}, {"wait": 1.0}, {"say": "a01"}, {"wait": 3.5}, {"s": "help"}, {"s": "chosen"}, {"say": "a02"}, {"s": "through"}, {"goal": "THEY ARE THROUGH"}, {"s": "last"}, {"wait": 5.0}, {"win": true},
+		],
+	},
+	{
+		"id": "shuttle", "music": "night", "name": "ONCE ROUND THE EARTH", "day": "dawn", "start": "air", "clouds": 1500.0, "par": 720, "near": "field", "skill": 0.10, "wing": false, "only": ["x37b"],
+		"brief": "The small shuttle rides up on Trident, leaves a satellite in orbit, flies once round the Earth and glides home. Nobody is aboard: you fly it from a desk.",
+		"steps": [
+			{"k": "ride"}, {"t": "base"}, {"goal": "THE SMALL SHUTTLE"}, {"wait": 1.5}, {"say": "ka"}, {"say": "kb"}, {"wait": 2.0}, {"t": "ready"}, {"goal": "LIGHT THE ENGINES"}, {"hint": "ignite"}, {"t": "lit"}, {"goal": "LIFTOFF"}, {"t": "off"},
+			{"say": "kc"}, {"goal": "KEEP THE DOT IN THE RING"}, {"hint": "nose"}, {"t": "dry"}, {"goal": "DROP THE SIDE BOOSTERS"}, {"hint": "stage"}, {"say": "tf"}, {"t": "drop"}, {"goal": "ON THE WAY TO ORBIT"}, {"wait": 7.0},
+			{"k": "orbit"}, {"wait": 3.0}, {"say": "kd"}, {"goal": "LET GO OF THE ROCKET"}, {"hint": "kit_x37b_off"}, {"k": "off"}, {"wait": 3.0}, {"goal": "OPEN THE BAY"}, {"say": "ke"}, {"hint": "kit_x37b_bay"}, {"k": "open"}, {"wait": 2.0},
+			{"goal": "LET THE SATELLITE GO"}, {"hint": "kit_x37b_drop"}, {"k": "drop"}, {"say": "kf"}, {"wait": 5.0}, {"goal": "ONCE ROUND THE EARTH"}, {"hint": "kit_x37b_time"}, {"k": "until", "at": 0.27},
+			{"k": "meet"}, {"say": "kg"}, {"goal": "FLY UP TO THEIR SATELLITE"}, {"hint": "kit_x37b_jets"}, {"k": "look"}, {"k": "far"}, {"goal": "ONCE ROUND THE EARTH"}, {"hint": "kit_x37b_time"}, {"k": "until", "at": 0.48}, {"say": "ki"},
+			{"k": "until", "at": 0.555}, {"goal": "CLOSE THE BAY"}, {"say": "kj"}, {"hint": "kit_x37b_bay"}, {"k": "shut"}, {"k": "turn"}, {"goal": "BRAKE WHEN THE MARK IS ON THE H"}, {"say": "kk"}, {"hint": "kit_x37b_brake"}, {"k": "brake"}, {"say": "kl"}, {"wait": 6.0},
+			{"k": "fire"}, {"goal": "KEEP THE DOT IN THE RING"}, {"say": "km"}, {"hint": "kit_x37b_ring"}, {"k": "through"}, {"say": "ko"}, {"k": "glide"}, {"goal": "FOLLOW THE GATES HOME"}, {"say": "kp"}, {"hint": "kit_x37b_glide"}, {"k": "home"}, {"goal": "HOME"}, {"say": "kq"}, {"wait": 1.0}, {"win": true},
 		],
 	},
 	{

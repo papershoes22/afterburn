@@ -54,6 +54,9 @@ func _ready() -> void:
 	m.screens.chart.sel = Supply.pad(m.isles)
 	m.screens._order("rocket")
 	await _shot("load")
+	m.screens.sel = Supply.CARRIES.find("shuttle")
+	m.screens.chart.plan = m.screens.sel
+	await _shot("load_shuttle")
 	m.screens._order("sat")
 	await _shot("rocket")
 	m.screens.chart.sel = int(m.isles.d.raid)
