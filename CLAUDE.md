@@ -107,6 +107,9 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
     `Seats._look_below`: the sight goes through straight down as well, up in the picture is where the nose points). `Kit.bang` = how much of a gunshot each gives away, `near` = how close anybody sees it (veil.gd).
     `look_potoo.tscn` = where it hangs and who notices what.
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
+  - `kit_starling.gd` = the flock: sixty birds as rows in a few arrays (`how`: with him, after somebody, coming), no nodes and no `Foe`s, drawn as two MultiMeshes (wings up, wings down: `starlet_up`, `starlet_down`).
+    With him a bird is worked out from him, so that none falls behind however fast he is; `_place` = the shape of the cloud, `_in_the_wall`, `_after`. `BITE`, `COST`, `DODGES`, `JOINS` = how strong it is:
+    `look_starling.tscn` (four fighters at once take 27 s and 40 birds; GOSHAWK's drones a minute). Thinking costs 0.1 ms.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
   - `kit_petrel.gd` = a way of flying of its own (`flies`): a hull that rides on the air above the water; `berth` = where it is at home, `no_use` = where it is no use. `_over` = the computer that lifts it over

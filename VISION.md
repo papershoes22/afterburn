@@ -109,6 +109,12 @@ Three more, picked by the owner from ideas in one line each ("all 3, let's do it
 | **CUCKOO**, prototype | another weapon at every take-off, common to very rare | choose |
 | **ROC**, airship | carry a fighter: drop out, fight, hook on again in the air, repaired and reloaded; a broadside of seven guns, one of them for walls below | hide, or hurry |
 
+Two more, picked by the owner from five ideas ("do starling", "do dipper"), and free as well:
+
+| | Only this one can | What it can't |
+|---|---|---|
+| **STARLING**, flock leader | sixty drones that fly as one: a cloud, a stream, a wall against missiles | keep them: every peck may cost one. Break walls or tanks |
+
 - **The X-37B rides on TRIDENT HEAVY.** Its mission: launch, orbit, open the bay, once round the world, brake, the glowing way down, and a landing at Haven without an engine. In the island war
   it is a third thing the launch site can send up, beside the satellite and the crates, and like a booster that comes home it can fly again.
 

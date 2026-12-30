@@ -552,6 +552,12 @@ GOSHAWK     Point at an enemy or pick one (X): it wears the button.
             Hold: they draw missiles away for 14 seconds. The panel at
             the top right says what they do and what the button would
             do now. Lost ones are back after a landing.
+STARLING    Point at an enemy or pick one (X). Tap: the flock pours over it,
+            flies round it in a cloud and pecks until it falls, then takes
+            the next one near it. Again, with nobody before you: back to
+            you. Hold: a wall round you, as long as you hold. Missiles and
+            most bullets end in it. Each peck may cost a bird; new ones
+            join all the time. Too thick for them: walls and tanks.
 SUNBIRD     Hold the trigger: its bill opens, and the laser burns whoever
             wears the small corners, up to 2200 m away. No aiming ahead.
             Tap L3 (N): it guards you by itself: missiles from the front,
@@ -754,6 +760,7 @@ PUFFIN      Flying boat: lands on calm water and is at home there. Two
             torpedoes or eight depth charges, five gunners.
 MAGPIE      The radar thief: blinds launchers, sends missiles back.
 GOSHAWK     Two drones ride on its wings and do as they are told.
+STARLING    Sixty small drones fly around it as one flock.
 OWL         The flying radar: no gun, sees everybody, and four fighters do
             what you say.
 SUNBIRD     The laser plane: what it points at burns, at once. Slow, and

@@ -468,6 +468,109 @@ def goshawk():
     lamps(p, 9.0, -3.5, .24)
 
 
+def starling():
+    """The leader of the flock: black that shines green and purple, cream specks all over, a yellow bill, and in the air the shape of a star."""
+    INK, GREEN, PURPLE, DUSK = (.070, .080, .100), (.050, .230, .200), (.230, .110, .330), (.125, .135, .180)
+    SPECK, BILL, HORN = (.860, .790, .600), (.980, .730, .150), (.420, .300, .120)
+    p = Part('starling')
+    rows = [(8.05, .30, .27, .25, 0, -.02), (7.30, .62, .56, .52, 0, .02), (6.20, .90, .86, .76, 0, .06), (4.60, 1.10, 1.06, .96, 0, .06), (2.20, 1.26, 1.12, 1.10, 0, .02), (-1.20, 1.24, 1.02, 1.04), (-4.20, 1.00, .82, .82), (-6.40, .74, .62, .60), (-7.40, .64, .56, .54)]
+    p.loft(rows, INK, .8, 20, 2.0, cols=[INK, PURPLE, PURPLE, GREEN, GREEN, INK, PURPLE, INK, DUSK])
+    # ---- the bill: two halves with a dark line between them, a little open
+    for up, tip, b in ((1, .035, .20), (-1, -.055, .16)):
+        p.loft([(10.10, .025, .025, .025, 0, tip), (9.30, .115, .5 * b, .5 * b, 0, tip + up * .030), (8.00, .275, b, b, 0, up * .075)], BILL, .75, 12, 2.0, cols=[HORN, BILL, BILL])
+    p.loft([(9.55, .075, .012, .012, 0, -.012), (8.02, .285, .022, .022, 0, -.005)], HORN, .75, 12)
+    for s in (-1, 1):                                   # the eye: a bead that looks at everything
+        q = Part('_')
+        q.post(0, 0, -.10, .075, .15, .17, SMOKE, .75, 14)
+        q.post(0, 0, .06, .092, .062, .062, (.95, .90, .75), 0.0, 10)
+        q.turn(Matrix.Translation((s * .560, 7.42, .22)) @ Vector((0, 0, 1)).rotation_difference(Vector((s * .92, .22, .32)).normalized()).to_matrix().to_4x4())
+        merge(p, q)
+    canopy(p, [(6.7, .24, .06, .1, 0, .68), (6.0, .48, .42, .1, 0, .80), (4.8, .60, .74, .1, 0, .92), (3.5, .56, .70, .1, 0, 1.00), (2.3, .36, .40, .1, 0, 1.04), (1.5, .12, .10, .1, 0, 1.06)], INK, (90,), (5.5, 4.1), None, .06, 16)
+    p.loft([(2.5, .40, .42, .2, 0, .92), (0, .42, .44, .2, 0, .78), (-5.6, .20, .24, .2, 0, .50)], PURPLE, .8, 12)
+    # ---- it breathes at its cheeks, under the wing
+    for s in (-1, 1):
+        p.loft([(4.10, .36, .44, .46, s * 1.34, -.44), (3.60, .42, .50, .52, s * 1.34, -.44), (.4, .46, .46, .50, s * 1.26, -.44), (-3.6, .34, .30, .34, s * .92, -.34)], DUSK, .8, 14, 2.6, cols=[INK, DUSK, DUSK, INK])
+        p.loft([(4.13, .30, .38, .40, s * 1.34, -.44), (4.07, .30, .38, .40, s * 1.34, -.44)], SMOKE, .75, 14, 2.6)
+    nozzle(p, 0, .0, -8.3, .60)
+    # ---- wings like the bird's: broad at the body, straight to a point
+    p.pair([(1.0, 3.6, .02, .42), (4.0, 1.05, .02, .27), (4.0, -2.95, .02, .20), (1.0, -3.55, .02, .36)], INK, .8)
+    p.pair([(4.0, 1.05, .02, .27), (7.9, -2.35, .02, .10), (7.9, -2.90, .02, .07), (4.0, -2.95, .02, .20)], INK, .8)
+    p.pair([(1.0, 3.88, .02, .12), (7.98, -2.22, .02, .06), (7.80, -2.46, .02, .13), (1.0, 3.32, .02, .43)], GREEN, .8)      # its front edge shines
+    p.pair([(6.75, -1.40, .02, .155), (7.98, -2.36, .02, .11), (7.98, -2.92, .02, .08), (6.75, -2.92, .02, .12)], BILL)
+    p.hinged('flap', [([(1.35, -3.38, .02, .32), (4.3, -2.90, .02, .19), (4.3, -3.75, .01, .05), (1.35, -4.45, .01, .06)], PURPLE)])
+    p.hinged('ail', [([(4.45, -2.88, .02, .19), (7.5, -2.88, .02, .09), (7.5, -3.42, .01, .03), (4.45, -3.72, .01, .05)], PURPLE)])
+    # ---- a short square tail, spread like a fan, and two small fins that lean out
+    p.hinged('elev', [([(.62, -6.3, .06, .20), (2.35, -7.6, .06, .11), (2.55, -9.0, .06, .05), (.70, -8.7, .06, .12)], INK), ([(2.10, -7.42, .06, .15), (2.38, -7.62, .06, .13), (2.58, -9.0, .06, .07), (2.28, -8.95, .06, .10)], BILL)], ((.62, -7.3, .06), (2.45, -8.2, .06)))
+    for s in (-1, 1):
+        lean = (.90, 0, -.42 * s)
+        p.slab([(s * .72, -4.2, .40, .22), (s * 1.62, -6.4, 2.10, .11), (s * 1.62, -7.5, 2.10, .09), (s * .74, -6.9, .36, .20)], INK, .8, lean)
+        p.slab([(s * 1.37, -5.82, 1.62, .15), (s * 1.64, -6.4, 2.14, .13), (s * 1.64, -7.5, 2.14, .11), (s * 1.39, -7.33, 1.62, .13)], BILL, 1.0, lean)
+    p.hinged('rud', [([(.82, -6.75, .55, .18), (1.55, -7.30, 1.92, .12), (1.58, -7.95, 1.94, .04), (.82, -7.65, .55, .05)], GREEN, (.90, 0, -.42))])
+    # ---- the specks: small on its head, bigger towards the back, like arrowheads that point forward
+    rng = random.Random(11)
+    def speck(pts, out):                                # (a face by itself: turned so that it looks outwards, or nobody sees it)
+        v = [Vector(q) for q in pts]
+        if (v[1] - v[0]).cross(v[3] - v[0]).dot(Vector(out)) < 0:
+            v = v[::-1]
+        p.face([p.bm.verts.new(q) for q in v], SPECK, .75)
+    def skin(y):
+        for (ya, wa, ta, _, _, za), (yb, wb, tb, _, _, zb) in zip([r if len(r) == 6 else r + (0, 0) for r in rows][:-1], [r if len(r) == 6 else r + (0, 0) for r in rows][1:]):
+            if ya >= y >= yb:
+                f = (ya - y) / (ya - yb)
+                return wa + (wb - wa) * f, ta + (tb - ta) * f, za + (zb - za) * f
+        return .6, .5, 0
+    for k in range(17):
+        y = 7.1 - k * .80
+        for a in ((24, 52) if y > 2.4 else (20, 44, 68)):
+            a = math.radians(a + (13 if k % 2 else 0) + rng.uniform(-3, 3))
+            big = .085 + .009 * k
+            if 1.4 < y < 6.8 and a > .95 or y < 2.6 and a > 1.18:      # (glass, and the ridge behind it)
+                continue
+            for s in (-1, 1):
+                pts = []
+                for dy, da in ((big * 1.5, 0), (-big * .9, .9), (-big * .4, 0), (-big * .9, -.9)):
+                    w, t, z = skin(y + dy)
+                    b = a + da * big / max(w, .3)
+                    pts.append((s * (w + .014) * math.cos(b), y + dy, z + (t + .014) * math.sin(b)))
+                speck(pts, (s * math.cos(a), 0, math.sin(a)))
+    for k in range(34):                                 # and on its wings
+        x = 1.75 + (k % 9) * .62 + rng.uniform(-.12, .12)
+        lead, back = 3.6 - (x - 1.0) * .86, -2.75
+        y = lead - .75 - (k // 9) * 1.18 - (k % 2) * .5
+        if y < back + .2 or x > 6.5:
+            continue
+        thick = .42 - (x - 1.0) * .05 if x < 4 else .27 - (x - 4.0) * .0436
+        big = .13 + .014 * (k // 9)
+        for s in (-1, 1):
+            z = .02 + thick * .5 + .014
+            speck([(s * x, y + big * 1.6, z), (s * (x + big), y - big, z), (s * x, y - big * .4, z), (s * (x - big), y - big, z)], (0, 0, 1))
+        roundel(p, 5.35, -1.75, .13, .42) if k == 0 else None
+        roundel(p, -5.35, -1.75, .13, .42) if k == 0 else None
+    lid(p, .6, -1.2, .36, 1.10, 1.02, DUSK)
+    stores(p, [(2.9, -.4, -.40)], WHITE, BILL)
+    lamps(p, 7.92, -2.5, .06)
+
+
+def starlets():
+    """One of its flock: a dart with wings, twice: up and down (kit_starling.gd shows each of them now with one, now with the other). Sixty at once: as few faces as it takes."""
+    INK, SHINE, BILL, SPECK = (.085, .095, .125), (.200, .120, .310), (1.0, .74, .16), (.80, .73, .56)
+    for name, lift in (('starlet_up', .52), ('starlet_down', -.34)):
+        p = Part(name)
+        def both(pts, col, al):
+            for q in (pts, pts[::-1]):
+                p.face([p.bm.verts.new(v) for v in q], col, al)
+        p.solid([(0, 1.10, .0), (.17, .30, .02), (0, .25, .19), (-.17, .30, .02), (0, .25, -.16), (0, -.95, .05)], [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [5, 2, 1], [5, 3, 2], [5, 4, 3], [5, 1, 4]], INK, .8)
+        p.solid([(0, 1.62, -.01), (.07, 1.00, .0), (0, 1.00, .07), (-.07, 1.00, .0), (0, 1.00, -.06)], [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1]], BILL, .75)
+        for s in (-1, 1):
+            wing = [(s * .12, .62, .03), (s * .95, -.10, .03 + lift * .62), (s * 1.62, -.62, .03 + lift), (s * .85, -.44, .03 + lift * .50), (s * .12, -.42, .03)]
+            both([wing[0], wing[1], wing[3], wing[4]], INK, .8)
+            both([wing[1], wing[2], wing[3]], SHINE, .8)
+            tail = [(0, -.70, .05), (s * .42, -1.42, .06), (0, -1.36, .06)]
+            both(tail, SHINE, .8)
+        both([(-.05, -.16, .205), (.05, -.16, .205), (0, .06, .225)], SPECK, .75)
+        both([(-.10, -1.02, .05), (0, -1.02, -.05), (.10, -1.02, .05), (0, -1.02, .15)], (2.6, 1.4, .30), 0.0)      # a spark at its tail: at night that is all one sees of it
+
+
 def stork():
     """It brings people. A fat white body, engines on top of the wing so that it flies slowly and stops anywhere, a red bill, and a ramp under its tail."""
     MILK, QUILL, BILL, SHADE = (.90, .91, .89), (.12, .13, .16), (.80, .16, .10), (.62, .66, .70)
@@ -1041,7 +1144,7 @@ def collar(p, y):
 
 
 def make_all():
-    for make in (cormorant, kite, puffin, petrel, magpie, swallow, goshawk, stork, chick, owl, x37b, sunbird, cuckoo, eggs, wren, roc):
+    for make in (cormorant, kite, puffin, petrel, magpie, swallow, goshawk, stork, chick, owl, x37b, sunbird, cuckoo, eggs, wren, roc, starling, starlets):
         make()
 
 
@@ -1062,6 +1165,8 @@ def cabins(cabin):
     cabin('magpie', wide=.80, bow=.66, top=.46, sill=-.245, inside=(.22, .25, .30), trim=(.44, .52, .62), dash=-.205, flight_deck=True,
           mfds=((-.265, -.350, .200, .180), (.265, -.350, .200, .180), (0, -.350, .200, .180), (-.510, -.350, .160, .150), (.510, -.350, .160, .150)), dials=((-.655, -.325, .034), (.655, -.325, .034)))
     cabin('goshawk', wide=.46, bow=0, top=.43, sill=-.265, inside=(.33, .36, .40), trim=(.50, .54, .60), dash=-.205, rear=-.38,
+          mfds=((-.225, -.362, .210, .175), (.225, -.362, .210, .175), (0, -.430, .210, .190)), dials=((-.392, -.315, .030), (.392, -.315, .030)))
+    cabin('starling', wide=.46, bow=0, top=.43, sill=-.265, inside=(.10, .11, .15), trim=(.80, .60, .16), dash=-.205, rear=-.38,
           mfds=((-.225, -.362, .210, .175), (.225, -.362, .210, .175), (0, -.430, .210, .190)), dials=((-.392, -.315, .030), (.392, -.315, .030)))
     cabin('owl', wide=.96, bow=.70, top=.48, sill=-.220, inside=(.40, .38, .34), trim=(.58, .54, .46), dash=-.190, flight_deck=True,
           mfds=((-.310, -.335, .215, .180), (.310, -.335, .215, .180), (0, -.335, .215, .180), (-.610, -.335, .180, .160), (.610, -.335, .180, .160)), dials=((-.800, -.305, .036), (.800, -.305, .036)))

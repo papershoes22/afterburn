@@ -411,11 +411,20 @@ const LIST := [
 		"flaps": [0, 0, 0], "wheels": 520, "vne": 27500, "lag": 0.4, "para": true, "burner": false, "special": true, "shuttle": true, "slim": 0.00018,
 		"how": [["{rocket}:", "light it, drop the boosters, let the satellite go."], ["HOLD {rocket}:", "brake, when the red mark is on the H."], ["{seat}:", "open the bay, close it."], ["{roll}:", "in orbit time runs faster."], ["", "On the way down keep the dot in the ring. Then land without an engine: follow the green gates."]],
 	},
+	{
+		"id": "starling", "name": "STARLING", "role": "FLOCK LEADER", "size": 1.6, "hull": 95.0, "rack": 2, "reload": 7.0, "flock": 60,
+		"text": "Sixty small birds of steel fly wherever it flies, and pour over whoever you point at.",
+		"gmax": 12.4, "corner": 158.0, "mil": 8.4, "burn": 13.4, "top": 352.0, "ram": 0.30, "pk": 1.30, "roll": 4.3, "cruise": 190.0,
+		"gun": {"gap": 0.062, "dmg": 3.8, "heat": 0.0165}, "flames": [Vector3(0, 0.0, 8.7)], "wide": 0.58,
+		"tips": Vector3(7.95, 0.02, 2.7), "eye": Vector3(0, 1.46, -4.5), "nose": 10.1, "tail": 9.0, "leg": 2.9, "legs": [Vector3(0, -0.6, -5.4), Vector3(1.35, -0.7, 1.4)], "load": {}, "blast": 200.0,
+		"flaps": [900, 590, 455], "wheels": 530, "vne": 1460, "lag": 1.3, "para": true, "card": "60 DRONES FLY AS ONE",
+		"how": [["{seat}:", "the flock pours over the enemy you point at. Each one that hits is gone."], ["{seat} AGAIN:", "back to you."], ["HOLD {seat}:", "a wall around you. It catches missiles and bullets, as long as you hold."], ["", "New ones join you all the time, faster while they are few. Beside you they peck at whoever comes close."]],
+	},
 ]
 
 ## The order in the hangar: fighters, the two for the ground, helicopters, bombers, the gunship. (New planes go to the end of LIST: old saves know them by id.)
 const SHOW: Array[String] = ["merlin", "swift", "peregrine", "sr71", "gannet", "swallow", "goshawk", "harpy", "jackdaw", "shrike", "cormorant", "kingfisher", "viper8", "hornet8", "sable8", "magpie", "condor", "nightjar", "kite",
-	"cobra", "heron", "hornbill", "osprey", "potoo", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "x1b", "x37b", "trident", "auk"]
+	"cobra", "heron", "hornbill", "osprey", "potoo", "sunbird", "cuckoo", "roc", "puffin", "petrel", "albatross", "skua", "vulture8", "raven", "pelican", "ac130", "stork", "owl", "starling", "x1b", "x37b", "trident", "auk"]
 
 
 ## The same planes on shelves, for the page where one is picked (picker.gd).
@@ -425,7 +434,7 @@ const KINDS := [
 	["BOMBERS AND AN AIRSHIP", ["albatross", "skua", "vulture8", "raven", "pelican", "roc"]],
 	["HELICOPTERS", ["cobra", "heron", "hornbill", "osprey", "potoo"]],
 	["EXPERIMENTS", ["sunbird", "cuckoo"], "beside"],              # (on the same row as the ones before it, if there is room)
-	["SPECIALISTS", ["goshawk", "magpie", "owl", "stork", "puffin", "petrel"]]]
+	["SPECIALISTS", ["goshawk", "starling", "magpie", "owl", "stork", "puffin", "petrel"]]]
 
 
 static func find(id: String) -> Dictionary:

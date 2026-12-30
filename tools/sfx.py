@@ -413,4 +413,31 @@ save('hush40', echo(x, .10, .22, .2), .7)
 n_ = int(1.2 * R)
 x = moving(noise(1.2), 1500, 80, .4) * env(n_, .003, .13) * 1.5 + sweep(1.2, 130, 34, k=.45) * env(n_, .002, .22) * 1.8
 save('hush105', echo(np.tanh(x * 1.2), .35, .35, .5), .9)
+
+# ---- STARLING's flock: hundreds of small wing beats and a little chatter; a swoop when they go; a peck
+s = 3.6
+n_ = int(s * R)
+x = np.zeros(n_)
+for _ in range(620):
+    a = int(rng.uniform(0, s - .07) * R)
+    m_ = int(rng.uniform(.018, .045) * R)
+    b = band(noise(.05), rng.uniform(320, 900), rng.uniform(1300, 3000))[:m_] * np.hanning(m_)
+    x[a:a + m_] += b * rng.uniform(.3, 1.0)
+for _ in range(34):                                       # chatter
+    a = int(rng.uniform(0, s - .12) * R)
+    d = rng.uniform(.03, .09)
+    y = sweep(d, rng.uniform(1900, 3400), rng.uniform(2300, 4300)) * np.hanning(int(d * R)) * rng.uniform(.10, .30)
+    x[a:a + len(y)] += y
+save('flock', ring(x + band(noise(s), 220, 900) * .12, .3), .6)
+n_ = int(1.1 * R)
+e = np.sin(np.linspace(0, np.pi, n_)) ** 1.4
+x = moving(noise(1.1), 500, 2600, .8, kind='low') * e * 1.2 + high(noise(1.1), 1800) * e ** 3 * .25
+for _ in range(60):
+    a = int(rng.uniform(.05, .95) * R)
+    m_ = int(.03 * R)
+    x[a:a + m_] += band(noise(.03), 600, 2600)[:m_] * np.hanning(m_) * .7
+save('swoop', x, .8)
+n_ = int(.14 * R)
+x = band(noise(.14), 900, 4200) * env(n_, .0004, .010) * 1.4 + sweep(.14, 900, 260) * env(n_, .0005, .020) * .7 + low(noise(.14), 500) * env(n_, .001, .03) * .8
+save('peck', x, .75)
 print()

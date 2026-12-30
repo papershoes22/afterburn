@@ -7,6 +7,7 @@ var next_t := 3.0                 # until his next order
 var step := 0
 var said := {}                    # how often he has given which order
 var log_t := 0.0
+var hold_t := 0.0                 # STARLING's button is down that much longer
 var had := 0
 var lost := 0
 
@@ -22,6 +23,9 @@ func play(g: Game, dt: float) -> bool:
 	next_t -= dt
 	log_t -= dt
 	var k := g.kit as Flight
+	if g.plane.id == "starling":
+		_flocks(g, k, dt)
+		return false
 	if k.here() < had and not g.player.wheels:
 		lost += had - k.here()
 		print("AB %6.1f LOST one of ours, that makes %d" % [g.clock, lost])
@@ -57,6 +61,28 @@ func _leads(g: Game, k: Flight) -> void:
 		var f := k.meant(10.0, 4000.0)
 		if f and Flight.hurtable(f):
 			_order(g, 1, "attack", 7.0)
+
+
+## STARLING: the flock on whoever is before him, and round him as soon as a missile is near.
+func _flocks(g: Game, k: Flight, dt: float) -> void:
+	if b.o.has("log") and log_t <= 0.0:
+		log_t = 4.0
+		print("AB  t%4d STARLING: %d birds, %d out, %s, %d gone, %d caught | hull %d, %d kills" % [int(b.clock), k.count(), k.count(2), "wall" if k.walls else (k.after.type if k.on_it and is_instance_valid(k.after) else "-"), k.spent, k.caught, int(g.hull), g.kills])
+	if g.player.wheels or b.o.has("idle"):
+		return
+	hold_t -= dt
+	var near := false
+	for m in g.rockets:
+		near = near or not m.mine and not m.lost and m.target == g.player and m.position.distance_to(g.player.position) < 800.0
+	if near and hold_t <= 0.0:
+		hold_t = 2.0
+		_order(g, 2, "wall", 1.0)
+	g.pad.trick_on = hold_t > 0.0
+	if hold_t > 0.0 or next_t > 0.0 or k.on_it:
+		return
+	var f := k.meant(10.0, 3800.0)
+	if f and Flight.hurtable(f):
+		_order(g, 1, "pour", 3.0)
 
 
 ## OWL: stays out of it, looks who is there, and gives everybody somebody to do.
