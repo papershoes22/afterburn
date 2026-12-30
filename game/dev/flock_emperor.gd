@@ -243,9 +243,11 @@ func _needles() -> void:
 	k.put("fire", false)
 	k.check("held too long it gets too hot", s.hot_out)
 	hp = b.hp
-	b.position = p.position + Vector3(30, 0, -260)
+	_put(3300.0, 0.0)
+	b.position = p.position + Vector3(20, 0, -230)
 	b.known = 99.0
 	await k.wait(0.3)
+	k.check("whoever is before him is framed for it", s.prey == b)
 	await k.tap("rocket")
 	k.check("a torpedo for it is on its way", s.eels.size() == 1)
 	for i in 120:

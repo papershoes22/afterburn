@@ -727,6 +727,9 @@ func _runs(q: Dictionary, dt: float) -> bool:
 	var v: Vector3 = q.v
 	var now := v.normalized()
 	var f: Foe = q.f if is_instance_valid(q.f) and can_hit(q.f) else null
+	if f == null and q.t > 0.5:                       # sent off after nobody, or that one is gone: it looks for somebody itself
+		f = _somebody(n.position, now)
+		q.f = f
 	var lives := f is Beast                           # (what swims round him needs a quicker one)
 	var speed := move_toward(v.length(), EEL if not lives else EEL * 1.5, 30.0 * dt if not lives else 60.0 * dt)
 	if lives and q.t > 0.4 and (f as Beast).reach_to(n.position) < 5.0:
@@ -773,6 +776,20 @@ func _runs(q: Dictionary, dt: float) -> bool:
 		_bursts(n.position, null)
 		return true
 	return q.t > EEL_S
+
+
+## Whom a torpedo without a target sees before it.
+func _somebody(at: Vector3, way: Vector3) -> Foe:
+	var best: Foe = null
+	var least := 260.0
+	for s in g.foes:
+		if can_hit(s):
+			var to := s.position - at
+			var d := to.length()
+			if d < least and way.angle_to(to) < 0.9:
+				least = d
+				best = s
+	return best
 
 
 ## Into something that lives.
