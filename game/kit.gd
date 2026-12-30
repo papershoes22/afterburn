@@ -164,6 +164,11 @@ func sounds(_dt: float) -> void:
 	pass
 
 
+## Nobody can miss a plane that is nearer than Veil.CLOSE: how near is that for this one, in shares of it?
+func near() -> float:
+	return 1.0
+
+
 ## Whoever is about to be shot at or locked on to: how well they see this plane, on top of everything else (veil.gd). 1 = as always.
 func seen(_f: Foe) -> float:
 	return 1.0
@@ -301,6 +306,11 @@ func on_us(_f: Foe) -> bool:
 ## Standing still away from any runway: so fast is it repaired and reloaded here (1 = like at home, 0 = not at all).
 func mends() -> float:
 	return 0.0
+
+
+## Its own gunners leave this one alone (crew.gd).
+func spares(_f: Foe) -> bool:
+	return false
 
 
 ## Can it use a runway of ours that is in pieces?

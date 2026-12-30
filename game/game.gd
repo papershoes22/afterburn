@@ -816,7 +816,7 @@ func _guns(dt: float) -> void:
 	if pad.fire and plane.has("gunship"):
 		if gun_t <= 0.0:
 			gun_t = 3.0
-			say_feed("ITS GUNS ARE ON THE LEFT.  %s: GUNNER" % Main.key("seat"), Pix.GOLD)
+			say_feed("ITS GUNS ARE %s.  %s: GUNNER" % ["ON THE LEFT" if not plane.has("below") else "UNDER THE BELLY", Main.key("seat")], Pix.GOLD)
 	elif pad.fire and plane.gun.has("none"):
 		used["gun"] = true
 		if plane.has("crew"):

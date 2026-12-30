@@ -160,6 +160,8 @@ func _board() -> void:
 	s.sel = 0
 	m.game.show_plane(here[0])
 	await tap("next")
+	var raw := Planes.LIST.filter(func(q: Dictionary) -> bool: return (q.get("how", []) as Array).any(func(l: Array) -> bool: return "{" in s.picker._with_keys(str(l[0]) + str(l[1])))).map(func(q: Dictionary) -> String: return q.id)
+	check("how to use them: every button has its name %s" % str(raw), raw.is_empty())
 	check("MERLIN: what its flaps and wheels stand", s.picker.how and "590, 370, 285 mph" in s.picker._limits(s.fleet[0])[0][1] and "340 mph" in s.picker._limits(s.fleet[0])[1][1])
 	await wait(0.5)
 	await shot("board_details")
@@ -273,7 +275,7 @@ func _details() -> void:
 	var s := m.screens
 	s.show_hangar(war_of("harbor"))
 	await wait(0.6)
-	for id: String in ["vulture8", "goshawk", "raven", "ac130", "cobra", "condor", "stork", "pelican"]:
+	for id: String in ["vulture8", "goshawk", "raven", "ac130", "cobra", "condor", "stork", "pelican", "hornbill", "potoo"]:
 		for i in s.fleet.size():
 			if s.fleet[i].id == id:
 				s.sel = i
@@ -281,6 +283,10 @@ func _details() -> void:
 		s.picker.how = false
 		await wait(0.7)
 		await shot("details_%s" % id)
+		if id in ["hornbill", "potoo"]:
+			s.picker.how = true
+			await wait(0.3)
+			await shot("how_%s" % id)
 	var which := 0
 	while Sorties.LIST[which].id != "shuttle":
 		which += 1

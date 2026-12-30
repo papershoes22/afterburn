@@ -396,4 +396,21 @@ save('wash', ring(x), .7)
 s = 3.2                                                   # a hull through the water: a low roar, and the bow wave falling back again and again
 x = band(noise(s), 160, 700, 1) * (1 + .35 * np.sin(2 * np.pi * .625 * t(s))) + band(noise(s), 900, 3200, 1) * .45 * (1 + .6 * np.sin(2 * np.pi * 1.25 * t(s) + 1))
 save('hullwash', ring(x), .7)
+
+# ---- POTOO (at the end, so that every other sound keeps its own noise): two fans in rings, and three guns with sleeves on them
+s = 3.4
+q = t(s)
+x = band(noise(s), 170, 620) * 1.0 + band(noise(s), 800, 2300) * .20 * (1 + .25 * np.sin(2 * np.pi * 1.25 * q))
+x = x * (1 + .10 * np.sin(2 * np.pi * 15 * q)) / np.abs(x).max()
+x += np.sin(2 * np.pi * 205 * q + .5 * np.sin(2 * np.pi * .625 * q)) * .035 + np.sin(2 * np.pi * 412.5 * q) * .015
+save('hush', ring(x, .2), .55)
+n_ = int(.12 * R)
+x = band(noise(.12), 260, 1100) * env(n_, .0012, .016) * 1.6 + sweep(.12, 340, 120) * env(n_, .001, .022) * .7 + band(noise(.12), 2100, 3600) * env(n_, .0004, .004) * .22
+save('hush25', x, .5)
+n_ = int(.42 * R)
+x = band(noise(.42), 150, 820) * env(n_, .002, .035) * 1.8 + sweep(.42, 210, 60) * env(n_, .0015, .07) * 1.2 + band(noise(.42), 1500, 2600) * env(n_, .0005, .006) * .25
+save('hush40', echo(x, .10, .22, .2), .7)
+n_ = int(1.2 * R)
+x = moving(noise(1.2), 1500, 80, .4) * env(n_, .003, .13) * 1.5 + sweep(1.2, 130, 34, k=.45) * env(n_, .002, .22) * 1.8
+save('hush105', echo(np.tanh(x * 1.2), .35, .35, .5), .9)
 print()

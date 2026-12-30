@@ -13,6 +13,7 @@ class_name Planes
 ## fish: where its torpedo hangs (fish_kit.gd). boat: its hull floats (kit_puffin.gd).
 ## pods: its engines turn and hold it up. gun.none: it has no gun. legs: the nose wheel, then the main ones (and more) of the right side.
 ## drops: its load comes down on parachutes (kit_stork.gd). sea: it lives on the water (kit_petrel.gd).
+## below: a gunship with its guns in a turret under the belly, here. quiet: rotors hardly anybody hears (hands.gd: blades).
 ## perch: a gunship that starts lower than the AC-130 (metres over the ground).
 ## lifts: a crane, what it carries hangs on a cable (kit_hornbill.gd).
 ## seats: where else the player can sit (seats.gd). flares: throws those out instead of rolling. gunship: no gun in the nose, three on the left.
@@ -240,15 +241,15 @@ const LIST := [
 		"crew": {"left": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}, "right": {"gap": 0.060, "dmg": 4.2, "far": 1050.0}},
 	},
 	{
-		"id": "hornbill", "name": "HORNBILL", "role": "CRANE", "size": 1.6, "look": 13.0, "hull": 330.0, "rack": 0, "reload": 1e9, "card": "LIFTS TANKS AND DROPS THEM",
+		"id": "hornbill", "name": "HORNBILL", "role": "CRANE", "size": 1.6, "look": 13.0, "hull": 400.0, "rack": 0, "reload": 1e9, "card": "LIFTS TANKS AND DROPS THEM",
 		"text": "A claw on a cable. Pick up what drives or stands there, and let it fall on somebody.",
 		"gmax": 2.2, "corner": 54.0, "mil": 8.0, "burn": 8.0, "top": 74.0, "ram": 0.0, "pk": 3.0, "roll": 1.25, "cruise": 54.0,
 		"gun": {"gap": 0.16, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2,
 		"tips": Vector3(9.7, 2.92, 0.0), "eye": Vector3(0, 0.12, -5.05), "nose": 10.0, "tail": 14.3, "leg": 3.10, "legs": [], "load": {}, "blast": 100.0,
 		"flaps": [0, 0, 0], "wheels": 0, "vne": 290, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.42, 2.2, 3.3), "lifts": true,
-		"rotors": {"lift": 1.90, "fast": 74.0, "climb": 12.0, "side": 18.0, "yaw": 0.95, "wash": 15.5, "torque": 0.7, "nose": 45.0, "lean": 68.0, "tail": 90.0, "heave": 12.0, "skid": 18.0, "lazy": 0.62},
+		"rotors": {"lift": 2.50, "fast": 78.0, "climb": 13.0, "side": 22.0, "yaw": 1.05, "wash": 15.5, "torque": 0.7, "nose": 52.0, "lean": 78.0, "tail": 105.0, "heave": 14.0, "skid": 20.0, "lazy": 0.50},
 		"seats": ["aft"], "aft_seat": Vector3(0, -0.30, -2.45), "crew": {"aft": {"gap": 0.075, "dmg": 5.6, "far": 1100.0}},
-		"how": [["{seat}:", "the claw goes down, and comes up again. What it touches, it holds."], ["{fire}:", "let go: it falls the way you were flying."], ["HOLD {seat}:", "the man who looks back and down, with a gun."], ["", "Too heavy: big robots, ships, bombers. Pilots of ours hold on to it."]],
+		"how": [["{fire}:", "near a truck, a tank or a boulder. Let go of the sticks: it stops there and grabs it."], ["{fire} AGAIN:", "let go. The ring says where it falls, red means a hit."], ["{seat}:", "the claw down or up. With a load: it sets it down."], ["HOLD {seat}:", "the man who looks back and down, with a gun."]],
 	},
 	{
 		"id": "osprey", "name": "OSPREY", "role": "TILTROTOR", "size": 1.6, "look": 12.5, "hull": 270.0, "rack": 2, "reload": 8.0,
@@ -262,13 +263,13 @@ const LIST := [
 	},
 	{
 		"id": "potoo", "name": "POTOO", "role": "GHOST GUNSHIP", "size": 1.6, "look": 12.0, "hull": 250.0, "rack": 8, "reload": 7.0, "card": "HANGS UNSEEN, RAINS FIRE",
-		"text": "Hangs still in the air, unseen until its mouth opens. Three guns on its left, eight missiles.",
+		"text": "Hangs right over them, quiet and unseen. Three guns under its belly, eight missiles.",
 		"gmax": 3.4, "corner": 98.0, "mil": 13.4, "burn": 13.4, "top": 160.0, "ram": -1.45, "pk": 3.0, "roll": 1.15, "cruise": 116.0,
 		"gun": {"gap": 1.0, "dmg": 0.0, "heat": 0.0, "none": true}, "flames": [], "wide": 0.2, "punch": 150.0, "perch": 420.0,
 		"tips": Vector3(10.7, 1.46, 0.0), "eye": Vector3(0, 0.66, -4.55), "nose": 7.4, "tail": 12.9, "leg": 2.45, "legs": [Vector3(0, -1.0, -5.0), Vector3(1.5, -1.0, 1.35)], "load": {}, "blast": 100.0,
-		"flaps": [0, 0, 0], "wheels": 420, "vne": 650, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.9, 2.0, 1.9), "jump": true, "pods": true, "stealth": 0.16,
-		"seats": ["guns"], "gunship": true,
-		"how": [["{seat}:", "to the guns. It stops, hangs there, and turns its left side to them."], ["LEFT STICK:", "at the guns: round the place, up and down."], ["{rocket}:", "at the guns: a missile to where you look."], ["", "The 25 is quiet, the 105 everybody sees. Stay 450 m away, or anybody can see it."]],
+		"flaps": [0, 0, 0], "wheels": 420, "vne": 650, "lag": 0.6, "para": false, "burner": false, "flares": true, "cut": Vector3(1.9, 2.0, 1.9), "jump": true, "pods": true, "stealth": 0.10, "quiet": true,
+		"seats": ["guns"], "gunship": true, "below": Vector3(0, -1.75, -0.30),
+		"how": [["{seat}:", "to the guns. It flies right over them by itself, and hangs there."], ["LEFT STICK:", "at the guns: slide it anywhere. {flap_up}: higher. {flap_down}: lower."], ["{rocket}:", "at the guns: a missile to where you look."], ["", "From 450 m up nobody hears the 25 and the 40. The 105 and the missiles they notice."]],
 	},
 	# ---- ten more (tools/flock.py has their looks). Each is there for something nobody else can do: VISION.md
 	{

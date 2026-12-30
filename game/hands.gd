@@ -41,7 +41,7 @@ func fresh_in_the_air() -> void:
 	p.swing = 0.0
 	p.lever = p.lever_for(maxf(p.speed, p.cruise))
 	p.rpm = p.lever
-	p.bare = Snd.full()
+	p.bare = alone()
 	p.spun = 1.0
 	g.aim.reset()
 	if p.rotor:
@@ -57,7 +57,7 @@ func fresh_on_the_ground() -> void:
 	p.rpm = 0.0
 	p.notch = 0 if p.jump else 2
 	p.flap = Craft.NOTCH[p.notch]
-	p.bare = Snd.full()
+	p.bare = alone()
 	p.speed = 0.0
 	p.hop = 0
 	p.hop_in = false
@@ -92,16 +92,21 @@ func mended() -> void:
 
 # ---------------------------------------------------------------- every moment
 
+## Full real, and nobody helps. (HORNBILL has a computer that always does: with something swinging below it nobody hovers by himself.)
+func alone() -> bool:
+	return Snd.full() and not g.plane.has("lifts")
+
+
 func work(dt: float) -> void:
 	var p := g.player
 	air_time = air_time + dt if not p.wheels else 0.0
-	if Snd.full() and not p.bare and p.jump and not p.wheels and p.nozzle > 0.3:      # (it can be changed in the pause menu:) the lever where the computer had the engine, or it falls
+	if alone() and not p.bare and p.jump and not p.wheels and p.nozzle > 0.3:      # (it can be changed in the pause menu:) the lever where the computer had the engine, or it falls
 		var stands := p.nozzle > 0.61 and p.speed < 41.7
 		p.lever = clampf(pow(maxf(Craft.G / maxf(p.dry * p.breath(Craft.air(p.position.y)), 1.0) - 0.05, 0.0) / 0.95, 0.8), 0.0, 1.0) if stands else 1.0
 		p.rpm = p.lever
 		if stands:
 			p.nozzle_to = NOZZLES[3]
-	p.bare = Snd.full()
+	p.bare = alone()
 	p.rudder = g.pad.rudder
 	p.low = p.position.y - p.leg - World.floor_y(p.position.x, p.position.z)
 	if g.kit.holds():                                 # (out in space none of this does anything)
@@ -537,7 +542,7 @@ func fly_rotor(s: Vector2) -> void:
 	if p.rotor.own:
 		p.auto = false
 		p.stick = s
-		p.rotor.aid = int(Snd.opt.heli) == 1
+		p.rotor.aid = int(Snd.opt.heli) == 1 or g.plane.has("lifts")      # (the crane's computer never leaves him alone with it)
 		p.rotor.halt = g.pad.brake or g.spy.on        # (nobody flies with his eyes at the binoculars)
 		p.rotor.fine = lerpf(1.0, 0.5, g.aim.zoom)
 		return
@@ -635,6 +640,9 @@ func blades(near: bool) -> void:
 	if g.beach and g.beach.post.gun:
 		loud = -60.0
 	var work := p.thrust
+	if g.plane.has("quiet"):                          # fans in rings: air, and hardly a beat
+		Snd.loop("hush", loud - 11.0 - (1.0 - p.spun) * 14.0 + work * 2.0 - (4.0 if g.view == "cockpit" else 0.0), lerpf(0.55, 1.0, p.spun) * lerpf(1.10, 0.94, p.nozzle) + work * 0.06)
+		return
 	var slap := clampf(p.rotor.sunk * 6.0 + maxf(p.gee - 1.2, 0.0) * 3.0, 0.0, 6.0) if p.rotor else 0.0
 	var how: String = "blades_two" if g.plane.id == "cobra" else "blades"
 	Snd.loop(how, loud - (1.0 - p.spun) * 16.0 + work * 3.0 + slap - (4.0 if g.view == "cockpit" else 0.0), lerpf(0.45, 1.0, p.spun) * (1.0 if p.rotor else lerpf(1.18, 1.0, p.nozzle)))

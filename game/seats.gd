@@ -39,6 +39,7 @@ const DOMES := {
 	"keel": {"name": "HEAVY BELLY GUN", "side": 9.0, "low": -1.42, "high": 0.02, "ahead": true, "mid": 0.0, "wide": 44.0, "close": 9.5},
 	"under": {"name": "BELLY GUNNER", "side": 9.0, "low": -1.42, "high": 0.10, "ahead": false, "mid": PI},
 }
+const LEVEL := 0.13               # POTOO's sight: so far below the horizon at the highest (the sine of it)
 const BOUNCES := 70               # so many rounds that glance off fly about at the same time
 
 var g: Game
@@ -158,7 +159,7 @@ func take_over() -> void:
 		return
 	r.keep = r.flat_speed() if r.flat_speed() > 14.0 else 0.0
 	r.go = INF
-	g.player.lever = Rotor.REST if not Snd.full() else r.level_lever()
+	g.player.lever = Rotor.REST if not g.hands.alone() else r.level_lever()
 
 
 ## The next seat this plane has.
@@ -512,15 +513,18 @@ func _gunship(dt: float) -> void:
 	g.pad.next = false
 	g.pad.swap = false
 	g.pad.swap_back = false
-	eye = p.position + p.att * Vector3(-2.6, -2.2, -4.0)
-	var to := spot - eye
 	var d := _turn(dt, Vector2(0.50, 0.42), lerpf(1.0, 0.34, g.aim.zoom))
-	if d != Vector2.ZERO:
-		var a := atan2(-to.x, -to.z) - d.x
-		var e := clampf(asin(clampf(to.normalized().y, -1.0, 1.0)) + d.y, -1.5, -0.13)
-		spot = _ground_at(eye, -(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, e)).z)
-		to = spot - eye
-	look = Basis.looking_at(to.normalized(), Vector3.UP)
+	if g.plane.has("below"):
+		_look_below(d)
+	else:
+		eye = p.position + p.att * Vector3(-2.6, -2.2, -4.0)
+		var to := spot - eye
+		if d != Vector2.ZERO:
+			var a := atan2(-to.x, -to.z) - d.x
+			var e := clampf(asin(clampf(to.normalized().y, -1.0, 1.0)) + d.y, -1.5, -0.13)
+			spot = _ground_at(eye, -(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, e)).z)
+			to = spot - eye
+		look = Basis.looking_at(to.normalized(), Vector3.UP)
 	if absf(g.pad.wheel) > 0.0:
 		g.aim.zoom = clampf(g.aim.zoom + g.pad.wheel * 0.25, 0.0, 1.0)
 	gap_t = maxf(gap_t - dt, -dt)
@@ -535,6 +539,33 @@ func _gunship(dt: float) -> void:
 		Snd.play("empty", -12.0)
 
 
+## Under the belly (POTOO): the sight goes everywhere, also through straight down and out on the other side. Up in the picture is where the nose points, so nothing turns round under him; what lies far
+## off the plane turns its nose to by itself (kit_potoo.gd).
+func _look_below(d: Vector2) -> void:
+	var p := g.player
+	eye = p.position + p.frame * ((g.plane.below as Vector3) * float(g.plane.size))
+	var nose := Vector3(-p.frame.z.x, 0, -p.frame.z.z).normalized()
+	var to := (spot - eye).normalized()
+	if d != Vector2.ZERO:
+		var b := Basis.looking_at(to, nose)
+		to = -(b * Basis(Vector3.UP, -d.x) * Basis(Vector3.RIGHT, d.y)).z
+		if to.y > -LEVEL:                             # (no higher than a little below the horizon)
+			var on := Vector2(to.x, to.z).normalized() * sqrt(1.0 - LEVEL * LEVEL)
+			to = Vector3(on.x, -LEVEL, on.y)
+		spot = _ground_at(eye, to)
+		to = (spot - eye).normalized()
+	look = Basis.looking_at(to, nose)
+
+
+## Where the guns are: out of its left side, or one beside the other in the turret below.
+func _gun_at(i: int, to: Vector3) -> Vector3:
+	var p := g.player
+	if not g.plane.has("below"):
+		return p.position + p.att * Vector3(-4.0, -1.0, [-6.0, 3.0, 5.0][i])
+	var at_it := p.position + p.frame * ((g.plane.below as Vector3) * float(g.plane.size))
+	return at_it + look.x * [-0.65, 0.6, 0.0][i] + (to - at_it).normalized() * 2.6 + look.y * -0.9
+
+
 func _take(i: int) -> void:
 	if i != gun:
 		gun = i
@@ -544,7 +575,7 @@ func _take(i: int) -> void:
 
 ## Where this line of sight meets the ground.
 func _ground_at(from: Vector3, dir: Vector3) -> Vector3:
-	var t := 200.0
+	var t := clampf((from.y - World.floor_y(from.x, from.z)) * 0.6, 4.0, 200.0)
 	var q := from
 	for i in 160:
 		q = from + dir * t
@@ -567,7 +598,7 @@ func _shoot(i: int, where: Vector3, mate := false) -> void:
 		if g.veil.hides():
 			g.veil.noise([0.6, 1.2, 2.4][i])
 	var p := g.player
-	var from := p.position + p.att * Vector3(-4.0, -1.0, [-6.0, 3.0, 5.0][i])
+	var from := _gun_at(i, where)
 	# the round keeps the plane's own speed and falls on its way: aim ahead of that
 	var to := where + Vector3.UP
 	var secs := from.distance_to(to) / float(k.fast)
@@ -580,7 +611,10 @@ func _shoot(i: int, where: Vector3, mate := false) -> void:
 	shells.append([from, dir * float(k.fast) + p.vel, i, 6.0, mate, randf_range(0.65, 1.0) if i == 0 else 1.0])
 	g.shake = maxf(g.shake, float(k.shake) * (0.4 if mate else 1.0))
 	if i > 0 or left[0] % 2 == 0:
-		Snd.play(["gun25", "gun40", "gun105"][i], [-7.0, -3.0, 2.0][i] - (8.0 if mate else 0.0), randf_range(0.95, 1.05))
+		if g.plane.has("quiet"):                      # (sleeves on its barrels)
+			Snd.play(["hush25", "hush40", "hush105"][i], [-9.0, -12.0, -1.0][i], randf_range(0.95, 1.05))
+		else:
+			Snd.play(["gun25", "gun40", "gun105"][i], [-7.0, -3.0, 2.0][i] - (8.0 if mate else 0.0), randf_range(0.95, 1.05))
 	Snd.rumble([0.0, 0.3, 0.9][i], [0.25, 0.6, 1.0][i], [0.05, 0.10, 0.28][i])
 	_muzzle(i, from + dir * 5.0, dir)
 
@@ -726,7 +760,7 @@ func _on_the_town(k: Dictionary, where: Vector3, house: Town.Block, way: Vector3
 ## While he flies it himself the crew shoots: at robots, trucks and guns on the left.
 func _mate(dt: float) -> void:
 	mate_t -= dt
-	if mate_t > 0.0:
+	if mate_t > 0.0 or g.plane.has("quiet"):          # (POTOO's crew waits for him: nobody creeps up on somebody with a gun going off)
 		return
 	mate_t = 0.45
 	var best: Foe = null

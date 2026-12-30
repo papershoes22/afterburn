@@ -226,7 +226,7 @@ func _info(p: Dictionary, x: float, y: float, wide: float) -> void:
 	var cells := mini(int((half - 56.0) / 5.0), 20)
 	for i in bars.size():
 		var at := Vector2(x + (i % 2) * half, y + (i / 2) * 9.0)
-		var full := clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") or p.has("laser") else 0.0
+		var full := clampf(bars[i][1], 0.03, 1.0) if bars[i][0] != "GUN" or not p.gun.has("none") or p.has("crew") or p.has("laser") or p.has("gunship") else 0.0
 		_text(at, bars[i][0], Pix.DIM)
 		if not dry:
 			Pix.bar(s, at + Vector2(51, 1), cells, full * clampf(s.t * 3.0, 0.0, 1.0), Pix.GOLD)
@@ -291,15 +291,23 @@ func _limits(p: Dictionary) -> Array:
 	return out
 
 
+## {seat}, {fire} ... = what that button is called on what he has in his hands.
+func _with_keys(s: String, p := {}) -> String:
+	if "{" in s:
+		if p.has("rotors") and Main.by_pad and int(Snd.opt.heli) < 2:      # (with both sticks the left one is never let go of: main.gd, _buttons)
+			s = s.replace("{seat}", "DPAD UP")
+		for a: String in Main.KEYS:
+			s = s.replace("{%s}" % a, Main.key(a))
+	return s
+
+
 ## How to use it, line by line: [the button or "", the words]. The button is written as {seat} or {next} (Main.KEYS), the words go on right behind it.
 func _how(p: Dictionary, x: float, y: float, wide: float) -> void:
 	for l: Array in p.get("how", []) + _limits(p):
-		var b := str(l[0])
-		for a: String in ["seat", "next", "rocket", "brake", "look", "boost", "swap", "roll"]:
-			b = b.replace("{%s}" % a, Main.key(a))
+		var b := _with_keys(str(l[0]), p)
 		_text(Vector2(x, y), b, Pix.GOLD)
 		var tx := x + (Pix.wide(b) + 6.0 if b != "" else 0.0)
-		for q in str(l[1]).split(" "):
+		for q in _with_keys(str(l[1]), p).split(" "):
 			if tx > x and tx + Pix.wide(q) > x + wide:
 				tx = x
 				y += 9.0

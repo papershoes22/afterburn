@@ -98,10 +98,14 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
   - `kit_roc.gd` = the airship and WREN, the small fighter in its claws. `Stage.change_over` puts him into another plane in the middle of a flight and back; the kit stays (`g.kit` is ROC's while he flies WREN), the
     cockpit is built anew (`new_seat`, main.gd). While he is out the ship is `big` (a Craft the kit moves) and `stand_in` (a Foe of our side that can be shot at). `fishes` = a crash of the small one is none.
     `bot_roc.gd` flies it. Its model alone: `look_sunbird.tscn -- --plane roc`.
-  - `kit_hornbill.gd` = the crane: a weight on a rope (`_swing`), what it can hold and how heavy that is (`MASS`), how hard it falls (`_smash`), boulders (`rocks`: Foes in nobody's list), pilots on the ground
-    (`men`), our own guns in the order `move` (`Supply.claw_from`, `carried`). What hangs there is `shut` and `led`, and `Kit.on_us` keeps him from crashing into it. The weight goes into the blades' own numbers
-    (`_weigh`). `bot_hornbill.gd` flies it (`play.sh ... --isle airstrip,move,0.3 --posts flak:1 --plane hornbill`).
-  - `kit_potoo.gd` = OSPREY plus the AC-130 plus stealth: at its guns the kit moves it itself (`_hang`), the guns are `seats.gd`'s; `Kit.bang` = how much of a gunshot each gives away (veil.gd).
+  - `kit_hornbill.gd` = the crane: a weight on a rope (`_swing`), what it can hold and how heavy that is (`MASS`), what the claw goes for by itself (`_seek`, `goal`, `guide`), where a load would come down (`lands`, the
+    ring), how hard it falls (`_smash`), boulders (`rocks`: Foes in nobody's list, side 0), pilots on the ground (`men`), our own guns in the order `move` (`Supply.claw_from`, `carried`). What hangs there is `shut` and
+    `led`, and `Kit.on_us` keeps him from crashing into it. The weight goes into the blades' own numbers (`_weigh`). Its computer always helps (`Hands.alone`), and with the claw down and hands off it stands over
+    the thing (`Rotor.spot`). `spares` = what its own gunner leaves alone. `bot_hornbill.gd` flies it (`play.sh ... --isle airstrip,move,0.3 --posts flak:1 --plane hornbill`). After a change:
+    `look_crane.tscn` = somebody who is no machine flies it (eyes a quarter of a second late, unsteady thumbs): `--free --ring` as it is meant, `--probe` = the moment the claw closes, at every speed.
+  - `kit_potoo.gd` = OSPREY plus the AC-130 plus stealth: at its guns the kit moves it itself (`_hang`: right over the place), the guns are `seats.gd`'s, in a turret under the belly (`below` in `planes.gd`,
+    `Seats._look_below`: the sight goes through straight down as well, up in the picture is where the nose points). `Kit.bang` = how much of a gunshot each gives away, `near` = how close anybody sees it (veil.gd).
+    `look_potoo.tscn` = where it hangs and who notices what.
   - `wingman.gd` = planes of ours that take orders (a `Foe` with side 0), `flight.gd` = what their leaders share, `kit_goshawk.gd`, `kit_owl.gd`; `look_wing.tscn [-- --only owl --fights --ground]`.
   - `tin_fish.gd` = a torpedo in the water, `fish_kit.gd` = its sight, `hull.gd` = a boat's hull (landing on water, floating, starting), `rafts.gd` = pilots in the sea, PUFFIN's five gunners are `crew.gd` and `Seats.DOMES` (`mounts`: their barrels turn, `Craft.aims`; `look_gunners.tscn` measures their fights), `kit_cormorant.gd`, `kit_puffin.gd`;
     `look_seabirds.tscn`.
@@ -346,6 +350,10 @@ Godot 4.7.2. The Steam Deck comes first (1280 x 800, sticks and triggers); it al
 - What flies slowly meets what flies fast: a helicopter's pilot (and the test pilot) must look along the bend it is flying, not along its nose, or it turns into the hill.
 - Whoever stands in the air can't get out of the way: fighters broke off their attack a moment before him in any direction, and one pass in forty ended inside him (a HERON lost a whole mission to it, a
   hovering AC-130 pilot three planes). `Foe._not_into` turns them away in time; `look_ram.tscn -- --craft cobra --secs 600` counts passes, hits and how near they came. New enemies that attack by flying at him need it, too.
+- What takes hold of something takes over its speed, not the other way round, and it closes where the thing is: HORNBILL's claw closed six metres above a boulder, which jumped up to it, fell with the crane and burst
+  as soon as the pilot was a second late. The test pilot never was: whoever checks what a hand does has to be slow and unsteady, too (`look_crane.tscn`).
+- Gunners of ours shoot at what their own pilot is about to pick up, unless somebody tells them (`Kit.spares`): 17 of 20 trucks were gone before the claw was there.
+- A name in braces in `how` (`planes.gd`) is a button; `Picker._with_keys` knows all of `Main.KEYS`. Before, `{fire}` stood there as it is.
 - Never smooth what is already limited: PETREL's missile turned by so many degrees a frame, and then only a fourteenth of that went into its flight. It flew past everything that did not lie right ahead, and the check with a
   ship straight before it said ok. Whoever checks a missile has to let it turn, too.
 - A guided bomb comes down somewhere else than one that only falls: ask `Bomb.way_free` whether a hill stands in its way.

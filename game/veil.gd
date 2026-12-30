@@ -92,7 +92,7 @@ func _count(dt: float) -> void:
 func sees(f: Foe, reach := EYES) -> bool:
 	if not hides() and not dim() and g.kit.seen(f) >= 1.0:
 		return true
-	if f.position.distance_to(g.player.position) < maxf(reach * share() * g.kit.seen(f), CLOSE):
+	if f.position.distance_to(g.player.position) < maxf(reach * share() * g.kit.seen(f), CLOSE * g.kit.near()):
 		f.knows = KNOWS
 	return f.knows > 0.0
 
